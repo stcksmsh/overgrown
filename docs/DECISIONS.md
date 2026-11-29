@@ -585,3 +585,23 @@ Every database write, settings write and scheduler call used to run in the scree
 ## D77. A new outdoor place gets its first forecast even if the wizard is left mid-save
 
 The add-plant wizard started the first forecast fetch for a new outdoor place on its own coroutine after the save, so leaving the wizard before the save finished dropped it; the place waited for the next resume or the daily refresh. The fetch now starts in the app scope inside the same work as the save, reschedule and `changed()`, and is not awaited by the screen (PR #87).
+
+## D78. Cold alerts open a "What to do" page with sourced steps (PR #90)
+
+Tapping a cold alert (root freeze caution, root freeze strong, cold, frost), on its Today card or its notification, opens a "What to do" page: the plants involved, every night of the event with its forecast minimum in °C (coldest night marked; in a mixed event the strong nights too), numbered steps for the strongest severity, one Why line and a Done button. Heat, rain, wind and waterlogging keep their tap behaviour. A stale or unknown event opens Today.
+
+Steps per severity: ROOT_FREEZE_CAUTION: wall, floor, wrap, night_in, back_out, drain, no_frozen_water. ROOT_FREEZE_STRONG: shelter, then the caution steps. COLD: bring_in, cover, uncover, indoor_spot. FROST: the COLD steps, then drain and no_frozen_water.
+
+Every string in `strings_alert_help.xml` restates a quoted public extension source in our own words; the quote and URL sit in a comment beside it. Nothing came from the banned sites or any plant app.
+- `help_step_wall`, `help_step_floor`: Chicago Botanic Garden, chicagobotanic.org/plant-information/overwintering-evergreens-containers
+- `help_step_wrap`, `help_step_drain`: University of Maryland Extension, ask.extension.org/kb/faq.php?id=922603
+- `help_step_no_frozen_water`: University of Maryland Extension, ask.extension.org/kb/faq.php?id=917705
+- `help_step_shelter`: Penn State Extension, extension.psu.edu/overwintering-plants-in-containers, and Illinois Extension, extension.illinois.edu/blogs/good-growing/2020-11-18-overwintering-potted-plants (20 to 45 °F, about −6.7 to 7.2 °C, given as a resting range, not a safe limit)
+- `help_step_night_in`, `help_step_back_out`: NC State Extension, content.ces.ncsu.edu/selection-and-care-of-living-christmas-trees (`night_in` also content.ces.ncsu.edu/extension-gardener-handbook/18-plants-grown-in-containers); `back_out` is limited to conifers, as the source is
+- `help_why_root`: Illinois Extension (URL above) and Penn State Extension, extension.psu.edu/preventing-winter-burn-on-evergreen-landscape-plants
+- `help_step_bring_in`, `help_step_cover`, `help_step_uncover`, `help_why_frost`: Iowa State Extension, yardandgarden.extension.iastate.edu/how-to/how-protect-plants-frost-and-freeze
+- `help_step_indoor_spot`, `help_why_cold`: NC State Extension, content.ces.ncsu.edu/extension-gardener-handbook/18-plants-grown-in-containers
+
+Omitted as unsourced: "an old blanket", "Paper is too thin", "back outside in the morning", "days in a warm room weaken its winter hardiness" (which also applied a conifer claim to every plant), "put it by a window" (sources say only a cool spot away from heat and direct sun) and "an unheated stairwell".
+
+Choices: only cold cards are tappable (role Button, click label "Open what to do", no visual change, so the Today goldens are unchanged). Strong and frost marks show only in a mixed event, since otherwise the title says it. The page is plain text, no Boris voice. The page finds its event by `maxOf(start, today)`, because an ongoing event's start moves to today; no match goes back. `PlantStatus` gains `forecast`, the days its alerts were read from, in memory only, not in Room.
