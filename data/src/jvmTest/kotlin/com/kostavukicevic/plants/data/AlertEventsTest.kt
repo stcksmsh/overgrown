@@ -174,7 +174,7 @@ class AlertEventsTest {
         val f = status(2, "Fern", ROOT_FREEZE_CAUTION to tue, placeId = 2).copy(forecast = weather(mon to -4.0, tue to -12.5, wed to -7.5))
         val e = alertEvents(listOf(b, f), mon).single()
         val nights = eventNights(e, listOf(b, f))
-        assertEquals(listOf(mon to -5.5, tue to -12.5, wed to -7.5), nights.map { it.date to it.minC })
+        assertEquals(listOf(mon to -5.5, tue to -12.5, wed to -7.5), nights.map { it.date to it.value })
         assertEquals(listOf(false, true, false), nights.map { it.strong })
     }
 
@@ -183,7 +183,7 @@ class AlertEventsTest {
         val b = boris(ROOT_FREEZE_CAUTION to mon, ROOT_FREEZE_CAUTION to tue)
             .copy(forecast = weather(mon to -6.0) + weather(tue to -6.0, quality = WeatherQuality.CLIMATOLOGY_FILL))
         val nights = eventNights(alertEvents(listOf(b), mon).single(), listOf(b))
-        assertEquals(listOf(-6.0, null), nights.map { it.minC })
+        assertEquals(listOf(-6.0, null), nights.map { it.value })
     }
 
     @Test
@@ -196,6 +196,34 @@ class AlertEventsTest {
         assertEquals(null, eventFor(events, AlertKind.COLD, mon, mon))
         assertEquals(null, eventFor(events, AlertKind.COLD, thu, mon))
         assertEquals(null, eventFor(emptyList(), AlertKind.COLD, tue, mon))
+    }
+
+    @Test
+    fun heatRainAndWindDaysTakeTheHighestReadingAmongThePlacesAndAMissingOneIsNull() {
+        fun day(d: LocalDate, max: Double, rain: Double, wind: Double?, quality: WeatherQuality = WeatherQuality.FORECAST) =
+            WeatherDay(d, 18.0, max, rain, meanWindMs = wind, quality = quality)
+        val b = boris(HEAT to mon, HEAT to tue, AlertType.HEAVY_RAIN to mon, WIND to mon, WIND to tue)
+            .copy(forecast = listOf(day(mon, 33.0, 25.0, 11.0), day(tue, 35.5, 0.0, null)))
+        val f = status(2, "Fern", HEAT to tue, placeId = 2)
+            .copy(forecast = listOf(day(mon, 34.0, 21.0, 10.5), day(tue, 36.1, 0.0, 12.0, WeatherQuality.CLIMATOLOGY_FILL)))
+        val events = alertEvents(listOf(b, f), mon)
+        fun values(kind: AlertKind) = eventNights(events.single { it.kind == kind }, listOf(b, f)).map { it.date to it.value }
+        assertEquals(listOf(mon to 34.0, tue to 35.5), values(AlertKind.HEAT))
+        assertEquals(listOf(mon to 25.0), values(AlertKind.HEAVY_RAIN))
+        // Fern has no wind alert, so only Boris's place counts, and Tuesday has no reading.
+        assertEquals(listOf(mon to 11.0, tue to null), values(AlertKind.WIND))
+    }
+
+    @Test
+    fun waterloggingShowsTheWetDaysBeforeItOrJustItsDay() {
+        fun rain(n: Int, mm: Double) = WeatherDay(mon.plus(DatePeriod(days = -n)), 8.0, 14.0, mm)
+        val wet = boris(AlertType.WATERLOGGING to mon)
+            .copy(state = base.state.copy(recent = listOf(rain(5, 9.0), rain(4, 0.5), rain(3, 6.0), rain(2, 12.5), rain(1, 3.0))))
+        val e = alertEvents(listOf(wet), mon).single()
+        // The dry day four days back ends the run; the wet day before it is not part of it.
+        assertEquals(listOf(day(-3) to 6.0, day(-2) to 12.5, day(-1) to 3.0), eventNights(e, listOf(wet)).map { it.date to it.value })
+        val bare = boris(AlertType.WATERLOGGING to mon)
+        assertEquals(listOf(mon to null), eventNights(alertEvents(listOf(bare), mon).single(), listOf(bare)).map { it.date to it.value })
     }
 
     // ---- Done and Dismiss, pure ---------------------------------------------------------

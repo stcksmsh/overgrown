@@ -2,6 +2,8 @@
 package com.kostavukicevic.plants.data
 
 import com.kostavukicevic.plants.engine.AlertType
+import com.kostavukicevic.plants.engine.Coefficients
+import com.kostavukicevic.plants.engine.WeatherDay
 import com.kostavukicevic.plants.engine.WeatherQuality
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
@@ -91,23 +93,46 @@ fun eventFor(events: List<AlertEvent>, kind: AlertKind, start: LocalDate, today:
 }
 
 /**
- * One night of an event. [minC] is the lowest forecast minimum among the event's places, null where none of them has
- * a fetched forecast for it (a day filled from climatology is not a forecast). [severity] is the strongest alert of
- * the event's kind any of its plants gets that night.
+ * One day of an event (for cold, its night) with the reading of the event's kind that day: the forecast minimum for
+ * cold, maximum for heat, precipitation for heavy rain and mean wind for wind, the most extreme among the event's
+ * places; for waterlogging, a recent wet day's precipitation. [value] is null where none of them has a fetched
+ * reading for it (a day filled from climatology is not one). [severity] is the strongest alert of the event's kind any
+ * of its plants gets that day.
  */
-data class EventNight(val date: LocalDate, val minC: Double?, val severity: AlertType?) {
+data class EventNight(val date: LocalDate, val value: Double?, val severity: AlertType?) {
     /** Below the strong level: root freeze strong or frost. */
     val strong: Boolean get() = severity?.rank() == 1
 }
 
-/** Every night of [e], from the statuses its alerts were read from. */
+/** The reading of [kind] the "What to do" page shows for a day. */
+private fun WeatherDay.reading(kind: AlertKind): Double? = when (kind) {
+    AlertKind.COLD -> tMinC
+    AlertKind.HEAT -> tMaxC
+    AlertKind.HEAVY_RAIN, AlertKind.WATERLOGGING -> precipitationMm
+    AlertKind.WIND -> meanWindMs
+}
+
+/** Whether a lower reading is the more extreme: only for cold. */
+val AlertKind.lowestIsPeak: Boolean get() = this == AlertKind.COLD
+
+/**
+ * Every day of [e], from the statuses its alerts were read from. A waterlogging alert is for today but comes from the
+ * run of wet days just before it, so its days are those, as the engine counts them; with none at hand, just its day.
+ */
 fun eventNights(e: AlertEvent, statuses: List<PlantStatus>): List<EventNight> {
     val ids = e.plants.map { it.id }.toSet()
     val mine = statuses.filter { it.plant.id in ids }
+    fun extreme(values: List<Double>) = if (e.kind.lowestIsPeak) values.minOrNull() else values.maxOrNull()
+    fun fetched(days: List<WeatherDay>, d: LocalDate) = days.find { it.date == d && it.quality != WeatherQuality.CLIMATOLOGY_FILL }?.reading(e.kind)
+    if (e.kind == AlertKind.WATERLOGGING) {
+        val wet = mine.associateWith { s -> s.state.recent.asReversed().takeWhile { it.precipitationMm >= Coefficients.RAIN_MIN_MM } }
+        val dates = wet.values.flatten().map { it.date }.distinct().sorted()
+        if (dates.isEmpty()) return listOf(EventNight(e.start, null, e.severity))
+        return dates.map { d -> EventNight(d, extreme(wet.values.mapNotNull { fetched(it, d) }), e.severity) }
+    }
     return generateSequence(e.start) { it.plus(DatePeriod(days = 1)) }.takeWhile { it <= e.end }.map { d ->
-        val min = mine.mapNotNull { s -> s.forecast.find { it.date == d && it.quality != WeatherQuality.CLIMATOLOGY_FILL }?.tMinC }.minOrNull()
         val severity = mine.flatMap { s -> s.alerts.filter { it.date == d && it.type.kind() == e.kind } }.map { it.type }.maxByOrNull { it.precedence() }
-        EventNight(d, min, severity)
+        EventNight(d, extreme(mine.mapNotNull { fetched(it.forecast, d) }), severity)
     }.toList()
 }
 

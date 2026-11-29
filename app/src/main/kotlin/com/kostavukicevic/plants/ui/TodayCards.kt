@@ -135,18 +135,16 @@ internal fun EmptyToday(onAdd: () -> Unit) {
 
 /**
  * One brick card per weather event, naming every plant it affects. Done says the plants are protected; Dismiss
- * hides it for today (D35). The card names several plants, so it opens none of them; a cold card opens its
+ * hides it for today (D35). The card names several plants, so it opens none of them; it opens its event's
  * "What to do" page instead.
  */
 @Composable
 internal fun AlertCard(e: AlertEvent, today: LocalDate, onDone: () -> Unit, onDismiss: () -> Unit, onOpen: () -> Unit = {}) {
     val c = LocalContext.current
     val block = StateBlock.Brick
-    val open = if (e.kind == AlertKind.COLD) {
-        Modifier.clickable(onClickLabel = stringResource(R.string.help_open), role = Role.Button, onClick = onOpen)
-    } else Modifier
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.card)).background(block.fill).then(open).padding(Spacing.cardPadding),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.card)).background(block.fill)
+            .clickable(onClickLabel = stringResource(R.string.help_open), role = Role.Button, onClick = onOpen).padding(Spacing.cardPadding),
         verticalArrangement = Arrangement.spacedBy(Spacing.grid * 3),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 3)) {

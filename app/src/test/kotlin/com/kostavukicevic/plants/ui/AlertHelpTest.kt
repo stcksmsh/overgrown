@@ -163,7 +163,7 @@ class AlertHelpTest {
     }
 
     @Test
-    fun aColdNotificationOpensItsEventsPageAndOthersOpenTheAppAsBefore() {
+    fun aColdNotificationOpensItsEventsPageAndAStaleForecastNotificationOpensTheApp() {
         shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         Notifier.createChannels(app)
         val nm = shadowOf(app.getSystemService(NotificationManager::class.java))
@@ -177,11 +177,13 @@ class AlertHelpTest {
         assertEquals("2026-11-25", cold.getStringExtra(MainActivity.EXTRA_ALERT_START))
         assertEquals(Screen.AlertHelp(AlertKind.COLD, LocalDate(2026, 11, 25)), MainActivity.alertScreen(cold))
 
-        val heat = contentIntent(event(AlertKind.HEAT, AlertType.HEAT, 25, 27, "Boris"))
-        assertNull(heat.getStringExtra(MainActivity.EXTRA_ALERT_KIND))
-        assertEquals(-1L, heat.getLongExtra(MainActivity.EXTRA_PLANT, 0L))
-        assertNull(heat.data)
-        assertNull(MainActivity.alertScreen(heat))
+        // Every alert kind now opens its page (AlertHelpOtherKindsTest); the stale-forecast notification still opens the app.
+        Notifier.postStale(app, boris = false)
+        val stale = shadowOf(nm.getNotification(null, Notifier.STALE_ID).contentIntent).savedIntent
+        assertNull(stale.getStringExtra(MainActivity.EXTRA_ALERT_KIND))
+        assertEquals(-1L, stale.getLongExtra(MainActivity.EXTRA_PLANT, 0L))
+        assertNull(stale.data)
+        assertNull(MainActivity.alertScreen(stale))
     }
 
     @Test
