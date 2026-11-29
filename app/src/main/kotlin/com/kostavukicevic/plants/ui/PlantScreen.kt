@@ -10,6 +10,7 @@ import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -45,6 +46,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -72,12 +74,19 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
 import java.io.File
 import java.io.IOException
 import kotlin.time.Instant
 
 @Composable
-fun PlantScreen(plantId: Long, onBack: () -> Unit, onEdit: () -> Unit, careDb: CareDb? = rememberGraph().careDb) {
+fun PlantScreen(
+    plantId: Long,
+    onBack: () -> Unit,
+    onEdit: () -> Unit,
+    careDb: CareDb? = rememberGraph().careDb,
+    onWeighingHelp: () -> Unit = {},
+) {
     val g = rememberGraph()
     val c = LocalContext.current
     val res = LocalResources.current
@@ -238,7 +247,7 @@ fun PlantScreen(plantId: Long, onBack: () -> Unit, onEdit: () -> Unit, careDb: C
 
             SurfaceCard { CareInfo(s, careDb, onReport = { openLink(c, reportUrl(s)) }) }
 
-            if (weighing) SurfaceCard { Calibration(plantId) }
+            if (weighing) SurfaceCard { Calibration(plantId, onWeighingHelp) }
 
             DeleteButton(onClick = { askDelete = true })
             if (askDelete) {
@@ -425,14 +434,16 @@ internal fun ToxicityInfo(t: Toxicity) {
 }
 
 @Composable
-private fun Calibration(plantId: Long) {
+internal fun Calibration(plantId: Long, onHelp: () -> Unit) {
     val g = rememberGraph()
+    val c = LocalContext.current
     val entries by g.garden.calibration(plantId).collectAsState(emptyList())
     var grams by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
     var error by remember { mutableStateOf(false) }
     Text(stringResource(R.string.calibration_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
     Text(stringResource(R.string.calibration_hint), style = MaterialTheme.typography.bodySmall)
+    TextButton(onClick = onHelp, Modifier.heightIn(min = Spacing.minTouchTarget)) { Text(stringResource(R.string.weigh_link)) }
     OutlinedTextField(grams, { grams = it; error = false }, label = { Text(stringResource(R.string.calibration_grams)) }, isError = error, modifier = Modifier.fillMaxWidth())
     OutlinedTextField(note, { note = it }, label = { Text(stringResource(R.string.calibration_note)) }, modifier = Modifier.fillMaxWidth())
     Button(onClick = {
@@ -440,8 +451,20 @@ private fun Calibration(plantId: Long) {
         if (v == null) error = true else g.scope.launch { g.garden.logMass(plantId, v, note.trim()); grams = ""; note = "" }
     }) { Text(stringResource(R.string.calibration_log)) }
     if (error) Text(stringResource(R.string.calibration_invalid), color = MaterialTheme.colorScheme.error)
+    val changes = remember(entries) { massChanges(entries, TimeZone.currentSystemDefault()) }
     for (e in entries.asReversed().take(30)) {
-        Text(stringResource(R.string.calibration_entry, Texts.dateTime(Instant.fromEpochMilliseconds(e.atEpochMs)), e.grams.toString(), e.note), style = MaterialTheme.typography.bodySmall)
+        val line = stringResource(R.string.calibration_entry, Texts.dateTime(Instant.fromEpochMilliseconds(e.atEpochMs)), e.grams.toString(), e.note)
+        val change = changes[e.id]
+        if (change == null) {
+            Text(line, style = MaterialTheme.typography.bodySmall)
+        } else {
+            val spoken = massChangeSpoken(c, change)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 2)) {
+                Text(line, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
+                // Read in words, not "minus 3 g".
+                Text(massChangeText(c, change), Modifier.semantics { contentDescription = spoken }, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+            }
+        }
     }
 }
 

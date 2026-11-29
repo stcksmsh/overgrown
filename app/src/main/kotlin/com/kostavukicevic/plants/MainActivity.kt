@@ -91,6 +91,7 @@ import com.kostavukicevic.plants.ui.RemindersHelpScreen
 import com.kostavukicevic.plants.ui.SettingsScreen
 import com.kostavukicevic.plants.ui.TodayScreen
 import com.kostavukicevic.plants.ui.UndoDelete
+import com.kostavukicevic.plants.ui.WeighingHelpScreen
 import com.kostavukicevic.plants.ui.theme.Motion
 import com.kostavukicevic.plants.ui.theme.Overgrown
 import com.kostavukicevic.plants.ui.theme.OvergrownTheme
@@ -188,6 +189,7 @@ sealed interface Screen {
     data class EditPlace(val id: Long?) : Screen
     data object Settings : Screen
     data object RemindersHelp : Screen
+    data object WeighingHelp : Screen
     /** What to do about the event of [kind] covering [start]. */
     data class AlertHelp(val kind: AlertKind, val start: LocalDate) : Screen
 
@@ -200,6 +202,7 @@ sealed interface Screen {
         is EditPlace -> "editplace:${id ?: 0}"
         Settings -> "settings"
         RemindersHelp -> "reminders"
+        WeighingHelp -> "weighing"
         is AlertHelp -> "alerthelp:$kind:$start"
     }
 
@@ -229,6 +232,7 @@ sealed interface Screen {
                 "editplace" -> EditPlace(arg.takeIf { it > 0 })
                 "settings" -> Settings
                 "reminders" -> RemindersHelp
+                "weighing" -> WeighingHelp
                 else -> Today
             }
         }
@@ -337,11 +341,17 @@ internal fun App(
                         onEdit = { go(screen, Screen.EditPlace(it)) },
                         onAdd = { go(screen, Screen.EditPlace(null)) },
                     )
-                    is Screen.Plant -> PlantScreen(screen.id, onBack = { back(screen) }, onEdit = { go(screen, Screen.EditPlant(screen.id)) })
+                    is Screen.Plant -> PlantScreen(
+                        screen.id,
+                        onBack = { back(screen) },
+                        onEdit = { go(screen, Screen.EditPlant(screen.id)) },
+                        onWeighingHelp = { go(screen, Screen.WeighingHelp) },
+                    )
                     is Screen.EditPlant -> AddPlantWizard(screen.id, onDone = { back(screen) })
                     is Screen.EditPlace -> EditPlaceScreen(screen.id, onDone = { back(screen) })
                     Screen.Settings -> SettingsScreen(onBack = { back(screen) }, onRemindersHelp = { go(screen, Screen.RemindersHelp) })
                     Screen.RemindersHelp -> RemindersHelpScreen(onBack = { back(screen) })
+                    Screen.WeighingHelp -> WeighingHelpScreen(onBack = { back(screen) })
                     is Screen.AlertHelp -> AlertHelpScreen(screen.kind, screen.start, onBack = { back(screen) })
                 }
             }
