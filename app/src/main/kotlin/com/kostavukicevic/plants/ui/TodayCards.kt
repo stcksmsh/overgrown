@@ -69,9 +69,6 @@ private val PlantStatus.waterLeft get() = 1 - state.depletion
  */
 internal suspend fun waterFromToday(garden: Garden, plant: PlantEntity) = garden.watered(plant.id, ranOutOfBottom = plant.drainageHoles)
 
-/** The quick soil answers. "Dry" covers the Dry and Bone dry bands together (D31.4). */
-private val answers = listOf(R.string.answer_wet to Moisture.TOO_WET, R.string.answer_ok to Moisture.OK, R.string.answer_dry to Moisture.DRY_OR_BONE_DRY)
-
 /**
  * The Today screen below its top bar. With no plants, one sentence and one button and nothing else. Otherwise
  * one alert card per visible [events] entry, "Do now" cards and "All fine" tiles, then [weather], which the caller
@@ -189,6 +186,7 @@ internal fun ActionCard(s: PlantStatus, onOpen: () -> Unit, onWatered: () -> Uni
                     else -> Texts.action(c, action)
                 }
                 Text(body, style = Type.body, color = block.text)
+                if (action is Action.CheckSoil) Texts.soilQuestion(s).hint?.let { Text(stringResource(it), style = Type.secondary, color = block.text) }
                 for (r in s.reminders) Text(Texts.reminder(c, r), style = Type.secondary, color = block.text)
             }
             Glyph(glyphFor(s.plant.archetypeId), block.text, contentDescription = null, Modifier.sharedPlant("glyph", "plant:${s.plant.id}"), size = Spacing.grid * 16)
@@ -213,8 +211,11 @@ internal fun ActionCard(s: PlantStatus, onOpen: () -> Unit, onWatered: () -> Uni
                     colors = ButtonDefaults.buttonColors(containerColor = block.text, contentColor = LightColors.onInk),
                 ) { Text(stringResource(R.string.plant_watered), style = Type.label) }
             }
-            is Action.CheckSoil -> EvenRows(answers.size) {
-                for ((label, moisture) in answers) OnBlockButton(stringResource(label), { onAnswer(moisture) })
+            is Action.CheckSoil -> {
+                val answers = Texts.soilQuestion(s).answers
+                EvenRows(answers.size) {
+                    for ((label, moisture) in answers) OnBlockButton(stringResource(label), { onAnswer(moisture) })
+                }
             }
             else -> Unit
         }

@@ -123,6 +123,10 @@ object Engine : WateringModel<EngineState> {
         val winter = outdoor && plant.profile.winterRules && inWinterMode(state)
 
         val candidate: Action = when {
+            // The person answered today, so the depletion is the one their answer set: water if that is due,
+            // and never ask the same question again the same day.
+            state.lastSoilCheck == today.date ->
+                if (due) Action.WaterNow(WaterBalance.doseMl(d, plant.pot).roundToInt(), PromptReason.DRY_BY_MODEL) else Action.None
             winter && possiblyDue -> Action.CheckSoil(PromptReason.DRY_BY_MODEL)
             winter && state.daysSinceRain >= C.WINTER_FLOOR_DAYS &&
                 (state.lastSoilCheck?.daysUntil(today.date) ?: Int.MAX_VALUE) >= C.WINTER_FLOOR_DAYS ->

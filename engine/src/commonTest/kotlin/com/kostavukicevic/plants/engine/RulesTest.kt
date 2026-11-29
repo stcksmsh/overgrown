@@ -5,6 +5,7 @@ import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.Month
 import kotlinx.datetime.plus
+import kotlin.math.roundToInt
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertIs
@@ -54,6 +55,40 @@ class RulesTest {
         val state = EngineState(depletion = 0.35) // sd 0.5: 0.35 * e^0.5 = 0.58 >= 0.5
         val action = Engine.recommend(plant, state, listOf(day(june1, 15.0, 27.0))).action
         assertEquals(Action.CheckSoil(PromptReason.UNCERTAIN), action)
+    }
+
+    private val indoorFern = Plant(
+        CareProfile(WaterStrategy.EVENLY_MOIST, droughtAsymmetry = DroughtAsymmetry.ALWAYS), 30.0, Pot(2.0), Place.Indoor(44.8, LightClass.MEDIUM),
+    )
+
+    @Test
+    fun anAnswerTodayIsNotAskedForAgainToday() {
+        val today = listOf(day(june1, 22.0, 22.0))
+        // Uncertain and possibly due before the answer: a soil check.
+        val before = EngineState(depletion = 0.3)
+        assertEquals(Action.CheckSoil(PromptReason.UNCERTAIN), Engine.recommend(indoorFern, before, today).action)
+        // "OK" on a new plant puts it inside the OK band, still uncertain; asking again would repeat the question.
+        val ok = Engine.apply(indoorFern, EngineState(), Event.CheckIn(june1, Moisture.OK))
+        assertTrue(ok.depletion < WaterBalance.dryFraction(indoorFern.profile))
+        assertEquals(Action.None, Engine.recommend(indoorFern, ok, today).action)
+        // The next day the uncertainty is back to asking.
+        val tomorrow = listOf(day(june1.plus(DatePeriod(days = 1)), 22.0, 22.0))
+        assertIs<Action.CheckSoil>(Engine.recommend(indoorFern, Engine.advance(indoorFern, ok, today[0]), tomorrow).action)
+    }
+
+    @Test
+    fun aDryAnswerTodaySaysWaterWithItsDose() {
+        val dry = Engine.apply(indoorFern, EngineState(depletion = 0.3), Event.CheckIn(june1, Moisture.DRY_OR_BONE_DRY))
+        val action = Engine.recommend(indoorFern, dry, listOf(day(june1, 22.0, 22.0))).action
+        assertEquals(Action.WaterNow(WaterBalance.doseMl(dry.depletion, indoorFern.pot).roundToInt(), PromptReason.DRY_BY_MODEL), action)
+    }
+
+    @Test
+    fun theLaterOfTwoAnswersTheSameDayWins() {
+        val dry = Engine.apply(indoorFern, EngineState(depletion = 0.3), Event.CheckIn(june1, Moisture.DRY_OR_BONE_DRY))
+        val thenWet = Engine.apply(indoorFern, dry, Event.CheckIn(june1, Moisture.TOO_WET))
+        assertTrue(thenWet.depletion in Learning.band(Moisture.TOO_WET))
+        assertEquals(Action.None, Engine.recommend(indoorFern, thenWet, listOf(day(june1, 22.0, 22.0))).action)
     }
 
     @Test

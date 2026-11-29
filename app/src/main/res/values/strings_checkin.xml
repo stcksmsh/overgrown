@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- The soil check on Today and in its notification: a hint and answers that fit the plant's water strategy. -->
+<resources>
+    <!-- Translators: one line under "How does the soil feel?": how to check, in plain words. -->
+    <string name="soil_hint_finger">Push a finger 2–3 cm into the soil.</string>
+    <string name="soil_hint_stick">Push a wooden stick to the bottom of the pot. Damp soil clings to it.</string>
+    <string name="soil_hint_surface">Touch the soil surface.</string>
+    <string name="soil_hint_mix">Push a finger into the potting mix.</string>
+
+    <!-- Translators: soil answers, also notification buttons: keep them short. -->
+    <string name="answer_damp_inside">Still damp inside</string>
+    <string name="answer_dry_all_the_way">Dry all the way down</string>
+    <string name="answer_top_moist">Top still moist</string>
+    <string name="answer_top_dry">Top 2–3 cm dry</string>
+    <string name="answer_dry_deeper">Dry deeper down</string>
+    <string name="answer_moist">Moist</string>
+    <string name="answer_surface_drying">Surface drying</string>
+    <string name="answer_just_damp">Just damp</string>
+    <string name="answer_still_damp">Still damp</string>
+    <string name="answer_nearly_dry">Nearly dry</string>
+    <string name="answer_dry_through">Dry right through</string>
+</resources>
