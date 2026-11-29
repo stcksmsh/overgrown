@@ -15,22 +15,21 @@ Handover for the next coordinator. Read this, then run `nonslop status` in BOTH 
 
 ## Done (this round)
 
-Owner resumed 2026-11-29 with option A: every alert gets a "What to do" page, because "the app is supposed to explain all this to me". App #90 cold alerts open a "What to do" page: nights with forecast minima, sourced steps per severity, a Why line (D78); #92 the same for heat, heavy rain, wind, waterlogging (D79); this pin slice moves data to fcbaf46 (D80). Data #26 min_temp_c for 3 archetypes (moisture-loving 16.2, annual-bedding 12.8, tender-evergreen 10.0; 3 still null), #27 notes + data D18 (owner to merge). Last APK sent: bfecb82.
+Owner resumed 2026-11-29 with option A: every alert gets a "What to do" page, because "the app is supposed to explain all this to me". App #90 cold alerts open a "What to do" page: nights with forecast minima, sourced steps per severity, a Why line (D78); #92 the same for heat, heavy rain, wind, waterlogging (D79); #93 data pin fcbaf46 (D80); #94 "How to weigh" page and per-reading change in the weight log (D81). Data #26 min_temp_c for 3 archetypes (moisture-loving 16.2, annual-bedding 12.8, tender-evergreen 10.0; 3 still null), #27 notes + data D18 (merged, data main 71ebafd). Last APK sent: 372c199.
 
 ## In flight
 See `nonslop status`.
 
 ## Next, in order
 
-1. Plant-screen explainer for watering and the pot-weight card: when to water, how to weigh (before watering, after an hour's drain), what the numbers mean. Sourced.
-2. After data #27 merges: pin to it (notes only). Re-run the sweep's second search pass (wbgetentities exact labels+aliases; the old xsearch2.py misses aliases hidden behind a matching label) over the 48 batch-7 rows. Data docs: D17/PIPELINE: WFO-synonym item tie, genus-item names via P171, the shared-name rule with its "unless clearly meant" exception and the ancestor/descendant rule.
-3. Archetype min_temp_c still null for outdoor-hardy-flowering-shrub, outdoor-mediterranean-shrub (rosemary), outdoor-leafy-herb: needs new D4-cleared sources (a D4 terms check first). root_kill_temp_c is not read by the engine.
-4. Polish backlog `.claude/tmp/fffc12d9/polish-backlog.md` (PR #90 minors: help_step_night_in also cite Illinois "cold dormancy", help_step_shelter -6 vs 20 °F = -6.7; data-review/PR #12/#15/#21/#23 minors, 35 null cold fields in drafts/ that validate does not check, PR #87 minors). Then species next-entry batch (tomato, chilli, sweet pepper, rosemary, lavender) when full care data is wanted.
+1. Pin data 71ebafd (notes only) with the next data change. Re-run the sweep's second search pass (wbgetentities exact labels+aliases; the old xsearch2.py misses aliases hidden behind a matching label) over the 48 batch-7 rows. Data docs: D17/PIPELINE: WFO-synonym item tie, genus-item names via P171, the shared-name rule with its "unless clearly meant" exception and the ancestor/descendant rule.
+2. Archetype min_temp_c still null for outdoor-hardy-flowering-shrub, outdoor-mediterranean-shrub (rosemary), outdoor-leafy-herb: needs new D4-cleared sources (a D4 terms check first). root_kill_temp_c is not read by the engine.
+3. Polish backlog `.claude/tmp/fffc12d9/polish-backlog.md` (PR #90 minors: help_step_night_in also cite Illinois "cold dormancy", help_step_shelter -6 vs 20 °F = -6.7; data-review/PR #12/#15/#21/#23 minors, 35 null cold fields in drafts/ that validate does not check, PR #87 minors). Then species next-entry batch (tomato, chilli, sweet pepper, rosemary, lavender) when full care data is wanted.
 
 ## Waiting on the owner
 
-- Test the latest APK: tap any alert card or notification, the "What to do" page opens; Boris kept; pot edit re-arms repot advice; delete a history entry and leave at once (stays deleted); Watered then Back (event kept, reminder updated); search "wild thyme", "lilac".
-- Merge data PR #27 in the browser.
+- Test the latest APK (372c199): tap any alert card or notification, the "What to do" page opens; plant screen "How to weigh" link and weight changes; Boris kept; pot edit re-arms repot advice; delete a history entry and leave at once (stays deleted); Watered then Back (event kept, reminder updated); search "wild thyme", "lilac".
+- Buy 1-3 indoor plants (owner likes pothos; Euroflora lemon/bay/ivy also fine) and add them with weighing on.
 - Optional CI changes: upload both APKs and mapping.txt when the double-build compare fails (snippet in the PR #63 body); run `:engine-sim:archetypeReport` in the "Simulation report is current" step.
 - Boris: cold nights 30 Nov to 6 Dec (Open-Meteo 29 Nov: -3.6, -4.5, -5.2, then -3 to -3.6): owner has no unheated room, so he brings Boris in at night to a cool spot and out by day; under a week indoors. Weigh daily on the gram scale only (about 18:00, note rain). The 24 Nov 300 g reading was on a 50 g-step scale: not a full mark. At the next real watering: weigh before (dry end), water, drain an hour, weigh (full end). Readings are in the coordinator's private memory, never in this repo.
 - Before release: trademark, lawyer, developer verification, signing key, contact address, privacy policy, Open-Meteo letter, repo visibility, Boris art. Re-enable PR CI before the first beta to others.

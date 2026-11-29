@@ -628,3 +628,18 @@ Choices: each day shows the most extreme reading among the event's places (max f
 The `overgrown-data` submodule moves from `e4366ba` to `fcbaf46` (data PRs #24, #25, #26). Data #26 adds `min_temp_c` to three archetypes: `indoor-moisture-loving` 16.2 °C, `outdoor-annual-bedding` 12.8 °C, `outdoor-tender-evergreen` 10.0 °C; data #24 makes the validator require a cold field and sets `citrus-limon` to 10.0 °C. So COLD alerts now fire (user-visible) for moisture-loving indoor plants below 16.2 °C, bedding annuals below 12.8 °C, and tender evergreens and lemon below 10 °C. Data #25 drops 8 common-name entries that Wikidata also gives to another plant; the 286 name ids are unchanged. `ColdMinimaPinTest` asserts the four values in the real compiled asset.
 
 Known consequence (data D18): petunia, calibrachoa and marigold, as bedding annuals, get COLD alerts on mild spring and autumn nights.
+
+## D81. A "How to weigh" page and the change between pot weights (PR #94)
+
+The owner had to ask how to weigh his pot and what the numbers mean, so the weighing card now links to a "How to weigh" page (`Screen.WeighingHelp`), built like the alert "What to do" page of D78: numbered steps, then "What the numbers tell". The procedure is BRIEF section 12 and D25. The app still does not use the weights for its advice; the page says so (`weigh_numbers_not_used`), and no storage or engine code changed.
+
+Sources (public extension pages; each string restates its source in our own words, with the quote and URL in a comment above it):
+- `weigh_step_full`: NC State Extension, content.ces.ncsu.edu/extension-gardener-handbook/18-plants-grown-in-containers (water until it runs out of the bottom; empty the saucer); Virginia Cooperative Extension SPES-750, pubs.ext.vt.edu/SPES/spes-750.html (drain about an hour)
+- `weigh_step_soon`: SPES-750 (weigh after an hour of drainage)
+- `weigh_step_frozen`: University of Maryland Extension, ask.extension.org/kb/faq.php?id=917705 (frozen soil takes up little or no water); "keep weighing as usual" is app procedure
+- `weigh_numbers_drop`: SPES-750 (evaporation and transpiration both lose water)
+- The other lines are app procedure or arithmetic on the readings.
+
+Omitted as unsourced, after review: "do not weigh while the soil is frozen". No source says it, and a frozen pot's weight is still its weight.
+
+Log change: each entry after the first shows its change from the entry before it in time, in grams, with "+" for a gain, and grams per calendar day (device time zone) when the two entries are on different days, e.g. `−3 g, −1.5 g/day`. The first entry shows none. TalkBack reads it in words ("3 grams less, 1.5 grams a day").
