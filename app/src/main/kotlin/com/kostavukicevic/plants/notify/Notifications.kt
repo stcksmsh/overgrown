@@ -233,8 +233,8 @@ class ActionReceiver : BroadcastReceiver() {
         val action = intent.action
         val plantId = intent.getLongExtra(EXTRA_PLANT, -1).takeIf { it > 0 }
         val posted = decodeAckList(intent.getStringExtra(EXTRA_EVENT)).singleOrNull()
-        // Only answers a soil check offers (Texts.soilQuestion); anything else in the extra is ignored.
-        val moisture = intent.getStringExtra(EXTRA_MOISTURE)?.let { m -> QUICK_ANSWERS.find { it.name == m } }
+        // Only a band the engine knows (each strategy offers its own, Learning.soilAnswers); anything else is ignored.
+        val moisture = intent.getStringExtra(EXTRA_MOISTURE)?.let { m -> Moisture.entries.find { it.name == m } }
         val valid = when (action) {
             ACTION_WATERED, ACTION_SNOOZE -> plantId != null
             ACTION_ANSWER -> plantId != null && moisture != null
@@ -282,7 +282,6 @@ class ActionReceiver : BroadcastReceiver() {
         const val EXTRA_PLANT = "plant"
         const val EXTRA_MOISTURE = "moisture"
         const val EXTRA_EVENT = "event"
-        private val QUICK_ANSWERS = listOf(Moisture.TOO_WET, Moisture.OK, Moisture.DRY_OR_BONE_DRY, Moisture.BONE_DRY)
     }
 }
 

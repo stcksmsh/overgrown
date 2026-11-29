@@ -4,6 +4,9 @@ package com.kostavukicevic.plants.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -50,6 +53,8 @@ import com.kostavukicevic.plants.ui.theme.Type
 import com.kostavukicevic.plants.ui.theme.waterLeftPercent
 import com.kostavukicevic.plants.voicedResource
 import kotlinx.datetime.LocalDate
+import kotlin.math.roundToInt
+import kotlin.math.sign
 
 /** An action that asks the person for something today: a "Do now" card. Holds wait, so they are not. */
 private val Action.isDoNow get() = this is Action.WaterNow || this is Action.CheckSoil || this == Action.RepotOrWaterDaily
@@ -212,9 +217,12 @@ internal fun ActionCard(s: PlantStatus, onOpen: () -> Unit, onWatered: () -> Uni
                 ) { Text(stringResource(R.string.plant_watered), style = Type.label) }
             }
             is Action.CheckSoil -> {
-                val answers = Texts.soilQuestion(s).answers
-                EvenRows(answers.size) {
-                    for ((label, moisture) in answers) OnBlockButton(stringResource(label), { onAnswer(moisture) })
+                val question = Texts.soilQuestion(s)
+                // A strategy's answers run to four words and may wrap at a large font, so their lines are centred;
+                // the generic Wet, OK and Dry are one short word each and keep the plain label.
+                val align = if (question == Texts.genericSoil) TextAlign.Unspecified else TextAlign.Center
+                AnswerRows {
+                    for ((label, moisture) in question.answers) OnBlockButton(stringResource(label), { onAnswer(moisture) }, textAlign = align)
                 }
             }
             else -> Unit
@@ -247,5 +255,33 @@ internal fun RestingTile(s: PlantStatus, today: LocalDate, modifier: Modifier = 
         // No line limit: a long name wraps and the tile grows, so it is never cut.
         Text(s.plant.name, Modifier.sharedPlant("name", "plant:${s.plant.id}"), style = Type.cardTitle, color = colors.ink, autoSize = WholeWords(Type.cardTitle.fontSize))
         Text(line, style = Type.secondary, color = colors.ink)
+    }
+}
+
+/**
+ * The soil answers, all the same height: side by side when every label fits its share on one line, otherwise one
+ * under another at full width, so a long label never leaves another alone at half width.
+ */
+@Composable
+private fun AnswerRows(content: @Composable () -> Unit) = Layout(content) { items, constraints ->
+    val gap = (Spacing.grid * 2).roundToPx()
+    val n = items.size.coerceAtLeast(1)
+    // Unbounded, as when a parent asks for the intrinsic width: one row, each at the widest label's width.
+    val width = if (constraints.hasBoundedWidth) constraints.maxWidth else (items.maxOfOrNull { it.maxIntrinsicWidth(constraints.maxHeight) } ?: 0) * n + gap * (n - 1)
+    // Shares as EvenRows gives them: the rounded even share, the pixel or two over or short taken up by the first.
+    val space = (width - gap * (n - 1)).coerceAtLeast(0)
+    val share = (space.toFloat() / n).roundToInt()
+    var rest = space - share * n
+    val shares = List(n) { val one = rest.sign; rest -= one; share + one }
+    val oneRow = !constraints.hasBoundedWidth || items.withIndex().all { (i, it) -> it.maxIntrinsicWidth(constraints.maxHeight) <= shares[i] }
+    val widths = if (oneRow) shares else List(n) { width }
+    val h = items.withIndex().maxOfOrNull { (i, it) -> it.minIntrinsicHeight(widths[i]) } ?: 0
+    val placed = items.mapIndexed { i, it -> it.measure(Constraints.fixed(widths[i], h)) }
+    val height = if (oneRow) h else h * placed.size + gap * (placed.size - 1).coerceAtLeast(0)
+    layout(width, height) {
+        var x = 0
+        placed.forEachIndexed { i, p ->
+            if (oneRow) { p.placeRelative(x, 0); x += p.width + gap } else p.placeRelative(0, i * (h + gap))
+        }
     }
 }

@@ -9,12 +9,13 @@
     <string name="soil_hint_mix">Push a finger into the potting mix.</string>
 
     <!-- Translators: soil answers, also notification buttons: keep them short. -->
+    <string name="answer_still_wet">Still wet</string>
     <string name="answer_damp_inside">Still damp inside</string>
+    <string name="answer_damp_deep_down">Damp deep down</string>
     <string name="answer_dry_all_the_way">Dry all the way down</string>
     <string name="answer_top_moist">Top still moist</string>
     <string name="answer_top_dry">Top 2–3 cm dry</string>
     <string name="answer_dry_deeper">Dry deeper down</string>
-    <string name="answer_moist">Moist</string>
     <string name="answer_surface_drying">Surface drying</string>
     <string name="answer_just_damp">Just damp</string>
     <string name="answer_still_damp">Still damp</string>

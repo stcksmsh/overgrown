@@ -120,11 +120,11 @@ class CheckInTest {
     }
 
     private val expected = mapOf(
-        WaterStrategy.DRY_OUT_FULLY to listOf(R.string.answer_damp_inside to Moisture.OK, R.string.answer_dry_all_the_way to Moisture.BONE_DRY),
-        WaterStrategy.DRY_TOP_PART to listOf(R.string.answer_top_moist to Moisture.TOO_WET, R.string.answer_top_dry to Moisture.OK, R.string.answer_dry_deeper to Moisture.DRY_OR_BONE_DRY),
-        WaterStrategy.EVENLY_MOIST to listOf(R.string.answer_moist to Moisture.TOO_WET, R.string.answer_surface_drying to Moisture.OK, R.string.answer_dry to Moisture.DRY_OR_BONE_DRY),
+        WaterStrategy.DRY_OUT_FULLY to listOf(R.string.answer_damp_inside to Moisture.OK, R.string.answer_damp_deep_down to Moisture.DRY, R.string.answer_dry_all_the_way to Moisture.BONE_DRY),
+        WaterStrategy.DRY_TOP_PART to listOf(R.string.answer_top_dry to Moisture.OK, R.string.answer_dry_deeper to Moisture.DRY, R.string.answer_dry_all_the_way to Moisture.BONE_DRY),
+        WaterStrategy.EVENLY_MOIST to listOf(R.string.answer_still_wet to Moisture.TOO_WET, R.string.answer_surface_drying to Moisture.OK, R.string.answer_dry to Moisture.DRY_OR_BONE_DRY),
         WaterStrategy.WET_FEET to listOf(R.string.answer_wet to Moisture.TOO_WET, R.string.answer_just_damp to Moisture.OK, R.string.answer_dry to Moisture.DRY_OR_BONE_DRY),
-        WaterStrategy.EPIPHYTE_SOAK to listOf(R.string.answer_still_damp to Moisture.TOO_WET, R.string.answer_nearly_dry to Moisture.OK, R.string.answer_dry_through to Moisture.DRY_OR_BONE_DRY),
+        WaterStrategy.EPIPHYTE_SOAK to listOf(R.string.answer_still_damp to Moisture.OK, R.string.answer_nearly_dry to Moisture.DRY, R.string.answer_dry_through to Moisture.BONE_DRY),
     )
 
     private val hints = mapOf(
@@ -175,6 +175,36 @@ class CheckInTest {
                 assertTrue("${s(generic)} on a $strategy card", compose.onAllNodes(hasText(s(generic))).fetchSemanticsNodes().isEmpty())
             }
         }
+    }
+
+    @Test
+    fun underTheWinterRulesADryTopPartPlantCanSayTheTopIsStillMoist() {
+        // The winter floor asks at any depletion, so a potted conifer gets the wet band too.
+        val card = soilCard("Conifer", WaterStrategy.DRY_TOP_PART).let { it.copy(engine = it.engine.copy(profile = it.engine.profile.copy(winterRules = true))) }
+        assertEquals(
+            listOf(R.string.answer_top_moist to Moisture.TOO_WET, R.string.answer_top_dry to Moisture.OK, R.string.answer_dry_deeper to Moisture.DRY_OR_BONE_DRY),
+            Texts.soilQuestion(card).answers,
+        )
+    }
+
+    @Test
+    fun thePlantScreenAndItsHistoryUseTheFernsWords() {
+        val fern = plant("Asparagus fern", "indoor-moisture-loving", daysAgo = 7)
+        compose.setContent { OvergrownTheme { PlantScreen(fern, onBack = {}, onEdit = {}) } }
+        // All four bands, in an evenly moist plant's words; not the generic "Wet".
+        val words = listOf(R.string.answer_still_wet, R.string.answer_surface_drying, R.string.answer_dry, R.string.answer_dry_through)
+        compose.waitUntil(15_000) { compose.onAllNodes(hasText(s(R.string.answer_still_wet))).fetchSemanticsNodes().isNotEmpty() }
+        for (w in words) compose.onNodeWithText(s(w)).assertExists()
+        assertTrue(compose.onAllNodes(hasText(s(R.string.plant_answer_wet))).fetchSemanticsNodes().isEmpty())
+        compose.onNodeWithText(s(R.string.answer_still_wet)).performScrollTo().performClick()
+        compose.waitUntil(10_000) { checkIns(fern).size == 1 }
+        assertEquals(listOf("TOO_WET"), checkIns(fern))
+        val event = runBlocking { g.garden.events(fern).first() }.single { it.type == "CHECK_IN" }
+        val line = historyLine(compose.activity, event, WaterStrategy.EVENLY_MOIST)
+        assertTrue(line, line.endsWith(s(R.string.answer_still_wet)))
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText(line)).fetchSemanticsNodes().isNotEmpty() }
+        // Without care data the same answer keeps the generic word.
+        assertTrue(historyLine(compose.activity, event).endsWith(s(R.string.plant_answer_wet)))
     }
 
     @Test

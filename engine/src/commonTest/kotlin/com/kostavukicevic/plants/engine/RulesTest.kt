@@ -92,6 +92,24 @@ class RulesTest {
     }
 
     @Test
+    fun aDryAnswerInWinterStillHoldsForFrostAndCold() {
+        val plant = balconyPlant()
+        val jan = LocalDate(2026, Month.JANUARY, 10)
+        val cold = (0 until 7).map { day(LocalDate(2026, Month.JANUARY, 3 + it), -2.0, 5.0) }
+        val dry = Engine.apply(plant, EngineState(depletion = 0.6, recent = cold), Event.CheckIn(jan, Moisture.DRY_OR_BONE_DRY))
+        assertTrue(dry.depletion >= WaterBalance.dryFraction(plant.profile))
+        val tomorrow = jan.plus(DatePeriod(days = 1))
+        // Frost tonight.
+        assertEquals(Action.Hold(HoldReason.FROST), Engine.recommend(plant, dry, listOf(day(jan, 2.0, 8.0), day(tomorrow, -1.0, 6.0))).action)
+        // No frost, but the day stays at or under the winter window.
+        val chilly = listOf(day(jan, 2.0, Coefficients.WINTER_WINDOW_MIN_AIR_C), day(tomorrow, 2.0, 6.0))
+        assertEquals(Action.Hold(HoldReason.TOO_COLD), Engine.recommend(plant, dry, chilly).action)
+        // A mild day in the window: water now, with the dose.
+        val mild = listOf(day(jan, 2.0, 8.0), day(tomorrow, 2.0, 8.0))
+        assertIs<Action.WaterNow>(Engine.recommend(plant, dry, mild).action)
+    }
+
+    @Test
     fun frostTonightHoldsWaterNow() {
         val plant = balconyPlant()
         val state = EngineState(depletion = 0.8, belief = KBelief(logKVariance = 0.01))

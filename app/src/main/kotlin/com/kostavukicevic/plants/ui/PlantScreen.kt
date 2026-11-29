@@ -200,7 +200,7 @@ fun PlantScreen(
             )
 
             Text(stringResource(R.string.plant_check_in), style = Type.label, color = colors.ink)
-            AnswerButtons { m -> act { g.garden.checkIn(plantId, m.name) } }
+            AnswerButtons(Texts.strategy(s)) { m -> act { g.garden.checkIn(plantId, m.name) } }
             EvenRows(2) {
                 PrimaryButton(stringResource(R.string.plant_watered), onClick = { askRanOut = true })
                 SecondaryButton(stringResource(R.string.plant_snooze), onClick = { act { g.garden.snooze(plantId) } })
@@ -225,7 +225,7 @@ fun PlantScreen(
                     WeekHeading(weekHeading(c, monday, today))
                     for ((_, item) in items) when (item) {
                         is EventEntity -> {
-                            val line = historyLine(c, item)
+                            val line = historyLine(c, item, Texts.strategy(s))
                             HistoryRow(
                                 line,
                                 onEdit = { editError = null; editing = item },
@@ -289,6 +289,7 @@ fun PlantScreen(
                     }
                 }
             },
+            strategy = status?.let(Texts::strategy),
         )
     }
 

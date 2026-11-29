@@ -64,6 +64,7 @@ import com.kostavukicevic.plants.Texts
 import com.kostavukicevic.plants.data.EventEntity
 import com.kostavukicevic.plants.data.OutlookDay
 import com.kostavukicevic.plants.engine.Moisture
+import com.kostavukicevic.plants.engine.WaterStrategy
 import com.kostavukicevic.plants.ui.theme.Overgrown
 import com.kostavukicevic.plants.ui.theme.PotGauge
 import com.kostavukicevic.plants.ui.theme.PotGaugeSize
@@ -90,17 +91,21 @@ private const val LEARNING_DOTS = 8
 private const val STRIP_BAR_DP = 56
 private const val STRIP_MARK_DP = 14
 
-/** The words on the answer buttons, the same as Today's Wet / OK / Dry plus Bone dry. */
-fun answerLabel(c: Context, m: Moisture): String = when (m) {
-    Moisture.TOO_WET -> c.getString(R.string.plant_answer_wet)
+/**
+ * The words for an answer: in the words of the plant's [strategy] when care data gives one (Texts.soilWords),
+ * otherwise the same as Today's Wet / OK / Dry plus Bone dry.
+ */
+fun answerLabel(c: Context, m: Moisture, strategy: WaterStrategy? = null): String = when {
+    strategy != null -> c.getString(Texts.soilWords(strategy, m))
+    m == Moisture.TOO_WET -> c.getString(R.string.plant_answer_wet)
     else -> Texts.moisture(c, m)
 }
 
-fun historyLine(c: Context, e: EventEntity): String {
+fun historyLine(c: Context, e: EventEntity, strategy: WaterStrategy? = null): String {
     val d = Texts.date(LocalDate.parse(e.date))
     return when (e.type) {
         "WATERED" -> c.getString(if (e.ranOutOfBottom == true) R.string.history_watered_ran_out else R.string.history_watered, d)
-        "CHECK_IN" -> c.getString(R.string.plant_history_check_in, d, e.moisture?.let { answerLabel(c, Moisture.valueOf(it)) } ?: "")
+        "CHECK_IN" -> c.getString(R.string.plant_history_check_in, d, e.moisture?.let { answerLabel(c, Moisture.valueOf(it), strategy) } ?: "")
         "MOVED" -> c.getString(R.string.history_moved, d)
         "REPOTTED" -> c.getString(R.string.history_repotted, d)
         "FED" -> c.getString(R.string.history_fed, d)
@@ -342,12 +347,13 @@ fun LearningDots(name: String, answers: Int, learned: Boolean) {
     }
 }
 
-/** Wet / OK / Dry / Bone dry, four equal surface buttons. */
+/** Wet / OK / Dry / Bone dry, four equal surface buttons, in the words of the plant's [strategy] when it has one. */
 @Composable
-fun AnswerButtons(onAnswer: (Moisture) -> Unit) {
+fun AnswerButtons(strategy: WaterStrategy? = null, onAnswer: (Moisture) -> Unit) {
     val c = LocalContext.current
-    EvenRows(PLANT_ANSWERS.size, Modifier.fillMaxWidth()) {
-        for (m in PLANT_ANSWERS) SecondaryButton(answerLabel(c, m), onClick = { onAnswer(m) })
+    // A strategy's words run to three, so two to a row: four in a row would break them over three lines.
+    EvenRows(if (strategy == null) PLANT_ANSWERS.size else 2, Modifier.fillMaxWidth()) {
+        for (m in PLANT_ANSWERS) SecondaryButton(answerLabel(c, m, strategy), onClick = { onAnswer(m) })
     }
 }
 
@@ -378,7 +384,7 @@ fun HistoryRow(line: String, onEdit: () -> Unit, onDelete: () -> Unit) {
  * (watering). [error] is shown under the fields; the caller refuses a future date.
  */
 @Composable
-fun EditEntryDialog(event: EventEntity, error: String?, onDismiss: () -> Unit, onSave: (EventEntity) -> Unit) {
+fun EditEntryDialog(event: EventEntity, error: String?, onDismiss: () -> Unit, onSave: (EventEntity) -> Unit, strategy: WaterStrategy? = null) {
     val c = LocalContext.current
     val colors = Overgrown.colors
     var date by remember(event.id) { mutableStateOf(LocalDate.parse(event.date)) }
@@ -400,7 +406,7 @@ fun EditEntryDialog(event: EventEntity, error: String?, onDismiss: () -> Unit, o
                     // also has a check mark: its moss fill is under 3:1 on the dialog's surface in dark (ContrastTest).
                     "CHECK_IN" -> FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 2), verticalArrangement = Arrangement.spacedBy(Spacing.grid * 2)) {
                         for (m in PLANT_ANSWERS) {
-                            val label = answerLabel(c, m)
+                            val label = answerLabel(c, m, strategy)
                             val chosen = Modifier.semantics { role = Role.RadioButton; selected = moisture == m.name }
                             if (moisture == m.name) {
                                 Button(

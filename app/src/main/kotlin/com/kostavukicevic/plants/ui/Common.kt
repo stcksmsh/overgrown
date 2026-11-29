@@ -70,6 +70,7 @@ import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.style.TextAlign
 import com.kostavukicevic.plants.Graph
 import com.kostavukicevic.plants.R
 import com.kostavukicevic.plants.graph
@@ -160,12 +161,12 @@ fun Page(
 
 /** A secondary button on a state block: white with dark ink in both themes, as in the Today mockup (D41). */
 @Composable
-internal fun OnBlockButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier) = Button(
+internal fun OnBlockButton(label: String, onClick: () -> Unit, modifier: Modifier = Modifier, textAlign: TextAlign = TextAlign.Unspecified) = Button(
     onClick = onClick,
     modifier = modifier.heightIn(min = Spacing.buttonHeight),
     shape = RoundedCornerShape(Radius.button),
     colors = ButtonDefaults.buttonColors(containerColor = BlockButton.fill, contentColor = BlockButton.text),
-) { Text(label, style = Type.label) }
+) { Text(label, style = Type.label, textAlign = textAlign) }
 
 /** Destructive: brick fill (DESIGN section 5). Only where a confirmation or an Undo follows. */
 @Composable

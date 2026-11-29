@@ -154,11 +154,11 @@ class NotificationsTest {
         allow()
         val hall = place(g, "Hall")
         val expected = mapOf(
-            WaterStrategy.DRY_OUT_FULLY to listOf(R.string.answer_damp_inside to "OK", R.string.answer_dry_all_the_way to "BONE_DRY"),
-            WaterStrategy.DRY_TOP_PART to listOf(R.string.answer_top_moist to "TOO_WET", R.string.answer_top_dry to "OK", R.string.answer_dry_deeper to "DRY_OR_BONE_DRY"),
-            WaterStrategy.EVENLY_MOIST to listOf(R.string.answer_moist to "TOO_WET", R.string.answer_surface_drying to "OK", R.string.answer_dry to "DRY_OR_BONE_DRY"),
+            WaterStrategy.DRY_OUT_FULLY to listOf(R.string.answer_damp_inside to "OK", R.string.answer_damp_deep_down to "DRY", R.string.answer_dry_all_the_way to "BONE_DRY"),
+            WaterStrategy.DRY_TOP_PART to listOf(R.string.answer_top_dry to "OK", R.string.answer_dry_deeper to "DRY", R.string.answer_dry_all_the_way to "BONE_DRY"),
+            WaterStrategy.EVENLY_MOIST to listOf(R.string.answer_still_wet to "TOO_WET", R.string.answer_surface_drying to "OK", R.string.answer_dry to "DRY_OR_BONE_DRY"),
             WaterStrategy.WET_FEET to listOf(R.string.answer_wet to "TOO_WET", R.string.answer_just_damp to "OK", R.string.answer_dry to "DRY_OR_BONE_DRY"),
-            WaterStrategy.EPIPHYTE_SOAK to listOf(R.string.answer_still_damp to "TOO_WET", R.string.answer_nearly_dry to "OK", R.string.answer_dry_through to "DRY_OR_BONE_DRY"),
+            WaterStrategy.EPIPHYTE_SOAK to listOf(R.string.answer_still_damp to "OK", R.string.answer_nearly_dry to "DRY", R.string.answer_dry_through to "BONE_DRY"),
             null to listOf(R.string.answer_wet to "TOO_WET", R.string.answer_ok to "OK", R.string.answer_dry to "DRY_OR_BONE_DRY"),
         )
         assertEquals(WaterStrategy.entries.toSet() + null, expected.keys)
@@ -190,7 +190,7 @@ class NotificationsTest {
             g.settings.setReminderTime(hoursAgo(1))
             g.scheduler.runPrompt(fern)
         }
-        val labels = listOf(R.string.answer_moist, R.string.answer_surface_drying, R.string.answer_dry).map { app.getString(it) }
+        val labels = listOf(R.string.answer_still_wet, R.string.answer_surface_drying, R.string.answer_dry).map { app.getString(it) }
         assertEquals(labels, nm.getNotification(Notifier.promptId(fern)).actions.map { it.title.toString() })
     }
 
