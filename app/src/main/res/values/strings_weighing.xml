@@ -17,7 +17,7 @@
     <string name="weigh_step_soon">Weighed sooner, the pot still holds water that has not drained out, so it reads heavy.</string>
     <string name="weigh_step_dry">For the dry reading, weigh just before the next real watering. Do not water only to take a reading.</string>
     <!-- University of Maryland Extension: "frozen soil will not absorb water readily, if at all." https://ask.extension.org/kb/faq.php?id=917705 -->
-    <string name="weigh_step_frozen">Do not weigh or water while the soil is frozen: frozen soil takes up little or no water.</string>
+    <string name="weigh_step_frozen">Do not water while the soil is frozen: frozen soil takes up little or no water. Keep weighing as usual.</string>
     <string name="weigh_numbers">What the numbers tell</string>
     <!-- Virginia Cooperative Extension (SPES-750): "both evaporation and transpiration contribute to substrate water loss" https://pubs.ext.vt.edu/SPES/spes-750.html -->
     <string name="weigh_numbers_drop">The drop from the full reading is the water the plant and the air took.</string>

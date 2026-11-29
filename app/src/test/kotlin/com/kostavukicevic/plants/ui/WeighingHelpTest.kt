@@ -55,6 +55,18 @@ class WeighingHelpTest {
 
     private fun s(id: Int, vararg args: Any) = compose.activity.getString(id, *args)
 
+    private var zone: JavaTimeZone? = null
+
+    // The log counts days in the device's zone; pin it so the fixture's days are the same on every machine.
+    @Before
+    fun pinZone() {
+        zone = JavaTimeZone.getDefault()
+        JavaTimeZone.setDefault(JavaTimeZone.getTimeZone("UTC"))
+    }
+
+    @After
+    fun restoreZone() = JavaTimeZone.setDefault(zone)
+
     private fun waitFor(text: String, description: Boolean = false, substring: Boolean = false) = compose.waitUntil(10_000) {
         compose.onAllNodes(if (description) hasContentDescription(text, substring) else hasText(text, substring)).fetchSemanticsNodes().isNotEmpty()
     }
