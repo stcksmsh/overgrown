@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!--
+  The "How to weigh" page the weighing card opens, and the change shown beside each logged weight. The steps are the
+  app's weighing procedure (BRIEF section 12; D25). A sentence that states a plant or soil fact quotes a public source
+  in the comment above it, with its URL; one without a source is left out.
+-->
+<resources>
+    <string name="weigh_link">How to weigh</string>
+    <string name="weigh_title">How to weigh</string>
+    <string name="weigh_steps">Steps</string>
+    <string name="weigh_step_inner">Weigh the inner pot, the one with holes, on its own. Use the same scale, at about the same time each day.</string>
+    <string name="weigh_step_note">If it rained or you moved the pot, write it in the note.</string>
+    <!-- NC State Extension: "water pots until the water starts to come out the bottom of the container." and "If there is a saucer under the pot, remove the water from the saucer after watering the plant." https://content.ces.ncsu.edu/extension-gardener-handbook/18-plants-grown-in-containers ; Virginia Cooperative Extension (SPES-750): "let the substrate drain for approximately one hour" and "After an hour of drainage and moisture equilibrium, weigh the containers." https://pubs.ext.vt.edu/SPES/spes-750.html -->
+    <string name="weigh_step_full">For the full reading, water until it runs out of the bottom and let it drain about an hour. Empty any outer pot or saucer, then weigh.</string>
+    <!-- Virginia Cooperative Extension (SPES-750): "After an hour of drainage and moisture equilibrium, weigh the containers." https://pubs.ext.vt.edu/SPES/spes-750.html -->
+    <string name="weigh_step_soon">Weighed sooner, the pot still holds water that has not drained out, so it reads heavy.</string>
+    <string name="weigh_step_dry">For the dry reading, weigh just before the next real watering. Do not water only to take a reading.</string>
+    <!-- University of Maryland Extension: "frozen soil will not absorb water readily, if at all." https://ask.extension.org/kb/faq.php?id=917705 -->
+    <string name="weigh_step_frozen">Do not water while the soil is frozen: frozen soil takes up little or no water. Keep weighing as usual.</string>
+    <string name="weigh_numbers">What the numbers tell</string>
+    <!-- Virginia Cooperative Extension (SPES-750): "both evaporation and transpiration contribute to substrate water loss" https://pubs.ext.vt.edu/SPES/spes-750.html -->
+    <string name="weigh_numbers_drop">The drop from the full reading is the water the plant and the air took.</string>
+    <string name="weigh_numbers_daily">The drop from one day to the next shows how fast the pot dries.</string>
+    <string name="weigh_numbers_range">The full and dry readings together are the pot\'s water range: how much water it gives up between waterings.</string>
+    <string name="weigh_numbers_not_used">The app does not use these weights for its advice yet. They are collected to tune it.</string>
+
+    <!-- Beside a logged weight: the change from the entry before it, "−3 g" or "+180 g". -->
+    <string name="weigh_change">%1$s g</string>
+    <!-- The same, with the change per day when the two entries are on different days: "−3 g, −1.5 g/day". -->
+    <string name="weigh_change_rate">%1$s g, %2$s g/day</string>
+    <!-- For TalkBack, in words: "3 grams less", "180 grams more". -->
+    <plurals name="weigh_change_less">
+        <item quantity="one">%1$s gram less</item>
+        <item quantity="other">%1$s grams less</item>
+    </plurals>
+    <plurals name="weigh_change_more">
+        <item quantity="one">%1$s gram more</item>
+        <item quantity="other">%1$s grams more</item>
+    </plurals>
+    <string name="weigh_change_none">no change</string>
+    <!-- After the change, for TalkBack: "3 grams less, 1.5 grams a day". -->
+    <plurals name="weigh_rate_spoken">
+        <item quantity="one">%1$s gram a day</item>
+        <item quantity="other">%1$s grams a day</item>
+    </plurals>
+</resources>
