@@ -15,25 +15,25 @@ Handover for the next coordinator. Read this, then run `nonslop status` in BOTH 
 
 ## Done (this round)
 
-App: #79-#83 pins to e4366ba, 286 names (D70-D74); #84 undo-delete survives leaving the screen (D75); #85 all writes and reschedules on the app scope `Graph.scope`/`g.outlive` (D76); #86 notification tests; #87 wizard forecast after leaving, Undo wins same-frame race, sim horizon constant (D77 appended by #88, merged). Data: #20-#23 name batches 4-7; #24 validator rejects null cold fields in species + citrus min_temp_c 10.0; #25 shared-name sweep (8 removed, 25 kept as clearly meant). Data main 13ef365. Last APK sent: e63ef3d.
+Owner resumed 2026-11-29 with option A: every alert gets a "What to do" page, because "the app is supposed to explain all this to me". App #90 cold alerts open a "What to do" page: nights with forecast minima, sourced steps per severity, a Why line (D78). Earlier: #79-#89 (D70-D77). Data main 13ef365. Last APK sent: bfecb82.
 
 ## In flight
-Nothing. Work paused by the owner on 2026-11-28; resume when he restarts the coordinator.
+See `nonslop status`.
 
 ## Next, in order
 
-1. App pin slice to data 13ef365 (template `.claude/tmp/fffc12d9/briefs/data-pin-names-7.md`; ids test stays 286; add a test that the lemon asset has min_temp_c 10.0; D78), then an APK.
-2. Archetype cold values: 7 archetypes have min_temp_c null and 11 root_kill_temp_c null, so members without their own value get no COLD/root-kill alert (FROST works). Source cautious values, two publishers each, through the next-entry/data-review pipeline.
-3. Re-run the sweep's second search pass (wbgetentities exact labels+aliases; the old xsearch2.py misses aliases hidden behind a matching label) over the 48 batch-7 rows.
-4. Data docs: D17/PIPELINE: WFO-synonym item tie, genus-item names via P171, the shared-name rule with its "unless clearly meant" exception and the ancestor/descendant rule.
-5. Polish backlog `.claude/tmp/fffc12d9/polish-backlog.md` (data-review/PR #12/#15/#21/#23 minors, 35 null cold fields in drafts/ that validate does not check, PR #87 minors).
-6. Species next-entry batch (tomato, chilli, sweet pepper, rosemary, lavender) when full care data is wanted.
+1. "What to do" pages for heat, heavy rain, wind and waterlogging alerts (same pattern as #90, sourced steps), then an APK.
+2. Plant-screen explainer for watering and the pot-weight card: when to water, how to weigh (before watering, after an hour's drain), what the numbers mean. Sourced.
+3. App pin slice to data 13ef365 (template `.claude/tmp/fffc12d9/briefs/data-pin-names-7.md`; ids test stays 286; add a test that the lemon asset has min_temp_c 10.0), then an APK.
+4. Archetype cold values: 7 archetypes have min_temp_c null and 11 root_kill_temp_c null, so members without their own value get no COLD/root-kill alert (FROST works). Source cautious values, two publishers each, through the next-entry/data-review pipeline.
+5. Re-run the sweep's second search pass (wbgetentities exact labels+aliases; the old xsearch2.py misses aliases hidden behind a matching label) over the 48 batch-7 rows. Data docs: D17/PIPELINE: WFO-synonym item tie, genus-item names via P171, the shared-name rule with its "unless clearly meant" exception and the ancestor/descendant rule.
+6. Polish backlog `.claude/tmp/fffc12d9/polish-backlog.md` (PR #90 minors: help_step_night_in also cite Illinois "cold dormancy", help_step_shelter -6 vs 20 °F = -6.7; data-review/PR #12/#15/#21/#23 minors, 35 null cold fields in drafts/ that validate does not check, PR #87 minors). Then species next-entry batch (tomato, chilli, sweet pepper, rosemary, lavender) when full care data is wanted.
 
 ## Waiting on the owner
 
-- Test the latest APK: Boris kept; pot edit re-arms repot advice; delete a history entry and leave at once (stays deleted); Watered then Back (event kept, reminder updated); search "wild thyme", "lilac".
+- Test the latest APK (bfecb82): tap a cold alert card or notification, the "What to do" page opens; Boris kept; pot edit re-arms repot advice; delete a history entry and leave at once (stays deleted); Watered then Back (event kept, reminder updated); search "wild thyme", "lilac".
 - Optional CI changes: upload both APKs and mapping.txt when the double-build compare fails (snippet in the PR #63 body); run `:engine-sim:archetypeReport` in the "Simulation report is current" step.
-- Boris: cold nights 30 Nov to 2 Dec (drop after 2 Dec): insulate, lift off the floor, against the wall; below -5 °C into an unheated room. Weigh daily on the gram scale only (about 18:00, note rain). The 24 Nov 300 g reading was on a 50 g-step scale: not a full mark. At the next real watering: weigh before (dry end), water, drain an hour, weigh (full end). Readings are in the coordinator's private memory, never in this repo.
+- Boris: cold nights 30 Nov to 6 Dec (Open-Meteo 29 Nov: -3.6, -4.5, -5.2, then -3 to -3.6): owner has no unheated room, so he brings Boris in at night to a cool spot and out by day; under a week indoors. Weigh daily on the gram scale only (about 18:00, note rain). The 24 Nov 300 g reading was on a 50 g-step scale: not a full mark. At the next real watering: weigh before (dry end), water, drain an hour, weigh (full end). Readings are in the coordinator's private memory, never in this repo.
 - Before release: trademark, lawyer, developer verification, signing key, contact address, privacy policy, Open-Meteo letter, repo visibility, Boris art. Re-enable PR CI before the first beta to others.
 
 ## Decisions (do not re-argue)
