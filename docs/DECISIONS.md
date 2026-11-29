@@ -643,3 +643,39 @@ Sources (public extension pages; each string restates its source in our own word
 Omitted as unsourced, after review: "do not weigh while the soil is frozen". No source says it, and a frozen pot's weight is still its weight.
 
 Log change: each entry after the first shows its change from the entry before it in time, in grams, with "+" for a gain, and grams per calendar day (device time zone) when the two entries are on different days, e.g. `−3 g, −1.5 g/day`. The first entry shows none. TalkBack reads it in words ("3 grams less, 1.5 grams a day").
+
+## D82. Soil answers follow the plant's water strategy (PR #97)
+
+**Choosing the bands.** The check shows from dryFraction x e^-0.5 of depletion upwards: DOF 0.58, DTP and ES 0.36, EM 0.24, WF 0.18. Under the winter rules it can show at any depletion. A plant's answers must cover every depletion at which it can be asked:
+- When the check shows only above 0.3 (DOF, DTP, ES indoors), the answers are OK / Dry / Bone dry.
+- When it can show lower (EM, WF, any plant under winter rules), the answers are Wet / OK / Dry, where Dry covers both Dry and Bone dry.
+
+After an answer, the plant is watered now if the depletion is at or above dryFraction. An answer whose band holds the model's depletion keeps that depletion. Any other answer moves the depletion into the band.
+
+| Strategy (dryFraction) | Hint | Answer → band → outcome |
+|---|---|---|
+| DRY_OUT_FULLY (0.95) | Push a wooden stick to the bottom of the pot… | Still damp inside → OK → nothing; Damp deep down → DRY → nothing; Dry all the way down → BONE_DRY → water now |
+| DRY_TOP_PART indoors (0.6) | Push a finger 2–3 cm into the soil. | Top 2–3 cm dry → OK → water now if the model says 0.6–0.7, otherwise nothing; Dry deeper down → DRY → water now; Dry all the way down → BONE_DRY → water now |
+| DRY_TOP_PART, winter rules (0.6; conifer 0.5) | same | Top still moist → TOO_WET → nothing; Top 2–3 cm dry → OK → water now if the model says dryFraction–0.7, otherwise nothing; Dry deeper down → DRY_OR_BONE_DRY → water now |
+| EVENLY_MOIST (0.4) | Touch the soil surface. | Still wet → TOO_WET → nothing; Surface drying → OK → water now if the model says 0.4–0.7, otherwise nothing; Dry → DRY_OR_BONE_DRY → water now |
+| WET_FEET (0.3) | Touch the soil surface. | Wet → TOO_WET → nothing; Just damp → OK → water now; Dry → DRY_OR_BONE_DRY → water now |
+| EPIPHYTE_SOAK (0.6) | Push a finger into the potting mix. | Still damp → OK → water now if the model says 0.6–0.7, otherwise nothing; Nearly dry → DRY → water now; Dry right through → BONE_DRY → water now |
+| none (generic) | none | Wet → TOO_WET → nothing; OK → OK → water now if the model says 0.6–0.7, otherwise nothing; Dry → DRY_OR_BONE_DRY → water now |
+
+Under the winter rules, "water now" is still held for frost (Hold FROST) or for a day at or under WINTER_WINDOW_MIN_AIR_C (Hold TOO_COLD).
+
+Why:
+- **The engine owns the choice.** `Learning.soilAnswers` sits next to the bands and the CheckSoil threshold, so the test can check them together. The app only adds the words (`Texts.soilWords`).
+- **Every band has words.** The Plant screen offers all four bands, in the strategy's words, so a manual entry can still record any state.
+- **Notification allowlist.** `ActionReceiver` accepts any Moisture name, because the offered set now depends on the profile.
+- **Centring.** Answer text is centred only for strategy questions. That keeps the generic Wet / OK / Dry goldens unchanged.
+- **Stored values.** Check-ins still store the existing Moisture names, and the Room schema is unchanged.
+- **Voice.** The answers and hints are plain in both voices. They are instructions, so they have no Boris twin.
+
+## D83. Pin overgrown-data at 02b7e20 (data #27, #28)
+
+The pin moves from fcbaf46 to 02b7e20. Data #27 adds archetype minimum-temperature notes (data D18). Data #28 changes the data format so that a row may carry `tell_apart` hints keyed by language, a name row may cite an extension page with a quote and title, and `taxon.synonyms` exists; validator and compiler in `tools/` changed and no name rows changed.
+
+Users see nothing yet: this is format only, so the next name rows ("money tree", "asparagus fern") can ship. The caredb compiler in this repo already accepts the new data without changes, so there is no app change and no asset format change.
+
+The generated care asset (`caredb.json`) is byte-identical apart from its `source_commit` field, checked by building it at both pins and diffing. The `docs/reports/archetype-test.md` header hash is regenerated; `sim-report.md` is unchanged and no archetype verdict changed. `NameTablePinTest` passes unchanged.
