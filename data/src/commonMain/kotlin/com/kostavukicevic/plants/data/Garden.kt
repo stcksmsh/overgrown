@@ -461,7 +461,7 @@ class Garden(
         val plantIds = e.plants.map { it.id }.toSet()
         for (p in e.plants) {
             require(p.placeId in placeIds) { "plant ${p.id} refers to a missing place" }
-            require(p.canopyWidthCm > 0 && p.potVolumeL > 0) { "plant ${p.id} has a non-positive size" }
+            require(p.canopyWidthCm > 0 && p.potVolumeL > 0 && (p.potWidthCm ?: 1.0) > 0) { "plant ${p.id} has a non-positive size" }
             require(runCatching { PotShape.valueOf(p.potShape); PotMaterial.valueOf(p.potMaterial) }.isSuccess) { "bad pot for plant ${p.id}" }
             date(p.acquiredOn, "plant ${p.id}")
             p.lastRepotOn?.let { date(it, "plant ${p.id}") }

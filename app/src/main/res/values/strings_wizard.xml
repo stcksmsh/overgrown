@@ -38,9 +38,13 @@
     <string name="wizard_pot_title">The pot</string>
     <string name="wizard_pot_width">Width across the top, cm</string>
     <string name="wizard_width_invalid">Enter a width above 0 and up to 300 cm.</string>
+    <string name="wizard_pot_height">Height, cm</string>
+    <string name="wizard_pot_height_hint">Optional. Without it, the shape below sets the height.</string>
+    <string name="wizard_height_invalid">Enter a height above 0 and up to 300 cm, or leave it empty.</string>
     <string name="wizard_pot_shape">Shape</string>
     <string name="wizard_plant_width">How wide is the plant, cm?</string>
     <string name="wizard_volume_computed">From the width and shape: about %1$s litres.</string>
+    <string name="wizard_volume_computed_height">From the width and height: about %1$s litres.</string>
     <string name="wizard_volume_hint">Leave empty to use that.</string>
     <string name="wizard_acquired">When did you get it?</string>
     <string name="wizard_acquired_button">When did you get it? %1$s. Change</string>

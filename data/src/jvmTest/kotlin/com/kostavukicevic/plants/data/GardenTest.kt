@@ -277,6 +277,15 @@ class GardenTest {
     }
 
     @Test
+    fun anImportWithANonPositivePotWidthIsRefused() = runTest {
+        val g = garden("pw")
+        val plantId = g.seed()
+        g.savePlant(g.plant(plantId)!!.copy(potWidthCm = 0.0))
+        val exported = g.exportJson("x")
+        assertIs<IllegalArgumentException>(runCatching { garden("pw2").importJson(exported) }.exceptionOrNull())
+    }
+
+    @Test
     fun importClearsClimatologyAndDeletesCascade() = runTest {
         val g = garden("i")
         val plantId = g.seed()
