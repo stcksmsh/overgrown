@@ -1,0 +1,166 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package com.kostavukicevic.plants.ui
+
+import androidx.annotation.StringRes
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.text.font.FontWeight
+import com.kostavukicevic.plants.R
+import com.kostavukicevic.plants.Texts
+import com.kostavukicevic.plants.data.AlertEvent
+import com.kostavukicevic.plants.data.AlertKind
+import com.kostavukicevic.plants.data.EventNight
+import com.kostavukicevic.plants.data.eventFor
+import com.kostavukicevic.plants.data.eventNights
+import com.kostavukicevic.plants.engine.AlertType
+import com.kostavukicevic.plants.ui.theme.Overgrown
+import com.kostavukicevic.plants.ui.theme.Radius
+import com.kostavukicevic.plants.ui.theme.Spacing
+import com.kostavukicevic.plants.ui.theme.StateBlock
+import com.kostavukicevic.plants.ui.theme.Type
+import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDate
+
+/**
+ * What to do about the cold event of [kind] covering [start]. An event that has ended, been answered or moved off
+ * that day has no page: it goes back, to Today when it was opened from a notification.
+ */
+@Composable
+fun AlertHelpScreen(kind: AlertKind, start: LocalDate, onBack: () -> Unit) {
+    val g = rememberGraph()
+    val tick = changeTick()
+    // Null until loaded; then the event, or null in first place when there is none.
+    val loaded by produceState<Pair<AlertEvent?, List<EventNight>>?>(null, tick) {
+        val statuses = g.garden.statuses()
+        val e = eventFor(g.garden.alertEvents(statuses), kind, start, g.garden.today())
+        value = e to (e?.let { eventNights(it, statuses) } ?: emptyList())
+    }
+    val (e, nights) = loaded ?: (null to emptyList())
+    LaunchedEffect(loaded) { if (loaded != null && e == null) onBack() }
+    if (e == null) {
+        Page(stringResource(R.string.help_title), onBack = onBack) {}
+        return
+    }
+    AlertHelpContent(e, nights, g.garden.today(), onBack) {
+        // As Done on the card: in the app's scope, so leaving the page does not cut it short.
+        g.scope.launch { g.garden.done(e); g.scheduler.cancelEvent(e); g.scheduler.reschedule(); g.changed() }
+        onBack()
+    }
+}
+
+@Composable
+internal fun AlertHelpContent(e: AlertEvent, nights: List<EventNight>, today: LocalDate, onBack: () -> Unit, onDone: () -> Unit) {
+    val c = LocalContext.current
+    val ink = Overgrown.colors.ink
+    Page(stringResource(R.string.help_title), onBack = onBack) {
+        val block = StateBlock.Brick
+        Column(
+            Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.card)).background(block.fill).padding(Spacing.cardPadding),
+            verticalArrangement = Arrangement.spacedBy(Spacing.grid * 2),
+        ) {
+            Text(Texts.eventWhat(c, e, today), style = Type.cardTitle, color = block.text)
+            Text(stringResource(R.string.help_plants, Texts.eventPlants(c, e)), style = Type.body, color = block.text)
+        }
+
+        WeekHeading(stringResource(R.string.help_nights))
+        SurfaceCard { Nights(nights) }
+
+        WeekHeading(stringResource(R.string.help_steps))
+        SurfaceCard {
+            helpSteps(e.severity).forEachIndexed { i, step ->
+                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 3)) {
+                    // A fixed column, so the steps line up whatever the width of their number.
+                    Text("${i + 1}.", Modifier.width(Spacing.grid * 5), style = Type.label, color = ink)
+                    Text(stringResource(step), Modifier.weight(1f), style = Type.body, color = ink)
+                }
+            }
+        }
+
+        WeekHeading(stringResource(R.string.help_why))
+        Text(stringResource(helpWhy(e.severity)), style = Type.body, color = ink)
+
+        PrimaryButton(stringResource(R.string.alert_done), onDone, Modifier.fillMaxWidth().padding(top = Spacing.grid * 2))
+    }
+}
+
+/**
+ * One row per night. The coldest is marked, and where the event has nights at both levels the strong ones are too.
+ * TalkBack reads each row as one sentence in words, not "−4.5 °C".
+ */
+@Composable
+private fun Nights(nights: List<EventNight>) {
+    val c = LocalContext.current
+    val ink = Overgrown.colors.ink
+    val muted = Overgrown.colors.muted
+    val coldest = nights.mapNotNull { it.minC }.minOrNull()
+    val mixed = nights.any { it.strong } && nights.any { it.severity != null && !it.strong }
+    for (n in nights) {
+        val marks = buildList {
+            if (n.minC != null && n.minC == coldest) add(stringResource(R.string.help_mark_coldest))
+            if (mixed && n.strong) add(stringResource(if (n.severity == AlertType.FROST) R.string.help_mark_frost else R.string.help_mark_severe))
+        }
+        val spoken = (listOf(Texts.spokenNight(c, n.date, n.minC)) + marks).joinToString(", ")
+        Row(
+            Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = spoken },
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 3),
+        ) {
+            Text(Texts.night(n.date), Modifier.weight(1f), style = Type.body, color = ink)
+            if (marks.isNotEmpty()) Text(marks.joinToString(" · "), style = Type.secondary, color = muted)
+            val min = n.minC
+            if (min != null) {
+                Text(Texts.low(c, min), style = Type.label.copy(fontWeight = if (marks.isEmpty()) FontWeight.SemiBold else FontWeight.ExtraBold), color = ink)
+            } else {
+                Text(stringResource(R.string.help_no_forecast), style = Type.secondary, color = muted)
+            }
+        }
+    }
+}
+
+/**
+ * The steps for a severity, each from a public source (comments in strings_alert_help.xml). A tender plant's first
+ * step is bringing it in or covering it; a pot that may freeze through starts with the strongest shelter it needs.
+ */
+internal fun helpSteps(severity: AlertType): List<Int> = when (severity) {
+    AlertType.FROST -> TENDER_STEPS + listOf(R.string.help_step_drain, R.string.help_step_no_frozen_water)
+    AlertType.COLD -> TENDER_STEPS
+    AlertType.ROOT_FREEZE_STRONG -> listOf(R.string.help_step_shelter) + ROOT_STEPS
+    else -> ROOT_STEPS
+}
+
+@StringRes
+internal fun helpWhy(severity: AlertType): Int = when (severity) {
+    AlertType.FROST -> R.string.help_why_frost
+    AlertType.COLD -> R.string.help_why_cold
+    else -> R.string.help_why_root
+}
+
+private val TENDER_STEPS = listOf(R.string.help_step_bring_in, R.string.help_step_cover, R.string.help_step_uncover, R.string.help_step_indoor_spot)
+
+private val ROOT_STEPS = listOf(
+    R.string.help_step_wall,
+    R.string.help_step_floor,
+    R.string.help_step_wrap,
+    R.string.help_step_night_in,
+    R.string.help_step_back_out,
+    R.string.help_step_drain,
+    R.string.help_step_no_frozen_water,
+)

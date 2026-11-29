@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!--
+  The "What to do" page a cold alert opens. Every step and Why line restates a public source in our own words; the
+  comment above it quotes the source and gives its URL. A step without a source is left out.
+-->
+<resources>
+    <string name="help_title">What to do</string>
+    <!-- Under the event: every plant it affects. -->
+    <string name="help_plants">For %1$s.</string>
+    <string name="help_nights">Nights</string>
+    <string name="help_steps">Steps</string>
+    <string name="help_why">Why</string>
+    <!-- A night's forecast minimum: "−4.5 °C". -->
+    <string name="help_low">%1$s °C</string>
+    <!-- A night that has no fetched forecast yet: no number is shown, never 0. -->
+    <string name="help_no_forecast">No forecast yet</string>
+    <!-- Marks on a night: the coldest of the event, and nights at the strong level when the event has both levels. -->
+    <string name="help_mark_coldest">Coldest</string>
+    <string name="help_mark_severe">Severe frost</string>
+    <string name="help_mark_frost">Frost</string>
+    <!-- TalkBack for one night: "Monday 1 December, low minus 4.5 degrees, coldest". -->
+    <string name="help_night_spoken">%1$s, low %2$s degrees</string>
+    <string name="help_night_spoken_none">%1$s, no forecast yet</string>
+    <string name="help_minus">minus %1$s</string>
+    <!-- On the Today card: what tapping it does, read by TalkBack. -->
+    <string name="help_open">Open what to do</string>
+
+    <!-- ROOT FREEZE: a hardy plant whose pot may freeze. -->
+
+    <!-- Chicago Botanic Garden: "move the containers close to the house where they will be protected from direct sun and wind." https://www.chicagobotanic.org/plant-information/overwintering-evergreens-containers -->
+    <string name="help_step_wall">Move the pot against the house wall, out of the wind.</string>
+    <!-- Chicago Botanic Garden: "Make sure the containers are not resting on cement or stone since those surfaces will quickly conduct cold to the plants." https://www.chicagobotanic.org/plant-information/overwintering-evergreens-containers -->
+    <string name="help_step_floor">Stand the pot on wood or a mat, not on bare concrete or stone.</string>
+    <!-- Chicago Botanic Garden: "wrap the plants and containers in a chicken wire cage or in several layers of bubble wrap"; University of Maryland Extension: "Bubble wrap and other thin materials won't insulate the roots much" and "Adding mass around the roots will slow their change in temperature." https://www.chicagobotanic.org/plant-information/overwintering-evergreens-containers https://ask.extension.org/kb/faq.php?id=922603 -->
+    <string name="help_step_wrap">Wrap the pot thickly: several layers of bubble wrap, or an old blanket. Paper is too thin.</string>
+    <!-- Penn State Extension: "A second method is to move the pots to an unheated garage, shed, cold frame, or basement."; Illinois Extension: "Places like an unheated garage, shed, or cool/cold basement can be good locations" and "temps should be between 20 and 45°F". https://extension.psu.edu/overwintering-plants-in-containers https://extension.illinois.edu/blogs/good-growing/2020-11-18-overwintering-potted-plants -->
+    <string name="help_step_shelter">Best: move it to an unheated place that stays above about −6 °C, such as a garage, shed or cold cellar.</string>
+    <!-- NC State Extension: "Trees should be placed in a cool spot in the house, away from heat or direct sunlight."; "place the containers away from cold drafts caused by outside doors and the drying air of heating ducts." https://content.ces.ncsu.edu/selection-and-care-of-living-christmas-trees https://content.ces.ncsu.edu/extension-gardener-handbook/18-plants-grown-in-containers -->
+    <string name="help_step_night_in">No unheated room? Bring it in for the night to the coolest spot you have, away from radiators and direct sun.</string>
+    <!-- NC State Extension: "Extended exposure to indoor temperatures can counteract winter dormancy in conifers." https://content.ces.ncsu.edu/selection-and-care-of-living-christmas-trees -->
+    <string name="help_step_back_out">Put it back outside in the morning. Days in a warm room weaken its winter hardiness.</string>
+    <!-- University of Maryland Extension: "Make sure the containers can drain so that a cold snap doesn't create an ice dam" https://ask.extension.org/kb/faq.php?id=922603 -->
+    <string name="help_step_drain">Empty any water standing in an outer pot or saucer, so ice cannot block the drainage.</string>
+    <!-- University of Maryland Extension: "Watering in winter needs to be done (as-needed, based on soil dryness) when the soil is thawed" and "frozen soil will not absorb water readily, if at all." https://ask.extension.org/kb/faq.php?id=917705 -->
+    <string name="help_step_no_frozen_water">Do not water while the soil is frozen. Water once it has thawed and feels dry.</string>
+    <!-- Illinois Extension: "the amount of media is small and will get much colder than soil in a landscape."; Penn State Extension: "The frozen roots are basically unable to resupply the leaves with the water they need." https://extension.illinois.edu/blogs/good-growing/2020-11-18-overwintering-potted-plants https://extension.psu.edu/preventing-winter-burn-on-evergreen-landscape-plants -->
+    <string name="help_why_root">A small pot freezes through quickly, and frozen roots cannot take up water while the leaves keep losing it.</string>
+
+    <!-- TENDER: cold below the plant's minimum, or frost on a frost-tender plant. -->
+
+    <!-- Iowa State Extension: "Bringing plants indoors is the easiest way to protect them from frost or freeze damage." and "Potted tropical and annual containers can be pulled into a heated room, porch, or into a protected and warm structure, such as a garage, to protect them overnight." https://yardandgarden.extension.iastate.edu/how-to/how-protect-plants-frost-and-freeze -->
+    <string name="help_step_bring_in">Bring the plant indoors for the night, or into a garage or closed porch.</string>
+    <!-- Iowa State Extension: "If plants are not easily moved indoors, then they can be protected with coverings." "Potential coverings include sheets, blankets, towels, tarps, frost fabric, or row cover material." and elevate the covering so it "does not touch the foliage." https://yardandgarden.extension.iastate.edu/how-to/how-protect-plants-frost-and-freeze -->
+    <string name="help_step_cover">If it cannot be moved, cover it with a sheet, blanket or frost cloth, held up so it does not touch the leaves.</string>
+    <!-- Iowa State Extension: "Remove the covering the next day when temperatures get above freezing." https://yardandgarden.extension.iastate.edu/how-to/how-protect-plants-frost-and-freeze -->
+    <string name="help_step_uncover">Take the cover off the next day, once it is above freezing.</string>
+    <!-- NC State Extension: "place the containers away from cold drafts caused by outside doors and the drying air of heating ducts." https://content.ces.ncsu.edu/extension-gardener-handbook/18-plants-grown-in-containers -->
+    <string name="help_step_indoor_spot">Indoors, keep it away from radiators and from cold drafts by outside doors.</string>
+    <!-- NC State Extension: "In winter, many tropical plants can incur damage at temperatures below 50°F." "This damage is called chilling injury." https://content.ces.ncsu.edu/extension-gardener-handbook/18-plants-grown-in-containers -->
+    <string name="help_why_cold">This plant is hurt by cold well above freezing, called chilling injury.</string>
+    <!-- Iowa State Extension: "When a freeze occurs, plant cells freeze, damaging cellular tissue" "causing plant tissue to turn brown or black, wilt, and/or collapse." https://yardandgarden.extension.iastate.edu/how-to/how-protect-plants-frost-and-freeze -->
+    <string name="help_why_frost">Frost freezes the cells in a tender plant\'s leaves and stems, and they turn brown or black and collapse.</string>
+</resources>

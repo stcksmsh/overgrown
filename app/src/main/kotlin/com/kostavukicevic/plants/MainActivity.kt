@@ -75,7 +75,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.IntOffset
 import androidx.lifecycle.compose.LifecycleResumeEffect
+import com.kostavukicevic.plants.data.AlertKind
 import com.kostavukicevic.plants.data.ThemeChoice
+import com.kostavukicevic.plants.ui.AlertHelpScreen
 import com.kostavukicevic.plants.ui.AddPlantWizard
 import com.kostavukicevic.plants.ui.EditPlaceScreen
 import com.kostavukicevic.plants.ui.LocalScreenIsTop
@@ -98,19 +100,25 @@ import com.kostavukicevic.plants.ui.theme.Type
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
+import kotlinx.datetime.LocalDate
 
 class MainActivity : ComponentActivity() {
+
+    /** A cold alert's notification tapped while the app is already open, until App has shown its page. */
+    private var newAlert by mutableStateOf<Screen.AlertHelp?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val openPlant = intent.getLongExtra(EXTRA_PLANT, -1L).takeIf { it > 0 }
-        setContent { ChosenTheme { App(openPlant) } }
+        val openAlert = alertScreen(intent)
+        setContent { ChosenTheme { App(openPlant, openAlert, newAlert, onNewAlertShown = { newAlert = null }) } }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
+        alertScreen(intent)?.let { newAlert = it }
     }
 
     override fun onResume() {
@@ -128,6 +136,15 @@ class MainActivity : ComponentActivity() {
 
     companion object {
         const val EXTRA_PLANT = "plant"
+        const val EXTRA_ALERT_KIND = "alertKind"
+        const val EXTRA_ALERT_START = "alertStart"
+
+        /** The page a cold alert's notification opens, or null for any other intent or extras that do not parse. */
+        internal fun alertScreen(intent: Intent?): Screen.AlertHelp? {
+            val kind = intent?.getStringExtra(EXTRA_ALERT_KIND) ?: return null
+            val start = intent.getStringExtra(EXTRA_ALERT_START) ?: return null
+            return Screen.alertHelp(kind, start)
+        }
     }
 }
 
@@ -171,6 +188,8 @@ sealed interface Screen {
     data class EditPlace(val id: Long?) : Screen
     data object Settings : Screen
     data object RemindersHelp : Screen
+    /** What to do about the cold event of [kind] covering [start]. */
+    data class AlertHelp(val kind: AlertKind, val start: LocalDate) : Screen
 
     fun key(): String = when (this) {
         Today -> "today"
@@ -181,10 +200,26 @@ sealed interface Screen {
         is EditPlace -> "editplace:${id ?: 0}"
         Settings -> "settings"
         RemindersHelp -> "reminders"
+        is AlertHelp -> "alerthelp:$kind:$start"
     }
 
     companion object {
+        /** The page for a stored or posted kind and start day, or null when either is not one (an older app's, say). */
+        fun alertHelp(kind: String, start: String): AlertHelp? {
+            val k = AlertKind.entries.firstOrNull { it.name == kind } ?: return null
+            val day = try {
+                LocalDate.parse(start)
+            } catch (_: IllegalArgumentException) {
+                return null
+            }
+            return AlertHelp(k, day)
+        }
+
         fun parse(k: String): Screen {
+            if (k.startsWith("alerthelp:")) {
+                val (kind, start) = k.split(':').drop(1).takeIf { it.size == 2 } ?: return Today
+                return alertHelp(kind, start) ?: Today
+            }
             val (name, arg) = (k.split(':') + "0").let { it[0] to it[1].toLong() }
             return when (name) {
                 "plants" -> Plants
@@ -209,10 +244,21 @@ sealed interface Screen {
  */
 @OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
-internal fun App(openPlant: Long?) {
+internal fun App(
+    openPlant: Long?,
+    openAlert: Screen.AlertHelp? = null,
+    /** A cold alert's page asked for while the app is open; [onNewAlertShown] once it is on top. */
+    newAlert: Screen.AlertHelp? = null,
+    onNewAlertShown: () -> Unit = {},
+) {
     val stack = rememberSaveable(
         saver = listSaver(save = { s -> s.map { it.key() } }, restore = { keys -> mutableStateListOf(*keys.map(Screen::parse).toTypedArray()) }),
-    ) { mutableStateListOf<Screen>(Screen.Today).also { if (openPlant != null) it += Screen.Plant(openPlant) } }
+    ) {
+        mutableStateListOf<Screen>(Screen.Today).also {
+            if (openPlant != null) it += Screen.Plant(openPlant)
+            if (openAlert != null) it += openAlert
+        }
+    }
     val snackbar = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val undo = remember { UndoDelete(snackbar, scope) }
@@ -237,6 +283,14 @@ internal fun App(openPlant: Long?) {
     fun back() { if (stack.size > 1) stack.removeAt(stack.lastIndex); snapIfInstant() }
     fun back(from: Screen) { if (stack.last() == from) back() }
 
+    // Over Today, as from a cold start, so back from the page and its fallback both land there.
+    LaunchedEffect(newAlert) {
+        if (newAlert == null) return@LaunchedEffect
+        stack.removeRange(1, stack.size)
+        stack += newAlert
+        snapIfInstant()
+        onNewAlertShown()
+    }
     LaunchedEffect(top) { if (instant) shown.snapTo(top) else shown.animateTo(top) }
     PredictiveBackHandler(enabled = stack.size > 1) { progress ->
         val to = stack[stack.lastIndex - 1]
@@ -267,6 +321,7 @@ internal fun App(openPlant: Long?) {
                         onAdd = { go(screen, Screen.EditPlant(null)) },
                         onPlaces = { go(screen, Screen.Places) },
                         onSettings = { go(screen, Screen.Settings) },
+                        onAlert = { go(screen, Screen.AlertHelp(it.kind, it.start)) },
                     )
                     Screen.Plants -> PlantsScreen(
                         undo,
@@ -287,6 +342,7 @@ internal fun App(openPlant: Long?) {
                     is Screen.EditPlace -> EditPlaceScreen(screen.id, onDone = { back(screen) })
                     Screen.Settings -> SettingsScreen(onBack = { back(screen) }, onRemindersHelp = { go(screen, Screen.RemindersHelp) })
                     Screen.RemindersHelp -> RemindersHelpScreen(onBack = { back(screen) })
+                    is Screen.AlertHelp -> AlertHelpScreen(screen.kind, screen.start, onBack = { back(screen) })
                 }
             }
             if (screen.isTab) {
