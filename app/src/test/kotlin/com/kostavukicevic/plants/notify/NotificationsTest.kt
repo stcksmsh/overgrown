@@ -16,6 +16,12 @@ import com.kostavukicevic.plants.Texts
 import com.kostavukicevic.plants.data.AlertAck
 import com.kostavukicevic.plants.data.AlertEvent
 import com.kostavukicevic.plants.data.AlertKind
+import com.kostavukicevic.plants.data.CareSource
+import com.kostavukicevic.plants.data.PlantStatus
+import com.kostavukicevic.plants.engine.CareProfile
+import com.kostavukicevic.plants.engine.WaterStrategy
+import com.kostavukicevic.plants.ui.fixedClockGraph
+import com.kostavukicevic.plants.ui.fixture
 import com.kostavukicevic.plants.data.Reminder
 import com.kostavukicevic.plants.engine.AlertType
 import com.kostavukicevic.plants.data.Garden
@@ -134,6 +140,58 @@ class NotificationsTest {
         assertEquals(listOf("TOO_WET", "DRY_OR_BONE_DRY"), answers(fern))
         assertEquals(listOf("OK"), answers(ivy))
         waitUntil("the notification is taken down") { nm.getNotification(Notifier.promptId(fern)) == null }
+    }
+
+    /** A soil check for a plant whose care data gives [strategy]; null is a plant without care data. */
+    private fun soilStatus(plantId: Long, name: String, strategy: WaterStrategy?): PlantStatus {
+        val entity = runBlocking { g.garden.plant(plantId)!! }
+        val base = fixture(name, Action.CheckSoil(PromptReason.UNCERTAIN), plant = entity)
+        return if (strategy == null) base else base.copy(careSource = CareSource.ARCHETYPE, engine = base.engine.copy(profile = CareProfile(strategy)))
+    }
+
+    @Test
+    fun aSoilCheckOffersItsStrategysAnswersInBothVoicesAndEachStoresItsBand() {
+        allow()
+        val hall = place(g, "Hall")
+        val expected = mapOf(
+            WaterStrategy.DRY_OUT_FULLY to listOf(R.string.answer_damp_inside to "OK", R.string.answer_dry_all_the_way to "BONE_DRY"),
+            WaterStrategy.DRY_TOP_PART to listOf(R.string.answer_top_moist to "TOO_WET", R.string.answer_top_dry to "OK", R.string.answer_dry_deeper to "DRY_OR_BONE_DRY"),
+            WaterStrategy.EVENLY_MOIST to listOf(R.string.answer_moist to "TOO_WET", R.string.answer_surface_drying to "OK", R.string.answer_dry to "DRY_OR_BONE_DRY"),
+            WaterStrategy.WET_FEET to listOf(R.string.answer_wet to "TOO_WET", R.string.answer_just_damp to "OK", R.string.answer_dry to "DRY_OR_BONE_DRY"),
+            WaterStrategy.EPIPHYTE_SOAK to listOf(R.string.answer_still_damp to "TOO_WET", R.string.answer_nearly_dry to "OK", R.string.answer_dry_through to "DRY_OR_BONE_DRY"),
+            null to listOf(R.string.answer_wet to "TOO_WET", R.string.answer_ok to "OK", R.string.answer_dry to "DRY_OR_BONE_DRY"),
+        )
+        assertEquals(WaterStrategy.entries.toSet() + null, expected.keys)
+        for (voice in listOf(false, true)) for ((strategy, answers) in expected) {
+            val id = plant(g, "Plant", hall)
+            val soil = Texts.soilQuestion(soilStatus(id, "Plant", strategy))
+            assertTrue(Notifier.postPrompt(app, id, "Plant", Action.CheckSoil(PromptReason.UNCERTAIN), emptyList(), voice, soil))
+            val actions = nm.getNotification(Notifier.promptId(id)).actions.toList()
+            assertEquals("$strategy", answers.map { app.getString(it.first) }, actions.map { it.title.toString() })
+            for ((i, action) in actions.withIndex()) {
+                tap(action)
+                waitUntil("answer $i on $strategy") { answers(id).size == i + 1 }
+            }
+            assertEquals("$strategy", answers.map { it.second }, answers(id))
+        }
+    }
+
+    @Test
+    fun thePromptJobOffersTheFernsOwnAnswers() {
+        allow()
+        // A garden that reads the bundled care data, so the fern's archetype gives its strategy.
+        g = fixedClockGraph({ Clock.System.now() }).first
+        val acquired = g.garden.today().minus(DatePeriod(days = 7)).toString()
+        val fern = runBlocking {
+            g.garden.savePlant(PlantEntity(name = "Fern", placeId = place(g, "Hall"), archetypeId = "indoor-moisture-loving", canopyWidthCm = 20.0, potVolumeL = 2.0, acquiredOn = acquired))
+        }
+        assertTrue(runBlocking { g.garden.status(fern)!! }.today is Action.CheckSoil)
+        runBlocking {
+            g.settings.setReminderTime(hoursAgo(1))
+            g.scheduler.runPrompt(fern)
+        }
+        val labels = listOf(R.string.answer_moist, R.string.answer_surface_drying, R.string.answer_dry).map { app.getString(it) }
+        assertEquals(labels, nm.getNotification(Notifier.promptId(fern)).actions.map { it.title.toString() })
     }
 
     @Test
