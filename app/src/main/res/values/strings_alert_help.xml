@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!--
-  The "What to do" page a cold alert opens. Every step and Why line restates a public source in our own words; the
+  The "What to do" page an alert opens. Every step and Why line restates a public source in our own words; the
   comment above it quotes the source and gives its URL. A step without a source is left out.
 -->
 <resources>
@@ -9,6 +9,9 @@
     <!-- Under the event: every plant it affects. -->
     <string name="help_plants">For %1$s.</string>
     <string name="help_nights">Nights</string>
+    <string name="help_days">Days</string>
+    <!-- Waterlogging: the run of wet days before today that raised the alert. -->
+    <string name="help_wet_days">Recent wet days</string>
     <string name="help_steps">Steps</string>
     <string name="help_why">Why</string>
     <!-- A night's forecast minimum: "−4.5 °C". -->
@@ -19,9 +22,20 @@
     <string name="help_mark_coldest">Coldest</string>
     <string name="help_mark_severe">Severe frost</string>
     <string name="help_mark_frost">Frost</string>
+    <!-- The peak day of a heat, rain or wind event; for waterlogging, the wettest of the recent days. -->
+    <string name="help_mark_hottest">Hottest</string>
+    <string name="help_mark_wettest">Wettest</string>
+    <string name="help_mark_windiest">Windiest</string>
+    <!-- A day's reading: forecast precipitation "24.5 mm", forecast mean wind "12.3 m/s". -->
+    <string name="help_rain">%1$s mm</string>
+    <string name="help_wind">%1$s m/s</string>
     <!-- TalkBack for one night: "Monday 1 December, low minus 4.5 degrees, coldest". -->
     <string name="help_night_spoken">%1$s, low %2$s degrees</string>
     <string name="help_night_spoken_none">%1$s, no forecast yet</string>
+    <!-- TalkBack for one day: "Tuesday 2 December, high 34.0 degrees", "..., rain 24.5 millimetres", "..., wind 12.3 metres per second". -->
+    <string name="help_heat_spoken">%1$s, high %2$s degrees</string>
+    <string name="help_rain_spoken">%1$s, rain %2$s millimetres</string>
+    <string name="help_wind_spoken">%1$s, wind %2$s metres per second</string>
     <string name="help_minus">minus %1$s</string>
     <!-- On the Today card: what tapping it does, read by TalkBack. -->
     <string name="help_open">Open what to do</string>
@@ -61,4 +75,51 @@
     <string name="help_why_cold">This plant is hurt by cold well above freezing, called chilling injury.</string>
     <!-- Iowa State Extension: "When a freeze occurs, plant cells freeze, damaging cellular tissue" "causing plant tissue to turn brown or black, wilt, and/or collapse." https://yardandgarden.extension.iastate.edu/how-to/how-protect-plants-frost-and-freeze -->
     <string name="help_why_frost">Frost freezes the cells in a tender plant\'s leaves and stems, and they turn brown or black and collapse.</string>
+
+    <!-- HEAT: a forecast maximum at or above the app's heat alert threshold. -->
+
+    <!-- Iowa State Extension: "For plants in containers, move them to a shady spot during the heat wave." https://yardandgarden.extension.iastate.edu/how-to/managing-garden-extreme-heat ; UC Master Gardeners of Solano County: "If you already have tall, healthy in-ground plants that cast a shadow throughout the afternoon, move your containers into that shadow." and "The key is to block as much of the mid-day sun as possible." https://ucanr.edu/blog/under-solano-sun/article/caring-container-plants-during-heatwaves -->
+    <string name="help_step_heat_shade">Move the pot into shade for the afternoon, when the sun is hottest.</string>
+    <!-- Iowa State Extension: "Check often, as most will need water at least once a day, and some may need water in the morning and the afternoon!" https://yardandgarden.extension.iastate.edu/how-to/managing-garden-extreme-heat ; Oregon State Extension: "deep watering is preferred over shallow watering." and "Morning watering is often prescribed in times of high heat" https://extension.oregonstate.edu/catalog/em-9556-heat-wave-garden-how-identify-prevent-heat-stress-plants -->
+    <string name="help_step_heat_water">Check the soil more often. When it is dry, water deeply in the morning.</string>
+    <!-- NC State Extension: "Dark-colored containers absorb more heat than light-colored ones, causing the potting media to dry out faster and the potting mix temperatures to rise." and "Therefore avoid placing dark containers in full sun." https://content.ces.ncsu.edu/extension-gardener-handbook/18-plants-grown-in-containers ; University of Maryland Extension: "Small containers dry out faster than large containers." https://extension.umd.edu/resource/growing-vegetables-containers-and-salad-tables -->
+    <string name="help_step_heat_pots">Dark pots heat up most and small pots dry out fastest: shade and check those first.</string>
+    <!-- Oregon State Extension: "During periods of intense heat, inducing new growth is not ideal. Wait until a cooler period to fertilize." and "Postpone planting or transplanting until cooler temperatures arrive." https://extension.oregonstate.edu/catalog/em-9556-heat-wave-garden-how-identify-prevent-heat-stress-plants -->
+    <string name="help_step_heat_wait">Do not repot or fertilise until the heat has passed.</string>
+    <!-- NC State Extension: "The medium in the containers drains easily, leaching nutrients, and it becomes warmer than soil in the ground—causing it to dry out faster and necessitating more frequent applications of fertilizer and water." https://content.ces.ncsu.edu/extension-gardener-handbook/18-plants-grown-in-containers -->
+    <string name="help_why_heat">Soil in a pot gets hotter than soil in the ground and dries out much faster.</string>
+
+    <!-- HEAVY RAIN: forecast precipitation at or above the app's heavy rain threshold. -->
+
+    <!-- NC State Extension: "If there is a saucer under the pot, remove the water from the saucer after watering the plant." https://content.ces.ncsu.edu/extension-gardener-handbook/18-plants-grown-in-containers ; Illinois Extension: "If water accumulates in the bottom of the larger container, remove the inside pot and drain the water from the outside pot." https://extension.illinois.edu/container-gardens/container-drainage-options -->
+    <string name="help_step_rain_drain">Make sure the pot can drain: empty the saucer, and any water in an outer pot.</string>
+    <!-- University of Maryland Extension: "containers under an overhang, near a tree, or close to a building or solid fence may not receive much rain." https://extension.umd.edu/resource/growing-vegetables-containers-and-salad-tables -->
+    <string name="help_step_rain_cover">If the plant dislikes wet soil, move it under an overhang or roof, where little rain reaches.</string>
+    <!-- NC State Extension: "Water only when needed, and water pots until the water starts to come out the bottom of the container." https://content.ces.ncsu.edu/extension-gardener-handbook/18-plants-grown-in-containers ; University of Maryland Extension: "Root rots can kill roots deprived of oxygen when the media does not dry out enough between waterings." https://extension.umd.edu/resource/growing-vegetables-containers-and-salad-tables -->
+    <string name="help_step_rain_skip">Skip the next watering if the soil is still wet.</string>
+    <!-- University of Maryland Extension: "If excess water cannot drain easily, roots can suffocate because fresh air cannot enter pore spaces as the water moves out." https://extension.umd.edu/resource/growing-vegetables-containers-and-salad-tables -->
+    <string name="help_why_rain">Roots need air, and in soil that stays soaked they cannot get it.</string>
+
+    <!-- WIND: a forecast mean wind at or above the app's wind alert threshold. -->
+
+    <!-- University of Maryland Extension: "Walls can reduce air circulation but provide protection from strong winds." https://extension.umd.edu/resource/growing-vegetables-containers-and-salad-tables ; UF/IFAS Gardening Solutions: "Container plants, hanging baskets, yard art, patio furniture, and any other loose objects need to be moved" to "a sheltered area." https://gardeningsolutions.ifas.ufl.edu/care/weather/hurricane-landscaping/ -->
+    <string name="help_step_wind_shelter">Move the pot out of the wind, against a wall or into a sheltered corner.</string>
+    <!-- University of Maryland Extension: "Tall plants in relatively small, lightweight containers can be blown over or become top-heavy and topple unless well-anchored." https://extension.umd.edu/resource/growing-vegetables-containers-and-salad-tables ; UF/IFAS Gardening Solutions: "If plants are too heavy to move, lay them flat between a hedge and your home's foundation." https://gardeningsolutions.ifas.ufl.edu/care/weather/hurricane-landscaping/ -->
+    <string name="help_step_wind_tall">A tall plant can blow over: anchor its pot, or lay it on its side in a sheltered spot.</string>
+    <!-- University of Maryland Extension: "breezes dry out container media faster than areas sheltered from wind" https://extension.umd.edu/resource/growing-vegetables-containers-and-salad-tables ; NC State Extension: "The amount of water a containerized plant requires increases if the weather is hot and windy or if the pot is small, dark-colored, or placed in full sun." https://content.ces.ncsu.edu/extension-gardener-handbook/18-plants-grown-in-containers -->
+    <string name="help_step_wind_check">Check the soil afterwards: wind dries a pot out faster.</string>
+    <!-- University of Maryland Extension: "Tall plants in relatively small, lightweight containers can be blown over" and "breezes dry out container media faster than areas sheltered from wind" https://extension.umd.edu/resource/growing-vegetables-containers-and-salad-tables ; NC State Extension: "wind damage, which can result in broken limbs and torn and desiccated leaves." https://content.ces.ncsu.edu/extension-gardener-handbook/18-plants-grown-in-containers -->
+    <string name="help_why_wind">Wind tips pots over, tears and dries leaves, and dries out the soil.</string>
+
+    <!-- WATERLOGGING: days of rain on an open pot with no drainage holes, for a plant that hates wet roots. -->
+
+    <!-- Illinois Extension: "If water accumulates in the bottom of the larger container, remove the inside pot and drain the water from the outside pot." https://extension.illinois.edu/container-gardens/container-drainage-options ; NC State Extension: "If there is a saucer under the pot, remove the water from the saucer after watering the plant." https://content.ces.ncsu.edu/extension-gardener-handbook/18-plants-grown-in-containers -->
+    <string name="help_step_wet_tip">Tip the standing water out of the pot, and out of any outer pot or saucer.</string>
+    <!-- University of Maryland Extension: "All containers need adequate holes or slits to drain excess water, preventing plant roots from drowning and rotting." and "Additional drainage holes may be added, depending on the container's material." https://extension.umd.edu/resource/growing-vegetables-containers-and-salad-tables -->
+    <string name="help_step_wet_holes">This pot has no drainage holes. Add some if its material allows, or move the plant to a pot that has them.</string>
+    <!-- Illinois Extension: "Be sure to empty the excess water so soils have an opportunity to dry out somewhat." https://extension.illinois.edu/container-gardens/container-drainage-options ; University of Maryland Extension: "Root rots can kill roots deprived of oxygen when the media does not dry out enough between waterings." https://extension.umd.edu/resource/growing-vegetables-containers-and-salad-tables -->
+    <string name="help_step_wet_dry">Do not water again until the soil has dried out somewhat.</string>
+    <!-- Illinois Extension: "Wet soils favor root rot, because they leave little space for air to get to the roots." and "Plants rarely recover from root rot." https://extension.illinois.edu/container-gardens/container-drainage-options -->
+    <string name="help_why_wet">Roots left in waterlogged soil get no air and rot, and a plant rarely recovers from root rot.</string>
 </resources>
+

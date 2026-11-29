@@ -32,7 +32,6 @@ import com.kostavukicevic.plants.Texts
 import com.kostavukicevic.plants.Voice
 import com.kostavukicevic.plants.data.AlertAck
 import com.kostavukicevic.plants.data.AlertEvent
-import com.kostavukicevic.plants.data.AlertKind
 import com.kostavukicevic.plants.data.alreadyPosted
 import com.kostavukicevic.plants.data.decodeAckList
 import com.kostavukicevic.plants.data.encodeAckList
@@ -95,7 +94,7 @@ object Notifier {
     )
 
     /**
-     * A cold event opens its "What to do" page. Its own request code and data URI keep it apart from the plain
+     * An alert's notification opens its event's "What to do" page. Its own request code and data URI keep it apart from the plain
      * open-the-app intent and from another event's, which would otherwise share one PendingIntent and its extras.
      */
     private fun openAlert(c: Context, posted: AlertAck) = PendingIntent.getActivity(
@@ -186,7 +185,7 @@ object Notifier {
             .setContentTitle(Texts.eventTitle(c, e, today))
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
-            .setContentIntent(if (e.kind == AlertKind.COLD) openAlert(c, AlertAck.of(e)) else openApp(c, null))
+            .setContentIntent(openAlert(c, AlertAck.of(e)))
             .setAutoCancel(true)
             .addAction(0, c.getString(R.string.alert_done), eventAction(c, ActionReceiver.ACTION_DONE, AlertAck.of(e)))
             .addAction(0, c.getString(R.string.alert_dismiss), eventAction(c, ActionReceiver.ACTION_DISMISS, AlertAck.of(e)))

@@ -104,7 +104,7 @@ import kotlinx.datetime.LocalDate
 
 class MainActivity : ComponentActivity() {
 
-    /** A cold alert's notification tapped while the app is already open, until App has shown its page. */
+    /** An alert's notification tapped while the app is already open, until App has shown its page. */
     private var newAlert by mutableStateOf<Screen.AlertHelp?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -139,7 +139,7 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_ALERT_KIND = "alertKind"
         const val EXTRA_ALERT_START = "alertStart"
 
-        /** The page a cold alert's notification opens, or null for any other intent or extras that do not parse. */
+        /** The page an alert's notification opens, or null for any other intent or extras that do not parse. */
         internal fun alertScreen(intent: Intent?): Screen.AlertHelp? {
             val kind = intent?.getStringExtra(EXTRA_ALERT_KIND) ?: return null
             val start = intent.getStringExtra(EXTRA_ALERT_START) ?: return null
@@ -188,7 +188,7 @@ sealed interface Screen {
     data class EditPlace(val id: Long?) : Screen
     data object Settings : Screen
     data object RemindersHelp : Screen
-    /** What to do about the cold event of [kind] covering [start]. */
+    /** What to do about the event of [kind] covering [start]. */
     data class AlertHelp(val kind: AlertKind, val start: LocalDate) : Screen
 
     fun key(): String = when (this) {
@@ -247,7 +247,7 @@ sealed interface Screen {
 internal fun App(
     openPlant: Long?,
     openAlert: Screen.AlertHelp? = null,
-    /** A cold alert's page asked for while the app is open; [onNewAlertShown] once it is on top. */
+    /** An alert's page asked for while the app is open; [onNewAlertShown] once it is on top. */
     newAlert: Screen.AlertHelp? = null,
     onNewAlertShown: () -> Unit = {},
 ) {

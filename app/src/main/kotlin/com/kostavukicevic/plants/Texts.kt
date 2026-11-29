@@ -142,7 +142,7 @@ object Texts {
     /** A night on the "What to do" page: "Mon 1 Dec". */
     fun night(d: LocalDate): String = d.format(nightFormat)
 
-    /** A night's minimum as shown, with a true minus sign: "−4.5 °C". */
+    /** A temperature as shown, with a true minus sign: "−4.5 °C". */
     fun low(c: Context, minC: Double): String {
         val n = tenths(minC)
         return c.getString(R.string.help_low, if (minC < 0 && n != "0.0") "\u2212$n" else n)
@@ -154,6 +154,29 @@ object Texts {
         if (minC == null) return c.getString(R.string.help_night_spoken_none, day)
         val n = tenths(minC)
         return c.getString(R.string.help_night_spoken, day, if (minC < 0 && n != "0.0") c.getString(R.string.help_minus, n) else n)
+    }
+
+    /** A day's reading of [kind] on the "What to do" page: "−4.5 °C", "34.0 °C", "24.5 mm", "12.3 m/s". */
+    fun reading(c: Context, kind: AlertKind, value: Double): String = when (kind) {
+        AlertKind.COLD, AlertKind.HEAT -> low(c, value)
+        AlertKind.HEAVY_RAIN, AlertKind.WATERLOGGING -> c.getString(R.string.help_rain, tenths(value))
+        AlertKind.WIND -> c.getString(R.string.help_wind, tenths(value))
+    }
+
+    /**
+     * A day as TalkBack reads it, units in words: "Tuesday 2 December, high 34.0 degrees". A recent wet day without a
+     * reading is just the day: there is no forecast to wait for.
+     */
+    fun spokenDay(c: Context, kind: AlertKind, d: LocalDate, value: Double?): String {
+        if (kind == AlertKind.COLD) return spokenNight(c, d, value)
+        val day = d.format(spokenNightFormat)
+        if (value == null) return if (kind == AlertKind.WATERLOGGING) day else c.getString(R.string.help_night_spoken_none, day)
+        val spoken = when (kind) {
+            AlertKind.HEAT -> R.string.help_heat_spoken
+            AlertKind.WIND -> R.string.help_wind_spoken
+            else -> R.string.help_rain_spoken
+        }
+        return c.getString(spoken, day, tenths(value))
     }
 
     /** The size of a temperature to a tenth, without its sign, so -0.04 is "0.0" and never "minus 0.0". */
