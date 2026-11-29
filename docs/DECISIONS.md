@@ -605,3 +605,26 @@ Every string in `strings_alert_help.xml` restates a quoted public extension sour
 Omitted as unsourced: "an old blanket", "Paper is too thin", "back outside in the morning", "days in a warm room weaken its winter hardiness" (which also applied a conifer claim to every plant), "put it by a window" (sources say only a cool spot away from heat and direct sun) and "an unheated stairwell".
 
 Choices: only cold cards are tappable (role Button, click label "Open what to do", no visual change, so the Today goldens are unchanged). Strong and frost marks show only in a mixed event, since otherwise the title says it. The page is plain text, no Boris voice. The page finds its event by `maxOf(start, today)`, because an ongoing event's start moves to today; no match goes back. `PlantStatus` gains `forecast`, the days its alerts were read from, in memory only, not in Room.
+
+## D79. Heat, rain, wind and waterlogging alerts open a "What to do" page (PR #92)
+
+Tapping a heat, heavy-rain, wind or waterlogging alert, on its Today card or its notification, opens the same "What to do" page as cold (D78): each day's value with the peak marked, numbered steps, one Why line, a Done button. Alert logic and thresholds are unchanged. All sources are public university extension pages; every string restates its quote in our own words, with the quote and URL in a comment beside it. Nothing came from the banned sites or any plant app.
+- `help_step_heat_shade`: Iowa State, yardandgarden.extension.iastate.edu/how-to/managing-garden-extreme-heat; UC Solano Master Gardeners, ucanr.edu/blog/under-solano-sun/article/caring-container-plants-during-heatwaves
+- `help_step_heat_water`: Iowa State (above); Oregon State, extension.oregonstate.edu/catalog/em-9556-heat-wave-garden-how-identify-prevent-heat-stress-plants (a wilted plant is watered as soon as is reasonable)
+- `help_step_heat_pots`: NC State, content.ces.ncsu.edu/extension-gardener-handbook/18-plants-grown-in-containers; UMD, extension.umd.edu/resource/growing-vegetables-containers-and-salad-tables
+- `help_step_heat_wait`: Oregon State (above). `help_why_heat`: NC State (above)
+- `help_step_rain_drain`: NC State (above); Illinois, extension.illinois.edu/container-gardens/container-drainage-options
+- `help_step_rain_skip`, `help_why_rain`: NC State and UMD (above)
+- `help_step_wind_shelter`: UMD; UF/IFAS, gardeningsolutions.ifas.ufl.edu/care/weather/hurricane-landscaping/
+- `help_step_wind_tall`: UMD; UF/IFAS. `help_step_wind_check`: UMD; NC State. `help_why_wind`: UMD
+- `help_step_wet_tip`: Illinois and NC State. `help_step_wet_holes`: UMD. `help_step_wet_dry`: Illinois; UMD. `help_why_wet`: Illinois
+
+Omitted as unsourced: heavy rain "move the pot under cover" (UMD's overhang line describes drying, not shelter); wind "tears and dries leaves" (NC State's line is about plants on a truck); wind "group pots together" and "stake or tie tall stems" (the staking line is about repotting); waterlogging "raise the pot on feet" (the alert fires only for pots without drainage holes, where feet do nothing). Oklahoma State and UC Marin/Alameda pages refused automated fetches, so they were not used.
+
+Choices: each day shows the most extreme reading among the event's places (max for heat, rain, wind; min for cold); a climatology-filled day shows no number, never 0. Wind is in m/s. A waterlogging page lists the trailing run of wet days that raised it (`precipitationMm >= RAIN_MIN_MM`, as the engine counts), or just the alert's date with no recent data. `EventNight.minC` became `value`. Spoken values use tenths. The old cold test that asserted a heat notification opens the app plainly was changed to a stale-forecast notification, since that behaviour is what this change replaces.
+
+## D80. Care-data pin moved to fcbaf46: cold minima for three archetypes and lemon
+
+The `overgrown-data` submodule moves from `e4366ba` to `fcbaf46` (data PRs #24, #25, #26). Data #26 adds `min_temp_c` to three archetypes: `indoor-moisture-loving` 16.2 °C, `outdoor-annual-bedding` 12.8 °C, `outdoor-tender-evergreen` 10.0 °C; data #24 makes the validator require a cold field and sets `citrus-limon` to 10.0 °C. So COLD alerts now fire (user-visible) for moisture-loving indoor plants below 16.2 °C, bedding annuals below 12.8 °C, and tender evergreens and lemon below 10 °C. Data #25 drops 8 common-name entries that Wikidata also gives to another plant; the 286 name ids are unchanged. `ColdMinimaPinTest` asserts the four values in the real compiled asset.
+
+Known consequence (data D18): petunia, calibrachoa and marigold, as bedding annuals, get COLD alerts on mild spring and autumn nights.
