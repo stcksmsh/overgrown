@@ -88,4 +88,27 @@ class MigrationTest {
             db.close()
         }
     }
+
+    @Test
+    fun versionThreeMigratesWithThePotUnchangedAndNoWidth() = runTest {
+        val path = Files.createTempDirectory("migration-test").resolve(GardenDb.FILE_NAME).toString()
+        oldDatabase(path, 3)
+
+        val db = Room.databaseBuilder<GardenDb>(path)
+            .setDriver(BundledSQLiteDriver())
+            .setQueryCoroutineContext(Dispatchers.Default)
+            .build()
+        try {
+            val dao = db.dao()
+            val plant = dao.allPlants().single()
+            assertEquals(7L to "Boris", plant.id to plant.name)
+            assertEquals(3.0, plant.potVolumeL)
+            assertEquals("STANDARD", plant.potShape)
+            assertNull(plant.potHeightCm)
+            assertNull(plant.potWidthCm)
+            assertEquals(listOf(EventEntity(id = 3, plantId = 7, date = "2026-11-20", type = "WATERED", ranOutOfBottom = true)), dao.allEvents())
+        } finally {
+            db.close()
+        }
+    }
 }

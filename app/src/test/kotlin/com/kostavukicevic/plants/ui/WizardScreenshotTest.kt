@@ -3,6 +3,7 @@ package com.kostavukicevic.plants.ui
 
 import android.app.Application
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
@@ -11,6 +12,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
 import androidx.room.Room
 import androidx.sqlite.driver.AndroidSQLiteDriver
@@ -47,7 +49,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 import kotlin.time.Instant
 
-/** Golden images of the four add-plant steps, a new outdoor place with "Use my location", and step 1 with search results (one of each kind) and with no match, light and dark, at 1.0x, 1.3x and 2.0x. */
+/** Golden images of the four add-plant steps, the pot step with a height, a new outdoor place with "Use my location", and step 1 with search results (one of each kind) and with no match, light and dark, at 1.0x, 1.3x and 2.0x. */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w400dp-h800dp-xhdpi")
@@ -158,6 +160,28 @@ class WizardScreenshotTest(private val dark: Boolean, private val fontScale: Flo
         tap(R.string.answer_little)
         compose.onAllNodesWithText(s(R.string.wizard_exposure_indoor_title))[0].performScrollTo()
         capture("step4")
+    }
+
+    /** The pot step with a height typed in: once at the fields, once at the estimate under Advanced. */
+    @Test
+    fun step3WithHeight() {
+        start()
+        type(R.string.wizard_name, "Zzplant")
+        tap(R.string.look_leafy)
+        next(R.string.wizard_next_where)
+        tap(R.string.place_indoor)
+        compose.onNodeWithText("Kitchen").performClick()
+        next(R.string.wizard_next_pot)
+        // The click action rather than a touch, so no ripple is caught mid-fade in the image.
+        compose.onNodeWithText(s(R.string.wizard_advanced)).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        type(R.string.wizard_pot_width, "14")
+        type(R.string.wizard_plant_width, "30")
+        type(R.string.wizard_pot_height, "13")
+        unfocus()
+        compose.onNodeWithText(s(R.string.wizard_pot_title)).performScrollTo()
+        capture("step3_height")
+        compose.onNodeWithText(s(R.string.field_pot_volume)).performScrollTo()
+        capture("step3_height_estimate")
     }
 
     @Test

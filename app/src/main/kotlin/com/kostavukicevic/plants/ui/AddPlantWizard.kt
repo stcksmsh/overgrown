@@ -100,7 +100,7 @@ import kotlin.math.cbrt
 import kotlin.math.roundToLong
 
 // ---- Pot geometry (docs/DECISIONS.md D38) -----------------------------------------------
-// The pot is a frustum: top width W, base width POT_BASE_TO_TOP * W, height (ratio for the shape) * W.
+// The pot is a frustum: top width W, base width POT_BASE_TO_TOP * W, height as entered or (ratio for the shape) * W.
 // Geometry, not care data, so these live here rather than in the engine's Coefficients.
 
 /** Base diameter over top diameter of a usual tapered pot. */
@@ -115,7 +115,7 @@ internal const val STANDARD_HEIGHT_TO_WIDTH = 0.9
 /** Height over top width: a long-tom or orchid-style tall pot. */
 internal const val TALL_HEIGHT_TO_WIDTH = 1.5
 
-/** Largest width the wizard takes, for the pot and for the plant. */
+/** Largest width the wizard takes, for the pot and for the plant; also the largest pot height. */
 internal const val MAX_WIDTH_CM = 300.0
 
 internal fun heightToWidth(shape: String): Double = when (shape) {
@@ -130,9 +130,16 @@ private const val FRUSTUM_FACTOR = 1 + POT_BASE_TO_TOP + POT_BASE_TO_TOP * POT_B
 internal fun potVolumeL(widthCm: Double, shape: String): Double =
     PI * heightToWidth(shape) * widthCm * widthCm * widthCm * FRUSTUM_FACTOR / 12 / 1000
 
+/** Litres held by a pot [widthCm] across the top and [heightCm] tall. */
+internal fun potVolumeL(widthCm: Double, heightCm: Double): Double =
+    PI * heightCm * widthCm * widthCm * FRUSTUM_FACTOR / 12 / 1000
+
 /** The top width that gives [volumeL] for [shape]: the inverse of [potVolumeL]. */
 internal fun potWidthCm(volumeL: Double, shape: String): Double =
     cbrt(volumeL * 1000 * 12 / (PI * heightToWidth(shape) * FRUSTUM_FACTOR))
+
+/** Share of the shape's height within which a stored height counts as the shape's, not one typed in. */
+private const val HEIGHT_MATCH = 1e-6
 
 /** A width the wizard accepts: above 0 and at most [MAX_WIDTH_CM]. */
 internal fun width(s: String): Double? = positive(s)?.takeIf { it <= MAX_WIDTH_CM }
@@ -152,13 +159,20 @@ internal fun plain(x: Double): String = BigDecimal(x).round(MathContext(STORED_D
 /** A stored volume within this share of the computed one counts as computed, so it is not shown as an override. */
 private const val VOLUME_MATCH = 0.01
 
-/** The pot step's width and litres fields for a stored plant; litres are blank when they follow from the width. */
-internal fun storedPot(p: PlantEntity): Pair<String, String> {
-    // The wizard stores the height it computed, which gives the width back; older plants only have a volume.
-    val w = plain(p.potHeightCm?.let { it / heightToWidth(p.potShape) } ?: potWidthCm(p.potVolumeL, p.potShape))
-    val computed = width(w)?.let { potVolumeL(it, p.potShape) }
+/**
+ * The pot step's width, height and litres fields for a stored plant. The height is blank when it is the shape's,
+ * and the litres are blank when they follow from the width and height.
+ */
+internal fun storedPot(p: PlantEntity): Triple<String, String, String> {
+    // Plants saved without a stored width have the height the wizard computed from the shape, which gives the width
+    // back; older plants only have a volume.
+    val wCm = p.potWidthCm ?: p.potHeightCm?.let { it / heightToWidth(p.potShape) } ?: potWidthCm(p.potVolumeL, p.potShape)
+    val typed = p.potHeightCm?.takeIf { p.potWidthCm != null && abs(it - wCm * heightToWidth(p.potShape)) > it * HEIGHT_MATCH }
+    val w = plain(wCm)
+    val h = typed?.let(::plain).orEmpty()
+    val computed = width(w)?.let { if (typed == null) potVolumeL(it, p.potShape) else width(h)?.let { hCm -> potVolumeL(it, hCm) } }
     val matches = computed != null && abs(computed - p.potVolumeL) <= p.potVolumeL * VOLUME_MATCH
-    return w to if (matches) "" else plain(p.potVolumeL)
+    return Triple(w, h, if (matches) "" else plain(p.potVolumeL))
 }
 
 // ---- Answers ------------------------------------------------------------------------------
@@ -241,6 +255,8 @@ internal class WizardState(acquiredOn: String) {
     var potWidth by mutableStateOf("")
     /** The width as loaded for an edit. Left as it is, it is accepted even above [MAX_WIDTH_CM], so an older large pot still saves. */
     var storedPotWidth by mutableStateOf<String?>(null)
+    /** Blank when the shape sets the height. */
+    var potHeight by mutableStateOf("")
     var shape by mutableStateOf("STANDARD")
     var material by mutableStateOf("PLASTIC")
     var drainage by mutableStateOf(true)
@@ -261,7 +277,7 @@ internal class WizardState(acquiredOn: String) {
     /** Every answer, so a change to any of them can be noticed. */
     val answers get() = listOf(
         name, speciesSlug, archetype, look, outdoor, placeId, newPlace, placeName, cityQuery, cityPicked, lat, lon,
-        potWidth, shape, material, drainage, nursery, canopy, volumeOverride, acquiredOn, rain, wind, sun, light,
+        potWidth, potHeight, shape, material, drainage, nursery, canopy, volumeOverride, acquiredOn, rain, wind, sun, light,
     )
 
     /** The plant goes to a place this wizard creates: chosen, or no place of the kind exists yet. */
@@ -306,7 +322,12 @@ internal class WizardState(acquiredOn: String) {
 
     fun potWidthValue(): Double? = if (potWidth == storedPotWidth) positive(potWidth) else width(potWidth)
 
-    fun computedVolumeL(): Double? = potWidthValue()?.let { potVolumeL(it, shape) }
+    /** The typed height, or null when it is blank or out of range. */
+    fun potHeightValue(): Double? = width(potHeight)
+
+    fun computedVolumeL(): Double? = potWidthValue()?.let { w ->
+        if (potHeight.isBlank()) potVolumeL(w, shape) else potHeightValue()?.let { potVolumeL(w, it) }
+    }
 
     fun volumeL(): Double? = if (volumeOverride.isBlank()) computedVolumeL() else positive(volumeOverride)
 
@@ -320,7 +341,8 @@ internal class WizardState(acquiredOn: String) {
         } else {
             places.any { it.id == placeId && it.outdoor == outdoor }
         }
-        3 -> potWidthValue() != null && width(canopy) != null && volumeL() != null && acquiredOn.isNotEmpty()
+        3 -> potWidthValue() != null && (potHeight.isBlank() || potHeightValue() != null) && width(canopy) != null &&
+            volumeL() != null && acquiredOn.isNotEmpty()
         else -> if (outdoor == true) rain != null && wind != null else light != null
     }
 
@@ -330,7 +352,7 @@ internal class WizardState(acquiredOn: String) {
                 arrayListOf<Any?>(
                     s.step, s.loaded, s.showErrors, s.name, s.speciesSlug, s.speciesLabel, s.archetype, s.look?.ordinal,
                     s.outdoor, s.placeId, s.newPlace, s.placeName, s.cityQuery, s.cityPicked, s.lat, s.lon, s.placeAdvanced,
-                    s.potWidth, s.storedPotWidth, s.shape, s.material, s.drainage, s.nursery, s.canopy, s.volumeOverride, s.potAdvanced, s.acquiredOn,
+                    s.potWidth, s.storedPotWidth, s.potHeight, s.shape, s.material, s.drainage, s.nursery, s.canopy, s.volumeOverride, s.potAdvanced, s.acquiredOn,
                     s.rain?.ordinal, s.wind?.ordinal, s.sun?.ordinal, s.light, s.savedPlantId,
                 )
             },
@@ -346,7 +368,7 @@ internal class WizardState(acquiredOn: String) {
                     archetype = strOrNull(); look = (v.next() as Int?)?.let(Look.entries::get)
                     outdoor = v.next() as Boolean?; placeId = v.next() as Long?; newPlace = bool(); placeName = str(); cityQuery = str()
                     cityPicked = strOrNull(); lat = str(); lon = str(); placeAdvanced = bool()
-                    potWidth = str(); storedPotWidth = strOrNull(); shape = str(); material = str(); drainage = bool(); nursery = bool(); canopy = str()
+                    potWidth = str(); storedPotWidth = strOrNull(); potHeight = str(); shape = str(); material = str(); drainage = bool(); nursery = bool(); canopy = str()
                     volumeOverride = str(); potAdvanced = bool(); acquiredOn = str()
                     rain = answer(); wind = answer(); sun = answer(); light = strOrNull(); savedPlantId = v.next() as Long?
                 }
@@ -389,8 +411,8 @@ fun AddPlantWizard(plantId: Long?, onDone: () -> Unit, careDb: CareDb? = remembe
         if (place != null) { st.outdoor = place.outdoor; st.pickPlace(place) }
         st.shape = p.potShape; st.material = p.potMaterial; st.drainage = p.drainageHoles; st.nursery = p.inNurseryPot
         st.canopy = plain(p.canopyWidthCm); st.acquiredOn = p.acquiredOn
-        val (w, litres) = storedPot(p)
-        st.potWidth = w; st.storedPotWidth = w; st.volumeOverride = litres; st.potAdvanced = litres.isNotEmpty()
+        val (w, h, litres) = storedPot(p)
+        st.potWidth = w; st.storedPotWidth = w; st.potHeight = h; st.volumeOverride = litres; st.potAdvanced = litres.isNotEmpty()
         st.loaded = true
     }
     if (missing) { MissingPlant(onDone); return }
@@ -512,14 +534,15 @@ private suspend fun savePlantAndPlace(g: Graph, st: WizardState, plantId: Long?,
     val stored = (plantId ?: st.savedPlantId)?.let { g.garden.plant(it) }
     val base = stored ?: PlantEntity(name = "", placeId = placeId, canopyWidthCm = canopy, potVolumeL = volume, acquiredOn = st.acquiredOn)
     // Fields showing what was stored keep the stored number: rounding for display must not rewrite it.
-    val potKept = stored != null && st.shape == stored.potShape && (st.potWidth to st.volumeOverride) == storedPot(stored)
+    val potKept = stored != null && st.shape == stored.potShape && Triple(st.potWidth, st.potHeight, st.volumeOverride) == storedPot(stored)
     val canopyKept = stored != null && st.canopy == plain(stored.canopyWidthCm)
     st.savedPlantId = g.garden.savePlant(
         base.copy(
             name = st.name.trim(), placeId = placeId, speciesSlug = st.speciesSlug, archetypeId = st.archetype,
             canopyWidthCm = if (canopyKept) base.canopyWidthCm else canopy,
             potVolumeL = if (potKept) base.potVolumeL else volume,
-            potHeightCm = if (potKept) base.potHeightCm else potWidth * heightToWidth(st.shape),
+            potHeightCm = if (potKept) base.potHeightCm else st.potHeightValue() ?: (potWidth * heightToWidth(st.shape)),
+            potWidthCm = if (potKept) base.potWidthCm else potWidth,
             potShape = st.shape, potMaterial = st.material, drainageHoles = st.drainage, inNurseryPot = st.nursery,
             acquiredOn = st.acquiredOn,
         ),
@@ -781,6 +804,11 @@ private fun PotStep(st: WizardState) {
     val badWidth = st.showErrors && st.potWidthValue() == null
     val widthMessage = stringResource(R.string.wizard_width_invalid)
     DecimalField(stringResource(R.string.wizard_pot_width), st.potWidth, badWidth, widthMessage.takeIf { badWidth }) { st.potWidth = it }
+    val badHeight = st.showErrors && st.potHeight.isNotBlank() && st.potHeightValue() == null
+    DecimalField(
+        stringResource(R.string.wizard_pot_height), st.potHeight, badHeight,
+        stringResource(if (badHeight) R.string.wizard_height_invalid else R.string.wizard_pot_height_hint),
+    ) { st.potHeight = it }
     Text(stringResource(R.string.wizard_pot_shape), style = Type.secondary, color = c.ink)
     TileGrid(listOf("SHALLOW", "STANDARD", "TALL"), columns = 3, minHeight = 104.dp) { shape, m ->
         val label = when (shape) {
@@ -835,7 +863,8 @@ private fun PotStep(st: WizardState) {
 
     AdvancedToggle(st.potAdvanced) { st.potAdvanced = it }
     if (st.potAdvanced) {
-        st.computedVolumeL()?.let { Text(stringResource(R.string.wizard_volume_computed, oneDecimal(it)), style = Type.secondary, color = c.ink) }
+        val computedLine = if (st.potHeight.isBlank()) R.string.wizard_volume_computed else R.string.wizard_volume_computed_height
+        st.computedVolumeL()?.let { Text(stringResource(computedLine, oneDecimal(it)), style = Type.secondary, color = c.ink) }
         val badVolume = st.showErrors && st.volumeOverride.isNotBlank() && positive(st.volumeOverride) == null
         DecimalField(
             stringResource(R.string.field_pot_volume), st.volumeOverride, badVolume,

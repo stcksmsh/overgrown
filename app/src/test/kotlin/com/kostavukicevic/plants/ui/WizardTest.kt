@@ -26,6 +26,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import com.kostavukicevic.plants.Graph
@@ -402,6 +403,95 @@ class WizardTest {
         assertEquals(frustumL(20.0, 18.0), potVolumeL(20.0, "STANDARD"), 1e-9)
         assertEquals(frustumL(20.0, 30.0), potVolumeL(20.0, "TALL"), 1e-9)
         for (shape in listOf("SHALLOW", "STANDARD", "TALL")) assertEquals(20.0, potWidthCm(potVolumeL(20.0, shape), shape), 1e-9)
+    }
+
+    @Test
+    fun aTypedHeightReplacesTheShapeInTheVolume() {
+        val st = WizardState("2026-01-01")
+        st.potWidth = "14"
+        // V = pi * 13 * 14^2 * (1 + 0.75 + 0.5625) / 12, in cm^3.
+        st.potHeight = "13"
+        assertEquals(1.54, st.computedVolumeL()!!, 0.005)
+        st.shape = "TALL"
+        assertEquals(1.54, st.computedVolumeL()!!, 0.005)
+        // Cleared, the shape sets the height again: Standard, 0.9 * 14 = 12.6 cm.
+        st.potHeight = ""
+        st.shape = "STANDARD"
+        assertEquals(1.50, st.computedVolumeL()!!, 0.005)
+        assertEquals(potVolumeL(14.0, "STANDARD"), st.computedVolumeL()!!, 0.0)
+        // The litres field still wins over both.
+        st.potHeight = "13"
+        st.volumeOverride = "2"
+        assertEquals(2.0, st.volumeL()!!, 0.0)
+        // Out of range, the height is refused rather than ignored.
+        for (bad in listOf("0", "301", "x")) {
+            st.potHeight = bad
+            assertNull(st.potHeightValue())
+            assertFalse(st.valid(3, emptyList()))
+        }
+    }
+
+    @Test
+    fun aHeightTypedInTheWizardSetsTheSavedPot() {
+        runBlocking { g.garden.savePlace(PlaceEntity(name = "Room", outdoor = false, latitude = 44.8, longitude = 20.5, lightClass = "LOW")) }
+        start()
+        field(R.string.wizard_name).performTextInput("Zzplant")
+        press(R.string.wizard_next_where)
+        tap(R.string.place_indoor)
+        tap("Room")
+        press(R.string.wizard_next_pot)
+        field(R.string.wizard_pot_width).performTextInput("14")
+        field(R.string.wizard_pot_height).performTextInput("13")
+        field(R.string.wizard_plant_width).performTextInput("20")
+        tap(R.string.wizard_advanced)
+        compose.onNodeWithText(s(R.string.wizard_volume_computed_height, oneDecimal(potVolumeL(14.0, 13.0)))).assertExists()
+        press(R.string.wizard_next_exposure)
+        saveAndWait()
+
+        val p = plants().single()
+        assertEquals(1.54, p.potVolumeL, 0.005)
+        assertEquals(potVolumeL(14.0, 13.0), p.potVolumeL, 1e-9)
+        assertEquals(13.0, p.potHeightCm!!, 1e-9)
+        assertEquals(14.0, p.potWidthCm!!, 1e-9)
+    }
+
+    @Test
+    fun editingAPlantWithATypedHeightShowsItAndKeepsThePot() {
+        val id = stored(
+            PlantEntity(
+                name = "Tall plant", placeId = 0, archetypeId = "indoor-tropical-foliage", canopyWidthCm = 25.0,
+                potVolumeL = potVolumeL(14.0, 13.0), potHeightCm = 13.0, potWidthCm = 14.0, acquiredOn = "2026-01-01",
+            ),
+        )
+        val before = runBlocking { g.garden.plant(id) }
+        startEditing(id, "Tall plant")
+        press(R.string.wizard_next_where)
+        press(R.string.wizard_next_pot)
+        compose.onNode(hasSetTextAction() and hasText(s(R.string.wizard_pot_width))).assert(hasText("14"))
+        compose.onNode(hasSetTextAction() and hasText(s(R.string.wizard_pot_height))).assert(hasText("13"))
+        // A volume that follows from the width and height is not shown as an override.
+        compose.onNode(hasSetTextAction() and hasText(s(R.string.field_pot_volume))).assertDoesNotExist()
+        saveAndWait()
+        assertEquals(before, runBlocking { g.garden.plant(id) })
+    }
+
+    @Test
+    fun clearingAStoredHeightGoesBackToTheShape() {
+        val id = stored(
+            PlantEntity(
+                name = "Tall plant", placeId = 0, archetypeId = "indoor-tropical-foliage", canopyWidthCm = 25.0,
+                potVolumeL = potVolumeL(14.0, 13.0), potHeightCm = 13.0, potWidthCm = 14.0, acquiredOn = "2026-01-01",
+            ),
+        )
+        startEditing(id, "Tall plant")
+        press(R.string.wizard_next_where)
+        press(R.string.wizard_next_pot)
+        field(R.string.wizard_pot_height).performTextClearance()
+        saveAndWait()
+
+        val p = plants().single()
+        assertEquals(potVolumeL(14.0, "STANDARD"), p.potVolumeL, 1e-9)
+        assertEquals(14.0 * STANDARD_HEIGHT_TO_WIDTH, p.potHeightCm!!, 1e-9)
     }
 
     @Test

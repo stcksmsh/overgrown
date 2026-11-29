@@ -61,6 +61,8 @@ data class PlantEntity(
     val addedOn: String? = null,
     /** The last day a pot field was edited; null when never edited, or edited before this was kept. */
     val potChangedOn: String? = null,
+    /** The pot's width across the top as entered; null for plants saved before it was kept. */
+    val potWidthCm: Double? = null,
 )
 
 @Serializable
@@ -234,9 +236,10 @@ interface GardenDao {
         PlaceEntity::class, PlantEntity::class, EventEntity::class, WeatherDayEntity::class,
         ClimatologyEntity::class, ResponseEntity::class, CalibrationEntity::class, PhotoEntity::class,
     ],
-    version = 3,
+    version = 4,
     // 2 adds the photo table and changes nothing else. 3 adds plant.addedOn and plant.potChangedOn, null on existing rows.
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3)],
+    // 4 adds plant.potWidthCm, null on existing rows.
+    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)],
 )
 @ConstructedBy(GardenDbConstructor::class)
 abstract class GardenDb : RoomDatabase() {
