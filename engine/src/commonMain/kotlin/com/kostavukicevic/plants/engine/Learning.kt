@@ -59,6 +59,25 @@ object Learning {
         Moisture.DRY_OR_BONE_DRY -> C.BAND_OK_MAX..1.0
     }
 
+    /**
+     * The bands a soil check offers a plant with [profile], driest last. Whatever the true depletion is when the
+     * check can show, one of them must contain it, or an honest answer moves K away from the truth; and each must
+     * be one an honest answer can give then. The check shows from about dryFraction x exp(-LOGK_INITIAL_SD) up,
+     * and at any depletion under the winter rules (the winter floor), so the bands follow the strategy (D82).
+     */
+    fun soilAnswers(profile: CareProfile): List<Moisture> = when {
+        // The winter floor asks at any depletion, so the answers span the whole pot: the quick three.
+        profile.winterRules -> QUICK_ANSWERS
+        // Shown from 0.18 (wet feet) and 0.24 (evenly moist) up: the quick three, whose wet band is reachable.
+        profile.waterStrategy == WaterStrategy.WET_FEET || profile.waterStrategy == WaterStrategy.EVENLY_MOIST -> QUICK_ANSWERS
+        // Shown from 0.36 (dry top part, epiphyte soak) or 0.58 (dry out fully) up: the wet band could never be
+        // an honest answer, so the three bands from OK up, which tell damp, nearly dry and dry right through apart.
+        else -> listOf(Moisture.OK, Moisture.DRY, Moisture.BONE_DRY)
+    }
+
+    /** Wet, OK and Dry, where Dry covers the Dry and Bone dry bands. */
+    val QUICK_ANSWERS = listOf(Moisture.TOO_WET, Moisture.OK, Moisture.DRY_OR_BONE_DRY)
+
     fun addVariance(b: KBelief, amount: Double): KBelief =
         b.copy(logKVariance = (b.logKVariance + amount).coerceAtMost(maxVariance))
 

@@ -4,6 +4,7 @@ package com.kostavukicevic.plants
 import android.content.Context
 import com.kostavukicevic.plants.data.AlertEvent
 import com.kostavukicevic.plants.data.AlertKind
+import com.kostavukicevic.plants.data.CareSource
 import com.kostavukicevic.plants.data.PlantStatus
 import com.kostavukicevic.plants.data.Reminder
 import com.kostavukicevic.plants.engine.Action
@@ -11,8 +12,10 @@ import com.kostavukicevic.plants.engine.Alert
 import com.kostavukicevic.plants.engine.AlertType
 import com.kostavukicevic.plants.engine.Coefficients
 import com.kostavukicevic.plants.engine.HoldReason
+import com.kostavukicevic.plants.engine.Learning
 import com.kostavukicevic.plants.engine.Moisture
 import com.kostavukicevic.plants.engine.PromptReason
+import com.kostavukicevic.plants.engine.WaterStrategy
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.daysUntil
@@ -222,6 +225,76 @@ object Texts {
         }
         Action.RepotOrWaterDaily -> Voice.string(c.resources, boris, R.string.action_repot)
         Action.None -> c.getString(R.string.action_none)
+    }
+
+    /** A soil check's how-to line, if any, and its answers, each a label and the engine's band it records. */
+    class SoilQuestion(val hint: Int?, val answers: List<Pair<Int, Moisture>>)
+
+    /**
+     * Without care data, the card as before: no how-to line, as nothing says how this plant is watered, and the
+     * quick Wet, OK and Dry, where "Dry" covers the Dry and Bone dry bands.
+     */
+    val genericSoil = SoilQuestion(
+        null,
+        listOf(R.string.answer_wet to Moisture.TOO_WET, R.string.answer_ok to Moisture.OK, R.string.answer_dry to Moisture.DRY_OR_BONE_DRY),
+    )
+
+    /** The plant's water strategy when care data gives one; without it the words stay the generic ones. */
+    fun strategy(s: PlantStatus): WaterStrategy? = s.engine.profile.waterStrategy.takeIf { s.careSource != CareSource.GENERIC }
+
+    /**
+     * The soil check in words that fit how the plant is watered, so "OK" does not mean different things for
+     * different plants. The engine picks the bands so an honest answer exists whenever the check shows
+     * (Learning.soilAnswers, D82); these are only their words.
+     */
+    fun soilQuestion(s: PlantStatus): SoilQuestion {
+        val strategy = strategy(s) ?: return genericSoil
+        val hint = when (strategy) {
+            WaterStrategy.DRY_OUT_FULLY -> R.string.soil_hint_stick
+            WaterStrategy.DRY_TOP_PART -> R.string.soil_hint_finger
+            WaterStrategy.EVENLY_MOIST, WaterStrategy.WET_FEET -> R.string.soil_hint_surface
+            WaterStrategy.EPIPHYTE_SOAK -> R.string.soil_hint_mix
+        }
+        return SoilQuestion(hint, Learning.soilAnswers(s.engine.profile).map { soilWords(strategy, it) to it })
+    }
+
+    /**
+     * What each band feels like for a plant watered this way, read at that strategy's hint. Every band has words,
+     * as the plant screen offers all four and the history shows any past answer.
+     */
+    fun soilWords(strategy: WaterStrategy, m: Moisture): Int = when (strategy) {
+        WaterStrategy.DRY_OUT_FULLY -> when (m) {
+            Moisture.TOO_WET -> R.string.answer_still_wet
+            Moisture.OK -> R.string.answer_damp_inside
+            Moisture.DRY -> R.string.answer_damp_deep_down
+            Moisture.BONE_DRY -> R.string.answer_dry_all_the_way
+            Moisture.DRY_OR_BONE_DRY -> R.string.answer_dry
+        }
+        WaterStrategy.DRY_TOP_PART -> when (m) {
+            Moisture.TOO_WET -> R.string.answer_top_moist
+            Moisture.OK -> R.string.answer_top_dry
+            Moisture.DRY, Moisture.DRY_OR_BONE_DRY -> R.string.answer_dry_deeper
+            Moisture.BONE_DRY -> R.string.answer_dry_all_the_way
+        }
+        WaterStrategy.EVENLY_MOIST -> when (m) {
+            Moisture.TOO_WET -> R.string.answer_still_wet
+            Moisture.OK -> R.string.answer_surface_drying
+            Moisture.DRY, Moisture.DRY_OR_BONE_DRY -> R.string.answer_dry
+            Moisture.BONE_DRY -> R.string.answer_dry_through
+        }
+        WaterStrategy.WET_FEET -> when (m) {
+            Moisture.TOO_WET -> R.string.answer_wet
+            Moisture.OK -> R.string.answer_just_damp
+            Moisture.DRY, Moisture.DRY_OR_BONE_DRY -> R.string.answer_dry
+            Moisture.BONE_DRY -> R.string.answer_dry_through
+        }
+        WaterStrategy.EPIPHYTE_SOAK -> when (m) {
+            Moisture.TOO_WET -> R.string.answer_still_wet
+            Moisture.OK -> R.string.answer_still_damp
+            Moisture.DRY -> R.string.answer_nearly_dry
+            Moisture.BONE_DRY -> R.string.answer_dry_through
+            Moisture.DRY_OR_BONE_DRY -> R.string.answer_dry
+        }
     }
 
     /** Why, in one line: the prompt's reason, plus the dry spell when there is one. */

@@ -20,8 +20,11 @@ import com.dropbox.differ.SimpleImageComparator
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.kostavukicevic.plants.LocalBoris
+import com.kostavukicevic.plants.data.CareSource
 import com.kostavukicevic.plants.engine.Action
+import com.kostavukicevic.plants.engine.CareProfile
 import com.kostavukicevic.plants.engine.PromptReason
+import com.kostavukicevic.plants.engine.WaterStrategy
 import com.kostavukicevic.plants.ui.theme.Overgrown
 import com.kostavukicevic.plants.ui.theme.OvergrownTheme
 import com.kostavukicevic.plants.ui.theme.Spacing
@@ -85,6 +88,26 @@ class TodayScreenshotTest(private val dark: Boolean, private val fontScale: Floa
     @Test
     fun soilCard() = capture("soil_card") {
         ActionCard(fixture("Snake plant", Action.CheckSoil(PromptReason.UNCERTAIN), depletion = 0.6, archetype = "indoor-succulent"), onOpen = {}, onWatered = {}, onAnswer = {})
+    }
+
+    // The soil card in the words of each strategy the three new indoor plants have.
+    private fun strategyCard(name: String, strategy: WaterStrategy) = fixture(name, Action.CheckSoil(PromptReason.UNCERTAIN), depletion = 0.6).let {
+        it.copy(careSource = CareSource.ARCHETYPE, engine = it.engine.copy(profile = CareProfile(strategy)))
+    }
+
+    @Test
+    fun soilCardDryOutFully() = capture("soil_card_dry_out_fully") {
+        ActionCard(strategyCard("Snake plant", WaterStrategy.DRY_OUT_FULLY), onOpen = {}, onWatered = {}, onAnswer = {})
+    }
+
+    @Test
+    fun soilCardDryTopPart() = capture("soil_card_dry_top_part") {
+        ActionCard(strategyCard("Money tree", WaterStrategy.DRY_TOP_PART), onOpen = {}, onWatered = {}, onAnswer = {})
+    }
+
+    @Test
+    fun soilCardEvenlyMoist() = capture("soil_card_evenly_moist") {
+        ActionCard(strategyCard("Asparagus fern", WaterStrategy.EVENLY_MOIST), onOpen = {}, onWatered = {}, onAnswer = {})
     }
 
     @Test

@@ -127,16 +127,14 @@ object Notifier {
         return actionIntent(c, 31 * alertId(posted) + action.hashCode(), action, "event/${Uri.encode(record)}") { putExtra(ActionReceiver.EXTRA_EVENT, record) }
     }
 
-    /** The soil answers a notification offers, as on Today. "Dry" covers Dry and Bone dry (D31.4). */
-    private val answers = listOf(R.string.answer_wet to Moisture.TOO_WET, R.string.answer_ok to Moisture.OK, R.string.answer_dry to Moisture.DRY_OR_BONE_DRY)
-
     fun promptId(plantId: Long) = (plantId * 100).toInt()
 
     /**
      * One notification per plant: a watering prompt, the feeding and repotting reminders due today,
-     * or both together. True if it was shown. [boris] voices the body; the title is plain in both voices.
+     * or both together. True if it was shown. [boris] voices the body; the title is plain in both voices. A soil
+     * check offers [soil]'s answers, the same as the plant's card on Today.
      */
-    fun postPrompt(c: Context, plantId: Long, plantName: String, action: Action, reminders: List<Reminder>, boris: Boolean): Boolean {
+    fun postPrompt(c: Context, plantId: Long, plantName: String, action: Action, reminders: List<Reminder>, boris: Boolean, soil: Texts.SoilQuestion = Texts.genericSoil): Boolean {
         if (!allowed(c)) return false
         val prompt = action.isPrompt()
         if (!prompt && reminders.isEmpty()) return false
@@ -154,10 +152,10 @@ object Notifier {
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setContentIntent(openApp(c, plantId))
             .setAutoCancel(true)
-        // A soil check is answered with Wet, OK or Dry: Android shows at most three actions, so it has no Snooze.
+        // A soil check is answered with its two or three answers: Android shows at most three actions, so it has no Snooze.
         // Watered and Snooze answer a watering prompt; a reminder alone opens the plant.
         if (action is Action.CheckSoil) {
-            for ((i, answer) in answers.withIndex()) {
+            for ((i, answer) in soil.answers.withIndex()) {
                 b.addAction(0, c.getString(answer.first), plantAction(c, ActionReceiver.ACTION_ANSWER, plantId, 2 + i, answer.second))
             }
         } else if (prompt) {
@@ -235,8 +233,8 @@ class ActionReceiver : BroadcastReceiver() {
         val action = intent.action
         val plantId = intent.getLongExtra(EXTRA_PLANT, -1).takeIf { it > 0 }
         val posted = decodeAckList(intent.getStringExtra(EXTRA_EVENT)).singleOrNull()
-        // Only the three quick answers; anything else in the extra is ignored.
-        val moisture = intent.getStringExtra(EXTRA_MOISTURE)?.let { m -> QUICK_ANSWERS.find { it.name == m } }
+        // Only a band the engine knows (each strategy offers its own, Learning.soilAnswers); anything else is ignored.
+        val moisture = intent.getStringExtra(EXTRA_MOISTURE)?.let { m -> Moisture.entries.find { it.name == m } }
         val valid = when (action) {
             ACTION_WATERED, ACTION_SNOOZE -> plantId != null
             ACTION_ANSWER -> plantId != null && moisture != null
@@ -284,7 +282,6 @@ class ActionReceiver : BroadcastReceiver() {
         const val EXTRA_PLANT = "plant"
         const val EXTRA_MOISTURE = "moisture"
         const val EXTRA_EVENT = "event"
-        private val QUICK_ANSWERS = listOf(Moisture.TOO_WET, Moisture.OK, Moisture.DRY_OR_BONE_DRY)
     }
 }
 
@@ -382,7 +379,7 @@ class Scheduler(private val context: Context, private val graph: Graph) {
                 armPrompt(plantId, nextAt(today, graph.settings.reminderTime.first(), TimeZone.currentSystemDefault(), now), now)
                 return
             }
-            if (!Notifier.postPrompt(context, plantId, status.plant.name, status.today, status.reminders, graph.settings.borisVoice.first())) {
+            if (!Notifier.postPrompt(context, plantId, status.plant.name, status.today, status.reminders, graph.settings.borisVoice.first(), Texts.soilQuestion(status))) {
                 schedulePrompt(plantId, today.plus(DatePeriod(days = 1)), today)
                 return
             }
