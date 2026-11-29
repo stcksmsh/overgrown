@@ -15,14 +15,14 @@ Handover for the next coordinator. Read this, then run `nonslop status` in BOTH 
 
 ## Done (this round)
 
-App: #79-#83 pins to e4366ba, 286 names (D70-D74); #84 undo-delete survives leaving the screen (D75); #85 all writes and reschedules on the app scope `Graph.scope`/`g.outlive` (D76); #86 notification tests; #87 wizard forecast after leaving, Undo wins same-frame race, sim horizon constant (D77 appended by #88). Data: #20-#23 name batches 4-7. Last APK sent: e63ef3d.
+App: #79-#83 pins to e4366ba, 286 names (D70-D74); #84 undo-delete survives leaving the screen (D75); #85 all writes and reschedules on the app scope `Graph.scope`/`g.outlive` (D76); #86 notification tests; #87 wizard forecast after leaving, Undo wins same-frame race, sim horizon constant (D77 appended by #88, merged). Data: #20-#23 name batches 4-7; #24 validator rejects null cold fields in species + citrus min_temp_c 10.0; #25 shared-name sweep (8 removed, 25 kept as clearly meant). Data main 13ef365. Last APK sent: e63ef3d.
 
 ## In flight
-Data PR #24 (validator rejects null cold fields in species; citrus min_temp_c 10.0) and #25 (shared-name sweep: 8 names removed, 25 kept as clearly meant): both verified, reviewed clean, CI green; owner merging.
+Nothing. Work paused by the owner on 2026-11-28; resume when he restarts the coordinator.
 
 ## Next, in order
 
-1. After #24 and #25 merge: app pin slice to the new data head (template `.claude/tmp/fffc12d9/briefs/data-pin-names-7.md`; ids test stays 286; add a test that the lemon asset has min_temp_c 10.0; D78), then an APK.
+1. App pin slice to data 13ef365 (template `.claude/tmp/fffc12d9/briefs/data-pin-names-7.md`; ids test stays 286; add a test that the lemon asset has min_temp_c 10.0; D78), then an APK.
 2. Archetype cold values: 7 archetypes have min_temp_c null and 11 root_kill_temp_c null, so members without their own value get no COLD/root-kill alert (FROST works). Source cautious values, two publishers each, through the next-entry/data-review pipeline.
 3. Re-run the sweep's second search pass (wbgetentities exact labels+aliases; the old xsearch2.py misses aliases hidden behind a matching label) over the 48 batch-7 rows.
 4. Data docs: D17/PIPELINE: WFO-synonym item tie, genus-item names via P171, the shared-name rule with its "unless clearly meant" exception and the ancestor/descendant rule.
