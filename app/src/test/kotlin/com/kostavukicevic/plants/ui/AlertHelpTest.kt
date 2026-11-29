@@ -163,7 +163,7 @@ class AlertHelpTest {
     }
 
     @Test
-    fun aColdNotificationOpensItsEventsPageAndOthersOpenTheAppAsBefore() {
+    fun aColdNotificationOpensItsEventsPageAndAStaleForecastNotificationOpensTheApp() {
         shadowOf(app).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
         Notifier.createChannels(app)
         val nm = shadowOf(app.getSystemService(NotificationManager::class.java))

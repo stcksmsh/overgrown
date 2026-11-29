@@ -163,7 +163,7 @@ internal fun helpSteps(severity: AlertType): List<Int> = when (severity) {
     AlertType.ROOT_FREEZE_STRONG -> listOf(R.string.help_step_shelter) + ROOT_STEPS
     AlertType.ROOT_FREEZE_CAUTION -> ROOT_STEPS
     AlertType.HEAT -> listOf(R.string.help_step_heat_shade, R.string.help_step_heat_water, R.string.help_step_heat_pots, R.string.help_step_heat_wait)
-    AlertType.HEAVY_RAIN -> listOf(R.string.help_step_rain_drain, R.string.help_step_rain_cover, R.string.help_step_rain_skip)
+    AlertType.HEAVY_RAIN -> listOf(R.string.help_step_rain_drain, R.string.help_step_rain_skip)
     AlertType.WIND -> listOf(R.string.help_step_wind_shelter, R.string.help_step_wind_tall, R.string.help_step_wind_check)
     AlertType.WATERLOGGING -> listOf(R.string.help_step_wet_tip, R.string.help_step_wet_holes, R.string.help_step_wet_dry)
 }
