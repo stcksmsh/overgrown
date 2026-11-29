@@ -44,7 +44,7 @@ import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 
 @Composable
-fun TodayScreen(onPlant: (Long) -> Unit, onAdd: () -> Unit, onPlaces: () -> Unit, onSettings: () -> Unit) {
+fun TodayScreen(onPlant: (Long) -> Unit, onAdd: () -> Unit, onPlaces: () -> Unit, onSettings: () -> Unit, onAlert: (AlertEvent) -> Unit = {}) {
     val g = rememberGraph()
     val c = LocalContext.current
     val tick = changeTick()
@@ -99,6 +99,7 @@ fun TodayScreen(onPlant: (Long) -> Unit, onAdd: () -> Unit, onPlaces: () -> Unit
             events = visible,
             onDone = { e -> answered += e.key; act { g.garden.done(e); g.scheduler.cancelEvent(e) } },
             onDismiss = { e -> answered += e.key; act { g.garden.dismiss(e); g.scheduler.cancelEvent(e) } },
+            onOpen = onAlert,
         ) {
             // Indoor places use no weather, so a garden of only indoor plants shows none of this.
             if (list.any { it.place.outdoor }) WeatherStatus(lastFetch, Clock.System.now(), refreshing, failed) {

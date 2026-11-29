@@ -28,6 +28,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import com.kostavukicevic.plants.R
 import com.kostavukicevic.plants.Texts
 import com.kostavukicevic.plants.data.AlertEvent
@@ -87,6 +88,8 @@ internal fun TodayContent(
     events: List<AlertEvent> = alertEvents(list, today),
     onDone: (AlertEvent) -> Unit = {},
     onDismiss: (AlertEvent) -> Unit = {},
+    /** A cold card was tapped: open its "What to do" page. */
+    onOpen: (AlertEvent) -> Unit = {},
     weather: @Composable () -> Unit,
 ) {
     if (list.isEmpty()) {
@@ -96,7 +99,7 @@ internal fun TodayContent(
     val c = LocalContext.current
     val groups = TodayGroups(list)
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.cardGap)) {
-        for (e in events) AlertCard(e, today, onDone = { onDone(e) }, onDismiss = { onDismiss(e) })
+        for (e in events) AlertCard(e, today, onDone = { onDone(e) }, onDismiss = { onDismiss(e) }, onOpen = { onOpen(e) })
         if (groups.doNow.isEmpty()) {
             Text(
                 if (events.isEmpty()) voicedResource(R.string.today_all_fine)
@@ -132,14 +135,18 @@ internal fun EmptyToday(onAdd: () -> Unit) {
 
 /**
  * One brick card per weather event, naming every plant it affects. Done says the plants are protected; Dismiss
- * hides it for today (D35). The card names several plants, so it opens none.
+ * hides it for today (D35). The card names several plants, so it opens none of them; a cold card opens its
+ * "What to do" page instead.
  */
 @Composable
-internal fun AlertCard(e: AlertEvent, today: LocalDate, onDone: () -> Unit, onDismiss: () -> Unit) {
+internal fun AlertCard(e: AlertEvent, today: LocalDate, onDone: () -> Unit, onDismiss: () -> Unit, onOpen: () -> Unit = {}) {
     val c = LocalContext.current
     val block = StateBlock.Brick
+    val open = if (e.kind == AlertKind.COLD) {
+        Modifier.clickable(onClickLabel = stringResource(R.string.help_open), role = Role.Button, onClick = onOpen)
+    } else Modifier
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.card)).background(block.fill).padding(Spacing.cardPadding),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.card)).background(block.fill).then(open).padding(Spacing.cardPadding),
         verticalArrangement = Arrangement.spacedBy(Spacing.grid * 3),
     ) {
         Row(horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 3)) {

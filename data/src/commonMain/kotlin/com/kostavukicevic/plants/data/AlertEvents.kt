@@ -2,6 +2,7 @@
 package com.kostavukicevic.plants.data
 
 import com.kostavukicevic.plants.engine.AlertType
+import com.kostavukicevic.plants.engine.WeatherQuality
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
@@ -78,6 +79,36 @@ fun alertEvents(statuses: List<PlantStatus>, today: LocalDate): List<AlertEvent>
         close()
     }
     return out.sortedWith(compareBy({ it.start }, { it.kind }))
+}
+
+/**
+ * The event of [kind] a "What to do" page opened for [start] shows: the one covering that day, or today once that day
+ * has passed, as an ongoing event's start moves to today. Null when it has ended, been answered or moved off that day.
+ */
+fun eventFor(events: List<AlertEvent>, kind: AlertKind, start: LocalDate, today: LocalDate): AlertEvent? {
+    val day = maxOf(start, today)
+    return events.firstOrNull { it.kind == kind && it.start <= day && day <= it.end }
+}
+
+/**
+ * One night of an event. [minC] is the lowest forecast minimum among the event's places, null where none of them has
+ * a fetched forecast for it (a day filled from climatology is not a forecast). [severity] is the strongest alert of
+ * the event's kind any of its plants gets that night.
+ */
+data class EventNight(val date: LocalDate, val minC: Double?, val severity: AlertType?) {
+    /** Below the strong level: root freeze strong or frost. */
+    val strong: Boolean get() = severity?.rank() == 1
+}
+
+/** Every night of [e], from the statuses its alerts were read from. */
+fun eventNights(e: AlertEvent, statuses: List<PlantStatus>): List<EventNight> {
+    val ids = e.plants.map { it.id }.toSet()
+    val mine = statuses.filter { it.plant.id in ids }
+    return generateSequence(e.start) { it.plus(DatePeriod(days = 1)) }.takeWhile { it <= e.end }.map { d ->
+        val min = mine.mapNotNull { s -> s.forecast.find { it.date == d && it.quality != WeatherQuality.CLIMATOLOGY_FILL }?.tMinC }.minOrNull()
+        val severity = mine.flatMap { s -> s.alerts.filter { it.date == d && it.type.kind() == e.kind } }.map { it.type }.maxByOrNull { it.precedence() }
+        EventNight(d, min, severity)
+    }.toList()
 }
 
 /**

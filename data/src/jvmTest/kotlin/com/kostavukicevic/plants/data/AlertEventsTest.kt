@@ -12,6 +12,8 @@ import com.kostavukicevic.plants.engine.AlertType.HEAT
 import com.kostavukicevic.plants.engine.AlertType.ROOT_FREEZE_CAUTION
 import com.kostavukicevic.plants.engine.AlertType.ROOT_FREEZE_STRONG
 import com.kostavukicevic.plants.engine.AlertType.WIND
+import com.kostavukicevic.plants.engine.WeatherDay
+import com.kostavukicevic.plants.engine.WeatherQuality
 import com.kostavukicevic.plants.weather.HttpResponse
 import com.kostavukicevic.plants.weather.HttpTransport
 import com.kostavukicevic.plants.weather.InMemoryResponseStore
@@ -158,6 +160,42 @@ class AlertEventsTest {
     @Test
     fun noAlertsNoEvents() {
         assertEquals(emptyList(), alertEvents(listOf(boris(), fern()), mon))
+    }
+
+    // ---- The "What to do" page -----------------------------------------------------------
+
+    private fun weather(vararg mins: Pair<LocalDate, Double>, quality: WeatherQuality = WeatherQuality.FORECAST) =
+        mins.map { (d, t) -> WeatherDay(d, t, t + 6, 0.0, quality = quality) }
+
+    @Test
+    fun nightsTakeTheLowestMinimumAmongTheEventsPlacesAndMarkStrongNights() {
+        val b = boris(ROOT_FREEZE_CAUTION to mon, ROOT_FREEZE_STRONG to tue, ROOT_FREEZE_CAUTION to wed)
+            .copy(forecast = weather(mon to -5.5, tue to -11.0, wed to -6.0))
+        val f = status(2, "Fern", ROOT_FREEZE_CAUTION to tue, placeId = 2).copy(forecast = weather(mon to -4.0, tue to -12.5, wed to -7.5))
+        val e = alertEvents(listOf(b, f), mon).single()
+        val nights = eventNights(e, listOf(b, f))
+        assertEquals(listOf(mon to -5.5, tue to -12.5, wed to -7.5), nights.map { it.date to it.minC })
+        assertEquals(listOf(false, true, false), nights.map { it.strong })
+    }
+
+    @Test
+    fun aNightWithoutAFetchedForecastHasNoMinimumNotZero() {
+        val b = boris(ROOT_FREEZE_CAUTION to mon, ROOT_FREEZE_CAUTION to tue)
+            .copy(forecast = weather(mon to -6.0) + weather(tue to -6.0, quality = WeatherQuality.CLIMATOLOGY_FILL))
+        val nights = eventNights(alertEvents(listOf(b), mon).single(), listOf(b))
+        assertEquals(listOf(-6.0, null), nights.map { it.minC })
+    }
+
+    @Test
+    fun thePageFindsTheEventCoveringItsDayOrTodayOnceThatDayHasPassed() {
+        val events = alertEvents(listOf(boris(ROOT_FREEZE_CAUTION to tue, ROOT_FREEZE_CAUTION to wed, HEAT to thu)), mon)
+        assertEquals(tue, eventFor(events, AlertKind.COLD, tue, mon)?.start)
+        assertEquals(tue, eventFor(events, AlertKind.COLD, wed, mon)?.start)
+        // Posted for Monday, read on Tuesday: the event now runs from today.
+        assertEquals(tue, eventFor(events, AlertKind.COLD, mon, tue)?.start)
+        assertEquals(null, eventFor(events, AlertKind.COLD, mon, mon))
+        assertEquals(null, eventFor(events, AlertKind.COLD, thu, mon))
+        assertEquals(null, eventFor(emptyList(), AlertKind.COLD, tue, mon))
     }
 
     // ---- Done and Dismiss, pure ---------------------------------------------------------

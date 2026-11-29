@@ -24,6 +24,8 @@ import kotlinx.datetime.format.char
 import kotlinx.datetime.format
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import java.util.Locale
+import kotlin.math.abs
 import kotlin.time.Instant
 
 /** Words for what the engine says. All text comes from resources. */
@@ -113,9 +115,12 @@ object Texts {
     )
 
     /** The alert card's text, the event and then what to do: "Cold nights Mon-Wed. Move Boris and Fern against a wall." */
-    fun eventCard(c: Context, e: AlertEvent, today: LocalDate): String {
+    fun eventCard(c: Context, e: AlertEvent, today: LocalDate): String = "${eventWhat(c, e, today)} ${eventAdvice(c, e)}"
+
+    /** What the weather does over the event's days, by its severity: "Severe frost Mon-Wed." */
+    fun eventWhat(c: Context, e: AlertEvent, today: LocalDate): String {
         val days = eventDays(c, e, today)
-        val what = when (e.kind) {
+        return when (e.kind) {
             AlertKind.COLD -> c.getString(
                 when (e.severity) {
                     AlertType.FROST -> R.string.today_alert_frost
@@ -129,8 +134,30 @@ object Texts {
             AlertKind.WIND -> c.getString(R.string.today_alert_wind, days)
             AlertKind.WATERLOGGING -> c.getString(R.string.today_alert_waterlogging)
         }
-        return "$what ${eventAdvice(c, e)}"
     }
+
+    private val nightFormat = LocalDate.Format { dayOfWeek(DayOfWeekNames.ENGLISH_ABBREVIATED); char(' '); day(Padding.NONE); char(' '); monthName(MonthNames.ENGLISH_ABBREVIATED) }
+    private val spokenNightFormat = LocalDate.Format { dayOfWeek(DayOfWeekNames.ENGLISH_FULL); char(' '); day(Padding.NONE); char(' '); monthName(MonthNames.ENGLISH_FULL) }
+
+    /** A night on the "What to do" page: "Mon 1 Dec". */
+    fun night(d: LocalDate): String = d.format(nightFormat)
+
+    /** A night's minimum as shown, with a true minus sign: "−4.5 °C". */
+    fun low(c: Context, minC: Double): String {
+        val n = tenths(minC)
+        return c.getString(R.string.help_low, if (minC < 0 && n != "0.0") "\u2212$n" else n)
+    }
+
+    /** A night as TalkBack reads it, in words a screen reader cannot misread: "Monday 1 December, low minus 4.5 degrees". */
+    fun spokenNight(c: Context, d: LocalDate, minC: Double?): String {
+        val day = d.format(spokenNightFormat)
+        if (minC == null) return c.getString(R.string.help_night_spoken_none, day)
+        val n = tenths(minC)
+        return c.getString(R.string.help_night_spoken, day, if (minC < 0 && n != "0.0") c.getString(R.string.help_minus, n) else n)
+    }
+
+    /** The size of a temperature to a tenth, without its sign, so -0.04 is "0.0" and never "minus 0.0". */
+    private fun tenths(t: Double) = String.format(Locale.ROOT, "%.1f", abs(t))
 
     /** The alert notification's title, starting with the event: "Frost Mon-Wed: Boris". */
     fun eventTitle(c: Context, e: AlertEvent, today: LocalDate): String {

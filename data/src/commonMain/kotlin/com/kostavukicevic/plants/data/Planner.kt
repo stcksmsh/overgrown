@@ -53,6 +53,8 @@ data class PlantStatus(
     val reminders: List<Reminder> = emptyList(),
     /** The first day after today a reminder is due, if nothing more is logged. */
     val nextReminder: LocalDate? = null,
+    /** The days from today the alerts were read from: the forecast outdoors, filled from climatology past its end. */
+    val forecast: List<WeatherDay> = emptyList(),
 )
 
 enum class CareSource { SPECIES, ARCHETYPE, GENERIC }
@@ -242,6 +244,7 @@ object Planner {
             careSource = source,
             reminders = reminders(plant, place, events, season, today),
             nextReminder = reminderDates(plant, place, events, season, today.plus(DatePeriod(days = 1))).values.minOrNull(),
+            forecast = upcoming,
         )
     }
 }

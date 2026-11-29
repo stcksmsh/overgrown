@@ -32,6 +32,7 @@ import com.kostavukicevic.plants.Texts
 import com.kostavukicevic.plants.Voice
 import com.kostavukicevic.plants.data.AlertAck
 import com.kostavukicevic.plants.data.AlertEvent
+import com.kostavukicevic.plants.data.AlertKind
 import com.kostavukicevic.plants.data.alreadyPosted
 import com.kostavukicevic.plants.data.decodeAckList
 import com.kostavukicevic.plants.data.encodeAckList
@@ -90,6 +91,18 @@ object Notifier {
     private fun openApp(c: Context, plantId: Long?) = PendingIntent.getActivity(
         c, plantId?.toInt() ?: 0,
         Intent(c, MainActivity::class.java).putExtra(MainActivity.EXTRA_PLANT, plantId ?: -1L).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+    )
+
+    /**
+     * A cold event opens its "What to do" page. Its own request code and data URI keep it apart from the plain
+     * open-the-app intent and from another event's, which would otherwise share one PendingIntent and its extras.
+     */
+    private fun openAlert(c: Context, posted: AlertAck) = PendingIntent.getActivity(
+        c, alertId(posted),
+        Intent(c, MainActivity::class.java).setData(Uri.parse("overgrown://alert/${posted.kind}/${posted.start}"))
+            .putExtra(MainActivity.EXTRA_ALERT_KIND, posted.kind.name).putExtra(MainActivity.EXTRA_ALERT_START, posted.start)
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
     )
 
@@ -173,7 +186,7 @@ object Notifier {
             .setContentTitle(Texts.eventTitle(c, e, today))
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
-            .setContentIntent(openApp(c, null))
+            .setContentIntent(if (e.kind == AlertKind.COLD) openAlert(c, AlertAck.of(e)) else openApp(c, null))
             .setAutoCancel(true)
             .addAction(0, c.getString(R.string.alert_done), eventAction(c, ActionReceiver.ACTION_DONE, AlertAck.of(e)))
             .addAction(0, c.getString(R.string.alert_dismiss), eventAction(c, ActionReceiver.ACTION_DISMISS, AlertAck.of(e)))
