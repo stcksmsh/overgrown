@@ -85,6 +85,8 @@ data class Species(
     @SerialName("outdoor_container") val outdoorContainer: CareGroups? = null,
     val indoor: CareGroups? = null,
     val toxicity: Toxicity,
+    /** How to tell this plant from another that shares a common name, by language. */
+    @SerialName("tell_apart") val tellApart: Map<String, TellApart> = emptyMap(),
     /** Source URLs per group, for the "where does this come from" view and wrong-data reports. */
     val sources: Map<String, List<String>> = emptyMap(),
 ) {
@@ -120,8 +122,17 @@ data class NameRow(
     val archetype: String,
     val taxon: Taxon,
     @SerialName("common_names") val commonNames: Map<String, List<CommonName>> = emptyMap(),
+    /** As [Species.tellApart]. */
+    @SerialName("tell_apart") val tellApart: Map<String, TellApart> = emptyMap(),
     val sources: Map<String, List<String>> = emptyMap(),
 )
+
+/** One sourced line on what this plant looks like, for when a common name is shared (overgrown-data D19). */
+@Serializable
+data class TellApart(val hint: String, val source: String)
+
+/** The hint in [language], else the English one, else none. */
+fun Map<String, TellApart>.hintFor(language: String): String? = (this[language] ?: this["en"])?.hint
 
 enum class Context { IN_GROUND, OUTDOOR_CONTAINER, INDOOR }
 

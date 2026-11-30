@@ -159,6 +159,36 @@ class CareDbTest {
         assertEquals(listOf("https://example.org/a"), row.sources.getValue("taxon"))
     }
 
+    @Test
+    fun aTellApartHintParsesPerLanguageAndFallsBackToEnglish() {
+        // Shaped like overgrown-data's compileName output for a row whose common name is shared.
+        val db = CareDb.parse(
+            """
+            {"schema_version":1,"data_version":1,"source_commit":"x","archetypes":{},"species":{
+              "testus-plantus":{"archetype":"a","taxon":{"accepted_name":"Testus plantus","rank":"species"},"toxicity":{},
+                "tell_apart":{"de":{"hint":"Testhinweis","source":"https://example.org/de"},"en":{"hint":"species hint","source":"https://example.org/s"}}}
+            },"names":{
+              "testus-namus":{"archetype":"outdoor-leafy-herb","taxon":{"accepted_name":"Testus namus","rank":"genus"},
+                "common_names":{"en":[{"name":"test tree","source":"https://example.org/a"}]},
+                "tell_apart":{"en":{"hint":"thick test leaves","source":"https://example.org/h"}}},
+              "testus-alius":{"archetype":"outdoor-leafy-herb","taxon":{"accepted_name":"Testus alius","rank":"genus"},
+                "common_names":{"en":[{"name":"test tree","source":"https://example.org/b"}]}}
+            }}
+            """.trimIndent(),
+        )
+        val row = db.names.getValue("testus-namus")
+        assertEquals(TellApart("thick test leaves", "https://example.org/h"), row.tellApart.getValue("en"))
+        assertEquals("thick test leaves", row.tellApart.hintFor("en"))
+        // No Serbian hint: the English one.
+        assertEquals("thick test leaves", row.tellApart.hintFor("sr"))
+        assertEquals("Testhinweis", db.species("testus-plantus")!!.tellApart.hintFor("de"))
+        val without = db.names.getValue("testus-alius")
+        assertEquals(emptyMap(), without.tellApart)
+        assertNull(without.tellApart.hintFor("en"))
+        // An asset compiled before tell_apart has none anywhere.
+        assertTrue(CareDb.parse(asset).species.values.all { it.tellApart.isEmpty() })
+    }
+
     /** Shaped like the compiled ocimum-basilicum entry: tender, 10 degC minimum, engine flags explicitly unknown. */
     private val basil = CareDb.parse(
         """

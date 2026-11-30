@@ -38,6 +38,8 @@ import com.kostavukicevic.plants.caredb.Context as CareContext
 import com.kostavukicevic.plants.caredb.NameRow
 import com.kostavukicevic.plants.caredb.Species
 import com.kostavukicevic.plants.caredb.Taxon
+import com.kostavukicevic.plants.caredb.TellApart
+import com.kostavukicevic.plants.caredb.hintFor
 import com.kostavukicevic.plants.caredb.Toxicity
 import com.kostavukicevic.plants.caredb.ToxicityLevel
 import com.kostavukicevic.plants.caredb.toProfile
@@ -68,6 +70,7 @@ import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
 import java.io.File
 import kotlin.math.PI
 import kotlin.time.Clock
@@ -304,6 +307,69 @@ class WizardTest {
             assertEquals(listOf(CareMatch(null, "outdoor-leafy-herb", "Тест мушкатла", "Testus namus")), searchCare(NAMES_DB, q))
         }
         assertEquals(emptyList<CareMatch>(), searchCare(NAMES_DB, "м"))
+    }
+
+    private fun sharedLine(count: Int, name: String) =
+        compose.activity.resources.getQuantityString(R.plurals.wizard_shared_name, count, count, name)
+
+    private fun shippedHint(id: String) = g.careDb!!.names.getValue(id).tellApart.hintFor("en")!!
+
+    /** Asserts nothing on screen is a shared-name line, whatever the count or name. */
+    private fun assertNoSharedLine() {
+        val tail = sharedLine(2, "").substringAfter("”")
+        compose.onAllNodes(hasText(tail, substring = true)).fetchSemanticsNodes().let { assertTrue(it.isEmpty()) }
+    }
+
+    @Test
+    fun aNameTwoShippedPlantsShareShowsTheLineAndEachHint() {
+        start(db = g.careDb!!)
+        field(R.string.wizard_name).performTextInput("money tree")
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Pachira aquatica").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(sharedLine(2, "money tree")).assertExists()
+        compose.onNodeWithText("Crassula ovata").assertExists()
+        compose.onNodeWithText(shippedHint("pachira-aquatica")).assertExists()
+        compose.onNodeWithText(shippedHint("crassula-ovata")).assertExists()
+    }
+
+    @Test
+    fun aNameOnlyOneShippedPlantHasShowsNoLineAndNoHint() {
+        start(db = g.careDb!!)
+        // Crassula ovata alone, though its row has a hint for "money tree".
+        field(R.string.wizard_name).performTextInput("Jade Plant")
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Crassula ovata").fetchSemanticsNodes().isNotEmpty() }
+        assertNoSharedLine()
+        compose.onNodeWithText(shippedHint("crassula-ovata")).assertDoesNotExist()
+        field(R.string.wizard_name).performTextReplacement("asparagus fern")
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Asparagus setaceus").fetchSemanticsNodes().isNotEmpty() }
+        assertNoSharedLine()
+    }
+
+    @Test
+    @Config(qualifiers = "sr")
+    fun inSerbianAnEnglishOnlyHintIsShown() {
+        start(db = g.careDb!!)
+        field(R.string.wizard_name).performTextInput("money tree")
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(shippedHint("pachira-aquatica")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(shippedHint("crassula-ovata")).assertExists()
+    }
+
+    @Test
+    fun aSharedNameWithoutAHintShowsTheResultBareAndTheLineGivesTheRealCount() {
+        val rows = (1..3).associate { i ->
+            "testus-$i" to NameRow(
+                archetype = "outdoor-leafy-herb",
+                taxon = Taxon(acceptedName = "Testus $i", rank = "genus"),
+                commonNames = mapOf("en" to listOf(CommonName(if (i == 2) "SHARED TEST" else "shared test", "https://example.org/$i"))),
+                tellApart = if (i == 3) emptyMap() else mapOf("en" to TellApart("hint $i", "https://example.org/h$i")),
+            )
+        }
+        start(db = NAMES_DB.copy(names = rows))
+        field(R.string.wizard_name).performTextInput("shared test")
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Testus 3").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(sharedLine(3, "shared test")).assertExists()
+        compose.onNodeWithText("hint 1").assertExists()
+        compose.onNodeWithText("hint 2").assertExists()
+        assertEquals(2, compose.onAllNodes(hasText("hint ", substring = true)).fetchSemanticsNodes().size)
     }
 
     @Test

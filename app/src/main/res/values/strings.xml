@@ -55,6 +55,11 @@
     <string name="tile_fine_check">Fine. Check %1$s.</string>
     <string name="forecast_fetched">Forecast fetched %1$s</string>
     <string name="forecast_never">No forecast yet. Connect to the internet and open the app.</string>
+    <!-- Add-plant search, above results that matched by the same name (%2$s) but are different plants (%1$d of them, always 2 or more). -->
+    <plurals name="wizard_shared_name">
+        <item quantity="one">%1$d plant is called “%2$s”. Pick the one that looks like yours.</item>
+        <item quantity="other">%1$d plants are called “%2$s”. Pick the one that looks like yours.</item>
+    </plurals>
     <plurals name="forecast_stale">
         <item quantity="one">The forecast is %1$d day old. Reminders may be off until it refreshes.</item>
         <item quantity="other">The forecast is %1$d days old. Reminders may be off until it refreshes.</item>

@@ -131,6 +131,24 @@ class WizardScreenshotTest(private val dark: Boolean, private val fontScale: Flo
         capture("step1_result_kinds")
     }
 
+    /** The shipped asset: two plants called "money tree", with the line above them and each one's hint (D84). */
+    @Test
+    fun step1SharedName() {
+        start(g.careDb!!)
+        type(R.string.wizard_name, "money tree")
+        unfocus()
+        capture("step1_shared_name")
+    }
+
+    /** The shipped asset: one plant called "asparagus fern", shown as any single match. */
+    @Test
+    fun step1SingleName() {
+        start(g.careDb!!)
+        type(R.string.wizard_name, "asparagus fern")
+        unfocus()
+        capture("step1_single_name")
+    }
+
     @Test
     fun step1NoMatch() {
         start()

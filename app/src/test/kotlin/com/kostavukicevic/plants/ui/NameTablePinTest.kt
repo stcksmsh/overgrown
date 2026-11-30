@@ -2,6 +2,7 @@
 package com.kostavukicevic.plants.ui
 
 import com.kostavukicevic.plants.caredb.CareDb
+import com.kostavukicevic.plants.caredb.hintFor
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -342,6 +343,25 @@ class NameTablePinTest {
     fun searchingTheShippedAssetForGoethePlantFindsTheKalanchoePinnataNameRow() {
         val hits = searchCare(db, "Goethe plant")
         assertTrue(hits.any { it.slug == null && it.archetype == "indoor-succulent" && it.detail == "Kalanchoe pinnata" })
+    }
+
+    @Test
+    fun searchingTheShippedAssetForMoneyTreeFindsExactlyPachiraAndCrassulaEachWithAHint() {
+        val hits = searchCare(db, "money tree")
+        assertEquals(2, hits.size)
+        assertTrue(hits.all { it.slug == null && it.label.equals("money tree", ignoreCase = true) && it.tellApart.hintFor("en") != null })
+        // Name rows carry no slug; the accepted names map back to the shipped row ids.
+        val ids = db.names.filterValues { row -> hits.any { it.detail == row.taxon.acceptedName } }.keys
+        assertEquals(setOf("pachira-aquatica", "crassula-ovata"), ids)
+        assertEquals(listOf(hits), sharedNames(hits))
+    }
+
+    @Test
+    fun searchingTheShippedAssetForAsparagusFernFindsTheAsparagusSetaceusNameRowAlone() {
+        val hits = searchCare(db, "asparagus fern")
+        assertEquals(listOf("Asparagus setaceus"), hits.map { it.detail })
+        assertEquals(setOf("asparagus-setaceus"), db.names.filterValues { it.taxon.acceptedName == "Asparagus setaceus" }.keys)
+        assertEquals(emptyList<List<CareMatch>>(), sharedNames(hits))
     }
 
     @Test
