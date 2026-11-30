@@ -76,7 +76,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.kostavukicevic.plants.Graph
 import com.kostavukicevic.plants.R
-import com.kostavukicevic.plants.voicedPlural
 import com.kostavukicevic.plants.caredb.CareDb
 import com.kostavukicevic.plants.caredb.CommonName
 import com.kostavukicevic.plants.caredb.TellApart
@@ -88,6 +87,7 @@ import com.kostavukicevic.plants.ui.theme.Radius
 import com.kostavukicevic.plants.ui.theme.Spacing
 import com.kostavukicevic.plants.ui.theme.StateBlock
 import com.kostavukicevic.plants.ui.theme.Type
+import com.kostavukicevic.plants.voicedPlural
 import com.kostavukicevic.plants.weather.PlaceMatch
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -205,7 +205,8 @@ private fun sunAnswer(light: String?) = when (light) { "DIRECT" -> Answer.YES; "
 /**
  * A name search hit: a species, a name-table row, or an archetype by its own name. [label] is the name that matched.
  * Only a species hit has a [slug]; the others give the plant just an archetype. [tellApart] is the row's hint by
- * language, shown when [label] is shared with another hit.
+ * language, shown when one of [names] is shared with another hit. [names] is every name of the row that matched,
+ * [label] first.
  */
 internal data class CareMatch(
     val slug: String?,
@@ -213,6 +214,7 @@ internal data class CareMatch(
     val label: String,
     val detail: String?,
     val tellApart: Map<String, TellApart> = emptyMap(),
+    val names: List<String> = listOf(label),
 )
 
 private const val MAX_MATCHES = 8
@@ -224,24 +226,41 @@ private const val MAX_MATCHES = 8
 internal fun searchCare(db: CareDb?, query: String): List<CareMatch> {
     val q = query.trim()
     if (db == null || q.length < 2) return emptyList()
-    fun firstMatch(commonNames: Map<String, List<CommonName>>, accepted: String) =
-        (commonNames.values.flatten().map { it.name } + accepted).firstOrNull { it.contains(q, ignoreCase = true) }
+    fun matching(commonNames: Map<String, List<CommonName>>, accepted: String) =
+        (commonNames.values.flatten().map { it.name } + accepted).filter { it.contains(q, ignoreCase = true) }.distinct()
     val speciesTaxa = HashSet<String>()
     val species = db.species.mapNotNull { (slug, s) ->
-        firstMatch(s.commonNames, s.taxon.acceptedName)
-            ?.let { speciesTaxa += s.taxon.acceptedName; CareMatch(slug, s.archetype, it, s.taxon.acceptedName.takeIf { a -> a != it }, s.tellApart) }
+        matching(s.commonNames, s.taxon.acceptedName).takeIf { it.isNotEmpty() }?.let {
+            speciesTaxa += s.taxon.acceptedName
+            CareMatch(slug, s.archetype, it.first(), s.taxon.acceptedName.takeIf { a -> a != it.first() }, s.tellApart, it)
+        }
     }
     val names = db.names.values.filter { it.taxon.acceptedName !in speciesTaxa }.mapNotNull { n ->
-        firstMatch(n.commonNames, n.taxon.acceptedName)
-            ?.let { CareMatch(null, n.archetype, it, n.taxon.acceptedName.takeIf { a -> a != it }, n.tellApart) }
+        matching(n.commonNames, n.taxon.acceptedName).takeIf { it.isNotEmpty() }
+            ?.let { CareMatch(null, n.archetype, it.first(), n.taxon.acceptedName.takeIf { a -> a != it.first() }, n.tellApart, it) }
     }
     val archetypes = db.archetypes.filter { it.value.name.contains(q, ignoreCase = true) }.map { (id, a) -> CareMatch(null, id, a.name, null) }
     return (species + names + archetypes).take(MAX_MATCHES)
 }
 
-/** Hits that matched by the same name, ignoring case: one common name for different plants (D84). */
-internal fun sharedNames(matches: List<CareMatch>): List<List<CareMatch>> =
-    matches.groupBy { it.label.lowercase() }.values.filter { it.size > 1 }
+/**
+ * Hits that share a matched name, ignoring case: one common name for different plants (D84), each with that name.
+ * The shown label is only a row's first matching name, so "tree" can label one money tree "friendship tree"; the
+ * group is on any name the rows share. The typed name is tried first, then longer names before shorter, and each
+ * hit is in one group at most.
+ */
+internal fun sharedNames(matches: List<CareMatch>, query: String): List<Pair<String, List<CareMatch>>> {
+    val q = query.trim()
+    val candidates = matches.flatMap { m -> m.names.map { it.lowercase() } }.distinct()
+        .sortedWith(compareBy({ !it.equals(q, ignoreCase = true) }, { -it.length }))
+    val left = matches.toMutableList()
+    return candidates.mapNotNull { name ->
+        val group = left.filter { m -> m.names.any { it.equals(name, ignoreCase = true) } }
+        if (group.size < 2) return@mapNotNull null
+        left.removeAll(group)
+        group.first().names.first { it.equals(name, ignoreCase = true) } to group
+    }
+}
 
 // ---- State --------------------------------------------------------------------------------
 
@@ -676,15 +695,15 @@ private fun PlantStep(st: WizardState, db: CareDb?) {
         if (matches.isEmpty()) {
             Text(stringResource(R.string.wizard_no_match), style = Type.secondary, color = c.muted)
         }
-        val shared = remember(matches) { sharedNames(matches) }
-        for (group in shared) {
+        val shared = remember(matches) { sharedNames(matches, st.name) }
+        for ((sharedName, group) in shared) {
             // The typed spelling when it is the whole name, so the line repeats what the person wrote.
-            val name = st.name.trim().takeIf { it.equals(group.first().label, ignoreCase = true) } ?: group.first().label
+            val name = st.name.trim().takeIf { it.equals(sharedName, ignoreCase = true) } ?: sharedName
             Text(voicedPlural(R.plurals.wizard_shared_name, group.size, group.size, name), style = Type.secondary, color = c.ink)
         }
         val language = LocalConfiguration.current.locales[0].language
         for (m in matches) {
-            val hint = m.tellApart.hintFor(language)?.takeIf { shared.any { g -> m in g } }
+            val hint = m.tellApart.hintFor(language)?.takeIf { shared.any { (_, g) -> m in g } }
             Row(
                 Modifier.fillMaxWidth().heightIn(min = Spacing.minTouchTarget).clip(RoundedCornerShape(Radius.button))
                     .background(c.surface).clickable(role = Role.Button) { st.pickSpecies(m) }

@@ -62,16 +62,19 @@ object Learning {
     /**
      * The bands a soil check offers a plant with [profile], driest last. Whatever the true depletion is when the
      * check can show, one of them must contain it, or an honest answer moves K away from the truth; and each must
-     * be one an honest answer can give then. The check shows from about dryFraction x exp(-LOGK_INITIAL_SD) up,
-     * and at any depletion under the winter rules (the winter floor), so the bands follow the strategy (D82).
+     * be one an honest answer can give then. The check shows from dryFraction x exp(-LOGK_INITIAL_SD) up (the
+     * belief is never less certain than that), and at any depletion under the winter rules (the winter floor), so
+     * the bands follow that threshold, whether the dry fraction is the strategy's or the care data's (D82).
      */
     fun soilAnswers(profile: CareProfile): List<Moisture> = when {
         // The winter floor asks at any depletion, so the answers span the whole pot: the quick three.
         profile.winterRules -> QUICK_ANSWERS
-        // Shown from 0.18 (wet feet) and 0.24 (evenly moist) up: the quick three, whose wet band is reachable.
-        profile.waterStrategy == WaterStrategy.WET_FEET || profile.waterStrategy == WaterStrategy.EVENLY_MOIST -> QUICK_ANSWERS
-        // Shown from 0.36 (dry top part, epiphyte soak) or 0.58 (dry out fully) up: the wet band could never be
-        // an honest answer, so the three bands from OK up, which tell damp, nearly dry and dry right through apart.
+        // Shown while the pot can still be in the wet band (wet feet from 0.18, evenly moist from 0.24): the quick
+        // three, whose wet band is reachable.
+        WaterBalance.dryFraction(profile) * exp(-C.LOGK_INITIAL_SD) < C.BAND_TOO_WET_MAX -> QUICK_ANSWERS
+        // Shown only above the wet band (dry top part and epiphyte soak from 0.36, dry out fully from 0.58): the wet
+        // band could never be an honest answer, so the three bands from OK up, which tell damp, nearly dry and dry
+        // right through apart.
         else -> listOf(Moisture.OK, Moisture.DRY, Moisture.BONE_DRY)
     }
 

@@ -283,7 +283,10 @@ class WizardTest {
     @Test
     fun nameRowsComeAfterSpeciesAndBeforeArchetypesWithNoSlug() {
         // "mint" matches only the name row.
-        assertEquals(listOf(CareMatch(null, "outdoor-leafy-herb", "Test mint", "Testus namus")), searchCare(NAMES_DB, "mint"))
+        assertEquals(
+            listOf(CareMatch(null, "outdoor-leafy-herb", "Test mint", "Testus namus", names = listOf("Test mint", "Garden test mint"))),
+            searchCare(NAMES_DB, "mint"),
+        )
         // "test" matches a species, a name row and the archetype the name row maps to: in that order.
         val hits = searchCare(NAMES_DB, "test")
         assertEquals(listOf("testus-plantus", null, null), hits.map { it.slug })
@@ -329,6 +332,20 @@ class WizardTest {
         compose.onNodeWithText("Crassula ovata").assertExists()
         compose.onNodeWithText(shippedHint("pachira-aquatica")).assertExists()
         compose.onNodeWithText(shippedHint("crassula-ovata")).assertExists()
+    }
+
+    @Test
+    fun aPartOfASharedNameShowsTheLineAndEachHintThoughTheFirstMatchingNamesDiffer() {
+        start(db = g.careDb!!)
+        // "tree" matches Crassula ovata first by "friendship tree", and other trees besides the two money trees.
+        for (query in listOf("tree", "money")) {
+            field(R.string.wizard_name).performTextReplacement(query)
+            compose.waitUntil(5_000) { compose.onAllNodesWithText("Pachira aquatica").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText(sharedLine(2, "money tree")).assertExists()
+            compose.onNodeWithText("Crassula ovata").assertExists()
+            compose.onNodeWithText(shippedHint("pachira-aquatica")).assertExists()
+            compose.onNodeWithText(shippedHint("crassula-ovata")).assertExists()
+        }
     }
 
     @Test
