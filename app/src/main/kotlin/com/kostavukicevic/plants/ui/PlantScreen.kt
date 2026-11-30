@@ -66,6 +66,7 @@ import com.kostavukicevic.plants.data.PhotoEntity
 import com.kostavukicevic.plants.data.PlantStatus
 import com.kostavukicevic.plants.engine.Action
 import com.kostavukicevic.plants.engine.Coefficients
+import com.kostavukicevic.plants.engine.WaterStrategy
 import com.kostavukicevic.plants.ui.theme.Overgrown
 import com.kostavukicevic.plants.ui.theme.Spacing
 import com.kostavukicevic.plants.ui.theme.Type
@@ -289,7 +290,7 @@ fun PlantScreen(
                     }
                 }
             },
-            strategy = status?.let(Texts::strategy),
+            strategy = status?.let(Texts::strategy) ?: WaterStrategy.DRY_TOP_PART,
         )
     }
 

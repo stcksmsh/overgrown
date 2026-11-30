@@ -41,6 +41,7 @@ import com.kostavukicevic.plants.data.OutlookDay
 import com.kostavukicevic.plants.data.PlaceEntity
 import com.kostavukicevic.plants.data.PlantEntity
 import com.kostavukicevic.plants.engine.Moisture
+import com.kostavukicevic.plants.engine.WaterStrategy
 import com.kostavukicevic.plants.ui.theme.OvergrownTheme
 import com.kostavukicevic.plants.ui.theme.PotGauge
 import com.kostavukicevic.plants.ui.theme.PotGaugeSize
@@ -223,7 +224,7 @@ class TalkBackTest {
         }
         compose.setContent { OvergrownTheme { PlantScreen(plantId, onBack = {}, onEdit = {}) } }
         waitFor(hasContentDescription(s(R.string.plant_next_days), substring = true))
-        val editEntry = s(R.string.edit_named, historyLine(compose.activity, checkIn))
+        val editEntry = s(R.string.edit_named, historyLine(compose.activity, checkIn, WaterStrategy.DRY_TOP_PART))
         waitFor(hasContentDescription(editEntry))
         assertEveryClickableNamed("Plant")
 
@@ -378,9 +379,9 @@ class TalkBackTest {
     @Test
     fun theEntryDialogSaysWhichAnswerIsChosen() {
         val event = EventEntity(id = 1, plantId = 1, date = "2026-11-23", type = "CHECK_IN", moisture = "DRY")
-        compose.setContent { OvergrownTheme { EditEntryDialog(event, error = null, onDismiss = {}, onSave = {}) } }
-        val dry = choice(answerLabel(compose.activity, Moisture.DRY))
-        val ok = choice(answerLabel(compose.activity, Moisture.OK))
+        compose.setContent { OvergrownTheme { EditEntryDialog(event, error = null, onDismiss = {}, onSave = {}, strategy = WaterStrategy.DRY_TOP_PART) } }
+        val dry = choice(answerLabel(compose.activity, Moisture.DRY, WaterStrategy.DRY_TOP_PART))
+        val ok = choice(answerLabel(compose.activity, Moisture.OK, WaterStrategy.DRY_TOP_PART))
         assertEquals(Role.RadioButton, role(dry))
         assertEquals(Role.RadioButton, role(ok))
         assertTrue(selected(dry))

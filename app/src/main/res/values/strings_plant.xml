@@ -17,7 +17,6 @@
     <string name="plant_still_learning">Still learning %1$s: %2$d of about 8 answers</string>
     <string name="plant_knows_well">Knows %1$s well</string>
 
-    <string name="plant_answer_wet">Wet</string>
 
     <string name="plant_week_this">This week</string>
     <string name="plant_week_last">Last week</string>

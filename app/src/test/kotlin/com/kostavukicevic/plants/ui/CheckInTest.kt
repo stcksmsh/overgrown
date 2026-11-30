@@ -171,7 +171,7 @@ class CheckInTest {
             assertEquals(answers.map { it.second.name }, answerEachOnToday(card, answers.map { it.first }))
             compose.onNodeWithText(s(hints.getValue(strategy))).assertExists()
             // Only this strategy's answers: none of the generic words that differ from them.
-            for (generic in listOf(R.string.answer_ok, R.string.answer_wet, R.string.answer_dry) - answers.map { it.first }.toSet()) {
+            for (generic in listOf(R.string.answer_wet, R.string.answer_dry) - answers.map { it.first }.toSet()) {
                 assertTrue("${s(generic)} on a $strategy card", compose.onAllNodes(hasText(s(generic))).fetchSemanticsNodes().isEmpty())
             }
         }
@@ -191,11 +191,11 @@ class CheckInTest {
     fun thePlantScreenAndItsHistoryUseTheFernsWords() {
         val fern = plant("Asparagus fern", "indoor-moisture-loving", daysAgo = 7)
         compose.setContent { OvergrownTheme { PlantScreen(fern, onBack = {}, onEdit = {}) } }
-        // All four bands, in an evenly moist plant's words; not the generic "Wet".
+        // All four bands, in an evenly moist plant's words; not the finger test's.
         val words = listOf(R.string.answer_still_wet, R.string.answer_surface_drying, R.string.answer_dry, R.string.answer_dry_through)
         compose.waitUntil(15_000) { compose.onAllNodes(hasText(s(R.string.answer_still_wet))).fetchSemanticsNodes().isNotEmpty() }
         for (w in words) compose.onNodeWithText(s(w)).assertExists()
-        assertTrue(compose.onAllNodes(hasText(s(R.string.plant_answer_wet))).fetchSemanticsNodes().isEmpty())
+        assertTrue(compose.onAllNodes(hasText(s(R.string.answer_top_moist))).fetchSemanticsNodes().isEmpty())
         compose.onNodeWithText(s(R.string.answer_still_wet)).performScrollTo().performClick()
         compose.waitUntil(10_000) { checkIns(fern).size == 1 }
         assertEquals(listOf("TOO_WET"), checkIns(fern))
@@ -203,20 +203,22 @@ class CheckInTest {
         val line = historyLine(compose.activity, event, WaterStrategy.EVENLY_MOIST)
         assertTrue(line, line.endsWith(s(R.string.answer_still_wet)))
         compose.waitUntil(10_000) { compose.onAllNodes(hasText(line)).fetchSemanticsNodes().isNotEmpty() }
-        // Without care data the same answer keeps the generic word.
-        assertTrue(historyLine(compose.activity, event).endsWith(s(R.string.plant_answer_wet)))
+        // Without care data the same answer is in the finger test's words.
+        assertTrue(historyLine(compose.activity, event, WaterStrategy.DRY_TOP_PART).endsWith(s(R.string.answer_top_moist)))
     }
 
     @Test
-    fun withoutCareDataTheCardKeepsWetOkAndDry() {
+    fun withoutCareDataTheCardIsTheFingerTest() {
         val stored = runBlocking { g.garden.plant(plant("Plant", null, daysAgo = 7))!! }
         assertEquals(CareSource.GENERIC, status(stored.id).careSource)
         val card = soilCard("Plant", null, stored)
-        val generic = listOf(R.string.answer_wet to Moisture.TOO_WET, R.string.answer_ok to Moisture.OK, R.string.answer_dry to Moisture.DRY_OR_BONE_DRY)
+        val generic = listOf(R.string.answer_top_dry to Moisture.OK, R.string.answer_dry_deeper to Moisture.DRY, R.string.answer_dry_all_the_way to Moisture.BONE_DRY)
         assertEquals(generic, Texts.soilQuestion(card).answers)
-        assertEquals(null, Texts.soilQuestion(card).hint)
+        assertEquals(R.string.soil_hint_finger, Texts.soilQuestion(card).hint)
         showCards()
+        // "Dry deeper down" is the Dry band, not the open band to the bottom of the scale.
         assertEquals(generic.map { it.second.name }, answerEachOnToday(card, generic.map { it.first }))
+        compose.onNodeWithText(s(R.string.soil_hint_finger)).assertExists()
     }
 
     private companion object {

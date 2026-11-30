@@ -40,6 +40,7 @@ import com.kostavukicevic.plants.R
 import com.kostavukicevic.plants.data.EventEntity
 import com.kostavukicevic.plants.data.PlaceEntity
 import com.kostavukicevic.plants.data.PlantEntity
+import com.kostavukicevic.plants.engine.WaterStrategy
 import com.kostavukicevic.plants.notify.Notifier
 import com.kostavukicevic.plants.ui.theme.OvergrownTheme
 import com.kostavukicevic.plants.ui.theme.Spacing
@@ -221,7 +222,7 @@ class AccessibilityTest(private val fontScale: Float) {
         }
         show { PlantScreen(plantId, onBack = {}, onEdit = {}) }
         waitFor(hasContentDescription(s(R.string.plant_next_days), substring = true))
-        val editEntry = s(R.string.edit_named, historyLine(compose.activity, checkIn))
+        val editEntry = s(R.string.edit_named, historyLine(compose.activity, checkIn, WaterStrategy.DRY_TOP_PART))
         waitFor(hasContentDescription(editEntry))
         waitForText(s(R.string.calibration_title))
         audit("Plant", "Monstera deliciosa", s(R.string.plant_history), s(R.string.calibration_title))

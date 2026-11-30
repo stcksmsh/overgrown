@@ -41,7 +41,9 @@ import com.kostavukicevic.plants.data.PlantStatus
 import com.kostavukicevic.plants.data.Reminder
 import com.kostavukicevic.plants.data.isPrompt
 import com.kostavukicevic.plants.engine.Action
+import com.kostavukicevic.plants.engine.CareProfile
 import com.kostavukicevic.plants.engine.Moisture
+import com.kostavukicevic.plants.engine.WaterStrategy
 import com.kostavukicevic.plants.graph
 import com.kostavukicevic.plants.weather.RefreshSchedule
 import kotlinx.coroutines.CoroutineScope
@@ -134,7 +136,7 @@ object Notifier {
      * or both together. True if it was shown. [boris] voices the body; the title is plain in both voices. A soil
      * check offers [soil]'s answers, the same as the plant's card on Today.
      */
-    fun postPrompt(c: Context, plantId: Long, plantName: String, action: Action, reminders: List<Reminder>, boris: Boolean, soil: Texts.SoilQuestion = Texts.genericSoil): Boolean {
+    fun postPrompt(c: Context, plantId: Long, plantName: String, action: Action, reminders: List<Reminder>, boris: Boolean, soil: Texts.SoilQuestion = Texts.soilQuestion(WaterStrategy.DRY_TOP_PART, CareProfile(WaterStrategy.DRY_TOP_PART))): Boolean {
         if (!allowed(c)) return false
         val prompt = action.isPrompt()
         if (!prompt && reminders.isEmpty()) return false

@@ -218,11 +218,9 @@ internal fun ActionCard(s: PlantStatus, onOpen: () -> Unit, onWatered: () -> Uni
             }
             is Action.CheckSoil -> {
                 val question = Texts.soilQuestion(s)
-                // A strategy's answers run to four words and may wrap at a large font, so their lines are centred;
-                // the generic Wet, OK and Dry are one short word each and keep the plain label.
-                val align = if (question == Texts.genericSoil) TextAlign.Unspecified else TextAlign.Center
                 AnswerRows {
-                    for ((label, moisture) in question.answers) OnBlockButton(stringResource(label), { onAnswer(moisture) }, textAlign = align)
+                    // The answers run to four words and may wrap at a large font, so their lines are centred.
+                    for ((label, moisture) in question.answers) OnBlockButton(stringResource(label), { onAnswer(moisture) }, textAlign = TextAlign.Center)
                 }
             }
             else -> Unit

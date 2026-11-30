@@ -192,7 +192,7 @@ class PlantScreenTest {
     fun eachAnswerButtonStoresItsAnswer() {
         start()
         waitFor(s(R.string.plant_history_empty))
-        val answers = listOf(R.string.plant_answer_wet, R.string.moisture_ok, R.string.moisture_dry, R.string.moisture_bone_dry)
+        val answers = listOf(R.string.answer_top_moist, R.string.answer_top_dry, R.string.answer_dry_deeper, R.string.answer_dry_all_the_way)
         answers.forEachIndexed { i, label ->
             // The button's own click action: a touch can land mid-move while the last answer's status settles.
             compose.onNodeWithText(s(label)).performSemanticsAction(SemanticsActions.OnClick)
@@ -215,7 +215,7 @@ class PlantScreenTest {
         val order = listOf(
             s(R.string.plant_week_this), "24 Nov: watered", "23 Nov: fed",
             s(R.string.plant_week_last), "17 Nov: moved",
-            s(R.string.plant_week_of, "9 Nov"), s(R.string.plant_history_check_in, "10 Nov", s(R.string.moisture_dry)),
+            s(R.string.plant_week_of, "9 Nov"), s(R.string.plant_history_check_in, "10 Nov", s(R.string.answer_dry_deeper)),
         ).map(::top)
         assertEquals(order.sorted(), order)
         compose.onNodeWithText(s(R.string.plant_history_empty)).assertDoesNotExist()
@@ -225,26 +225,26 @@ class PlantScreenTest {
     fun editingDateAndAnswerPersists() {
         log("2026-11-24", "CHECK_IN", "OK")
         start()
-        val line = s(R.string.plant_history_check_in, "24 Nov", s(R.string.moisture_ok))
+        val line = s(R.string.plant_history_check_in, "24 Nov", s(R.string.answer_top_dry))
         waitFor(s(R.string.edit_named, line), description = true)
 
         compose.onNodeWithContentDescription(s(R.string.edit_named, line)).performScrollTo().performClick()
         compose.onNodeWithText(s(R.string.plant_day_before)).performClick()
         compose.onNodeWithText("23 Nov").assertExists()
         // The dialog's Bone dry, not the screen's button behind it.
-        compose.onAllNodes(hasText(s(R.string.moisture_bone_dry))).let { it[it.fetchSemanticsNodes().size - 1] }.performClick()
+        compose.onAllNodes(hasText(s(R.string.answer_dry_all_the_way))).let { it[it.fetchSemanticsNodes().size - 1] }.performClick()
         compose.onNodeWithText(s(R.string.save)).performClick()
 
         compose.waitUntil(15_000) { stored().single().date == "2026-11-23" }
         assertEquals("BONE_DRY", stored().single().moisture)
-        waitFor(s(R.string.plant_history_check_in, "23 Nov", s(R.string.moisture_bone_dry)))
+        waitFor(s(R.string.plant_history_check_in, "23 Nov", s(R.string.answer_dry_all_the_way)))
     }
 
     @Test
     fun aFutureDateIsRefused() {
         log("2026-11-24", "CHECK_IN", "OK")
         start()
-        val line = s(R.string.plant_history_check_in, "24 Nov", s(R.string.moisture_ok))
+        val line = s(R.string.plant_history_check_in, "24 Nov", s(R.string.answer_top_dry))
         waitFor(s(R.string.edit_named, line), description = true)
 
         compose.onNodeWithContentDescription(s(R.string.edit_named, line)).performScrollTo().performClick()
@@ -310,7 +310,7 @@ class PlantScreenTest {
         start()
         waitFor(s(R.string.plant_still_learning, "Fern", 1))
 
-        val line = s(R.string.plant_history_check_in, "24 Nov", s(R.string.moisture_ok))
+        val line = s(R.string.plant_history_check_in, "24 Nov", s(R.string.answer_top_dry))
         compose.onNodeWithContentDescription(s(R.string.delete_named, line)).performScrollTo().performClick()
         waitFor(s(R.string.plant_still_learning, "Fern", 0))
         compose.onNodeWithText(s(R.string.undo)).performClick()
