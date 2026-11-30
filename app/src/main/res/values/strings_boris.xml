@@ -31,6 +31,12 @@
     <!-- Translators: twin of forecast_failed, a passing error. Keep what failed and what to do as in the plain string. Rewrite rather than translate. -->
     <string name="forecast_failed_boris">Could not get the forecast. Check the connection; I\'m not going anywhere.</string>
 
+    <!-- Translators: twin of wizard_shared_name, in add-plant search. Keep the plain instruction first and whole, then the count (%1$d) and the name (%2$s). Rewrite rather than translate. -->
+    <plurals name="wizard_shared_name_boris">
+        <item quantity="one">Pick the one that looks like yours. %1$d plant is called “%2$s”; names are no help.</item>
+        <item quantity="other">Pick the one that looks like yours. %1$d plants are called “%2$s”; names are no help.</item>
+    </plurals>
+
     <!-- Notification body lines. Titles are never voiced: they stay plain in both voices. -->
     <!-- Translators: twin of notif_stale_text, a notification body. Rewrite rather than translate. -->
     <string name="notif_stale_text_boris">Reminders use a forecast that is several days old. I\'m guessing until you open the app.</string>

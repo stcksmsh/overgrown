@@ -674,8 +674,27 @@ Why:
 
 ## D83. Pin overgrown-data at 02b7e20 (data #27, #28)
 
-The pin moves from fcbaf46 to 02b7e20. Data #27 adds archetype minimum-temperature notes (data D18). Data #28 changes the data format so that a row may carry `tell_apart` hints keyed by language, a name row may cite an extension page with a quote and title, and `taxon.synonyms` exists; validator and compiler in `tools/` changed and no name rows changed.
+The pin moves from fcbaf46 to 02b7e20. Data #27 adds data D18 (the reasons behind the archetype minimum temperatures) and fixes the notes of two species; the `min_temp_c` values themselves came in data #26, pinned in D80. Data #28 changes the data format so that a row may carry `tell_apart` hints keyed by language, a name row may cite an extension page with a quote and title, and `taxon.synonyms` exists; validator and compiler in `tools/` changed and no name rows changed.
 
 Users see nothing yet: this is format only, so the next name rows ("money tree", "asparagus fern") can ship. The caredb compiler in this repo already accepts the new data without changes, so there is no app change and no asset format change.
 
 The generated care asset (`caredb.json`) is byte-identical apart from its `source_commit` field, checked by building it at both pins and diffing. The `docs/reports/archetype-test.md` header hash is regenerated; `sim-report.md` is unchanged and no archetype verdict changed. `NameTablePinTest` passes unchanged.
+
+## D84. Add-plant search tells apart plants that share a name
+
+The owner: "if someone has a money tree it should tell him 'there are two different species of money tree, are yours roots tangled or one big one'".
+
+When two or more search results matched by the same name (ignoring case), a line above the results says how many plants are called that and asks the person to pick the one that looks like theirs ("2 plants are called “money tree”. Pick the one that looks like yours."). Under each of those results is its `tell_apart` hint from the care asset: the hint in the phone's language, else the English one, else none. A name only one plant has looks as before: no line and no hint, even when that row has a hint. The count is the real number of results sharing the name. Picking a result stores what it stored before (D67).
+
+Why:
+- **The data decides what tells plants apart.** The hints come from overgrown-data (data D19), each with a quoted source. The app strings hold no plant facts: only the count, the name and the instruction.
+- **Same name, not same query.** The line is shown for results whose matched names are equal, not for every query with several results. "mint" finds several mints that are named differently, which is not a shared name.
+- **English fallback.** No Serbian hint exists yet; an English hint is better than none for telling two plants apart.
+- **Voice.** The line has a Boris twin that keeps the plain instruction first and whole (D52, rule 1). The hints are care data and are plain in both voices.
+- **Format.** `CareDb` reads the `tell_apart` object the compiler already writes on species and name rows. An asset without it still loads; rows without it have no hint.
+
+## D85. Pin overgrown-data at 7eb4cd5 (data #29)
+
+The pin moves from 02b7e20 to 7eb4cd5. Data #29 adds the English name "money tree" to the Pachira aquatica and Crassula ovata name rows, each with a `tell_apart` hint, and "asparagus fern" to the Asparagus setaceus row. It adds no rows: the shipped name-row id set is unchanged, and `NameTablePinTest` now also checks that "money tree" finds exactly those two rows and "asparagus fern" finds Asparagus setaceus.
+
+No care value changed. The `docs/reports/archetype-test.md` header hash is regenerated; `sim-report.md` is unchanged and no archetype verdict changed.

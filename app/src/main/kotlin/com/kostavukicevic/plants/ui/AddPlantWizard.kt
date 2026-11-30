@@ -62,6 +62,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -75,8 +76,11 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.kostavukicevic.plants.Graph
 import com.kostavukicevic.plants.R
+import com.kostavukicevic.plants.voicedPlural
 import com.kostavukicevic.plants.caredb.CareDb
 import com.kostavukicevic.plants.caredb.CommonName
+import com.kostavukicevic.plants.caredb.TellApart
+import com.kostavukicevic.plants.caredb.hintFor
 import com.kostavukicevic.plants.data.PlaceEntity
 import com.kostavukicevic.plants.data.PlantEntity
 import com.kostavukicevic.plants.ui.theme.Overgrown
@@ -200,9 +204,16 @@ private fun sunAnswer(light: String?) = when (light) { "DIRECT" -> Answer.YES; "
 
 /**
  * A name search hit: a species, a name-table row, or an archetype by its own name. [label] is the name that matched.
- * Only a species hit has a [slug]; the others give the plant just an archetype.
+ * Only a species hit has a [slug]; the others give the plant just an archetype. [tellApart] is the row's hint by
+ * language, shown when [label] is shared with another hit.
  */
-internal data class CareMatch(val slug: String?, val archetype: String, val label: String, val detail: String?)
+internal data class CareMatch(
+    val slug: String?,
+    val archetype: String,
+    val label: String,
+    val detail: String?,
+    val tellApart: Map<String, TellApart> = emptyMap(),
+)
 
 private const val MAX_MATCHES = 8
 
@@ -218,15 +229,19 @@ internal fun searchCare(db: CareDb?, query: String): List<CareMatch> {
     val speciesTaxa = HashSet<String>()
     val species = db.species.mapNotNull { (slug, s) ->
         firstMatch(s.commonNames, s.taxon.acceptedName)
-            ?.let { speciesTaxa += s.taxon.acceptedName; CareMatch(slug, s.archetype, it, s.taxon.acceptedName.takeIf { a -> a != it }) }
+            ?.let { speciesTaxa += s.taxon.acceptedName; CareMatch(slug, s.archetype, it, s.taxon.acceptedName.takeIf { a -> a != it }, s.tellApart) }
     }
     val names = db.names.values.filter { it.taxon.acceptedName !in speciesTaxa }.mapNotNull { n ->
         firstMatch(n.commonNames, n.taxon.acceptedName)
-            ?.let { CareMatch(null, n.archetype, it, n.taxon.acceptedName.takeIf { a -> a != it }) }
+            ?.let { CareMatch(null, n.archetype, it, n.taxon.acceptedName.takeIf { a -> a != it }, n.tellApart) }
     }
     val archetypes = db.archetypes.filter { it.value.name.contains(q, ignoreCase = true) }.map { (id, a) -> CareMatch(null, id, a.name, null) }
     return (species + names + archetypes).take(MAX_MATCHES)
 }
+
+/** Hits that matched by the same name, ignoring case: one common name for different plants (D84). */
+internal fun sharedNames(matches: List<CareMatch>): List<List<CareMatch>> =
+    matches.groupBy { it.label.lowercase() }.values.filter { it.size > 1 }
 
 // ---- State --------------------------------------------------------------------------------
 
@@ -661,7 +676,15 @@ private fun PlantStep(st: WizardState, db: CareDb?) {
         if (matches.isEmpty()) {
             Text(stringResource(R.string.wizard_no_match), style = Type.secondary, color = c.muted)
         }
+        val shared = remember(matches) { sharedNames(matches) }
+        for (group in shared) {
+            // The typed spelling when it is the whole name, so the line repeats what the person wrote.
+            val name = st.name.trim().takeIf { it.equals(group.first().label, ignoreCase = true) } ?: group.first().label
+            Text(voicedPlural(R.plurals.wizard_shared_name, group.size, group.size, name), style = Type.secondary, color = c.ink)
+        }
+        val language = LocalConfiguration.current.locales[0].language
         for (m in matches) {
+            val hint = m.tellApart.hintFor(language)?.takeIf { shared.any { g -> m in g } }
             Row(
                 Modifier.fillMaxWidth().heightIn(min = Spacing.minTouchTarget).clip(RoundedCornerShape(Radius.button))
                     .background(c.surface).clickable(role = Role.Button) { st.pickSpecies(m) }
@@ -672,6 +695,7 @@ private fun PlantStep(st: WizardState, db: CareDb?) {
                 Column(Modifier.padding(start = Spacing.grid * 3)) {
                     Text(m.label, style = Type.label, color = c.ink)
                     m.detail?.let { Text(it, style = Type.secondary, color = c.muted) }
+                    hint?.let { Text(it, style = Type.secondary, color = c.ink) }
                 }
             }
         }

@@ -39,6 +39,7 @@ object Voice {
     )
     internal val plurals = mapOf(
         R.plurals.forecast_stale to R.plurals.forecast_stale_boris,
+        R.plurals.wizard_shared_name to R.plurals.wizard_shared_name_boris,
     )
 
     private fun pick(res: Resources, boris: Boolean, id: Int, twins: Map<Int, Int>): Int =
