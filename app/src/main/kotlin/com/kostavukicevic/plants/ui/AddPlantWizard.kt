@@ -868,7 +868,12 @@ private fun PotStep(st: WizardState) {
     val badHeight = st.showErrors && st.potHeight.isNotBlank() && st.potHeightValue() == null
     DecimalField(
         stringResource(R.string.wizard_pot_height), st.potHeight, badHeight,
-        stringResource(if (badHeight) R.string.wizard_height_invalid else R.string.wizard_pot_height_hint),
+        when {
+            badHeight -> stringResource(R.string.wizard_height_invalid)
+            // A typed height replaces the shape's, so the hint no longer applies.
+            st.potHeightValue() != null -> null
+            else -> stringResource(R.string.wizard_pot_height_hint)
+        },
     ) { st.potHeight = it }
     Text(stringResource(R.string.wizard_pot_shape), style = Type.secondary, color = c.ink)
     TileGrid(listOf("SHALLOW", "STANDARD", "TALL"), columns = 3, minHeight = 104.dp) { shape, m ->
