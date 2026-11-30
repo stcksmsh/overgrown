@@ -706,3 +706,26 @@ D82 amendment: the soil answer set follows the check's real threshold, `dryFract
 D84 amendment: search hits group on any name they share, not only their first matching name (label). The typed name is tried first, then longer names before shorter, and each hit is in one group at most. Reason: "tree" labelled the two money trees differently and hid the line and hints.
 
 Grouped results are labelled by the shared name in the row's own spelling, and picking one fills the name field with that label; what is stored is unchanged (D67).
+
+## D87. Light belongs to each plant (PR #102)
+
+- Decision: the light class and lux move from `PlaceEntity` to `PlantEntity`. The place columns stay in the schema but are no longer read or written.
+- Migration: Room `AutoMigration(4, 5)` with `LightToPlant`. It copies the place's lightClass and lux onto every plant in that place. A place with no light gives its plants null. Outdoor plants carry the copy, but it is unused.
+- Export format: version 3. Import refuses a plant lux that is negative or not finite, and still refuses an unknown place light class. Importing an export older than version 3 copies the place's light onto its plants, and doing it twice gives the same result.
+- New plant default: the light of the most recently added plant (highest id) in the chosen place. If there is none, the place's old stored light class (its lux is not copied). Otherwise it stays unset and the user must answer, as today.
+- Editing and moving: editing keeps the plant's own light, and moving a plant to another place keeps it too. Outdoor plants store null.
+- D28 stays, per plant: the light check sets only the class and stores no lux.
+- Smaller changes: the shared-place notice on the exposure step now shows only for outdoor places, since rain and wind are the only shared settings left.
+- Why: plants in one room sit in different spots. The owner chose option A.
+
+## D88. "What it needs" while choosing a plant's spot
+
+The owner asked that adding a plant show where it should go: its light need and its lowest temperature from the care data, compared with the spot being chosen.
+
+- Where: indoors on the light step, outdoors on the place step once a place (or a new one) is picked: each is where that spot is chosen. Editing a plant uses the same wizard, so the edit screen shows the same block.
+- What: the care values of the picked species for that context (indoor or outdoor container), else its archetype's defaults, resolved like the care profile (`Planner.careGroups`). Indoors the light class, named with the light step's own words, and `min_temp_c`; outdoors `min_temp_c` and the frost class, worded from the care data's definition of each class. Frost classes refer to the plant in the ground, so the frost-surviving ones add that roots in a pot freeze sooner. An unknown value is a "No data on …" line, never a number or a guess. With no species or archetype picked, one line says nothing is known yet.
+- Light: when the chosen class is below the plant's class, a warning says it needs more light and what to do. Equal or more: no warning. The care data has one class per plant, not a range.
+- Cold: outdoors, when `min_temp_c` is above the lowest fetched forecast minimum of the coming nights at that place, a warning gives that minimum and what to do. The minimum is read as the cold alerts read it, from the statuses of the plants at that place, leaving out days filled from climatology (`Planner.forecastMinC`); no network call is made. A new place, or one with no fetched forecast (including one with no plants yet), says the forecast is not loaded and compares nothing. With `min_temp_c` unknown there is nothing to compare.
+- Nothing blocks saving. Humidity is not shown: the care data has no humidity field, and the place's dry-air flag stays as it is.
+- No Boris twins: the lines are care facts and instructions, plain in both voices.
+- Why: the owner's request. Light is now the plant's own (D87), so the plant's need can be compared with its own spot.

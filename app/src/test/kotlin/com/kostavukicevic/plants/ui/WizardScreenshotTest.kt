@@ -25,13 +25,16 @@ import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.kostavukicevic.plants.Graph
 import com.kostavukicevic.plants.R
+import com.kostavukicevic.plants.Texts
 import com.kostavukicevic.plants.UrlTransport
 import com.kostavukicevic.plants.caredb.CareDb
 import com.kostavukicevic.plants.data.DbResponseStore
 import com.kostavukicevic.plants.data.Garden
+import com.kostavukicevic.plants.data.GardenDao
 import com.kostavukicevic.plants.data.GardenDb
 import com.kostavukicevic.plants.data.PlaceEntity
 import com.kostavukicevic.plants.data.PlantEntity
+import com.kostavukicevic.plants.data.WeatherDayEntity
 import com.kostavukicevic.plants.graph
 import com.kostavukicevic.plants.ui.theme.OvergrownTheme
 import com.kostavukicevic.plants.weather.MetNorway
@@ -51,7 +54,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 import kotlin.time.Instant
 
-/** Golden images of the four add-plant steps, the light step while editing an indoor plant, the pot step with a height, a new outdoor place with "Use my location", and step 1 with search results (one of each kind) and with no match, light and dark, at 1.0x, 1.3x and 2.0x. */
+/** Golden images of the four add-plant steps, what the plant needs against too little light, enough light and cold nights, the light step while editing an indoor plant, the pot step with a height, a new outdoor place with "Use my location", and step 1 with search results (one of each kind) and with no match, light and dark, at 1.0x, 1.3x and 2.0x. */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w400dp-h800dp-xhdpi")
@@ -238,6 +241,62 @@ class WizardScreenshotTest(private val dark: Boolean, private val fontScale: Flo
         unfocus()
         compose.onNodeWithText(s(R.string.wizard_use_location)).performScrollTo()
         capture("step2_new_outdoor")
+    }
+
+    /** Snake plant (high light in the shipped care data) in the kitchen, at the light step with [light] chosen. */
+    private fun snakePlantWith(light: Int) {
+        start(g.careDb!!)
+        type(R.string.wizard_name, "snake plant")
+        compose.onNodeWithText("Snake Plant").performScrollTo().performClick()
+        next(R.string.wizard_next_where)
+        tap(R.string.place_indoor)
+        compose.onNodeWithText("Kitchen").performClick()
+        next(R.string.wizard_next_pot)
+        type(R.string.wizard_pot_width, "14")
+        type(R.string.wizard_plant_width, "20")
+        unfocus()
+        next(R.string.wizard_next_exposure)
+        compose.onNodeWithText(s(light)).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithText(s(R.string.needs_title)).performScrollTo()
+    }
+
+    /** Medium light for a high-light plant: the "needs more light" line (D88). */
+    @Test
+    fun step4NeedsMoreLight() {
+        snakePlantWith(R.string.light_medium)
+        compose.onNodeWithText(s(R.string.needs_more_light)).performScrollTo()
+        capture("step4_needs_more_light")
+    }
+
+    /** The light it needs: no warning. */
+    @Test
+    fun step4NeedsMet() {
+        snakePlantWith(R.string.light_high)
+        compose.onNodeWithText(s(R.string.needs_min_temp, Texts.low(compose.activity, 4.4))).performScrollTo()
+        capture("step4_needs_met")
+    }
+
+    /** Basil (10 °C minimum) on a balcony whose coming nights go down to 4 °C. */
+    @Test
+    fun step2NeedsWarmerNights() {
+        val balcony = runBlocking { g.garden.places.first().single { it.name == "Balcony" }.id }
+        runBlocking {
+            g.garden.savePlant(PlantEntity(name = "Rosemary", placeId = balcony, archetypeId = "outdoor-mediterranean-shrub", canopyWidthCm = 20.0, potVolumeL = 2.0, acquiredOn = "2026-11-01"))
+            val dao = Garden::class.java.getDeclaredField("dao").apply { isAccessible = true }.get(g.garden) as GardenDao
+            dao.upsertWeather(
+                (24..26).map { d -> WeatherDayEntity(balcony, "2026-11-$d", 4.0, 12.0, 0.0, provider = "OPEN_METEO", fetchedAtEpochMs = NOW.toEpochMilliseconds()) },
+            )
+        }
+        start(g.careDb!!)
+        type(R.string.wizard_name, "basil")
+        compose.onNodeWithText("Basil").performScrollTo().performClick()
+        next(R.string.wizard_next_where)
+        tap(R.string.place_outdoor)
+        compose.onNodeWithText("Balcony").performClick()
+        val cold = s(R.string.needs_colder, Texts.low(compose.activity, 4.0))
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(cold).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(cold).performScrollTo()
+        capture("step2_needs_cold")
     }
 
     companion object {

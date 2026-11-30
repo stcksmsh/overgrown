@@ -49,6 +49,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.Saver
@@ -76,12 +77,16 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.kostavukicevic.plants.Graph
 import com.kostavukicevic.plants.R
+import com.kostavukicevic.plants.Texts
 import com.kostavukicevic.plants.caredb.CareDb
+import com.kostavukicevic.plants.caredb.CareGroups
 import com.kostavukicevic.plants.caredb.CommonName
 import com.kostavukicevic.plants.caredb.TellApart
 import com.kostavukicevic.plants.caredb.hintFor
 import com.kostavukicevic.plants.data.PlaceEntity
 import com.kostavukicevic.plants.data.PlantEntity
+import com.kostavukicevic.plants.data.Planner
+import com.kostavukicevic.plants.engine.LightClass
 import com.kostavukicevic.plants.ui.theme.Overgrown
 import com.kostavukicevic.plants.ui.theme.Radius
 import com.kostavukicevic.plants.ui.theme.Spacing
@@ -509,9 +514,9 @@ fun AddPlantWizard(plantId: Long?, onDone: () -> Unit, careDb: CareDb? = remembe
         ) {
             when (st.step) {
                 1 -> PlantStep(st, careDb)
-                2 -> WhereStep(st, known, plants, plantId)
+                2 -> WhereStep(st, known, plants, plantId, careDb)
                 3 -> PotStep(st)
-                else -> ExposureStep(st, known, plants, plantId)
+                else -> ExposureStep(st, known, plants, plantId, careDb)
             }
             if (st.showErrors && !st.valid(st.step, known)) ErrorText(stringResource(R.string.wizard_fix_above))
             if (saveFailed) ErrorText(stringResource(R.string.wizard_save_failed))
@@ -730,7 +735,7 @@ private fun PlantStep(st: WizardState, db: CareDb?) {
 // ---- Step 2: where ------------------------------------------------------------------------
 
 @Composable
-private fun WhereStep(st: WizardState, places: List<PlaceEntity>, plants: List<PlantEntity>, plantId: Long?) {
+private fun WhereStep(st: WizardState, places: List<PlaceEntity>, plants: List<PlantEntity>, plantId: Long?, careDb: CareDb?) {
     val g = rememberGraph()
     val scope = rememberCoroutineScope()
     val c = Overgrown.colors
@@ -751,6 +756,18 @@ private fun WhereStep(st: WizardState, places: List<PlaceEntity>, plants: List<P
             }
         }
         if (st.showErrors && !st.creating(places) && st.placeId == null) ErrorText(stringResource(R.string.wizard_place_needed))
+    }
+    // Outdoors the place sets the cold the plant meets, so its needs show where the place is picked.
+    if (outdoor && (st.creating(places) || st.placeId != null)) {
+        val placeId = if (st.creating(places)) null else st.placeId
+        // Null while the statuses are read; then the place's forecast minimum, which a new place has none of.
+        val forecast by produceState<Pair<Long?, Double?>?>(null, placeId) {
+            value = placeId to placeId?.let { Planner.forecastMinC(g.garden.statuses(), it) }
+        }
+        PlantNeeds(
+            Planner.careGroups(st.speciesSlug, st.archetype, outdoor = true, db = careDb), outdoor = true, light = null,
+            forecastRead = forecast?.let { it.first == placeId } == true, forecastMinC = forecast?.second,
+        )
     }
     if (!st.creating(places)) return
 
@@ -956,7 +973,7 @@ private fun neighbourLight(plants: List<PlantEntity>, place: PlaceEntity, self: 
 // ---- Step 4: exposure ---------------------------------------------------------------------
 
 @Composable
-private fun ExposureStep(st: WizardState, places: List<PlaceEntity>, plants: List<PlantEntity>, plantId: Long?) {
+private fun ExposureStep(st: WizardState, places: List<PlaceEntity>, plants: List<PlantEntity>, plantId: Long?, careDb: CareDb?) {
     val outdoor = st.outdoor == true
     Title(stringResource(if (outdoor) R.string.wizard_exposure_outdoor_title else R.string.wizard_exposure_indoor_title))
     // Only the outdoor answers are the place's; indoor light is this plant's alone.
@@ -989,6 +1006,71 @@ private fun ExposureStep(st: WizardState, places: List<PlaceEntity>, plants: Lis
             st.light,
         ) { st.light = it }
         LightCheck(st.light ?: "") { st.light = it.name }
+        PlantNeeds(Planner.careGroups(st.speciesSlug, st.archetype, outdoor = false, db = careDb), outdoor = false, light = st.light, forecastRead = false, forecastMinC = null)
+    }
+}
+
+@StringRes
+private fun lightLabel(c: LightClass) = when (c) {
+    LightClass.LOW -> R.string.light_low
+    LightClass.MEDIUM -> R.string.light_medium
+    LightClass.HIGH -> R.string.light_high
+    LightClass.DIRECT -> R.string.light_direct
+}
+
+/**
+ * What the picked plant needs from its spot, from the care data alone (D88): indoors the light and the lowest
+ * temperature, outdoors the lowest temperature and frost. An unknown value says so and is never guessed. A spot that
+ * falls short gets a line on what to do; nothing here blocks saving. Indoors [light] is the chosen class. Outdoors
+ * [forecastMinC] is the coming nights' lowest fetched forecast minimum, null when none is loaded; until [forecastRead]
+ * neither the cold line nor the "not loaded" line shows.
+ */
+@Composable
+private fun PlantNeeds(care: CareGroups?, outdoor: Boolean, light: String?, forecastRead: Boolean, forecastMinC: Double?) {
+    val c = Overgrown.colors
+    val context = LocalContext.current
+    @Composable
+    fun line(text: String) = Text(text, style = Type.body, color = c.ink)
+    @Composable
+    fun warning(text: String) = Text(
+        text,
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.card)).background(StateBlock.Marigold.fill).padding(Spacing.cardPadding),
+        style = Type.body, color = StateBlock.Marigold.text,
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.grid * 2)) {
+        Text(stringResource(R.string.needs_title), style = Type.label, color = c.ink)
+        if (care == null) {
+            line(stringResource(R.string.needs_nothing_known))
+            return@Column
+        }
+        // The care data has one class per plant, not a range, so the comparison is with that class.
+        val need = care.light?.lightClass?.let { n -> LightClass.entries.find { it.name.equals(n, ignoreCase = true) } }
+        if (!outdoor) line(need?.let { stringResource(R.string.needs_light, stringResource(lightLabel(it))) } ?: stringResource(R.string.needs_light_none))
+        val minC = care.temperature?.minTempC
+        line(minC?.let { stringResource(R.string.needs_min_temp, Texts.low(context, it)) } ?: stringResource(R.string.needs_min_temp_none))
+        if (outdoor) {
+            line(
+                stringResource(
+                    when (care.temperature?.frostClass) {
+                        "tender" -> R.string.needs_frost_tender
+                        "frost_free" -> R.string.needs_frost_free
+                        "light_frost" -> R.string.needs_frost_light
+                        "hardy" -> R.string.needs_frost_hardy
+                        "very_hardy" -> R.string.needs_frost_very_hardy
+                        else -> R.string.needs_frost_none
+                    },
+                ),
+            )
+        }
+        val chosen = light?.let { l -> LightClass.entries.find { it.name == l } }
+        if (!outdoor && need != null && chosen != null && chosen < need) warning(stringResource(R.string.needs_more_light))
+        if (outdoor && minC != null && forecastRead) {
+            if (forecastMinC == null) {
+                line(stringResource(R.string.needs_no_forecast))
+            } else if (forecastMinC < minC) {
+                warning(stringResource(R.string.needs_colder, Texts.low(context, forecastMinC)))
+            }
+        }
     }
 }
 
