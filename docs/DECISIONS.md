@@ -748,3 +748,11 @@ The pin moves from 7eb4cd5 to aa2c641. Data #30 adds English common names to 42 
 `NameTablePinTest` now also checks that "ponytail palm" finds Beaucarnea recurvata, "sweet alyssum" finds Lobularia maritima and "smokebush" finds Cotinus coggygria. The check fails against the 7eb4cd5 asset, where the rows have no English names.
 
 No care value changed. The `docs/reports/archetype-test.md` header hash is regenerated; `sim-report.md` is unchanged and no archetype verdict changed.
+
+## D91. Pin overgrown-data at 6b0b14c (data #31)
+
+The pin moves from aa2c641 to 6b0b14c. Data #31 (data D20) sets `min_temp_c` on two archetypes: outdoor-mediterranean-shrub -3.8 °C (rosemary, lavender, thyme, sage) and outdoor-leafy-herb -1.1 °C (parsley, mint, chives). Users with those plants outdoors now get a COLD alert when the forecast minimum falls below those values, and the "What to do" pages read the same value. outdoor-hardy-flowering-shrub (the hydrangea group) stays null, so it still gets no COLD alert. The existing rule is strict: COLD fires when the forecast minimum is below `min_temp_c`, not at it. The same data change rewraps notes in impatiens-walleriana and citrus-limon with no value change.
+
+`ColdMinimaPinTest` checks on the real asset that the mediterranean shrub gets COLD at a forecast minimum of -4.0 and none at -3.0, the leafy herb gets it at -1.5 and none at -0.5, and the hydrangea group has no minimum. The check fails against the aa2c641 asset, where both archetypes have no minimum.
+
+`min_temp_c` is not a watering input. The `docs/reports/archetype-test.md` header hash is regenerated; `sim-report.md` is unchanged and no archetype verdict changed.
