@@ -22,6 +22,7 @@ See `nonslop status`.
 
 ## Next, in order
 
+0. Flaky `TodayTest.theRealTodayScreenStoresWateredAndTheThreeAnswers` (ComposeTimeoutException at TodayTest.kt:300; failed in 3 full runs on 30 Nov, passed on re-run): brief `.claude/tmp/fffc12d9/briefs/today-test-flake.md`. It was dispatched, then stopped unfinished at session end with nothing pushed; re-dispatch it as is.
 1. First dose for an unlearned plant: not changed on one reading. The owner's weighing (in coordinator memory) suggests the pot held about half the dose, but dry nursery peat repels water and lets it run through, so one reading does not show the dose is wrong. Needs a before/after weighing at a normal watering; then decide whether to lower the first dose or let weight readings correct the bucket.
 2. Owner judges #97 answer words (DTP no "top still moist" on Today; EM "Surface drying" gives nothing below 0.4). Data docs: D17/PIPELINE WFO-synonym tie, P171 genus names, "unless clearly meant" exception, ancestor/descendant rule.
 3. outdoor-hardy-flowering-shrub min_temp_c still null (no D4-cleared source for bigleaf hydrangea). root_kill_temp_c is not read by the engine.
