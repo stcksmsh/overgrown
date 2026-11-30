@@ -353,7 +353,17 @@ class NameTablePinTest {
         // Name rows carry no slug; the accepted names map back to the shipped row ids.
         val ids = db.names.filterValues { row -> hits.any { it.detail == row.taxon.acceptedName } }.keys
         assertEquals(setOf("pachira-aquatica", "crassula-ovata"), ids)
-        assertEquals(listOf(hits), sharedNames(hits))
+        assertEquals(listOf("money tree" to hits), sharedNames(hits, "money tree"))
+    }
+
+    @Test
+    fun searchingTheShippedAssetForTreeGroupsOnlyTheTwoMoneyTrees() {
+        val hits = searchCare(db, "tree")
+        // Other trees are found too, but share no name with another hit.
+        assertTrue(hits.size > 2)
+        val groups = sharedNames(hits, "tree")
+        assertEquals(listOf("money tree"), groups.map { it.first.lowercase() })
+        assertEquals(setOf("Pachira aquatica", "Crassula ovata"), groups.single().second.map { it.detail }.toSet())
     }
 
     @Test
@@ -361,7 +371,7 @@ class NameTablePinTest {
         val hits = searchCare(db, "asparagus fern")
         assertEquals(listOf("Asparagus setaceus"), hits.map { it.detail })
         assertEquals(setOf("asparagus-setaceus"), db.names.filterValues { it.taxon.acceptedName == "Asparagus setaceus" }.keys)
-        assertEquals(emptyList<List<CareMatch>>(), sharedNames(hits))
+        assertEquals(emptyList<Pair<String, List<CareMatch>>>(), sharedNames(hits, "asparagus fern"))
     }
 
     @Test

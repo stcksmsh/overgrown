@@ -268,7 +268,8 @@ private fun AnswerRows(content: @Composable () -> Unit) = Layout(content) { item
     val n = items.size.coerceAtLeast(1)
     // Unbounded, as when a parent asks for the intrinsic width: one row, each at the widest label's width.
     val width = if (constraints.hasBoundedWidth) constraints.maxWidth else (items.maxOfOrNull { it.maxIntrinsicWidth(constraints.maxHeight) } ?: 0) * n + gap * (n - 1)
-    // Shares as EvenRows gives them: the rounded even share, the pixel or two over or short taken up by the first.
+    // Shares as EvenRows gives them: the rounded even share, with what rounding left over or short spread one
+    // pixel each over the first items.
     val space = (width - gap * (n - 1)).coerceAtLeast(0)
     val share = (space.toFloat() / n).roundToInt()
     var rest = space - share * n

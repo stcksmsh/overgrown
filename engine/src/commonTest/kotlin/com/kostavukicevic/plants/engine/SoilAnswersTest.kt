@@ -20,11 +20,17 @@ class SoilAnswersTest {
 
     private fun outdoor(profile: CareProfile) = Plant(profile, 35.0, Pot(8.0), Place.Outdoor(44.82, RainExposure.PARTIAL))
 
-    /** Every profile the care data gives, by strategy, and the outdoor ones that keep the winter rules. */
+    /**
+     * Every profile the care data gives, by strategy, the outdoor ones that keep the winter rules, and dry fractions
+     * the care data may set: 0.45 puts a dry top part or epiphyte soak check at about 0.27, inside the wet band.
+     */
     private val plants = WaterStrategy.entries.map { indoor(CareProfile(it)) } + listOf(
         outdoor(CareProfile(WaterStrategy.DRY_TOP_PART, dryFraction = Coefficients.DRY_FRACTION_CONIFER_IN_POT, winterRules = true)),
         outdoor(CareProfile(WaterStrategy.DRY_TOP_PART, winterRules = true)),
         outdoor(CareProfile(WaterStrategy.EVENLY_MOIST, winterRules = true)),
+        indoor(CareProfile(WaterStrategy.DRY_TOP_PART, dryFraction = 0.45)),
+        indoor(CareProfile(WaterStrategy.EPIPHYTE_SOAK, dryFraction = 0.45)),
+        indoor(CareProfile(WaterStrategy.DRY_TOP_PART, dryFraction = Coefficients.DRY_FRACTION_CONIFER_IN_POT)),
     )
 
     private val grid = (0..1000).map { it / 1000.0 }

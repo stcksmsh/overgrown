@@ -283,7 +283,10 @@ class WizardTest {
     @Test
     fun nameRowsComeAfterSpeciesAndBeforeArchetypesWithNoSlug() {
         // "mint" matches only the name row.
-        assertEquals(listOf(CareMatch(null, "outdoor-leafy-herb", "Test mint", "Testus namus")), searchCare(NAMES_DB, "mint"))
+        assertEquals(
+            listOf(CareMatch(null, "outdoor-leafy-herb", "Test mint", "Testus namus", names = listOf("Test mint", "Garden test mint"))),
+            searchCare(NAMES_DB, "mint"),
+        )
         // "test" matches a species, a name row and the archetype the name row maps to: in that order.
         val hits = searchCare(NAMES_DB, "test")
         assertEquals(listOf("testus-plantus", null, null), hits.map { it.slug })
@@ -329,6 +332,32 @@ class WizardTest {
         compose.onNodeWithText("Crassula ovata").assertExists()
         compose.onNodeWithText(shippedHint("pachira-aquatica")).assertExists()
         compose.onNodeWithText(shippedHint("crassula-ovata")).assertExists()
+    }
+
+    @Test
+    fun aPartOfASharedNameShowsTheLineAndEachHintThoughTheFirstMatchingNamesDiffer() {
+        start(db = g.careDb!!)
+        // "tree" matches Crassula ovata first by "friendship tree", and other trees besides the two money trees.
+        for (query in listOf("tree", "money")) {
+            field(R.string.wizard_name).performTextReplacement(query)
+            compose.waitUntil(5_000) { compose.onAllNodesWithText("Pachira aquatica").fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText(sharedLine(2, "money tree")).assertExists()
+            compose.onNodeWithText("Crassula ovata").assertExists()
+            compose.onNodeWithText(shippedHint("pachira-aquatica")).assertExists()
+            compose.onNodeWithText(shippedHint("crassula-ovata")).assertExists()
+            // Both grouped rows are labelled by the shared name, Crassula's "friendship tree" included.
+            assertEquals(2, compose.onAllNodesWithText("money tree", ignoreCase = true).fetchSemanticsNodes().size)
+            compose.onNodeWithText("friendship tree").assertDoesNotExist()
+        }
+        // Picking fills in the label shown: the shared name in a group, the row's own label outside one.
+        for ((detail, shown) in listOf("Crassula ovata" to "money tree", "Olea europaea" to "olive tree")) {
+            field(R.string.wizard_name).performTextReplacement("tree")
+            compose.waitUntil(5_000) { compose.onAllNodesWithText(detail).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText(detail).performScrollTo().performClick()
+            compose.onNode(hasSetTextAction() and hasText(shown)).assertExists()
+            // The picked line says the same; Change clears the pick so the next search shows results.
+            compose.onNodeWithContentDescription(s(R.string.wizard_change_named, shown)).performClick()
+        }
     }
 
     @Test
