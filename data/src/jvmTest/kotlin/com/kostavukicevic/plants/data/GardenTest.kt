@@ -360,6 +360,32 @@ class GardenTest {
     }
 
     @Test
+    fun theForecastMinimumIsTheLowestFetchedNightFromTodayAtThatPlace() = runTest {
+        val g = garden("forecast-min")
+        val balcony = g.savePlace(PlaceEntity(name = "Balcony", outdoor = true, latitude = 44.8, longitude = 20.5))
+        fun night(n: Int, tMin: Double) =
+            WeatherDayEntity(balcony, today.plus(DatePeriod(days = n)).toString(), tMin, tMin + 8, 0.0, provider = "OPEN_METEO", fetchedAtEpochMs = 0)
+        // Yesterday was colder, but it is not a coming night.
+        dbs.last().dao().upsertWeather(listOf(night(-1, -8.0), night(0, 6.0), night(1, 3.5), night(2, 7.0)))
+        assertEquals(3.5, g.forecast(balcony).minOfOrNull { it.tMinC })
+        assertNull(g.forecast(balcony + 1).minOfOrNull { it.tMinC })
+    }
+
+    @Test
+    fun aPlaceWithoutAFetchedForecastHasNoMinimum() = runTest {
+        val g = garden("forecast-none")
+        val dao = dbs.last().dao()
+        // With no stored weather the days are filled from climatology, which is not a forecast.
+        val balcony = g.savePlace(PlaceEntity(name = "Balcony", outdoor = true, latitude = 44.8, longitude = 20.5))
+        dao.upsertClimatology((1..12).map { ClimatologyEntity(balcony, it, 2.0, 10.0, 0.0) })
+        assertNull(g.forecast(balcony).minOfOrNull { it.tMinC })
+        // Indoors there is no forecast.
+        val indoor = g.savePlace(PlaceEntity(name = "Hall", outdoor = false, latitude = 44.8, longitude = 20.5))
+        dao.upsertWeather(listOf(WeatherDayEntity(indoor, today.toString(), 2.0, 10.0, 0.0, provider = "OPEN_METEO", fetchedAtEpochMs = 0)))
+        assertNull(g.forecast(indoor).minOfOrNull { it.tMinC })
+    }
+
+    @Test
     fun aPlaceForecastIsReadWithoutPlantsThere() = runTest {
         val g = garden("forecast")
         val dao = dbs.last().dao()
@@ -370,14 +396,11 @@ class GardenTest {
         dao.upsertWeather(listOf(day(empty, -1, -9.0), day(empty, 0, 4.0), day(empty, 2, 1.5)))
         dao.upsertClimatology((1..12).map { ClimatologyEntity(empty, it, -20.0, 0.0, 0.0) })
         assertEquals(1.5, g.forecast(empty).minOfOrNull { it.tMinC })
-        // Read through the statuses, as before, a place without plants had none.
-        assertNull(Planner.forecastMinC(g.statuses(), empty))
 
         val plantId = g.seed()
         val balcony = g.plant(plantId)!!.placeId
         dao.upsertWeather(listOf(day(balcony, 0, 6.0), day(balcony, 3, -2.5)))
-        assertEquals(-2.5, Planner.forecastMinC(g.statuses(), balcony))
-        assertEquals(Planner.forecastMinC(g.statuses(), balcony), g.forecast(balcony).minOfOrNull { it.tMinC })
+        assertEquals(-2.5, g.forecast(balcony).minOfOrNull { it.tMinC })
 
         assertNull(g.forecast(g.savePlace(PlaceEntity(name = "Unfetched", outdoor = true, latitude = 0.0, longitude = 0.0))).minOfOrNull { it.tMinC })
         val inside = g.savePlace(PlaceEntity(name = "Hall", outdoor = false, latitude = 44.8, longitude = 20.5))

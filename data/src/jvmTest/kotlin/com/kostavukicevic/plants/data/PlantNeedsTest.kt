@@ -9,17 +9,12 @@ import com.kostavukicevic.plants.caredb.Species
 import com.kostavukicevic.plants.caredb.Taxon
 import com.kostavukicevic.plants.caredb.Temperature
 import com.kostavukicevic.plants.caredb.Toxicity
-import kotlinx.datetime.DatePeriod
-import kotlinx.datetime.LocalDate
-import kotlinx.datetime.plus
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
-/** The care values and forecast minimum the "What it needs" block reads (D88). */
+/** The care values the "What it needs" block reads (D88); its forecast minimum is tested in GardenTest. */
 class PlantNeedsTest {
-
-    private val today = LocalDate(2026, 11, 30)
 
     /** Made-up values: a species with an indoor block, and an archetype. */
     private val db = CareDb(
@@ -47,31 +42,5 @@ class PlantNeedsTest {
         assertNull(Planner.careGroups(null, null, outdoor = false, db = db))
         assertNull(Planner.careGroups(null, "unknown-group", outdoor = false, db = db))
         assertNull(Planner.careGroups("testus", "test-group", outdoor = false, db = null))
-    }
-
-    private val balcony = PlaceEntity(id = 1, name = "Balcony", outdoor = true, latitude = 44.8, longitude = 20.5)
-    private val plant = PlantEntity(id = 1, name = "Rosemary", placeId = 1, canopyWidthCm = 20.0, potVolumeL = 2.0, acquiredOn = today.toString())
-
-    private fun night(n: Int, tMin: Double) =
-        WeatherDayEntity(1, today.plus(DatePeriod(days = n)).toString(), tMin, tMin + 8, 0.0, provider = "OPEN_METEO", fetchedAtEpochMs = 0)
-
-    private fun status(place: PlaceEntity, weather: List<WeatherDayEntity>) =
-        Planner.status(plant.copy(placeId = place.id), place, emptyList(), weather, emptyList(), null, today)
-
-    @Test
-    fun theForecastMinimumIsTheLowestFetchedNightFromTodayAtThatPlace() {
-        // Yesterday was colder, but it is not a coming night.
-        val s = status(balcony, listOf(night(-1, -8.0), night(0, 6.0), night(1, 3.5), night(2, 7.0)))
-        assertEquals(3.5, Planner.forecastMinC(listOf(s), 1))
-        assertNull(Planner.forecastMinC(listOf(s), 2))
-    }
-
-    @Test
-    fun aPlaceWithoutAFetchedForecastHasNoMinimum() {
-        // With no stored weather the days are filled from climatology, which is not a forecast.
-        assertNull(Planner.forecastMinC(listOf(status(balcony, emptyList())), 1))
-        // Indoors there is no forecast.
-        val indoor = balcony.copy(outdoor = false)
-        assertNull(Planner.forecastMinC(listOf(status(indoor, listOf(night(0, 2.0)))), 1))
     }
 }

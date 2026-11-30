@@ -100,16 +100,6 @@ object Planner {
     }
 
     /**
-     * The lowest fetched forecast minimum from today for [placeId], read from the statuses of the plants there, as the
-     * cold alerts read it. Days filled from climatology are not a forecast. Null when the place has none.
-     */
-    fun forecastMinC(statuses: List<PlantStatus>, placeId: Long): Double? =
-        statuses.filter { it.place.id == placeId && it.place.outdoor }
-            .flatMap { it.forecast }
-            .filter { it.quality != WeatherQuality.CLIMATOLOGY_FILL }
-            .minOfOrNull { it.tMinC }
-
-    /**
      * Feeding is due in a feeding month (shifted six months south of the equator) when there has
      * been no FED event within the feeding interval. Repotting is due once the repot interval has
      * passed since the last repot, else since the plant was acquired. A missing field means no
