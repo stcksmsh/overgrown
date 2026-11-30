@@ -4,6 +4,7 @@ package com.kostavukicevic.plants.ui
 import android.app.Application
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
@@ -54,7 +55,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 import kotlin.time.Instant
 
-/** Golden images of the four add-plant steps, what the plant needs against too little light, enough light and cold nights, the light step while editing an indoor plant, the pot step with a height, a new outdoor place with "Use my location", and step 1 with search results (one of each kind) and with no match, light and dark, at 1.0x, 1.3x and 2.0x. */
+/** Golden images of the four add-plant steps, what the plant needs against too little light, enough light, dry air and cold nights, the light step while editing an indoor plant, the pot step with a height, a new outdoor place with "Use my location", and step 1 with search results (one of each kind) and with no match, light and dark, at 1.0x, 1.3x and 2.0x. */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w400dp-h800dp-xhdpi")
@@ -264,8 +265,36 @@ class WizardScreenshotTest(private val dark: Boolean, private val fontScale: Flo
     @Test
     fun step4NeedsMoreLight() {
         snakePlantWith(R.string.light_medium)
-        compose.onNodeWithText(s(R.string.needs_more_light)).performScrollTo()
+        toTheEnd()
         capture("step4_needs_more_light")
+    }
+
+    /** Scrolls the step to its end, so a warning at the bottom shows whole above the Save bar. */
+    private fun toTheEnd() {
+        compose.waitForIdle()
+        compose.onNode(hasScrollAction()).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 100_000f) }
+    }
+
+    /** A fern (high humidity in the shipped moisture-loving group) in a place marked dry air (D88). */
+    @Test
+    fun step4NeedsHumidAir() {
+        runBlocking { g.garden.savePlace(PlaceEntity(name = "Living room", outdoor = false, latitude = 44.8, longitude = 20.5, dryAir = true)) }
+        start(g.careDb!!)
+        type(R.string.wizard_name, "fern")
+        unfocus()
+        tap(R.string.look_fern)
+        next(R.string.wizard_next_where)
+        tap(R.string.place_indoor)
+        compose.onNodeWithText("Living room").performScrollTo().performClick()
+        next(R.string.wizard_next_pot)
+        type(R.string.wizard_pot_width, "14")
+        type(R.string.wizard_plant_width, "20")
+        unfocus()
+        next(R.string.wizard_next_exposure)
+        compose.onNodeWithText(s(R.string.light_medium)).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(s(R.string.needs_humid_dry_air)).fetchSemanticsNodes().isNotEmpty() }
+        toTheEnd()
+        capture("step4_needs_humid_air")
     }
 
     /** The light it needs: no warning. */

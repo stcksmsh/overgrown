@@ -766,7 +766,7 @@ private fun WhereStep(st: WizardState, places: List<PlaceEntity>, plants: List<P
         }
         PlantNeeds(
             Planner.careGroups(st.speciesSlug, st.archetype, outdoor = true, db = careDb), outdoor = true, light = null,
-            forecastRead = forecast?.let { it.first == placeId } == true, forecastMinC = forecast?.second,
+            dryAir = false, forecastRead = forecast?.let { it.first == placeId } == true, forecastMinC = forecast?.second,
         )
     }
     if (!st.creating(places)) return
@@ -997,16 +997,16 @@ private fun ExposureStep(st: WizardState, places: List<PlaceEntity>, plants: Lis
         }
         Choice(
             stringResource(R.string.field_light),
-            listOf(
-                "LOW" to stringResource(R.string.light_low),
-                "MEDIUM" to stringResource(R.string.light_medium),
-                "HIGH" to stringResource(R.string.light_high),
-                "DIRECT" to stringResource(R.string.light_direct),
-            ),
+            LightClass.entries.map { it.name to stringResource(lightLabel(it)) },
             st.light,
         ) { st.light = it }
         LightCheck(st.light ?: "") { st.light = it.name }
-        PlantNeeds(Planner.careGroups(st.speciesSlug, st.archetype, outdoor = false, db = careDb), outdoor = false, light = st.light, forecastRead = false, forecastMinC = null)
+        // A place made in this wizard has no dry-air answer yet.
+        val dryAir = !st.creating(places) && places.firstOrNull { it.id == st.placeId }?.dryAir == true
+        PlantNeeds(
+            Planner.careGroups(st.speciesSlug, st.archetype, outdoor = false, db = careDb), outdoor = false, light = st.light,
+            dryAir = dryAir, forecastRead = false, forecastMinC = null,
+        )
     }
 }
 
@@ -1018,15 +1018,24 @@ private fun lightLabel(c: LightClass) = when (c) {
     LightClass.DIRECT -> R.string.light_direct
 }
 
+// The labels above describe a room; outdoors the class is named without them.
+@StringRes
+private fun outdoorLightLabel(c: LightClass) = when (c) {
+    LightClass.LOW -> R.string.needs_light_outdoor_low
+    LightClass.MEDIUM -> R.string.needs_light_outdoor_medium
+    LightClass.HIGH -> R.string.needs_light_outdoor_high
+    LightClass.DIRECT -> R.string.needs_light_outdoor_direct
+}
+
 /**
- * What the picked plant needs from its spot, from the care data alone (D88): indoors the light and the lowest
- * temperature, outdoors the lowest temperature and frost. An unknown value says so and is never guessed. A spot that
- * falls short gets a line on what to do; nothing here blocks saving. Indoors [light] is the chosen class. Outdoors
- * [forecastMinC] is the coming nights' lowest fetched forecast minimum, null when none is loaded; until [forecastRead]
+ * What the picked plant needs from its spot, from the care data alone (D88): the light, the lowest temperature and the
+ * humidity, and outdoors frost too. An unknown value says so and is never guessed. A spot that falls short gets a line
+ * saying so; nothing here blocks saving. Indoors [light] is the chosen class and [dryAir] the place's flag. Outdoor
+ * light is not chosen, so it is not compared. Outdoors [forecastMinC] is the coming nights' lowest fetched forecast minimum, null when none is loaded; until [forecastRead]
  * neither the cold line nor the "not loaded" line shows.
  */
 @Composable
-private fun PlantNeeds(care: CareGroups?, outdoor: Boolean, light: String?, forecastRead: Boolean, forecastMinC: Double?) {
+private fun PlantNeeds(care: CareGroups?, outdoor: Boolean, light: String?, dryAir: Boolean, forecastRead: Boolean, forecastMinC: Double?) {
     val c = Overgrown.colors
     val context = LocalContext.current
     @Composable
@@ -1045,7 +1054,10 @@ private fun PlantNeeds(care: CareGroups?, outdoor: Boolean, light: String?, fore
         }
         // The care data has one class per plant, not a range, so the comparison is with that class.
         val need = care.light?.lightClass?.let { n -> LightClass.entries.find { it.name.equals(n, ignoreCase = true) } }
-        if (!outdoor) line(need?.let { stringResource(R.string.needs_light, stringResource(lightLabel(it))) } ?: stringResource(R.string.needs_light_none))
+        line(
+            need?.let { stringResource(R.string.needs_light, stringResource(if (outdoor) outdoorLightLabel(it) else lightLabel(it))) }
+                ?: stringResource(R.string.needs_light_none),
+        )
         val minC = care.temperature?.minTempC
         line(minC?.let { stringResource(R.string.needs_min_temp, Texts.low(context, it)) } ?: stringResource(R.string.needs_min_temp_none))
         if (outdoor) {
@@ -1062,8 +1074,20 @@ private fun PlantNeeds(care: CareGroups?, outdoor: Boolean, light: String?, fore
                 ),
             )
         }
+        val humidity = care.season?.humidityClass
+        line(
+            stringResource(
+                when (humidity) {
+                    "low" -> R.string.needs_humidity_low
+                    "medium" -> R.string.needs_humidity_medium
+                    "high" -> R.string.needs_humidity_high
+                    else -> R.string.needs_humidity_none
+                },
+            ),
+        )
         val chosen = light?.let { l -> LightClass.entries.find { it.name == l } }
         if (!outdoor && need != null && chosen != null && chosen < need) warning(stringResource(R.string.needs_more_light))
+        if (!outdoor && humidity == "high" && dryAir) warning(stringResource(R.string.needs_humid_dry_air))
         if (outdoor && minC != null && forecastRead) {
             if (forecastMinC == null) {
                 line(stringResource(R.string.needs_no_forecast))

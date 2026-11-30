@@ -129,6 +129,10 @@ class PlantNeedsTest {
 
         shows(s(R.string.needs_min_temp, lowest(10.0)))
         shows(s(R.string.needs_frost_tender))
+        // Outdoors the light need shows without the room wording, and is not compared.
+        shows(s(R.string.needs_light, s(R.string.needs_light_outdoor_high)))
+        absent(s(R.string.needs_light, s(R.string.light_high)))
+        absent(s(R.string.needs_more_light))
         shows(s(R.string.needs_colder, lowest(4.0)))
         absent(s(R.string.needs_no_forecast))
 
@@ -149,6 +153,7 @@ class PlantNeedsTest {
         press(R.string.wizard_next_exposure)
         shows(s(R.string.needs_light_none))
         shows(s(R.string.needs_min_temp_none))
+        shows(s(R.string.needs_humidity_none))
         absent(s(R.string.needs_more_light))
         compose.onNodeWithText("°C", substring = true).assertDoesNotExist()
     }
@@ -160,6 +165,8 @@ class PlantNeedsTest {
         forecast(balcony, tMin = -5.0)
         start(outdoors, WizardTest.FIXTURE_DB)
         press(R.string.wizard_next_where)
+        shows(s(R.string.needs_light_none))
+        shows(s(R.string.needs_humidity_none))
         shows(s(R.string.needs_min_temp_none))
         shows(s(R.string.needs_frost_none))
         // Nothing to compare the nights with.
@@ -192,5 +199,53 @@ class PlantNeedsTest {
         shows(s(R.string.needs_more_light))
         tap(R.string.light_high)
         absent(s(R.string.needs_more_light))
+    }
+
+    @Test
+    fun theOutdoorEditScreenShowsTheBlockOnThePlaceStep() {
+        val balcony = save(PlaceEntity(name = "Balcony", outdoor = true, latitude = 44.8, longitude = 20.5))
+        val id = save(plant("Basil", balcony, slug = "ocimum-basilicum", archetype = "outdoor-leafy-herb"))
+        forecast(balcony, tMin = 4.0)
+        start(id)
+        press(R.string.wizard_next_where)
+        shows(s(R.string.needs_title))
+        shows(s(R.string.needs_light, s(R.string.needs_light_outdoor_high)))
+        shows(s(R.string.needs_min_temp, lowest(10.0)))
+        shows(s(R.string.needs_frost_tender))
+        shows(s(R.string.needs_colder, lowest(4.0)))
+    }
+
+    // The shipped moisture-loving group wants high humidity.
+    private fun moistureLoverIn(dryAir: Boolean) {
+        assertEquals("high", g.careDb!!.archetypes.getValue("indoor-moisture-loving").defaults.season?.humidityClass)
+        val bathroom = save(PlaceEntity(name = "Bathroom", outdoor = false, latitude = 44.8, longitude = 20.5, dryAir = dryAir))
+        start(save(plant("Fern", bathroom, archetype = "indoor-moisture-loving", light = "MEDIUM")))
+        press(R.string.wizard_next_where)
+        press(R.string.wizard_next_pot)
+        press(R.string.wizard_next_exposure)
+        shows(s(R.string.needs_humidity_high))
+    }
+
+    @Test
+    fun aMoistureLoverInADryAirPlaceIsToldSo() {
+        moistureLoverIn(dryAir = true)
+        shows(s(R.string.needs_humid_dry_air))
+    }
+
+    @Test
+    fun aMoistureLoverInAPlaceWithoutDryAirIsNotWarned() {
+        moistureLoverIn(dryAir = false)
+        absent(s(R.string.needs_humid_dry_air))
+    }
+
+    @Test
+    fun aPlantWantingLowHumidityInADryAirPlaceIsNotWarned() {
+        val kitchen = save(PlaceEntity(name = "Kitchen", outdoor = false, latitude = 44.8, longitude = 20.5, dryAir = true))
+        start(save(plant("Snake plant", kitchen, slug = "dracaena-trifasciata", archetype = "indoor-succulent", light = "HIGH")))
+        press(R.string.wizard_next_where)
+        press(R.string.wizard_next_pot)
+        press(R.string.wizard_next_exposure)
+        shows(s(R.string.needs_humidity_low))
+        absent(s(R.string.needs_humid_dry_air))
     }
 }

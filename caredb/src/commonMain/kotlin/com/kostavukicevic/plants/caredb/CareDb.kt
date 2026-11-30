@@ -186,6 +186,8 @@ data class Season(
     @SerialName("feeding_months_northern_hemisphere") val feedingMonthsNorthernHemisphere: List<Int>? = null,
     @SerialName("feeding_interval_weeks") val feedingIntervalWeeks: Int? = null,
     @SerialName("repot_interval_months") val repotIntervalMonths: Int? = null,
+    /** low, medium or high; null when unknown. */
+    @SerialName("humidity_class") val humidityClass: String? = null,
 )
 
 @Serializable

@@ -106,6 +106,28 @@ class CareDbTest {
     }
 
     @Test
+    fun humidityClassParsesFromTheSeasonGroupAndAContextBlockOverridesIt() {
+        val db = CareDb.parse(
+            """
+            {"schema_version":1,"data_version":1,"source_commit":"x",
+             "archetypes":{"a":{"name":"A","defaults":{"season":{"humidity_class":"high"}}}},
+             "species":{"x-y":{
+              "archetype":"a","taxon":{"accepted_name":"X y","rank":"species"},"toxicity":{},
+              "season":{"humidity_class":"medium","dormancy":"none"},
+              "indoor":{"season":{"humidity_class":"high"}},
+              "outdoor_container":{"season":{"humidity_class":null}}
+            }}}
+            """.trimIndent(),
+        )
+        assertEquals("high", db.archetypes.getValue("a").defaults.season?.humidityClass)
+        val s = db.species("x-y")!!
+        assertEquals("medium", s.groups.season?.humidityClass)
+        assertEquals("high", s.groupsFor(Context.INDOOR).season?.humidityClass)
+        assertEquals("none", s.groupsFor(Context.INDOOR).season?.dormancy)
+        assertNull(s.groupsFor(Context.OUTDOOR_CONTAINER).season?.humidityClass)
+    }
+
+    @Test
     fun archetypeAloneGivesAProfile() {
         val p = CareDb.parse(asset).archetypes.getValue("hardy-potted-conifer").defaults.toProfile()
         assertEquals(0.5, p.dryFraction)
