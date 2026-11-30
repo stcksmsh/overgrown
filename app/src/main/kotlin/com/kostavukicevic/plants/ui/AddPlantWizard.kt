@@ -760,9 +760,9 @@ private fun WhereStep(st: WizardState, places: List<PlaceEntity>, plants: List<P
     // Outdoors the place sets the cold the plant meets, so its needs show where the place is picked.
     if (outdoor && (st.creating(places) || st.placeId != null)) {
         val placeId = if (st.creating(places)) null else st.placeId
-        // Null while the statuses are read; then the place's forecast minimum, which a new place has none of.
+        // Null while the forecast is read; then the place's forecast minimum, which a new place has none of.
         val forecast by produceState<Pair<Long?, Double?>?>(null, placeId) {
-            value = placeId to placeId?.let { Planner.forecastMinC(g.garden.statuses(), it) }
+            value = placeId to placeId?.let { id -> g.garden.forecast(id).minOfOrNull { it.tMinC } }
         }
         PlantNeeds(
             Planner.careGroups(st.speciesSlug, st.archetype, outdoor = true, db = careDb), outdoor = true, light = null,
