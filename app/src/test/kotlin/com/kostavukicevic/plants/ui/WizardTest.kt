@@ -349,11 +349,15 @@ class WizardTest {
             assertEquals(2, compose.onAllNodesWithText("money tree", ignoreCase = true).fetchSemanticsNodes().size)
             compose.onNodeWithText("friendship tree").assertDoesNotExist()
         }
-        // Picking is as before the relabel (D67): it fills in the row's first matching name.
-        field(R.string.wizard_name).performTextReplacement("tree")
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("Crassula ovata").fetchSemanticsNodes().isNotEmpty() }
-        compose.onNodeWithText("Crassula ovata").performClick()
-        compose.onNode(hasSetTextAction() and hasText("friendship tree")).assertExists()
+        // Picking fills in the label shown: the shared name in a group, the row's own label outside one.
+        for ((detail, shown) in listOf("Crassula ovata" to "money tree", "Olea europaea" to "olive tree")) {
+            field(R.string.wizard_name).performTextReplacement("tree")
+            compose.waitUntil(5_000) { compose.onAllNodesWithText(detail).fetchSemanticsNodes().isNotEmpty() }
+            compose.onNodeWithText(detail).performScrollTo().performClick()
+            compose.onNode(hasSetTextAction() and hasText(shown)).assertExists()
+            // The picked line says the same; Change clears the pick so the next search shows results.
+            compose.onNodeWithContentDescription(s(R.string.wizard_change_named, shown)).performClick()
+        }
     }
 
     @Test

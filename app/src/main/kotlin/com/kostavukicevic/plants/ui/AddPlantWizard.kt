@@ -709,7 +709,7 @@ private fun PlantStep(st: WizardState, db: CareDb?) {
             val label = sharedName?.let { n -> m.names.first { it.equals(n, ignoreCase = true) } } ?: m.label
             Row(
                 Modifier.fillMaxWidth().heightIn(min = Spacing.minTouchTarget).clip(RoundedCornerShape(Radius.button))
-                    .background(c.surface).clickable(role = Role.Button) { st.pickSpecies(m) }
+                    .background(c.surface).clickable(role = Role.Button) { st.pickSpecies(m.copy(label = label)) }
                     .padding(horizontal = Spacing.cardPadding, vertical = Spacing.grid * 2),
                 verticalAlignment = Alignment.CenterVertically,
             ) {
