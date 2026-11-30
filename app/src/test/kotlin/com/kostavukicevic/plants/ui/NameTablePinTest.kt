@@ -367,6 +367,14 @@ class NameTablePinTest {
     }
 
     @Test
+    fun searchingTheShippedAssetForTheEnglishNamesAddedByData30FindsTheirRows() {
+        for ((query, id) in listOf("ponytail palm" to "beaucarnea-recurvata", "sweet alyssum" to "lobularia-maritima", "smokebush" to "cotinus-coggygria")) {
+            val hits = searchCare(db, query)
+            assertTrue(query, hits.any { it.detail == db.names.getValue(id).taxon.acceptedName })
+        }
+    }
+
+    @Test
     fun searchingTheShippedAssetForAsparagusFernFindsTheAsparagusSetaceusNameRowAlone() {
         val hits = searchCare(db, "asparagus fern")
         assertEquals(listOf("Asparagus setaceus"), hits.map { it.detail })
