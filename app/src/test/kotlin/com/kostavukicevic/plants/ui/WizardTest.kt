@@ -1205,8 +1205,9 @@ class WizardTest {
         val id = litPlant(litRoom, "LOW", lux = 300.0)
         editToExposure(id)
         compose.onNodeWithText(s(R.string.light_low)).assertIsSelected()
+        val check = compose.onNodeWithText(s(R.string.light_check)).performScrollTo()
         compose.mainClock.autoAdvance = false
-        tap(R.string.light_check)
+        check.performClick()
         compose.mainClock.advanceTimeBy(500)
         val reading = SensorEventBuilder.newBuilder().setSensor(sensor).setValues(floatArrayOf(6_000f)).build()
         compose.runOnUiThread { shadowOf(compose.activity.getSystemService(SensorManager::class.java)).sendSensorEventToListeners(reading) }
