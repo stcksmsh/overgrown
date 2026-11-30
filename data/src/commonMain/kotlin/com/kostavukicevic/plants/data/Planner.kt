@@ -2,6 +2,7 @@
 package com.kostavukicevic.plants.data
 
 import com.kostavukicevic.plants.caredb.CareDb
+import com.kostavukicevic.plants.caredb.CareGroups
 import com.kostavukicevic.plants.caredb.Context
 import com.kostavukicevic.plants.caredb.Season
 import com.kostavukicevic.plants.caredb.toProfile
@@ -92,6 +93,26 @@ object Planner {
         plant.archetypeId?.let { id -> db?.archetypes?.get(id)?.let { return it.defaults.season } }
         return null
     }
+
+    /**
+     * The care values a plant picked as [speciesSlug] or [archetypeId] gets outdoors or indoors, resolved like [profile]:
+     * species data for the context, else the archetype's defaults. Null when neither is in [db].
+     */
+    fun careGroups(speciesSlug: String?, archetypeId: String?, outdoor: Boolean, db: CareDb?): CareGroups? {
+        val context = if (outdoor) Context.OUTDOOR_CONTAINER else Context.INDOOR
+        speciesSlug?.let { slug -> db?.species(slug)?.let { return it.groupsFor(context) } }
+        return archetypeId?.let { db?.archetypes?.get(it)?.defaults }
+    }
+
+    /**
+     * The lowest fetched forecast minimum from today for [placeId], read from the statuses of the plants there, as the
+     * cold alerts read it. Days filled from climatology are not a forecast. Null when the place has none.
+     */
+    fun forecastMinC(statuses: List<PlantStatus>, placeId: Long): Double? =
+        statuses.filter { it.place.id == placeId && it.place.outdoor }
+            .flatMap { it.forecast }
+            .filter { it.quality != WeatherQuality.CLIMATOLOGY_FILL }
+            .minOfOrNull { it.tMinC }
 
     /**
      * Feeding is due in a feeding month (shifted six months south of the equator) when there has

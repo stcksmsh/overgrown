@@ -61,5 +61,35 @@
     <string name="answer_no">No</string>
     <string name="answer_unsure">Not sure</string>
     <string name="wizard_shared_place">Changes here also apply to %2$s in %1$s.</string>
+
+    <!-- What the picked plant needs from its spot, from the care data, and where the chosen spot falls short (D88). -->
+    <string name="needs_title">What it needs</string>
+    <string name="needs_nothing_known">Nothing is known yet about what this plant needs. Pick it by name or by look on the first step to see.</string>
+    <string name="needs_light">Light: %1$s</string>
+    <string name="needs_light_none">No data on the light it needs.</string>
+    <!-- Outdoors the care data's light class in plain words, since the indoor labels describe a room. -->
+    <string name="needs_light_outdoor_low">low</string>
+    <string name="needs_light_outdoor_medium">medium</string>
+    <string name="needs_light_outdoor_high">high</string>
+    <string name="needs_light_outdoor_direct">direct sun</string>
+    <string name="needs_humidity_low">Humidity: low</string>
+    <string name="needs_humidity_medium">Humidity: medium</string>
+    <string name="needs_humidity_high">Humidity: high</string>
+    <string name="needs_humidity_none">No data on the humidity it needs.</string>
+    <string name="needs_humid_dry_air">It needs high humidity, and this place is marked as having dry air.</string>
+    <!-- %1$s is a temperature, for example "10.0 °C". -->
+    <string name="needs_min_temp">Lowest temperature it takes: %1$s</string>
+    <string name="needs_min_temp_none">No data on the lowest temperature it takes.</string>
+    <!-- Frost classes as the care data defines them; they hold for the plant in the ground. -->
+    <string name="needs_frost_tender">Frost: none. Harmed below about 10 °C.</string>
+    <string name="needs_frost_free">Frost: none. Needs above 0 °C.</string>
+    <string name="needs_frost_light">Frost: light, in the ground to about −5 °C. Roots in a pot freeze sooner.</string>
+    <string name="needs_frost_hardy">Frost: hardy, in the ground to about −15 °C. Roots in a pot freeze sooner.</string>
+    <string name="needs_frost_very_hardy">Frost: very hardy, in the ground below −15 °C. Roots in a pot freeze sooner.</string>
+    <string name="needs_frost_none">No data on how much frost it takes.</string>
+    <string name="needs_more_light">Needs more light: a brighter window, or a spot closer to it.</string>
+    <!-- %1$s is the coming nights' lowest forecast temperature, for example "4.0 °C". -->
+    <string name="needs_colder">The coming nights go down to %1$s, colder than it takes. Keep it indoors until the nights are warmer, or bring it in at night.</string>
+    <string name="needs_no_forecast">The forecast for this place is not loaded yet, so the coming nights are not compared.</string>
     <string name="wizard_plant_missing">This plant is no longer here. It may have been deleted.</string>
 </resources>
