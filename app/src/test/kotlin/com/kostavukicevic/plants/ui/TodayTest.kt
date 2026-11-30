@@ -284,10 +284,25 @@ class TodayTest {
         compose.waitUntil(10_000) { compose.onAllNodes(hasText(s(R.string.today_soil_question))).fetchSemanticsNodes().isNotEmpty() }
 
         fun eventsOf(id: Long) = runBlocking { g.garden.events(id).first() }
+        // Each write reloads the screen a moment later, and a card can change under the next tap: answered, Fern
+        // asks to be watered instead, so its answer buttons go. A press that starts on a button the reload then
+        // removes is lost. So each tap waits until the screen shows what is stored: the soil cards by name, in
+        // order, and the number of Watered buttons.
+        fun showsStored() {
+            val doNow = runBlocking { TodayGroups(g.garden.statuses()).doNow }
+            val soil = doNow.filter { it.today is Action.CheckSoil }.map { it.plant.name }
+            val water = doNow.count { it.today is Action.WaterNow }
+            compose.waitUntil(10_000) {
+                val cards = compose.onAllNodes(hasText(s(R.string.today_soil_question))).fetchSemanticsNodes()
+                cards.map { it.config[SemanticsProperties.Text].first().text } == soil &&
+                    compose.onAllNodes(hasText(s(R.string.plant_watered))).fetchSemanticsNodes().size == water
+            }
+        }
         val before = eventsOf(pothos).count { it.type == "WATERED" }
         // A tap is a real touch at the node's place, so the button must be on screen first.
         compose.onNodeWithText(s(R.string.plant_watered)).performScrollTo().performClick()
         compose.waitUntil(10_000) { eventsOf(pothos).count { it.type == "WATERED" } == before + 1 }
+        showsStored()
         val watered = eventsOf(pothos).filter { it.type == "WATERED" }.maxBy { it.id }
         assertEquals(g.garden.today().toString(), watered.date)
         assertEquals(runBlocking { g.garden.plant(pothos)!!.drainageHoles }, watered.ranOutOfBottom)
@@ -298,6 +313,7 @@ class TodayTest {
             compose.waitUntil(10_000) { compose.onAllNodes(hasText(s(answer.first))).fetchSemanticsNodes().isNotEmpty() }
             compose.onAllNodesWithText(s(answer.first))[0].performScrollTo().performClick()
             compose.waitUntil(10_000) { answers().size == n + 1 }
+            showsStored()
         }
         assertEquals(expected.map { it.second.name }, answers().map { it.moisture })
     }
