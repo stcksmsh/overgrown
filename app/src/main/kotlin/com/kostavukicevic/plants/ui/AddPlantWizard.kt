@@ -703,7 +703,10 @@ private fun PlantStep(st: WizardState, db: CareDb?) {
         }
         val language = LocalConfiguration.current.locales[0].language
         for (m in matches) {
-            val hint = m.tellApart.hintFor(language)?.takeIf { shared.any { (_, g) -> m in g } }
+            val sharedName = shared.firstOrNull { (_, g) -> m in g }?.first
+            val hint = m.tellApart.hintFor(language)?.takeIf { sharedName != null }
+            // Under a shared-name line the row is labelled by that name, in its own spelling, so line and rows agree.
+            val label = sharedName?.let { n -> m.names.first { it.equals(n, ignoreCase = true) } } ?: m.label
             Row(
                 Modifier.fillMaxWidth().heightIn(min = Spacing.minTouchTarget).clip(RoundedCornerShape(Radius.button))
                     .background(c.surface).clickable(role = Role.Button) { st.pickSpecies(m) }
@@ -712,7 +715,7 @@ private fun PlantStep(st: WizardState, db: CareDb?) {
             ) {
                 Glyph(glyphFor(m.archetype), c.ink, null, size = 28.dp)
                 Column(Modifier.padding(start = Spacing.grid * 3)) {
-                    Text(m.label, style = Type.label, color = c.ink)
+                    Text(label, style = Type.label, color = c.ink)
                     m.detail?.let { Text(it, style = Type.secondary, color = c.muted) }
                     hint?.let { Text(it, style = Type.secondary, color = c.ink) }
                 }

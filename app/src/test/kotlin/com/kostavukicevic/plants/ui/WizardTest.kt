@@ -345,7 +345,15 @@ class WizardTest {
             compose.onNodeWithText("Crassula ovata").assertExists()
             compose.onNodeWithText(shippedHint("pachira-aquatica")).assertExists()
             compose.onNodeWithText(shippedHint("crassula-ovata")).assertExists()
+            // Both grouped rows are labelled by the shared name, Crassula's "friendship tree" included.
+            assertEquals(2, compose.onAllNodesWithText("money tree", ignoreCase = true).fetchSemanticsNodes().size)
+            compose.onNodeWithText("friendship tree").assertDoesNotExist()
         }
+        // Picking is as before the relabel (D67): it fills in the row's first matching name.
+        field(R.string.wizard_name).performTextReplacement("tree")
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("Crassula ovata").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Crassula ovata").performClick()
+        compose.onNode(hasSetTextAction() and hasText("friendship tree")).assertExists()
     }
 
     @Test
