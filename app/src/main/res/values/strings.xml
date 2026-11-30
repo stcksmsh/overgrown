@@ -49,7 +49,6 @@
     <string name="level_getting_dry">Getting dry</string>
     <string name="level_dry">Dry</string>
     <string name="answer_wet">Wet</string>
-    <string name="answer_ok">OK</string>
     <string name="answer_dry">Dry</string>
     <string name="tile_fine">Fine.</string>
     <string name="tile_fine_check">Fine. Check %1$s.</string>
@@ -101,10 +100,6 @@
     <string name="plant_watered">Watered</string>
     <string name="plant_watered_question">Did water run out of the bottom?</string>
     <string name="plant_check_in">How is the soil?</string>
-    <string name="moisture_too_wet">Too wet</string>
-    <string name="moisture_ok">OK</string>
-    <string name="moisture_dry">Dry</string>
-    <string name="moisture_bone_dry">Bone dry</string>
     <string name="plant_snooze">Snooze a day</string>
     <string name="plant_moved">Moved</string>
     <string name="plant_repotted">Repotted</string>

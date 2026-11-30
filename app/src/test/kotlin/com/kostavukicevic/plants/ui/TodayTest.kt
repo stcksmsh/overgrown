@@ -138,7 +138,7 @@ class TodayTest {
         for (d in listOf(false, true)) {
             dark = d
             compose.waitForIdle()
-            for (label in listOf(R.string.answer_wet, R.string.answer_ok, R.string.answer_dry, R.string.alert_done)) {
+            for (label in listOf(R.string.answer_top_dry, R.string.answer_dry_deeper, R.string.answer_dry_all_the_way, R.string.alert_done)) {
                 val image = compose.onNodeWithText(s(label)).captureToImage().asAndroidBitmap()
                 // Just inside the top edge, clear of the label and the rounded corners.
                 assertEquals("${s(label)}, dark=$d", Color.WHITE, image.getPixel(image.width / 2, 3))
@@ -175,8 +175,8 @@ class TodayTest {
     }
 
     @Test
-    fun soilCardStoresWetOkAndDry() {
-        val expected = listOf(R.string.answer_wet to Moisture.TOO_WET, R.string.answer_ok to Moisture.OK, R.string.answer_dry to Moisture.DRY_OR_BONE_DRY)
+    fun soilCardStoresTheFingerTestAnswers() {
+        val expected = listOf(R.string.answer_top_dry to Moisture.OK, R.string.answer_dry_deeper to Moisture.DRY, R.string.answer_dry_all_the_way to Moisture.BONE_DRY)
         val p = stored("Fern")
         show(listOf(fixture("Fern", Action.CheckSoil(PromptReason.UNCERTAIN), plant = p)), onAnswer = { st, m -> runBlocking { g.garden.checkIn(st.plant.id, m.name) } })
         for ((label, _) in expected) {
@@ -292,7 +292,7 @@ class TodayTest {
         assertEquals(g.garden.today().toString(), watered.date)
         assertEquals(runBlocking { g.garden.plant(pothos)!!.drainageHoles }, watered.ranOutOfBottom)
 
-        val expected = listOf(R.string.answer_wet to Moisture.TOO_WET, R.string.answer_ok to Moisture.OK, R.string.answer_dry to Moisture.DRY_OR_BONE_DRY)
+        val expected = listOf(R.string.answer_top_dry to Moisture.OK, R.string.answer_dry_deeper to Moisture.DRY, R.string.answer_dry_all_the_way to Moisture.BONE_DRY)
         fun answers() = asked.flatMap { eventsOf(it) }.filter { it.type == "CHECK_IN" }.sortedBy { it.id }
         for ((n, answer) in expected.withIndex()) {
             compose.waitUntil(10_000) { compose.onAllNodes(hasText(s(answer.first))).fetchSemanticsNodes().isNotEmpty() }

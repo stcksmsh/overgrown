@@ -119,12 +119,12 @@ class NotificationsTest {
     }
 
     @Test
-    fun soilCheckOffersWetOkDryAndEachStoresItsAnswer() {
+    fun soilCheckOffersTheFingerTestAnswersAndEachStoresItsAnswer() {
         allow()
         val hall = place(g, "Hall")
         val fern = plant(g, "Fern", hall)
         val ivy = plant(g, "Ivy", hall)
-        val labels = listOf(R.string.answer_wet, R.string.answer_ok, R.string.answer_dry).map { app.getString(it) }
+        val labels = listOf(R.string.answer_top_dry, R.string.answer_dry_deeper, R.string.answer_dry_all_the_way).map { app.getString(it) }
         val fernActions = soilCheck(fern, "Fern").actions.toList()
         val ivyActions = soilCheck(ivy, "Ivy").actions.toList()
         assertEquals(labels, fernActions.map { it.title.toString() })
@@ -132,13 +132,13 @@ class NotificationsTest {
 
         // Interleaved across two plants: a PendingIntent shared between them would store the wrong plant or answer.
         tap(fernActions[0])
-        waitUntil("Wet on Fern") { answers(fern).size == 1 }
+        waitUntil("OK on Fern") { answers(fern).size == 1 }
         tap(ivyActions[1])
-        waitUntil("OK on Ivy") { answers(ivy).size == 1 }
+        waitUntil("Dry on Ivy") { answers(ivy).size == 1 }
         tap(fernActions[2])
-        waitUntil("Dry on Fern") { answers(fern).size == 2 }
-        assertEquals(listOf("TOO_WET", "DRY_OR_BONE_DRY"), answers(fern))
-        assertEquals(listOf("OK"), answers(ivy))
+        waitUntil("Bone dry on Fern") { answers(fern).size == 2 }
+        assertEquals(listOf("OK", "BONE_DRY"), answers(fern))
+        assertEquals(listOf("DRY"), answers(ivy))
         waitUntil("the notification is taken down") { nm.getNotification(Notifier.promptId(fern)) == null }
     }
 
@@ -159,7 +159,7 @@ class NotificationsTest {
             WaterStrategy.EVENLY_MOIST to listOf(R.string.answer_still_wet to "TOO_WET", R.string.answer_surface_drying to "OK", R.string.answer_dry to "DRY_OR_BONE_DRY"),
             WaterStrategy.WET_FEET to listOf(R.string.answer_wet to "TOO_WET", R.string.answer_just_damp to "OK", R.string.answer_dry to "DRY_OR_BONE_DRY"),
             WaterStrategy.EPIPHYTE_SOAK to listOf(R.string.answer_still_damp to "OK", R.string.answer_nearly_dry to "DRY", R.string.answer_dry_through to "BONE_DRY"),
-            null to listOf(R.string.answer_wet to "TOO_WET", R.string.answer_ok to "OK", R.string.answer_dry to "DRY_OR_BONE_DRY"),
+            null to listOf(R.string.answer_top_dry to "OK", R.string.answer_dry_deeper to "DRY", R.string.answer_dry_all_the_way to "BONE_DRY"),
         )
         assertEquals(WaterStrategy.entries.toSet() + null, expected.keys)
         for (voice in listOf(false, true)) for ((strategy, answers) in expected) {

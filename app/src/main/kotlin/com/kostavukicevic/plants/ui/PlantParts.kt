@@ -91,17 +91,10 @@ private const val LEARNING_DOTS = 8
 private const val STRIP_BAR_DP = 56
 private const val STRIP_MARK_DP = 14
 
-/**
- * The words for an answer: in the words of the plant's [strategy] when care data gives one (Texts.soilWords),
- * otherwise the same as Today's Wet / OK / Dry plus Bone dry.
- */
-fun answerLabel(c: Context, m: Moisture, strategy: WaterStrategy? = null): String = when {
-    strategy != null -> c.getString(Texts.soilWords(strategy, m))
-    m == Moisture.TOO_WET -> c.getString(R.string.plant_answer_wet)
-    else -> Texts.moisture(c, m)
-}
+/** The words for an answer, in the words of the plant's [strategy] (Texts.soilWords). */
+fun answerLabel(c: Context, m: Moisture, strategy: WaterStrategy): String = c.getString(Texts.soilWords(strategy, m))
 
-fun historyLine(c: Context, e: EventEntity, strategy: WaterStrategy? = null): String {
+fun historyLine(c: Context, e: EventEntity, strategy: WaterStrategy): String {
     val d = Texts.date(LocalDate.parse(e.date))
     return when (e.type) {
         "WATERED" -> c.getString(if (e.ranOutOfBottom == true) R.string.history_watered_ran_out else R.string.history_watered, d)
@@ -347,12 +340,12 @@ fun LearningDots(name: String, answers: Int, learned: Boolean) {
     }
 }
 
-/** Wet / OK / Dry / Bone dry, four equal surface buttons, in the words of the plant's [strategy] when it has one. */
+/** The four answers as equal surface buttons, in the words of the plant's [strategy]. */
 @Composable
-fun AnswerButtons(strategy: WaterStrategy? = null, onAnswer: (Moisture) -> Unit) {
+fun AnswerButtons(strategy: WaterStrategy, onAnswer: (Moisture) -> Unit) {
     val c = LocalContext.current
     // A strategy's words run to three, so two to a row: four in a row would break them over three lines.
-    EvenRows(if (strategy == null) PLANT_ANSWERS.size else 2, Modifier.fillMaxWidth()) {
+    EvenRows(2, Modifier.fillMaxWidth()) {
         for (m in PLANT_ANSWERS) SecondaryButton(answerLabel(c, m, strategy), onClick = { onAnswer(m) })
     }
 }
@@ -384,7 +377,7 @@ fun HistoryRow(line: String, onEdit: () -> Unit, onDelete: () -> Unit) {
  * (watering). [error] is shown under the fields; the caller refuses a future date.
  */
 @Composable
-fun EditEntryDialog(event: EventEntity, error: String?, onDismiss: () -> Unit, onSave: (EventEntity) -> Unit, strategy: WaterStrategy? = null) {
+fun EditEntryDialog(event: EventEntity, error: String?, onDismiss: () -> Unit, onSave: (EventEntity) -> Unit, strategy: WaterStrategy) {
     val c = LocalContext.current
     val colors = Overgrown.colors
     var date by remember(event.id) { mutableStateOf(LocalDate.parse(event.date)) }

@@ -731,3 +731,12 @@ The owner asked that adding a plant show where it should go: its light need, its
 - Nothing blocks saving. A place made in the wizard has no dry-air answer, so it is not compared.
 - No Boris twins: the lines are care facts and instructions, plain in both voices.
 - Why: the owner's request. Light is now the plant's own (D87), so the plant's need can be compared with its own spot.
+
+## D89. Plants without care data get the finger-test soil check
+
+A plant added with no species or archetype was asked the quick Wet / OK / Dry, and "Dry" recorded the open band from OK up to bone dry. The owner answered "Dry" for a pot that was only dry in its top part, and the app then assumed a nearly empty pot and suggested about twice the water the soil held (measured by weighing).
+
+- The generic profile is already the dry-top-part strategy (D82, D86), so the soil check now says so: the finger-test hint and the answers `Learning.soilAnswers` gives that profile, in the dry-top-part words (top is dry, dry deeper down, dry all the way). Today cards, notifications and the plant screen (its answer list and history) all use them.
+- "Dry deeper down" records the Dry band (OK band top to the Dry band top), not the open band to the bottom of the scale. A past generic answer stored as the open band keeps its words in the history ("dry deeper down").
+- Unchanged: the care-source line and the "report wrong data" button still say the plant has no care data, since it has none; no dose or model change. A plant later given a species or archetype follows its strategy as before.
+- Why: the quick words fit no particular way of watering, and the one honest answer for a mostly dry pot was too coarse. The profile was already the finger test, so the words now match what the model assumes.

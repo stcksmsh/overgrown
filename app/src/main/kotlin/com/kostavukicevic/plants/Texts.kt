@@ -10,6 +10,7 @@ import com.kostavukicevic.plants.data.Reminder
 import com.kostavukicevic.plants.engine.Action
 import com.kostavukicevic.plants.engine.Alert
 import com.kostavukicevic.plants.engine.AlertType
+import com.kostavukicevic.plants.engine.CareProfile
 import com.kostavukicevic.plants.engine.Coefficients
 import com.kostavukicevic.plants.engine.HoldReason
 import com.kostavukicevic.plants.engine.Learning
@@ -230,32 +231,25 @@ object Texts {
     /** A soil check's how-to line, if any, and its answers, each a label and the engine's band it records. */
     class SoilQuestion(val hint: Int?, val answers: List<Pair<Int, Moisture>>)
 
-    /**
-     * Without care data, the card as before: no how-to line, as nothing says how this plant is watered, and the
-     * quick Wet, OK and Dry, where "Dry" covers the Dry and Bone dry bands.
-     */
-    val genericSoil = SoilQuestion(
-        null,
-        listOf(R.string.answer_wet to Moisture.TOO_WET, R.string.answer_ok to Moisture.OK, R.string.answer_dry to Moisture.DRY_OR_BONE_DRY),
-    )
-
-    /** The plant's water strategy when care data gives one; without it the words stay the generic ones. */
-    fun strategy(s: PlantStatus): WaterStrategy? = s.engine.profile.waterStrategy.takeIf { s.careSource != CareSource.GENERIC }
+    /** The plant's water strategy; without care data the generic profile is the finger test (D89), so its words are too. */
+    fun strategy(s: PlantStatus): WaterStrategy =
+        if (s.careSource == CareSource.GENERIC) WaterStrategy.DRY_TOP_PART else s.engine.profile.waterStrategy
 
     /**
      * The soil check in words that fit how the plant is watered, so "OK" does not mean different things for
      * different plants. The engine picks the bands so an honest answer exists whenever the check shows
      * (Learning.soilAnswers, D82); these are only their words.
      */
-    fun soilQuestion(s: PlantStatus): SoilQuestion {
-        val strategy = strategy(s) ?: return genericSoil
+    fun soilQuestion(s: PlantStatus): SoilQuestion = soilQuestion(strategy(s), s.engine.profile)
+
+    fun soilQuestion(strategy: WaterStrategy, profile: CareProfile): SoilQuestion {
         val hint = when (strategy) {
             WaterStrategy.DRY_OUT_FULLY -> R.string.soil_hint_stick
             WaterStrategy.DRY_TOP_PART -> R.string.soil_hint_finger
             WaterStrategy.EVENLY_MOIST, WaterStrategy.WET_FEET -> R.string.soil_hint_surface
             WaterStrategy.EPIPHYTE_SOAK -> R.string.soil_hint_mix
         }
-        return SoilQuestion(hint, Learning.soilAnswers(s.engine.profile).map { soilWords(strategy, it) to it })
+        return SoilQuestion(hint, Learning.soilAnswers(profile).map { soilWords(strategy, it) to it })
     }
 
     /**
@@ -332,15 +326,6 @@ object Texts {
         when (r) {
             Reminder.FEED -> R.string.reminder_feed
             Reminder.REPOT -> R.string.reminder_repot
-        },
-    )
-
-    fun moisture(c: Context, m: Moisture) = c.getString(
-        when (m) {
-            Moisture.TOO_WET -> R.string.moisture_too_wet
-            Moisture.OK -> R.string.moisture_ok
-            Moisture.DRY, Moisture.DRY_OR_BONE_DRY -> R.string.moisture_dry
-            Moisture.BONE_DRY -> R.string.moisture_bone_dry
         },
     )
 
