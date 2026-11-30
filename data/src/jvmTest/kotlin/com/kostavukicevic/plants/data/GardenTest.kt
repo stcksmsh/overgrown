@@ -350,6 +350,39 @@ class GardenTest {
     }
 
     @Test
+    fun exportAndImportKeepThePotWidth() = runTest {
+        val a = garden("pw-round")
+        val plantId = a.seed()
+        a.savePlant(a.plant(plantId)!!.copy(potWidthCm = 18.5))
+        val b = garden("pw-round2")
+        b.importJson(a.exportJson("x"))
+        assertEquals(18.5, b.plant(plantId)?.potWidthCm)
+    }
+
+    @Test
+    fun aPlaceForecastIsReadWithoutPlantsThere() = runTest {
+        val g = garden("forecast")
+        val dao = dbs.last().dao()
+        val empty = g.savePlace(PlaceEntity(name = "Roof", outdoor = true, latitude = 44.8, longitude = 20.5))
+        fun day(place: Long, offset: Int, tMin: Double) =
+            WeatherDayEntity(place, today.plus(DatePeriod(days = offset)).toString(), tMin, 11.0, 0.0, provider = "OPEN_METEO", fetchedAtEpochMs = 0)
+        // A past day and a colder climatology month are not the coming forecast.
+        dao.upsertWeather(listOf(day(empty, -1, -9.0), day(empty, 0, 4.0), day(empty, 2, 1.5)))
+        dao.upsertClimatology((1..12).map { ClimatologyEntity(empty, it, -20.0, 0.0, 0.0) })
+        assertEquals(1.5, g.forecast(empty).minOfOrNull { it.tMinC })
+
+        val plantId = g.seed()
+        val balcony = g.plant(plantId)!!.placeId
+        dao.upsertWeather(listOf(day(balcony, 0, 6.0), day(balcony, 3, -2.5)))
+        assertEquals(-2.5, g.forecast(balcony).minOfOrNull { it.tMinC })
+
+        assertNull(g.forecast(g.savePlace(PlaceEntity(name = "Unfetched", outdoor = true, latitude = 0.0, longitude = 0.0))).minOfOrNull { it.tMinC })
+        val inside = g.savePlace(PlaceEntity(name = "Hall", outdoor = false, latitude = 44.8, longitude = 20.5))
+        dao.upsertWeather(listOf(day(inside, 0, -5.0)))
+        assertEquals(emptyList(), g.forecast(inside))
+    }
+
+    @Test
     fun importClearsClimatologyAndDeletesCascade() = runTest {
         val g = garden("i")
         val plantId = g.seed()

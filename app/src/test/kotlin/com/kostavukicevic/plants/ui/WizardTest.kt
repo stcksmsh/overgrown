@@ -534,6 +534,23 @@ class WizardTest {
     }
 
     @Test
+    fun thePotHeightHintShowsOnlyWhileTheShapeSetsTheHeight() {
+        runBlocking { g.garden.savePlace(PlaceEntity(name = "Room", outdoor = false, latitude = 44.8, longitude = 20.5)) }
+        start()
+        field(R.string.wizard_name).performTextInput("Zzplant")
+        press(R.string.wizard_next_where)
+        tap(R.string.place_indoor)
+        tap("Room")
+        press(R.string.wizard_next_pot)
+        compose.onNodeWithText(s(R.string.wizard_pot_height_hint)).assertExists()
+        // With a width and no height the shape still sets the height.
+        field(R.string.wizard_pot_width).performTextInput("14")
+        compose.onNodeWithText(s(R.string.wizard_pot_height_hint)).assertExists()
+        field(R.string.wizard_pot_height).performTextInput("13")
+        compose.onNodeWithText(s(R.string.wizard_pot_height_hint)).assertDoesNotExist()
+    }
+
+    @Test
     fun aHeightTypedInTheWizardSetsTheSavedPot() {
         runBlocking { g.garden.savePlace(PlaceEntity(name = "Room", outdoor = false, latitude = 44.8, longitude = 20.5)) }
         start()

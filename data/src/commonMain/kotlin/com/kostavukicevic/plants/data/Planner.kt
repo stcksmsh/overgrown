@@ -80,19 +80,14 @@ object Planner {
 
     /** Species data for the plant's context, else its archetype's defaults, else engine defaults. */
     fun profile(plant: PlantEntity, place: PlaceEntity, db: CareDb?): Pair<CareProfile, CareSource> {
-        val context = if (place.outdoor) Context.OUTDOOR_CONTAINER else Context.INDOOR
-        plant.speciesSlug?.let { slug -> db?.species(slug)?.let { return it.groupsFor(context).toProfile() to CareSource.SPECIES } }
-        plant.archetypeId?.let { id -> db?.archetypes?.get(id)?.let { return it.defaults.toProfile() to CareSource.ARCHETYPE } }
+        careGroups(plant.speciesSlug, null, place.outdoor, db)?.let { return it.toProfile() to CareSource.SPECIES }
+        careGroups(null, plant.archetypeId, place.outdoor, db)?.let { return it.toProfile() to CareSource.ARCHETYPE }
         return CareProfile(WaterStrategy.DRY_TOP_PART) to CareSource.GENERIC
     }
 
     /** Season fields, resolved like [profile]: species for the plant's context, else its archetype. */
-    fun season(plant: PlantEntity, place: PlaceEntity, db: CareDb?): Season? {
-        val context = if (place.outdoor) Context.OUTDOOR_CONTAINER else Context.INDOOR
-        plant.speciesSlug?.let { slug -> db?.species(slug)?.let { return it.groupsFor(context).season } }
-        plant.archetypeId?.let { id -> db?.archetypes?.get(id)?.let { return it.defaults.season } }
-        return null
-    }
+    fun season(plant: PlantEntity, place: PlaceEntity, db: CareDb?): Season? =
+        careGroups(plant.speciesSlug, plant.archetypeId, place.outdoor, db)?.season
 
     /**
      * The care values a plant picked as [speciesSlug] or [archetypeId] gets outdoors or indoors, resolved like [profile]:
@@ -103,16 +98,6 @@ object Planner {
         speciesSlug?.let { slug -> db?.species(slug)?.let { return it.groupsFor(context) } }
         return archetypeId?.let { db?.archetypes?.get(it)?.defaults }
     }
-
-    /**
-     * The lowest fetched forecast minimum from today for [placeId], read from the statuses of the plants there, as the
-     * cold alerts read it. Days filled from climatology are not a forecast. Null when the place has none.
-     */
-    fun forecastMinC(statuses: List<PlantStatus>, placeId: Long): Double? =
-        statuses.filter { it.place.id == placeId && it.place.outdoor }
-            .flatMap { it.forecast }
-            .filter { it.quality != WeatherQuality.CLIMATOLOGY_FILL }
-            .minOfOrNull { it.tMinC }
 
     /**
      * Feeding is due in a feeding month (shifted six months south of the equator) when there has

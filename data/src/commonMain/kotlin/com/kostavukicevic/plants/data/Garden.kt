@@ -18,6 +18,7 @@ import com.kostavukicevic.plants.engine.Moisture
 import com.kostavukicevic.plants.engine.PotMaterial
 import com.kostavukicevic.plants.engine.PotShape
 import com.kostavukicevic.plants.engine.RainExposure
+import com.kostavukicevic.plants.engine.WeatherDay
 import com.kostavukicevic.plants.engine.WeatherQuality
 import com.kostavukicevic.plants.engine.WindExposure
 import com.kostavukicevic.plants.weather.CachedResponse
@@ -268,12 +269,7 @@ class Garden(
         val today = today()
         val end = today.plus(DatePeriod(days = Planner.FORECAST_DAYS - 1))
         val place = status.place
-        val days = if (place.outdoor) {
-            val stored = dao.weather(place.id).associate { LocalDate.parse(it.date) to Planner.daily(it) }
-            Series.build(stored, from = today, to = end, today = today, climatology = Planner.climatology(dao.climatology(place.id)))
-        } else {
-            Planner.indoorDays(today, end)
-        }
+        val days = if (place.outdoor) outdoorDays(place.id, today, end) else Planner.indoorDays(today, end)
         var state = status.state
         return days.map { day ->
             val forecast = place.outdoor && day.quality == WeatherQuality.FORECAST
@@ -285,6 +281,22 @@ class Garden(
                 heat = forecast && day.tMaxC >= Coefficients.HEAT_ALERT_MAX_C,
             ).also { state = Engine.advance(status.engine, state, day) }
         }
+    }
+
+    /**
+     * The fetched forecast days from today for the outdoor place [placeId], as the cold alerts read them: days filled
+     * from climatology are not a forecast. Empty indoors, for an unknown place, or with no forecast stored.
+     */
+    suspend fun forecast(placeId: Long): List<WeatherDay> {
+        val place = dao.place(placeId)?.takeIf { it.outdoor } ?: return emptyList()
+        val today = today()
+        return outdoorDays(place.id, today, today.plus(DatePeriod(days = Planner.FORECAST_DAYS - 1)))
+            .filter { it.quality != WeatherQuality.CLIMATOLOGY_FILL }
+    }
+
+    private suspend fun outdoorDays(placeId: Long, today: LocalDate, end: LocalDate): List<WeatherDay> {
+        val stored = dao.weather(placeId).associate { LocalDate.parse(it.date) to Planner.daily(it) }
+        return Series.build(stored, from = today, to = end, today = today, climatology = Planner.climatology(dao.climatology(placeId)))
     }
 
     /** Today's alert events, one per weather event, without those the person marked Done or dismissed today. */

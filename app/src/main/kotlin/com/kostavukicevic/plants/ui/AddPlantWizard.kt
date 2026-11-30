@@ -760,9 +760,9 @@ private fun WhereStep(st: WizardState, places: List<PlaceEntity>, plants: List<P
     // Outdoors the place sets the cold the plant meets, so its needs show where the place is picked.
     if (outdoor && (st.creating(places) || st.placeId != null)) {
         val placeId = if (st.creating(places)) null else st.placeId
-        // Null while the statuses are read; then the place's forecast minimum, which a new place has none of.
+        // Null while the forecast is read; then the place's forecast minimum, which a new place has none of.
         val forecast by produceState<Pair<Long?, Double?>?>(null, placeId) {
-            value = placeId to placeId?.let { Planner.forecastMinC(g.garden.statuses(), it) }
+            value = placeId to placeId?.let { id -> g.garden.forecast(id).minOfOrNull { it.tMinC } }
         }
         PlantNeeds(
             Planner.careGroups(st.speciesSlug, st.archetype, outdoor = true, db = careDb), outdoor = true, light = null,
@@ -868,7 +868,12 @@ private fun PotStep(st: WizardState) {
     val badHeight = st.showErrors && st.potHeight.isNotBlank() && st.potHeightValue() == null
     DecimalField(
         stringResource(R.string.wizard_pot_height), st.potHeight, badHeight,
-        stringResource(if (badHeight) R.string.wizard_height_invalid else R.string.wizard_pot_height_hint),
+        when {
+            badHeight -> stringResource(R.string.wizard_height_invalid)
+            // A typed height replaces the shape's, so the hint no longer applies.
+            st.potHeightValue() != null -> null
+            else -> stringResource(R.string.wizard_pot_height_hint)
+        },
     ) { st.potHeight = it }
     Text(stringResource(R.string.wizard_pot_shape), style = Type.secondary, color = c.ink)
     TileGrid(listOf("SHALLOW", "STANDARD", "TALL"), columns = 3, minHeight = 104.dp) { shape, m ->
