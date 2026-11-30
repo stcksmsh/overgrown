@@ -698,3 +698,11 @@ Why:
 The pin moves from 02b7e20 to 7eb4cd5. Data #29 adds the English name "money tree" to the Pachira aquatica and Crassula ovata name rows, each with a `tell_apart` hint, and "asparagus fern" to the Asparagus setaceus row. It adds no rows: the shipped name-row id set is unchanged, and `NameTablePinTest` now also checks that "money tree" finds exactly those two rows and "asparagus fern" finds Asparagus setaceus.
 
 No care value changed. The `docs/reports/archetype-test.md` header hash is regenerated; `sim-report.md` is unchanged and no archetype verdict changed.
+
+## D86. Soil answers follow the real check threshold; shared names group on any name (PR #100)
+
+D82 amendment: the soil answer set follows the check's real threshold, `dryFraction · e^-LOGK_INITIAL_SD`, using the care data's dry_fraction when it sets one. The quick three are offered when that threshold is under BAND_TOO_WET_MAX or under the winter rules. Otherwise OK/DRY/BONE_DRY. Reason: an overridden dry_fraction can make the check show inside the wet band, where the strategy-only set had no honest answer.
+
+D84 amendment: search hits group on any name they share, not only their first matching name (label). The typed name is tried first, then longer names before shorter, and each hit is in one group at most. Reason: "tree" labelled the two money trees differently and hid the line and hints.
+
+Grouped results are labelled by the shared name in the row's own spelling, and picking one fills the name field with that label; what is stored is unchanged (D67).
