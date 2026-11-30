@@ -740,3 +740,11 @@ A plant added with no species or archetype was asked the quick Wet / OK / Dry, a
 - "Dry deeper down" records the Dry band (OK band top to the Dry band top), not the open band to the bottom of the scale. A past generic answer stored as the open band keeps its words in the history ("dry deeper down").
 - Unchanged: the care-source line and the "report wrong data" button still say the plant has no care data, since it has none; no dose or model change. A plant later given a species or archetype follows its strategy as before.
 - Why: the quick words fit no particular way of watering, and the one honest answer for a mostly dry pot was too coarse. The profile was already the finger test, so the words now match what the model assumes.
+
+## D90. Pin overgrown-data at aa2c641 (data #30)
+
+The pin moves from 7eb4cd5 to aa2c641. Data #30 adds English common names to 42 name rows that had none, for example "Ponytail Palm", "Sweet Alyssum", "Smokebush", "Pineapple Sage" and "Aluminum plant". It adds and removes no rows, so the shipped name-row id set is unchanged and users can now find these plants by their English names in add-plant.
+
+`NameTablePinTest` now also checks that "ponytail palm" finds Beaucarnea recurvata, "sweet alyssum" finds Lobularia maritima and "smokebush" finds Cotinus coggygria. The check fails against the 7eb4cd5 asset, where the rows have no English names.
+
+No care value changed. The `docs/reports/archetype-test.md` header hash is regenerated; `sim-report.md` is unchanged and no archetype verdict changed.
