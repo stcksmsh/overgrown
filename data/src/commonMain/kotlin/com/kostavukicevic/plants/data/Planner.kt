@@ -70,10 +70,11 @@ object Planner {
 
     const val FORECAST_DAYS = 10
 
-    fun enginePlace(p: PlaceEntity): Place = if (p.outdoor) {
+    /** Indoors the light is the plant's own spot; the place gives latitude, dry air and, outdoors, the exposure. */
+    fun enginePlace(p: PlaceEntity, plant: PlantEntity): Place = if (p.outdoor) {
         Place.Outdoor(p.latitude, RainExposure.valueOf(p.rainExposure), WindExposure.valueOf(p.windExposure))
     } else {
-        Place.Indoor(p.latitude, p.lightClass?.let(LightClass::valueOf) ?: LightClass.MEDIUM, p.lux, p.dryAir)
+        Place.Indoor(p.latitude, plant.lightClass?.let(LightClass::valueOf) ?: LightClass.MEDIUM, plant.lux, p.dryAir)
     }
 
     /** Species data for the plant's context, else its archetype's defaults, else engine defaults. */
@@ -135,7 +136,7 @@ object Planner {
         profile = profile,
         canopyWidthCm = plant.canopyWidthCm,
         pot = pot(plant),
-        place = enginePlace(place),
+        place = enginePlace(place, plant),
     )
 
     fun event(e: EventEntity): Event? {

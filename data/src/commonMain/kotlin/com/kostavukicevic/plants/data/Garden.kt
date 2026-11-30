@@ -393,8 +393,13 @@ class Garden(
         val e = json.decodeFromString(Export.serializer(), text)
         require(e.format == Export.FORMAT) { "not an Overgrown export" }
         require(e.version <= Export.VERSION) { "export version ${e.version} is newer than this app" }
-        validate(e) // before anything is replaced: a bad file changes nothing
-        return e
+        // Before version 3 the light was the place's: each plant takes its place's, as the database migration does.
+        val upgraded = if (e.version >= 3) e else {
+            val byId = e.places.associateBy { it.id }
+            e.copy(plants = e.plants.map { p -> byId[p.placeId]?.let { p.copy(lightClass = it.lightClass, lux = it.lux) } ?: p })
+        }
+        validate(upgraded) // before anything is replaced: a bad file changes nothing
+        return upgraded
     }
 
     /**
@@ -456,13 +461,13 @@ class Garden(
         for (p in e.places) {
             require(p.latitude in -90.0..90.0 && p.longitude in -180.0..180.0) { "bad coordinates for place ${p.id}" }
             require(runCatching { RainExposure.valueOf(p.rainExposure); WindExposure.valueOf(p.windExposure) }.isSuccess) { "bad exposure for place ${p.id}" }
-            p.lightClass?.let { require(runCatching { LightClass.valueOf(it) }.isSuccess) { "bad light class for place ${p.id}" } }
         }
         val plantIds = e.plants.map { it.id }.toSet()
         for (p in e.plants) {
             require(p.placeId in placeIds) { "plant ${p.id} refers to a missing place" }
             require(p.canopyWidthCm > 0 && p.potVolumeL > 0 && (p.potWidthCm ?: 1.0) > 0) { "plant ${p.id} has a non-positive size" }
             require(runCatching { PotShape.valueOf(p.potShape); PotMaterial.valueOf(p.potMaterial) }.isSuccess) { "bad pot for plant ${p.id}" }
+            p.lightClass?.let { require(runCatching { LightClass.valueOf(it) }.isSuccess) { "bad light class for plant ${p.id}" } }
             date(p.acquiredOn, "plant ${p.id}")
             p.lastRepotOn?.let { date(it, "plant ${p.id}") }
             p.addedOn?.let { date(it, "plant ${p.id}") }
@@ -515,8 +520,8 @@ data class Export(
 ) {
     companion object {
         const val FORMAT = "overgrown-export"
-        /** 2 added photos. */
-        const val VERSION = 2
+        /** 2 added photos. 3 moved the light from the place to the plant. */
+        const val VERSION = 3
         /** Zip layout: the JSON at the root, photo files in a folder beside it. */
         const val ZIP_JSON = "garden.json"
         const val ZIP_PHOTOS = "photos/"

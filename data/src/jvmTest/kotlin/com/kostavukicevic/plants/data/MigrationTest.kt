@@ -20,7 +20,7 @@ import kotlin.test.assertTrue
 class MigrationTest {
 
     /** Builds an older database exactly as its exported schema describes it. */
-    private fun oldDatabase(path: String, version: Int) {
+    private fun oldDatabase(path: String, version: Int, extra: List<String> = emptyList()) {
         // Gradle runs the tests in the module directory.
         val schema = Json.parseToJsonElement(File("schemas/com.kostavukicevic.plants.data.GardenDb/$version.json").readText())
             .jsonObject.getValue("database").jsonObject
@@ -41,6 +41,7 @@ class MigrationTest {
                     "VALUES (7, 'Boris', 1, 35.0, 3.0, 'STANDARD', 'PLASTIC', 1, 0, 0, '2026-10-01')",
             )
             conn.execSQL("INSERT INTO event (id, plantId, date, type, ranOutOfBottom) VALUES (3, 7, '2026-11-20', 'WATERED', 1)")
+            for (q in extra) conn.execSQL(q)
             conn.execSQL("PRAGMA user_version = $version")
         } finally {
             conn.close()
@@ -106,6 +107,36 @@ class MigrationTest {
             assertEquals("STANDARD", plant.potShape)
             assertNull(plant.potHeightCm)
             assertNull(plant.potWidthCm)
+            assertEquals(listOf(EventEntity(id = 3, plantId = 7, date = "2026-11-20", type = "WATERED", ranOutOfBottom = true)), dao.allEvents())
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun versionFourMigratesWithEachPlantTakingItsPlacesLight() = runTest {
+        val path = Files.createTempDirectory("migration-test").resolve(GardenDb.FILE_NAME).toString()
+        val plant = "INSERT INTO plant (id, name, placeId, canopyWidthCm, potVolumeL, potShape, potMaterial, drainageHoles, inNurseryPot, rootBound, acquiredOn) VALUES "
+        oldDatabase(
+            path, 4,
+            listOf(
+                "INSERT INTO place (id, name, outdoor, latitude, longitude, rainExposure, windExposure, lightClass, lux, dryAir) " +
+                    "VALUES (2, 'Living room', 0, 44.8, 20.5, 'OPEN', 'NORMAL', 'HIGH', 6200.0, 1)",
+                "INSERT INTO place (id, name, outdoor, latitude, longitude, rainExposure, windExposure, dryAir) VALUES (3, 'Hall', 0, 44.8, 20.5, 'OPEN', 'NORMAL', 0)",
+                plant + "(8, 'Fern', 2, 30.0, 10.0, 'STANDARD', 'PLASTIC', 1, 0, 0, '2026-10-01')",
+                plant + "(9, 'Ivy', 2, 20.0, 2.0, 'STANDARD', 'PLASTIC', 1, 0, 0, '2026-10-01')",
+                plant + "(10, 'Palm', 3, 40.0, 8.0, 'STANDARD', 'PLASTIC', 1, 0, 0, '2026-10-01')",
+            ),
+        )
+
+        val db = Room.databaseBuilder<GardenDb>(path)
+            .setDriver(BundledSQLiteDriver())
+            .setQueryCoroutineContext(Dispatchers.Default)
+            .build()
+        try {
+            val dao = db.dao()
+            val light = dao.allPlants().associate { it.name to (it.lightClass to it.lux) }
+            assertEquals(mapOf("Boris" to (null to null), "Fern" to ("HIGH" to 6200.0), "Ivy" to ("HIGH" to 6200.0), "Palm" to (null to null)), light)
             assertEquals(listOf(EventEntity(id = 3, plantId = 7, date = "2026-11-20", type = "WATERED", ranOutOfBottom = true)), dao.allEvents())
         } finally {
             db.close()

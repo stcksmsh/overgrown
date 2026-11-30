@@ -52,15 +52,13 @@ fun EditPlaceScreen(placeId: Long?, onDone: () -> Unit) {
     var rain by remember { mutableStateOf("OPEN") }
     var wind by remember { mutableStateOf("NORMAL") }
     var outdoor by remember { mutableStateOf(true) }
-    // Preselected so an indoor place is never saved without a light class.
-    var light by remember { mutableStateOf("MEDIUM") }
     var dryAir by remember { mutableStateOf(false) }
     var showErrors by remember { mutableStateOf(false) }
 
     LaunchedEffect(placeId) {
         val p = placeId?.let { g.garden.place(it) } ?: return@LaunchedEffect
         loaded = p; name = p.name; lat = p.latitude.toString(); lon = p.longitude.toString(); rain = p.rainExposure; wind = p.windExposure
-        outdoor = p.outdoor; light = p.lightClass ?: "MEDIUM"; dryAir = p.dryAir
+        outdoor = p.outdoor; dryAir = p.dryAir
     }
 
     Page(stringResource(R.string.edit_place_title), onBack = onDone) {
@@ -91,12 +89,6 @@ fun EditPlaceScreen(placeId: Long?, onDone: () -> Unit) {
             Choice(stringResource(R.string.field_rain), listOf("OPEN" to stringResource(R.string.rain_open), "PARTIAL" to stringResource(R.string.rain_partial), "COVERED" to stringResource(R.string.rain_covered)), rain) { rain = it }
             Choice(stringResource(R.string.field_wind), listOf("SHELTERED" to stringResource(R.string.wind_sheltered), "NORMAL" to stringResource(R.string.wind_normal), "EXPOSED" to stringResource(R.string.wind_exposed)), wind) { wind = it }
         } else {
-            Choice(
-                stringResource(R.string.field_light),
-                listOf("LOW" to stringResource(R.string.light_low), "MEDIUM" to stringResource(R.string.light_medium), "HIGH" to stringResource(R.string.light_high), "DIRECT" to stringResource(R.string.light_direct)),
-                light,
-            ) { light = it }
-            LightCheck(light) { light = it.name }
             SwitchRow(stringResource(R.string.field_dry_air), dryAir) { dryAir = it }
         }
 
@@ -108,9 +100,6 @@ fun EditPlaceScreen(placeId: Long?, onDone: () -> Unit) {
             val entity = (loaded ?: PlaceEntity(name = "", outdoor = outdoor, latitude = la, longitude = lo))
                 .copy(
                     name = name.trim(), outdoor = outdoor, latitude = la, longitude = lo, rainExposure = rain, windExposure = wind,
-                    lightClass = if (outdoor) loaded?.lightClass else light,
-                    // The chosen class is authoritative indoors; a stored lux would override it in the engine (D28).
-                    lux = if (outdoor) loaded?.lux else null,
                     dryAir = if (outdoor) loaded?.dryAir ?: false else dryAir,
                 )
             scope.launch {

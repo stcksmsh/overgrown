@@ -13,6 +13,7 @@ import com.kostavukicevic.plants.caredb.Taxon
 import com.kostavukicevic.plants.caredb.Toxicity
 import com.kostavukicevic.plants.caredb.Water
 import com.kostavukicevic.plants.engine.Action
+import com.kostavukicevic.plants.engine.LightClass
 import com.kostavukicevic.plants.engine.Place
 import com.kostavukicevic.plants.engine.WaterStrategy
 import com.kostavukicevic.plants.weather.HttpResponse
@@ -98,21 +99,21 @@ class GardenTest {
         assertEquals("Cypress", b.plant(plantId)?.name)
     }
 
-    private fun indoor(light: String, dryAir: Boolean = false, lux: Double? = null) =
-        PlaceEntity(id = 1, name = "Living room", outdoor = false, latitude = 44.8167, longitude = 20.4589, lightClass = light, lux = lux, dryAir = dryAir)
+    private fun indoor(dryAir: Boolean = false) =
+        PlaceEntity(id = 1, name = "Living room", outdoor = false, latitude = 44.8167, longitude = 20.4589, dryAir = dryAir)
 
     private val fern = PlantEntity(
-        id = 1, name = "Fern", placeId = 1, canopyWidthCm = 30.0, potVolumeL = 10.0,
+        id = 1, name = "Fern", placeId = 1, canopyWidthCm = 30.0, potVolumeL = 10.0, lightClass = "MEDIUM",
         acquiredOn = today.plus(DatePeriod(days = -3)).toString(),
     )
 
-    private fun depletion(place: PlaceEntity) =
-        Planner.status(fern, place, emptyList(), emptyList(), emptyList(), null, today).state.depletion
+    private fun depletion(place: PlaceEntity, light: String = "MEDIUM") =
+        Planner.status(fern.copy(lightClass = light), place, emptyList(), emptyList(), emptyList(), null, today).state.depletion
 
     @Test
     fun aQuickDryLeadsToTheSameActionAsDry() {
         fun after(answer: String) = Planner.status(
-            fern, indoor("MEDIUM"),
+            fern, indoor(),
             listOf(EventEntity(id = 1, plantId = 1, date = today.plus(DatePeriod(days = -1)).toString(), type = "CHECK_IN", moisture = answer)),
             emptyList(), emptyList(), null, today,
         ).today
@@ -124,16 +125,16 @@ class GardenTest {
 
     @Test
     fun indoorUseFollowsLightAndDryAirWithoutWeather() {
-        val s = Planner.status(fern, indoor("MEDIUM"), emptyList(), emptyList(), emptyList(), null, today)
+        val s = Planner.status(fern, indoor(), emptyList(), emptyList(), emptyList(), null, today)
         assertIs<Place.Indoor>(s.engine.place)
         // Without weather an outdoor plant would not advance at all; indoors it uses water every day.
         assertTrue(s.state.depletion > 0.0, "depletion ${s.state.depletion}")
-        assertEquals(0.0, depletion(indoor("MEDIUM").copy(outdoor = true)))
+        assertEquals(0.0, depletion(indoor().copy(outdoor = true)))
 
-        val low = depletion(indoor("LOW"))
-        val high = depletion(indoor("HIGH"))
+        val low = depletion(indoor(), "LOW")
+        val high = depletion(indoor(), "HIGH")
         assertTrue(high > low && high < 1.0, "low $low, high $high")
-        assertTrue(depletion(indoor("MEDIUM", dryAir = true)) > depletion(indoor("MEDIUM")))
+        assertTrue(depletion(indoor(dryAir = true)) > depletion(indoor()))
     }
 
     @Test
@@ -151,24 +152,65 @@ class GardenTest {
             ),
         )
         val plant = fern.copy(speciesSlug = "test-species")
-        val inside = Planner.status(plant, indoor("MEDIUM"), emptyList(), emptyList(), emptyList(), db, today)
+        val inside = Planner.status(plant, indoor(), emptyList(), emptyList(), emptyList(), db, today)
         assertEquals(CareSource.SPECIES, inside.careSource)
         assertEquals(WaterStrategy.DRY_OUT_FULLY, inside.engine.profile.waterStrategy)
-        val outside = Planner.status(plant, indoor("MEDIUM").copy(outdoor = true), emptyList(), emptyList(), emptyList(), db, today)
+        val outside = Planner.status(plant, indoor().copy(outdoor = true), emptyList(), emptyList(), emptyList(), db, today)
         assertEquals(WaterStrategy.EVENLY_MOIST, outside.engine.profile.waterStrategy)
     }
 
     @Test
-    fun exportAndImportKeepAnIndoorPlace() = runTest {
+    fun exportAndImportKeepAnIndoorPlaceAndItsPlantsLight() = runTest {
         val a = garden("indoor-a")
-        val placeId = a.savePlace(indoor("HIGH", dryAir = true, lux = 6200.0).copy(id = 0))
+        val placeId = a.savePlace(indoor(dryAir = true).copy(id = 0))
+        val plantId = a.savePlant(fern.copy(id = 0, placeId = placeId, lightClass = "HIGH", lux = 6200.0))
         val b = garden("indoor-b")
         b.importJson(a.exportJson("x"))
         val p = b.place(placeId)!!
         assertEquals(false, p.outdoor)
-        assertEquals("HIGH", p.lightClass)
-        assertEquals(6200.0, p.lux)
         assertEquals(true, p.dryAir)
+        val plant = b.plant(plantId)!!
+        assertEquals("HIGH", plant.lightClass)
+        assertEquals(6200.0, plant.lux)
+    }
+
+    @Test
+    fun aVersionTwoExportGivesEachPlantItsPlacesLight() = runTest {
+        // Before export version 3 the light was on the place and plants had no light fields.
+        val old = """{"format":"overgrown-export","version":2,"appVersion":"x","exportedAt":"x",
+            "places":[{"id":1,"name":"Room","outdoor":false,"latitude":44.8,"longitude":20.5,"lightClass":"HIGH","lux":6200.0},
+                      {"id":2,"name":"Hall","outdoor":false,"latitude":44.8,"longitude":20.5}],
+            "plants":[{"id":1,"name":"Fern","placeId":1,"canopyWidthCm":30.0,"potVolumeL":10.0,"acquiredOn":"2026-11-01"},
+                      {"id":2,"name":"Ivy","placeId":1,"canopyWidthCm":20.0,"potVolumeL":2.0,"acquiredOn":"2026-11-01"},
+                      {"id":3,"name":"Palm","placeId":2,"canopyWidthCm":40.0,"potVolumeL":8.0,"acquiredOn":"2026-11-01"}],
+            "events":[],"weather":[],"calibration":[]}"""
+        val g = garden("v2-import")
+        repeat(2) {
+            g.importJson(old)
+            assertEquals(listOf("HIGH" to 6200.0, "HIGH" to 6200.0, null to null), (1L..3L).map { g.plant(it)!!.let { p -> p.lightClass to p.lux } })
+        }
+    }
+
+    @Test
+    fun anImportRefusesABadPlantLightClass() = runTest {
+        val bad = """{"format":"overgrown-export","version":3,"appVersion":"x","exportedAt":"x",
+            "places":[{"id":1,"name":"Room","outdoor":false,"latitude":44.8,"longitude":20.5}],
+            "plants":[{"id":1,"name":"Fern","placeId":1,"canopyWidthCm":30.0,"potVolumeL":10.0,"acquiredOn":"2026-11-01","lightClass":"BRIGHT"}],
+            "events":[],"weather":[],"calibration":[]}"""
+        assertIs<IllegalArgumentException>(runCatching { garden("bad-light").importJson(bad) }.exceptionOrNull())
+    }
+
+    @Test
+    fun twoPlantsInOnePlaceFollowTheirOwnLight() {
+        val place = indoor()
+        fun plan(light: String) = Planner.status(fern.copy(lightClass = light), place, emptyList(), emptyList(), emptyList(), null, today)
+        val dark = plan("LOW")
+        val sunny = plan("DIRECT")
+        assertEquals(LightClass.LOW, (dark.engine.place as Place.Indoor).lightClass)
+        assertEquals(LightClass.DIRECT, (sunny.engine.place as Place.Indoor).lightClass)
+        assertTrue(sunny.state.depletion > dark.state.depletion, "dark ${dark.state.depletion}, sunny ${sunny.state.depletion}")
+        // The place's own old light is not read.
+        assertEquals(dark.state.depletion, Planner.status(fern.copy(lightClass = "LOW"), place.copy(lightClass = "DIRECT", lux = 50000.0), emptyList(), emptyList(), emptyList(), null, today).state.depletion)
     }
 
     @Test
@@ -176,7 +218,7 @@ class GardenTest {
         var requests = 0
         val counting = HttpTransport { _, _ -> requests++; HttpResponse(503, emptyMap(), "") }
         val g = garden("indoor-only", http = counting)
-        g.savePlace(indoor("MEDIUM").copy(id = 0))
+        g.savePlace(indoor().copy(id = 0))
         assertTrue(g.refreshWeather(foreground = false).isEmpty())
         assertTrue(g.refreshWeather(foreground = true).isEmpty())
         assertEquals(0, requests)
@@ -328,11 +370,11 @@ class GardenTest {
 
     private val feeding = Season(feedingMonthsNorthernHemisphere = listOf(4, 5, 6, 7, 8, 9), feedingIntervalWeeks = 2)
     private val june = LocalDate(2026, 6, 15)
-    private val southern = indoor("MEDIUM").copy(latitude = -33.9)
+    private val southern = indoor().copy(latitude = -33.9)
 
     private fun fed(on: LocalDate, id: Long = 1) = EventEntity(id = id, plantId = 1, date = on.toString(), type = "FED")
 
-    private fun remindersOn(day: LocalDate, events: List<EventEntity> = emptyList(), season: Season? = feeding, place: PlaceEntity = indoor("MEDIUM")) =
+    private fun remindersOn(day: LocalDate, events: List<EventEntity> = emptyList(), season: Season? = feeding, place: PlaceEntity = indoor()) =
         Planner.reminders(fern, place, events, season, day)
 
     @Test
@@ -379,7 +421,7 @@ class GardenTest {
     fun repottingIsDueFromTheLastRepotElseTheAcquiredDate() {
         val season = Season(repotIntervalMonths = 24)
         val plant = fern.copy(acquiredOn = "2023-01-10", lastRepotOn = "2024-06-15")
-        fun on(day: LocalDate, p: PlantEntity = plant) = Planner.reminders(p, indoor("MEDIUM"), emptyList(), season, day)
+        fun on(day: LocalDate, p: PlantEntity = plant) = Planner.reminders(p, indoor(), emptyList(), season, day)
         assertEquals(emptyList(), on(LocalDate(2026, 6, 14)))
         assertEquals(listOf(Reminder.REPOT), on(LocalDate(2026, 6, 15)))
         // No repot recorded: counted from the day the plant was acquired.
@@ -400,7 +442,7 @@ class GardenTest {
     )
 
     private suspend fun Garden.indoorPlant(acquiredOn: LocalDate): Long {
-        val placeId = savePlace(indoor("MEDIUM").copy(id = 0))
+        val placeId = savePlace(indoor().copy(id = 0))
         return savePlant(fern.copy(id = 0, placeId = placeId, speciesSlug = "test-species", acquiredOn = acquiredOn.toString()))
     }
 
@@ -443,15 +485,15 @@ class GardenTest {
             archetypes = mapOf("test-archetype" to Archetype(name = "Test", defaults = CareGroups(season = feeding))),
         )
         val plant = fern.copy(archetypeId = "test-archetype")
-        assertEquals(feeding, Planner.season(plant, indoor("MEDIUM"), db))
-        assertEquals(listOf(Reminder.FEED), Planner.status(plant, indoor("MEDIUM"), emptyList(), emptyList(), emptyList(), db, june).reminders)
+        assertEquals(feeding, Planner.season(plant, indoor(), db))
+        assertEquals(listOf(Reminder.FEED), Planner.status(plant, indoor(), emptyList(), emptyList(), emptyList(), db, june).reminders)
     }
 
     @Test
     fun theNextReminderDateIsKnownAhead() {
         val season = feeding.copy(repotIntervalMonths = 24)
         val plant = fern.copy(acquiredOn = "2025-01-10")
-        fun next(from: LocalDate, events: List<EventEntity> = emptyList(), place: PlaceEntity = indoor("MEDIUM")) =
+        fun next(from: LocalDate, events: List<EventEntity> = emptyList(), place: PlaceEntity = indoor()) =
             Planner.reminderDates(plant, place, events, season, from)
         // Fed on 15 June: next feed two weeks later; repot two years after acquiring.
         assertEquals(mapOf(Reminder.FEED to LocalDate(2026, 6, 29), Reminder.REPOT to LocalDate(2027, 1, 10)), next(june, listOf(fed(june))))
@@ -471,11 +513,11 @@ class GardenTest {
             archetypes = mapOf("test-archetype" to Archetype(name = "Test", defaults = CareGroups(season = feeding))),
         )
         val plant = fern.copy(archetypeId = "test-archetype", acquiredOn = june.plus(DatePeriod(days = -3)).toString())
-        fun status(events: List<EventEntity>) = Planner.status(plant, indoor("MEDIUM"), events, emptyList(), emptyList(), db, june)
+        fun status(events: List<EventEntity>) = Planner.status(plant, indoor(), events, emptyList(), emptyList(), db, june)
         // Due today and, unless fed, again tomorrow.
         assertEquals(june.plus(DatePeriod(days = 1)), status(emptyList()).nextReminder)
         assertEquals(june.plus(DatePeriod(days = 14)), status(listOf(fed(june))).nextReminder)
-        assertNull(Planner.status(plant, indoor("MEDIUM"), emptyList(), emptyList(), emptyList(), null, june).nextReminder)
+        assertNull(Planner.status(plant, indoor(), emptyList(), emptyList(), emptyList(), null, june).nextReminder)
     }
 
     // ---- Photos -------------------------------------------------------------------------
@@ -684,11 +726,11 @@ class GardenTest {
 
     // ---- Repot advice: re-armed on a pot edit, never given before the plant was added (D65) ----
 
-    private val room = PlaceEntity(name = "Room", outdoor = false, latitude = 44.8167, longitude = 20.4589, lightClass = "HIGH")
+    private val room = PlaceEntity(name = "Room", outdoor = false, latitude = 44.8167, longitude = 20.4589)
 
     /** A wide canopy in a half-litre pot: indoors it uses more than the pot holds, and more than 0.8 l too. */
     private val outgrown = PlantEntity(
-        name = "Ficus", placeId = 0, canopyWidthCm = 150.0, potVolumeL = 0.5, acquiredOn = today.plus(DatePeriod(days = -20)).toString(),
+        name = "Ficus", placeId = 0, canopyWidthCm = 150.0, potVolumeL = 0.5, lightClass = "HIGH", acquiredOn = today.plus(DatePeriod(days = -20)).toString(),
     )
 
     private suspend fun Garden.addOutgrown(acquiredOn: LocalDate = today): Long =

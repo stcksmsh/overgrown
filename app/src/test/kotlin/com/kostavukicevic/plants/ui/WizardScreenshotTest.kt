@@ -31,11 +31,13 @@ import com.kostavukicevic.plants.data.DbResponseStore
 import com.kostavukicevic.plants.data.Garden
 import com.kostavukicevic.plants.data.GardenDb
 import com.kostavukicevic.plants.data.PlaceEntity
+import com.kostavukicevic.plants.data.PlantEntity
 import com.kostavukicevic.plants.graph
 import com.kostavukicevic.plants.ui.theme.OvergrownTheme
 import com.kostavukicevic.plants.weather.MetNorway
 import com.kostavukicevic.plants.weather.WeatherService
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.TimeZone
 import org.junit.Before
@@ -49,7 +51,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 import kotlin.time.Instant
 
-/** Golden images of the four add-plant steps, the pot step with a height, a new outdoor place with "Use my location", and step 1 with search results (one of each kind) and with no match, light and dark, at 1.0x, 1.3x and 2.0x. */
+/** Golden images of the four add-plant steps, the light step while editing an indoor plant, the pot step with a height, a new outdoor place with "Use my location", and step 1 with search results (one of each kind) and with no match, light and dark, at 1.0x, 1.3x and 2.0x. */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w400dp-h800dp-xhdpi")
@@ -73,7 +75,7 @@ class WizardScreenshotTest(private val dark: Boolean, private val fontScale: Flo
     fun setUp() {
         g = useFixedClockDatabase()
         runBlocking {
-            g.garden.savePlace(PlaceEntity(name = "Kitchen", outdoor = false, latitude = 44.8, longitude = 20.5, lightClass = "MEDIUM"))
+            g.garden.savePlace(PlaceEntity(name = "Kitchen", outdoor = false, latitude = 44.8, longitude = 20.5))
             g.garden.savePlace(PlaceEntity(name = "Bedroom", outdoor = false, latitude = 44.8, longitude = 20.5))
             g.garden.savePlace(PlaceEntity(name = "Balcony", outdoor = true, latitude = 44.8, longitude = 20.5))
         }
@@ -178,6 +180,30 @@ class WizardScreenshotTest(private val dark: Boolean, private val fontScale: Flo
         tap(R.string.answer_little)
         compose.onAllNodesWithText(s(R.string.wizard_exposure_indoor_title))[0].performScrollTo()
         capture("step4")
+    }
+
+    /** Editing an indoor plant: the light step shows the plant's own light (D87). */
+    @Test
+    fun step4Editing() {
+        val id = runBlocking {
+            val kitchen = g.garden.places.first().single { it.name == "Kitchen" }.id
+            g.garden.savePlant(
+                PlantEntity(
+                    name = "Zzplant", placeId = kitchen, archetypeId = "indoor-tropical-foliage", canopyWidthCm = 30.0,
+                    potVolumeL = 4.0, acquiredOn = "2026-11-01", lightClass = "LOW",
+                ),
+            )
+        }
+        compose.setContent {
+            FontScaled(fontScale) {
+                OvergrownTheme(dark = dark) { AddPlantWizard(id, onDone = {}, careDb = WizardTest.FIXTURE_DB) }
+            }
+        }
+        next(R.string.wizard_next_where)
+        next(R.string.wizard_next_pot)
+        next(R.string.wizard_next_exposure)
+        compose.onAllNodesWithText(s(R.string.wizard_exposure_indoor_title))[0].performScrollTo()
+        capture("step4_editing")
     }
 
     /** The pot step with a height typed in: once at the fields, once at the estimate under Advanced. */

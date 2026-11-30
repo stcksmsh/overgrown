@@ -16,6 +16,9 @@ import androidx.room.RoomDatabaseConstructor
 import androidx.room.Transaction
 import androidx.room.Update
 import androidx.room.Upsert
+import androidx.room.migration.AutoMigrationSpec
+import androidx.sqlite.SQLiteConnection
+import androidx.sqlite.execSQL
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.Serializable
 
@@ -33,7 +36,9 @@ data class PlaceEntity(
     val altitudeM: Double? = null,
     val rainExposure: String = "OPEN",
     val windExposure: String = "NORMAL",
+    /** Not read since version 5: light belongs to each plant. Kept so older rows stay as they were. */
     val lightClass: String? = null,
+    /** Not read since version 5, as [lightClass]. */
     val lux: Double? = null,
     val dryAir: Boolean = false,
 )
@@ -63,6 +68,10 @@ data class PlantEntity(
     val potChangedOn: String? = null,
     /** The pot's width across the top as entered; null for plants saved before it was kept. */
     val potWidthCm: Double? = null,
+    /** Indoors, the light at the plant's own spot: a LightClass name, or null for the engine's default. Unused outdoors. */
+    val lightClass: String? = null,
+    /** A measured lux, which the engine prefers over [lightClass]; the light check never stores one (D28). */
+    val lux: Double? = null,
 )
 
 @Serializable
@@ -236,10 +245,13 @@ interface GardenDao {
         PlaceEntity::class, PlantEntity::class, EventEntity::class, WeatherDayEntity::class,
         ClimatologyEntity::class, ResponseEntity::class, CalibrationEntity::class, PhotoEntity::class,
     ],
-    version = 4,
+    version = 5,
     // 2 adds the photo table and changes nothing else. 3 adds plant.addedOn and plant.potChangedOn, null on existing rows.
-    // 4 adds plant.potWidthCm, null on existing rows.
-    autoMigrations = [AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4)],
+    // 4 adds plant.potWidthCm, null on existing rows. 5 adds plant.lightClass and plant.lux, copied from the plant's place.
+    autoMigrations = [
+        AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4),
+        AutoMigration(from = 4, to = 5, spec = LightToPlant::class),
+    ],
 )
 @ConstructedBy(GardenDbConstructor::class)
 abstract class GardenDb : RoomDatabase() {
@@ -247,6 +259,16 @@ abstract class GardenDb : RoomDatabase() {
 
     companion object {
         const val FILE_NAME = "garden.db"
+    }
+}
+
+/** Every plant keeps exactly the light its place gave it, so no plan changes on upgrade. */
+class LightToPlant : AutoMigrationSpec {
+    override fun onPostMigrate(connection: SQLiteConnection) {
+        connection.execSQL(
+            "UPDATE plant SET lightClass = (SELECT lightClass FROM place WHERE place.id = plant.placeId), " +
+                "lux = (SELECT lux FROM place WHERE place.id = plant.placeId)",
+        )
     }
 }
 

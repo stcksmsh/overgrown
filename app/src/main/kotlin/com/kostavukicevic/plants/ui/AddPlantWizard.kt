@@ -334,9 +334,10 @@ internal class WizardState(acquiredOn: String) {
         outdoor = out
     }
 
-    fun pickPlace(p: PlaceEntity) {
+    /** [plantLight] is the light at the plant's spot: its own when editing, else a guess from its neighbours. */
+    fun pickPlace(p: PlaceEntity, plantLight: String?) {
         placeId = p.id; newPlace = false
-        rain = rainAnswer(p.rainExposure); wind = windAnswer(p.windExposure); light = p.lightClass; sun = sunAnswer(p.lightClass)
+        rain = rainAnswer(p.rainExposure); wind = windAnswer(p.windExposure); light = plantLight; sun = sunAnswer(plantLight)
     }
 
     fun pickNewPlace() {
@@ -442,7 +443,7 @@ fun AddPlantWizard(plantId: Long?, onDone: () -> Unit, careDb: CareDb? = remembe
             // A species this build's database lacks keeps its stored name rather than searching again.
             ?: p.speciesSlug?.let { p.name }
         if (p.speciesSlug == null) st.look = Look.entries.firstOrNull { it.archetype != null && it.archetype == p.archetypeId }
-        if (place != null) { st.outdoor = place.outdoor; st.pickPlace(place) }
+        if (place != null) { st.outdoor = place.outdoor; st.pickPlace(place, p.lightClass) }
         st.shape = p.potShape; st.material = p.potMaterial; st.drainage = p.drainageHoles; st.nursery = p.inNurseryPot
         st.canopy = plain(p.canopyWidthCm); st.acquiredOn = p.acquiredOn
         val (w, h, litres) = storedPot(p)
@@ -508,7 +509,7 @@ fun AddPlantWizard(plantId: Long?, onDone: () -> Unit, careDb: CareDb? = remembe
         ) {
             when (st.step) {
                 1 -> PlantStep(st, careDb)
-                2 -> WhereStep(st, known)
+                2 -> WhereStep(st, known, plants, plantId)
                 3 -> PotStep(st)
                 else -> ExposureStep(st, known, plants, plantId)
             }
@@ -548,7 +549,6 @@ private suspend fun savePlantAndPlace(g: Graph, st: WizardState, plantId: Long?,
             PlaceEntity(
                 name = st.placeName.trim(), outdoor = outdoor, latitude = lat, longitude = lon,
                 rainExposure = if (outdoor) rain else "OPEN", windExposure = if (outdoor) wind else "NORMAL",
-                lightClass = if (outdoor) null else st.light,
             ),
         ).also {
             // From here on the wizard points at the place it made, so a second Save does not make another.
@@ -556,13 +556,8 @@ private suspend fun savePlantAndPlace(g: Graph, st: WizardState, plantId: Long?,
         }
     } else {
         val p = places.first { it.id == st.placeId }
-        val updated = if (p.outdoor) {
-            p.copy(rainExposure = rain, windExposure = wind)
-        } else {
-            // A stored lux wins over the class in WaterBalance, so a changed class clears it, as EditPlaceScreen does.
-            p.copy(lightClass = st.light, lux = if (st.light == p.lightClass) p.lux else null)
-        }
-        if (updated != p) g.garden.savePlace(updated)
+        // Indoors the wizard changes nothing on the place: the light is the plant's own.
+        if (p.outdoor) p.copy(rainExposure = rain, windExposure = wind).let { if (it != p) g.garden.savePlace(it) }
         p.id
     }
     val stored = (plantId ?: st.savedPlantId)?.let { g.garden.plant(it) }
@@ -579,6 +574,9 @@ private suspend fun savePlantAndPlace(g: Graph, st: WizardState, plantId: Long?,
             potWidthCm = if (potKept) base.potWidthCm else potWidth,
             potShape = st.shape, potMaterial = st.material, drainageHoles = st.drainage, inNurseryPot = st.nursery,
             acquiredOn = st.acquiredOn,
+            lightClass = if (outdoor) null else st.light,
+            // A stored lux wins over the class in WaterBalance, so a changed class clears it (D28).
+            lux = if (!outdoor && st.light == base.lightClass) base.lux else null,
         ),
     )
     return creating && outdoor
@@ -732,7 +730,7 @@ private fun PlantStep(st: WizardState, db: CareDb?) {
 // ---- Step 2: where ------------------------------------------------------------------------
 
 @Composable
-private fun WhereStep(st: WizardState, places: List<PlaceEntity>) {
+private fun WhereStep(st: WizardState, places: List<PlaceEntity>, plants: List<PlantEntity>, plantId: Long?) {
     val g = rememberGraph()
     val scope = rememberCoroutineScope()
     val c = Overgrown.colors
@@ -749,7 +747,7 @@ private fun WhereStep(st: WizardState, places: List<PlaceEntity>) {
             if (p == null) {
                 Tile(stringResource(R.string.wizard_new_place), st.newPlace, st::pickNewPlace, m)
             } else {
-                Tile(p.name, st.placeId == p.id && !st.newPlace, { st.pickPlace(p) }, m)
+                Tile(p.name, st.placeId == p.id && !st.newPlace, { st.pickPlace(p, if (plantId != null) st.light else neighbourLight(plants, p.id, st.savedPlantId)) }, m)
             }
         }
         if (st.showErrors && !st.creating(places) && st.placeId == null) ErrorText(stringResource(R.string.wizard_place_needed))
@@ -948,13 +946,18 @@ private fun PotOutline(shape: String, color: Color) {
     }
 }
 
+/** A new plant in a place is most likely lit like the plant added there last. */
+private fun neighbourLight(plants: List<PlantEntity>, placeId: Long, self: Long?): String? =
+    plants.filter { it.placeId == placeId && it.id != self }.maxByOrNull { it.id }?.lightClass
+
 // ---- Step 4: exposure ---------------------------------------------------------------------
 
 @Composable
 private fun ExposureStep(st: WizardState, places: List<PlaceEntity>, plants: List<PlantEntity>, plantId: Long?) {
     val outdoor = st.outdoor == true
     Title(stringResource(if (outdoor) R.string.wizard_exposure_outdoor_title else R.string.wizard_exposure_indoor_title))
-    if (!st.creating(places)) {
+    // Only the outdoor answers are the place's; indoor light is this plant's alone.
+    if (outdoor && !st.creating(places)) {
         val place = places.firstOrNull { it.id == st.placeId }
         val others = plants.filter { it.placeId == st.placeId && it.id != (plantId ?: st.savedPlantId) }
         if (place != null && others.isNotEmpty()) {
