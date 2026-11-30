@@ -461,6 +461,8 @@ class Garden(
         for (p in e.places) {
             require(p.latitude in -90.0..90.0 && p.longitude in -180.0..180.0) { "bad coordinates for place ${p.id}" }
             require(runCatching { RainExposure.valueOf(p.rainExposure); WindExposure.valueOf(p.windExposure) }.isSuccess) { "bad exposure for place ${p.id}" }
+            // No longer read since version 3, but still stored, so still checked.
+            p.lightClass?.let { require(runCatching { LightClass.valueOf(it) }.isSuccess) { "bad light class for place ${p.id}" } }
         }
         val plantIds = e.plants.map { it.id }.toSet()
         for (p in e.plants) {
@@ -468,6 +470,7 @@ class Garden(
             require(p.canopyWidthCm > 0 && p.potVolumeL > 0 && (p.potWidthCm ?: 1.0) > 0) { "plant ${p.id} has a non-positive size" }
             require(runCatching { PotShape.valueOf(p.potShape); PotMaterial.valueOf(p.potMaterial) }.isSuccess) { "bad pot for plant ${p.id}" }
             p.lightClass?.let { require(runCatching { LightClass.valueOf(it) }.isSuccess) { "bad light class for plant ${p.id}" } }
+            p.lux?.let { require(it.isFinite() && it >= 0) { "bad lux for plant ${p.id}" } }
             date(p.acquiredOn, "plant ${p.id}")
             p.lastRepotOn?.let { date(it, "plant ${p.id}") }
             p.addedOn?.let { date(it, "plant ${p.id}") }

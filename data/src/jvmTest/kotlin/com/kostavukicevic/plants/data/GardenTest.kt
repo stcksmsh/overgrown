@@ -201,6 +201,28 @@ class GardenTest {
     }
 
     @Test
+    fun anImportRefusesANegativePlantLux() = runTest {
+        val bad = """{"format":"overgrown-export","version":3,"appVersion":"x","exportedAt":"x",
+            "places":[{"id":1,"name":"Room","outdoor":false,"latitude":44.8,"longitude":20.5}],
+            "plants":[{"id":1,"name":"Fern","placeId":1,"canopyWidthCm":30.0,"potVolumeL":10.0,"acquiredOn":"2026-11-01","lightClass":"HIGH","lux":-5.0}],
+            "events":[],"weather":[],"calibration":[]}"""
+        val error = runCatching { garden("bad-lux").importJson(bad) }.exceptionOrNull()
+        assertIs<IllegalArgumentException>(error)
+        assertEquals("bad lux for plant 1", error.message)
+    }
+
+    @Test
+    fun anImportStillRefusesABadPlaceLightClass() = runTest {
+        val bad = """{"format":"overgrown-export","version":3,"appVersion":"x","exportedAt":"x",
+            "places":[{"id":1,"name":"Room","outdoor":false,"latitude":44.8,"longitude":20.5,"lightClass":"BRIGHT"}],
+            "plants":[{"id":1,"name":"Fern","placeId":1,"canopyWidthCm":30.0,"potVolumeL":10.0,"acquiredOn":"2026-11-01","lightClass":"HIGH"}],
+            "events":[],"weather":[],"calibration":[]}"""
+        val error = runCatching { garden("bad-place-light").importJson(bad) }.exceptionOrNull()
+        assertIs<IllegalArgumentException>(error)
+        assertEquals("bad light class for place 1", error.message)
+    }
+
+    @Test
     fun twoPlantsInOnePlaceFollowTheirOwnLight() {
         val place = indoor()
         fun plan(light: String) = Planner.status(fern.copy(lightClass = light), place, emptyList(), emptyList(), emptyList(), null, today)

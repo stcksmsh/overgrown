@@ -1176,6 +1176,47 @@ class WizardTest {
     }
 
     @Test
+    fun aNewPlantInAPlaceWithNoPlantsStartsWithThePlacesOldLight() {
+        runBlocking { g.garden.savePlace(litRoom.copy(lightClass = "DIRECT", lux = 40_000.0)) }
+        start()
+        field(R.string.wizard_name).performTextInput("Zzplant")
+        press(R.string.wizard_next_where)
+        tap(R.string.place_indoor)
+        tap("Room")
+        press(R.string.wizard_next_pot)
+        field(R.string.wizard_pot_width).performTextInput("20")
+        field(R.string.wizard_plant_width).performTextInput("20")
+        press(R.string.wizard_next_exposure)
+        compose.onNodeWithText(s(R.string.light_direct)).assertIsSelected()
+        saveAndWait()
+        val p = plants().single()
+        assertEquals("DIRECT", p.lightClass)
+        // The place's reading was for the place, not for this spot.
+        assertNull(p.lux)
+    }
+
+    @Test
+    fun movingAPlantBetweenIndoorPlacesKeepsItsLight() {
+        val id = litPlant(litRoom, "HIGH", lux = 6_200.0)
+        val study = runBlocking {
+            val study = g.garden.savePlace(PlaceEntity(name = "Study", outdoor = false, latitude = 44.8, longitude = 20.5, lightClass = "LOW"))
+            g.garden.savePlant(PlantEntity(name = "Neighbour", placeId = study, canopyWidthCm = 20.0, potVolumeL = 1.0, acquiredOn = "2026-01-01", lightClass = "LOW"))
+            study
+        }
+        startEditing(id, "Lit plant")
+        press(R.string.wizard_next_where)
+        tap("Study")
+        press(R.string.wizard_next_pot)
+        press(R.string.wizard_next_exposure)
+        compose.onNodeWithText(s(R.string.light_high)).assertIsSelected()
+        saveAndWait()
+        val p = plants().single { it.id == id }
+        assertEquals(study, p.placeId)
+        assertEquals("HIGH", p.lightClass)
+        assertEquals(6_200.0, p.lux!!, 0.0)
+    }
+
+    @Test
     fun editingAnIndoorPlantShowsAndSavesItsOwnLight() {
         addLightSensor()
         val id = litPlant(litRoom, "HIGH")

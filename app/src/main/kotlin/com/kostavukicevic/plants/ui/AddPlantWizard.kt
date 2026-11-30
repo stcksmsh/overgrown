@@ -747,7 +747,7 @@ private fun WhereStep(st: WizardState, places: List<PlaceEntity>, plants: List<P
             if (p == null) {
                 Tile(stringResource(R.string.wizard_new_place), st.newPlace, st::pickNewPlace, m)
             } else {
-                Tile(p.name, st.placeId == p.id && !st.newPlace, { st.pickPlace(p, if (plantId != null) st.light else neighbourLight(plants, p.id, st.savedPlantId)) }, m)
+                Tile(p.name, st.placeId == p.id && !st.newPlace, { st.pickPlace(p, if (plantId != null) st.light else neighbourLight(plants, p, st.savedPlantId)) }, m)
             }
         }
         if (st.showErrors && !st.creating(places) && st.placeId == null) ErrorText(stringResource(R.string.wizard_place_needed))
@@ -946,9 +946,12 @@ private fun PotOutline(shape: String, color: Color) {
     }
 }
 
-/** A new plant in a place is most likely lit like the plant added there last. */
-private fun neighbourLight(plants: List<PlantEntity>, placeId: Long, self: Long?): String? =
-    plants.filter { it.placeId == placeId && it.id != self }.maxByOrNull { it.id }?.lightClass
+/**
+ * A new plant in a place is most likely lit like the plant added there last. With no plant there yet,
+ * the light the place had before light moved to the plant (D87) is the best guess left.
+ */
+private fun neighbourLight(plants: List<PlantEntity>, place: PlaceEntity, self: Long?): String? =
+    plants.filter { it.placeId == place.id && it.id != self }.maxByOrNull { it.id }?.lightClass ?: place.lightClass
 
 // ---- Step 4: exposure ---------------------------------------------------------------------
 
