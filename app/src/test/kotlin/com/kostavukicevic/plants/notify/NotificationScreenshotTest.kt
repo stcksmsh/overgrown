@@ -104,5 +104,13 @@ class NotificationScreenshotTest {
         .captureRoboImage("src/test/snapshots/notification_cold_morning_boris.png", roborazziOptions = exact)
 
     @Test
+    fun coldSmallPlain() = renderedCold { Notifier.postAlert(app, coldSpell, LocalDate(2026, 12, 1), boris = false) }
+        .captureRoboImage("src/test/snapshots/notification_cold_small_plain.png", roborazziOptions = exact)
+
+    @Test
+    fun coldSmallBoris() = renderedCold { Notifier.postAlert(app, coldSpell, LocalDate(2026, 12, 1), boris = true) }
+        .captureRoboImage("src/test/snapshots/notification_cold_small_boris.png", roborazziOptions = exact)
+
+    @Test
     fun wateringPromptBoris() = rendered(boris = true).captureRoboImage("src/test/snapshots/notification_water_boris.png", roborazziOptions = exact)
 }

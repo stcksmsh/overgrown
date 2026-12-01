@@ -109,6 +109,7 @@ object Texts {
             AlertKind.COLD -> when {
                 e.tender -> R.string.event_do_tender
                 e.strong -> R.string.event_do_cold_strong
+                e.plants.any { it.potVolumeL < Coefficients.SMALL_POT_LITRES } -> R.string.event_do_cold_small
                 else -> R.string.event_do_cold
             }
             AlertKind.HEAT -> R.string.event_do_heat
