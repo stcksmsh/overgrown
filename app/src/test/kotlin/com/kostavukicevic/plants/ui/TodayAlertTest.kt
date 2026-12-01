@@ -269,7 +269,7 @@ class AlertWordsTest {
         assertEquals("Frost Mon-Wed: Boris", Texts.eventTitle(c, frost, LocalDate(2026, 11, 23)))
         val three = event(AlertKind.COLD, AlertType.ROOT_FREEZE_CAUTION, 25, 25, "Boris", "Fern", "Ivy")
         assertEquals("Frost Wed: Boris, Fern and Ivy", Texts.eventTitle(c, three, TODAY))
-        assertEquals("Cold nights Wed. Move Boris, Fern and Ivy against a wall.", Texts.eventCard(c, three, TODAY))
+        assertEquals("Cold nights Wed. Bring Boris, Fern and Ivy in for the night, or move it against a wall.", Texts.eventCard(c, three, TODAY))
         val strong = event(AlertKind.COLD, AlertType.ROOT_FREEZE_STRONG, 25, 27, "Boris", "Fern")
         assertEquals("Severe frost Wed-Fri. Move Boris and Fern somewhere sheltered.", Texts.eventCard(c, strong, TODAY))
     }

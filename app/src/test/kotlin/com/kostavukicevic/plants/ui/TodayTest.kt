@@ -199,7 +199,7 @@ class TodayTest {
                 fixture("Elm", Action.WaterNow(500, PromptReason.DRY_BY_MODEL), depletion = 0.9, alerts = frost),
             ),
         )
-        val card = "${s(R.string.event_cold, "Wed")} ${s(R.string.event_do_cold, "Cedar and Elm")}"
+        val card = "${s(R.string.event_cold, "Wed")} ${s(R.string.event_do_cold_small, "Cedar and Elm")}"
         val alert = compose.onAllNodesWithText(card).fetchSemanticsNodes().maxOf { it.positionInRoot.y }
         val water = compose.onAllNodesWithText(s(R.string.plant_watered)).fetchSemanticsNodes().map { it.positionInRoot.y }
         val soil = top(s(R.string.today_soil_question))

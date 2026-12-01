@@ -30,6 +30,7 @@ object Voice {
         R.string.action_check_soil to R.string.action_check_soil_boris,
         R.string.action_repot to R.string.action_repot_boris,
         R.string.event_do_cold to R.string.event_do_cold_boris,
+        R.string.event_do_cold_small to R.string.event_do_cold_small_boris,
         R.string.event_do_cold_strong to R.string.event_do_cold_strong_boris,
         R.string.event_do_heat to R.string.event_do_heat_boris,
         R.string.event_do_heavy_rain to R.string.event_do_heavy_rain_boris,
