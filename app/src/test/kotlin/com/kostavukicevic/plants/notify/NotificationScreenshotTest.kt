@@ -14,8 +14,14 @@ import androidx.test.core.app.ApplicationProvider
 import com.dropbox.differ.SimpleImageComparator
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
+import com.kostavukicevic.plants.data.AlertAck
+import com.kostavukicevic.plants.data.AlertEvent
+import com.kostavukicevic.plants.data.AlertKind
+import com.kostavukicevic.plants.data.PlantEntity
 import com.kostavukicevic.plants.engine.Action
+import com.kostavukicevic.plants.engine.AlertType
 import com.kostavukicevic.plants.engine.PromptReason
+import kotlinx.datetime.LocalDate
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -26,7 +32,10 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** A watering notification as the system lays it out, expanded, in each voice: the title is the same in both. */
+/**
+ * Notifications as the system lays them out, expanded, in each voice: the title is the same in both. A watering
+ * prompt, and a cold spell's later evening and its morning above freezing.
+ */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w400dp-h800dp-xhdpi")
@@ -51,7 +60,21 @@ class NotificationScreenshotTest {
      */
     private fun rendered(boris: Boolean): View {
         assertTrue(Notifier.postPrompt(app, 1, "Pothos", Action.WaterNow(700, PromptReason.DRY_BY_MODEL), emptyList(), boris))
-        val n = shadowOf(app.getSystemService(NotificationManager::class.java)).getNotification(Notifier.promptId(1))
+        return shown(shadowOf(app.getSystemService(NotificationManager::class.java)).getNotification(Notifier.promptId(1)))
+    }
+
+    /** Boris's three cold nights, as the evening and morning notifications name them. */
+    private val coldSpell = AlertEvent(
+        AlertKind.COLD, LocalDate(2026, 12, 2), LocalDate(2026, 12, 4), AlertType.ROOT_FREEZE_CAUTION,
+        listOf(PlantEntity(id = 1, name = "Boris", placeId = 1, canopyWidthCm = 20.0, potVolumeL = 0.5, acquiredOn = "2026-01-01")),
+    )
+
+    private fun renderedCold(post: () -> Boolean): View {
+        assertTrue(post())
+        return shown(shadowOf(app.getSystemService(NotificationManager::class.java)).getNotification(Notifier.ALERT_TAG, Notifier.alertId(AlertAck.of(coldSpell))))
+    }
+
+    private fun shown(n: Notification): View {
         val activity = Robolectric.buildActivity(ComponentActivity::class.java).setup().get()
         val panel = FrameLayout(activity)
         val shown = Notification.Builder.recoverBuilder(activity, n).setShowWhen(false).createBigContentView().apply(activity, panel)
@@ -63,6 +86,22 @@ class NotificationScreenshotTest {
 
     @Test
     fun wateringPromptPlain() = rendered(boris = false).captureRoboImage("src/test/snapshots/notification_water_plain.png", roborazziOptions = exact)
+
+    @Test
+    fun coldEveningPlain() = renderedCold { Notifier.postNight(app, AlertAck.of(coldSpell), coldSpell, -5.2, boris = false) }
+        .captureRoboImage("src/test/snapshots/notification_cold_evening_plain.png", roborazziOptions = exact)
+
+    @Test
+    fun coldEveningBoris() = renderedCold { Notifier.postNight(app, AlertAck.of(coldSpell), coldSpell, -5.2, boris = true) }
+        .captureRoboImage("src/test/snapshots/notification_cold_evening_boris.png", roborazziOptions = exact)
+
+    @Test
+    fun coldMorningPlain() = renderedCold { Notifier.postMorning(app, AlertAck.of(coldSpell), coldSpell, boris = false) }
+        .captureRoboImage("src/test/snapshots/notification_cold_morning_plain.png", roborazziOptions = exact)
+
+    @Test
+    fun coldMorningBoris() = renderedCold { Notifier.postMorning(app, AlertAck.of(coldSpell), coldSpell, boris = true) }
+        .captureRoboImage("src/test/snapshots/notification_cold_morning_boris.png", roborazziOptions = exact)
 
     @Test
     fun wateringPromptBoris() = rendered(boris = true).captureRoboImage("src/test/snapshots/notification_water_boris.png", roborazziOptions = exact)

@@ -137,6 +137,17 @@ fun eventNights(e: AlertEvent, statuses: List<PlantStatus>): List<EventNight> {
 }
 
 /**
+ * The lowest forecast maximum on [date] among [e]'s plants' places, so a day counts as above freezing only where it is
+ * for all of them. Null where none has a fetched reading: a day filled from climatology is not a forecast.
+ */
+fun eventHigh(e: AlertEvent, statuses: List<PlantStatus>, date: LocalDate): Double? {
+    val ids = e.plants.map { it.id }.toSet()
+    return statuses.filter { it.plant.id in ids }
+        .mapNotNull { s -> s.forecast.find { it.date == date && it.quality != WeatherQuality.CLIMATOLOGY_FILL }?.tMaxC }
+        .minOrNull()
+}
+
+/**
  * A Done or Dismiss the person gave an event, as stored. [dismissedOn] is null for Done.
  * Dates are ISO strings, as everywhere else in storage.
  */

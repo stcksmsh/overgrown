@@ -36,6 +36,7 @@ object Voice {
         R.string.event_do_wind to R.string.event_do_wind_boris,
         R.string.event_do_waterlogging to R.string.event_do_waterlogging_boris,
         R.string.event_do_tender to R.string.event_do_tender_boris,
+        R.string.event_back_out to R.string.event_back_out_boris,
     )
     internal val plurals = mapOf(
         R.plurals.forecast_stale to R.plurals.forecast_stale_boris,

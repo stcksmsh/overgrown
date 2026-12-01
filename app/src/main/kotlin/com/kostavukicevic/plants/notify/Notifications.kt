@@ -32,10 +32,14 @@ import com.kostavukicevic.plants.Texts
 import com.kostavukicevic.plants.Voice
 import com.kostavukicevic.plants.data.AlertAck
 import com.kostavukicevic.plants.data.AlertEvent
+import com.kostavukicevic.plants.data.AlertKind
 import com.kostavukicevic.plants.data.alreadyPosted
 import com.kostavukicevic.plants.data.decodeAckList
 import com.kostavukicevic.plants.data.encodeAckList
+import com.kostavukicevic.plants.data.eventHigh
+import com.kostavukicevic.plants.data.eventNights
 import com.kostavukicevic.plants.data.legacyPosted
+import com.kostavukicevic.plants.data.PlaceEntity
 import com.kostavukicevic.plants.data.PlantEntity
 import com.kostavukicevic.plants.data.PlantStatus
 import com.kostavukicevic.plants.data.Reminder
@@ -43,6 +47,7 @@ import com.kostavukicevic.plants.data.isPrompt
 import com.kostavukicevic.plants.engine.Action
 import com.kostavukicevic.plants.engine.CareProfile
 import com.kostavukicevic.plants.engine.Moisture
+import com.kostavukicevic.plants.engine.Solar
 import com.kostavukicevic.plants.engine.WaterStrategy
 import com.kostavukicevic.plants.graph
 import com.kostavukicevic.plants.weather.RefreshSchedule
@@ -193,6 +198,45 @@ object Notifier {
         return post(c, alertId(AlertAck.of(e)), n, ALERT_TAG)
     }
 
+    /**
+     * The evening notification before one more night of a cold event already posted as [posted]: "Tonight about −5 °C:
+     * Boris", then what to do. It takes the event's notification slot and actions, so Done or Dismiss here stops the
+     * rest. [minC] is that night's forecast low, null where there is none. True if it was shown.
+     */
+    fun postNight(c: Context, posted: AlertAck, e: AlertEvent, minC: Double?, boris: Boolean): Boolean {
+        if (!allowed(c)) return false
+        val text = Texts.eventAdvice(c, e, boris)
+        val n = NotificationCompat.Builder(c, CHANNEL_ALERTS)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(Texts.nightTitle(c, e, minC))
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setContentIntent(openAlert(c, posted))
+            .setAutoCancel(true)
+            .addAction(0, c.getString(R.string.alert_done), eventAction(c, ActionReceiver.ACTION_DONE, posted))
+            .addAction(0, c.getString(R.string.alert_dismiss), eventAction(c, ActionReceiver.ACTION_DISMISS, posted))
+            .build()
+        return post(c, alertId(posted), n, ALERT_TAG)
+    }
+
+    /**
+     * The morning notification on a cold-event day above freezing: the plants can go back out. It replaces the
+     * evening's in the event's slot. True if it was shown.
+     */
+    fun postMorning(c: Context, posted: AlertAck, e: AlertEvent, boris: Boolean): Boolean {
+        if (!allowed(c)) return false
+        val text = Texts.morningAdvice(c, e, boris)
+        val n = NotificationCompat.Builder(c, CHANNEL_ALERTS)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(Texts.morningTitle(c, e))
+            .setContentText(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setContentIntent(openAlert(c, posted))
+            .setAutoCancel(true)
+            .build()
+        return post(c, alertId(posted), n, ALERT_TAG)
+    }
+
     /** Takes down the notification posted for [posted]. */
     fun cancelAlert(c: Context, posted: AlertAck) = NotificationManagerCompat.from(c).cancel(ALERT_TAG, alertId(posted))
 
@@ -297,6 +341,13 @@ class NotifyWorker(context: Context, params: WorkerParameters) : CoroutineWorker
             // Jobs armed before DAY existed carry none: they count as the day they run.
             KIND_REMINDER -> g.scheduler.runReminder(inputData.getLong(PLANT, -1), inputData.getString(DAY)?.let(LocalDate::parse))
             KIND_ALERT -> decodeAckList(inputData.getString(KEY)).singleOrNull()?.let { g.scheduler.postEvent(it) }
+            KIND_NIGHT, KIND_MORNING -> {
+                val ack = decodeAckList(inputData.getString(KEY)).singleOrNull()
+                val day = inputData.getString(DAY)?.let(LocalDate::parse)
+                if (ack != null && day != null) {
+                    if (inputData.getString(KIND) == KIND_NIGHT) g.scheduler.runNight(ack, day) else g.scheduler.runMorning(ack, day)
+                }
+            }
             KIND_STALE -> Notifier.postStale(c, g.settings.borisVoice.first())
         }
         return Result.success()
@@ -305,6 +356,7 @@ class NotifyWorker(context: Context, params: WorkerParameters) : CoroutineWorker
     companion object {
         const val KIND = "kind"; const val PLANT = "plant"; const val KEY = "key"; const val DAY = "day"
         const val KIND_PROMPT = "prompt"; const val KIND_REMINDER = "reminder"; const val KIND_ALERT = "alert"; const val KIND_STALE = "stale"
+        const val KIND_NIGHT = "night"; const val KIND_MORNING = "morning"
     }
 }
 
@@ -348,12 +400,19 @@ class Scheduler(private val context: Context, private val graph: Graph) {
             scheduleReminder(s, today, includeToday = true)
         }
         forgetPrompts(keep = statuses.map { it.plant.id }.toSet())
-        // Events marked Done or dismissed today are not visible, so they are not scheduled.
+        forgetColdDays(today)
+        // Events marked Done or dismissed are not visible, so they are not scheduled.
         for (e in graph.garden.alertEvents(statuses)) {
-            if (eventPosted(e, today)) continue
-            // The evening before, so there is time to move or wrap the pots.
-            val at = e.start.minus(DatePeriod(days = 1)).atTime(LocalTime(18, 0)).toInstant(zone)
+            // Timed by the sun at the first plant's place.
+            val place = statuses.find { it.plant.id == e.plants.first().id }?.place
             val record = encodeAckList(listOf(AlertAck.of(e)))
+            if (e.kind == AlertKind.COLD) {
+                scheduleColdDays(e, statuses, place, record, today, now, zone)
+                continue
+            }
+            if (eventPosted(e, today)) continue
+            // At sunset the evening before, so there is time to move or wrap the pots.
+            val at = eveningAt(place, e.start.minus(DatePeriod(days = 1)), zone)
             enqueue("alert-${e.key}", at - now, workDataOf(NotifyWorker.KIND to NotifyWorker.KIND_ALERT, NotifyWorker.KEY to record))
         }
         // If the forecast gets old, ask the person to open the app (where MET Norway may be used).
@@ -363,6 +422,100 @@ class Scheduler(private val context: Context, private val graph: Graph) {
             val staleAt = (lastFetch?.let { Instant.fromEpochMilliseconds(it) } ?: now) + STALE_AFTER
             enqueue("stale", staleAt - now, workDataOf(NotifyWorker.KIND to NotifyWorker.KIND_STALE))
         }
+    }
+
+    /**
+     * A cold event's jobs: at sunset the evening before each of its days (the night that ends on it), and at sunrise
+     * plus [MORNING_AFTER_SUNRISE] on each day whose forecast high is above 0 °C. An evening already past is skipped
+     * unless it is today's, which posts now. A morning already past is posted now on its own day before noon, else
+     * skipped. Each is checked again when it runs (D92).
+     */
+    private fun scheduleColdDays(e: AlertEvent, statuses: List<PlantStatus>, place: PlaceEntity?, record: String, today: LocalDate, now: Instant, zone: TimeZone) {
+        var day = e.start
+        while (day <= e.end) {
+            val evening = day.minus(DatePeriod(days = 1))
+            if (evening >= today) {
+                enqueue(
+                    "night-$day", eveningAt(place, evening, zone) - now,
+                    workDataOf(NotifyWorker.KIND to NotifyWorker.KIND_NIGHT, NotifyWorker.KEY to record, NotifyWorker.DAY to day.toString()),
+                )
+            }
+            val high = eventHigh(e, statuses, day)
+            val morning = morningAt(place, day, zone)
+            if (high != null && high > 0 && !alertPosted(morningKey(day)) && (morning >= now || beforeNoon(day, now, zone))) {
+                enqueue(
+                    "morning-$day", morning - now,
+                    workDataOf(NotifyWorker.KIND to NotifyWorker.KIND_MORNING, NotifyWorker.KEY to record, NotifyWorker.DAY to day.toString()),
+                )
+            }
+            day = day.plus(DatePeriod(days = 1))
+        }
+    }
+
+    /**
+     * The evening job before the cold night ending on [night]. The first evening of an event, or one that has grown
+     * more severe or reached another plant, posts the event's alert; every later evening posts "Tonight about −5 °C",
+     * once. Nothing once the event is Done or dismissed: it is no longer visible.
+     */
+    suspend fun runNight(scheduled: AlertAck, night: LocalDate) {
+        val statuses = graph.garden.statuses()
+        val today = graph.garden.today()
+        val e = graph.garden.alertEvents(statuses).find { scheduled.overlaps(it) && night in it.start..it.end } ?: return
+        val key = nightKey(night)
+        if (!eventPosted(e, today)) {
+            if (postEvent(AlertAck.of(e))) markAlertPosted(key)
+            return
+        }
+        val minC = eventNights(e, statuses).find { it.date == night }?.value
+        val boris = graph.settings.borisVoice.first()
+        synchronized(POSTED_LOCK) {
+            if (alertPosted(key)) return
+            val posted = postedEvents(today).firstOrNull { it.overlaps(e) } ?: return
+            if (Notifier.postNight(context, posted, e, minC, boris)) markAlertPosted(key)
+        }
+    }
+
+    /**
+     * The morning job on a cold-event [day]: the plants can go back out, once, if the day's forecast high is still
+     * above 0 °C. Not on another day or after noon (a job held up), and not once the event is Done or dismissed.
+     */
+    suspend fun runMorning(scheduled: AlertAck, day: LocalDate) {
+        val statuses = graph.garden.statuses()
+        val today = graph.garden.today()
+        if (today != day || !beforeNoon(day, Clock.System.now(), TimeZone.currentSystemDefault())) return
+        val e = graph.garden.alertEvents(statuses).find { scheduled.overlaps(it) && day in it.start..it.end } ?: return
+        val high = eventHigh(e, statuses, day)
+        if (high == null || high <= 0) return
+        val boris = graph.settings.borisVoice.first()
+        synchronized(POSTED_LOCK) {
+            val key = morningKey(day)
+            if (alertPosted(key)) return
+            // An event never posted (its only night had passed when it was found) still has a slot of its own.
+            val posted = postedEvents(today).firstOrNull { it.overlaps(e) } ?: AlertAck.of(e)
+            if (Notifier.postMorning(context, posted, e, boris)) markAlertPosted(key)
+        }
+    }
+
+    private fun beforeNoon(day: LocalDate, now: Instant, zone: TimeZone) = now < day.atTime(LocalTime(12, 0)).toInstant(zone)
+
+    private fun sunTimes(place: PlaceEntity?, day: LocalDate, zone: TimeZone) =
+        place?.let { Solar.sunriseSunset(it.latitude, it.longitude, day, zone) }
+
+    /** Sunset on [day] at [place]; [EVENING_FALLBACK] where the sun does not set or the place is unknown. */
+    fun eveningAt(place: PlaceEntity?, day: LocalDate, zone: TimeZone): Instant =
+        sunTimes(place, day, zone)?.second ?: day.atTime(EVENING_FALLBACK).toInstant(zone)
+
+    /** Sunrise plus [MORNING_AFTER_SUNRISE] on [day] at [place]; [MORNING_FALLBACK] where the sun does not rise. */
+    fun morningAt(place: PlaceEntity?, day: LocalDate, zone: TimeZone): Instant =
+        sunTimes(place, day, zone)?.first?.plus(MORNING_AFTER_SUNRISE) ?: day.atTime(MORNING_FALLBACK).toInstant(zone)
+
+    /** Drops the once-only records of cold evenings and mornings before [today], and any unreadable one. */
+    private fun forgetColdDays(today: LocalDate) {
+        val old = prefs.all.keys.filter { k ->
+            (k.startsWith(NIGHT_PREFIX) || k.startsWith(MORNING_PREFIX)) &&
+                runCatching { LocalDate.parse(k.substringAfter('|')) }.getOrNull().let { it == null || it < today }
+        }
+        if (old.isNotEmpty()) prefs.edit { old.forEach(::remove) }
     }
 
     /**
@@ -581,6 +734,13 @@ class Scheduler(private val context: Context, private val graph: Graph) {
         private const val PROMPT_PREFIX = "prompt-"
         private fun promptKey(plantId: Long) = "$PROMPT_PREFIX$plantId"
         private const val POSTED_EVENTS = "events"
+        private const val NIGHT_PREFIX = "cold-night|"
+        private const val MORNING_PREFIX = "cold-morning|"
+        fun nightKey(night: LocalDate) = "$NIGHT_PREFIX$night"
+        fun morningKey(day: LocalDate) = "$MORNING_PREFIX$day"
+        val EVENING_FALLBACK = LocalTime(18, 0)
+        val MORNING_FALLBACK = LocalTime(9, 0)
+        val MORNING_AFTER_SUNRISE = 2.hours
 
         /** Guards every read-modify-write of [POSTED_EVENTS]; one per process, as the preferences file is. */
         private val POSTED_LOCK = Any()

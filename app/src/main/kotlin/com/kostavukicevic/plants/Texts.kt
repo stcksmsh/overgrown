@@ -30,6 +30,7 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
 import java.util.Locale
 import kotlin.math.abs
+import kotlin.math.roundToInt
 import kotlin.time.Instant
 
 /** Words for what the engine says. All text comes from resources. */
@@ -198,6 +199,20 @@ object Texts {
             AlertKind.WATERLOGGING -> c.getString(R.string.notif_event_waterlogging, plants)
         }
     }
+
+    /** The evening notification's title before one cold night: "Tonight about −5 °C: Boris". */
+    fun nightTitle(c: Context, e: AlertEvent, minC: Double?): String {
+        val plants = eventPlants(c, e)
+        if (minC == null) return c.getString(R.string.notif_night_cold_unknown, plants)
+        val whole = minC.roundToInt()
+        return c.getString(R.string.notif_night_cold, c.getString(R.string.help_low, if (whole < 0) "\u2212${-whole}" else "$whole"), plants)
+    }
+
+    /** The morning notification's title on a cold-event day above freezing: "Above freezing today: Boris". */
+    fun morningTitle(c: Context, e: AlertEvent): String = c.getString(R.string.notif_morning_mild, eventPlants(c, e))
+
+    /** The morning notification's body: the plants can go back out. [boris] voices it. */
+    fun morningAdvice(c: Context, e: AlertEvent, boris: Boolean = false): String = Voice.string(c.resources, boris, R.string.event_back_out, eventPlants(c, e))
 
     /** Runs of consecutive days, so a gap day is never inside a range: Mon, Wed is two runs, not Mon-Wed. */
     internal fun dayRuns(dates: List<LocalDate>): List<Pair<LocalDate, LocalDate>> {
