@@ -54,7 +54,7 @@ class CareDataPinTest {
     }
 
     @Test
-    fun exactlyTheSixReviewedSpeciesShip() {
+    fun exactlyTheTenReviewedSpeciesShip() {
         assertEquals(
             setOf(
                 "buxus-sempervirens",
@@ -63,6 +63,10 @@ class CareDataPinTest {
                 "dracaena-trifasciata",
                 "impatiens-walleriana",
                 "ocimum-basilicum",
+                "capsicum-annuum",
+                "lavandula-angustifolia",
+                "salvia-rosmarinus",
+                "solanum-lycopersicum",
             ),
             ids("species", reviewed = true),
         )
