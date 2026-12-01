@@ -7,7 +7,7 @@
     <string name="event_cold_strong">Severe frost %1$s.</string>
     <!-- What to do, naming every plant in the event. -->
     <string name="event_do_cold">Move %1$s against a wall.</string>
-    <string name="event_do_cold_small">Bring %1$s in for the night, or move it against a wall.</string>
+    <string name="event_do_cold_small">Bring %1$s in for the night, or at least against a wall.</string>
     <string name="event_do_cold_strong">Move %1$s somewhere sheltered.</string>
     <string name="event_do_heat">Shade %1$s and check the soil more often.</string>
     <string name="event_do_heavy_rain">Make sure %1$s can drain.</string>

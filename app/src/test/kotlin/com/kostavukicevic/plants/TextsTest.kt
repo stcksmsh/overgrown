@@ -28,7 +28,7 @@ class TextsTest {
 
     @Test
     fun smallPotAtRootFreezeCautionIsBroughtIn() =
-        assertEquals("Bring Boris in for the night, or move it against a wall.", advice(AlertType.ROOT_FREEZE_CAUTION, "Boris" to 0.5))
+        assertEquals("Bring Boris in for the night, or at least against a wall.", advice(AlertType.ROOT_FREEZE_CAUTION, "Boris" to 0.5))
 
     @Test
     fun largePotKeepsTheWall() =
@@ -36,7 +36,7 @@ class TextsTest {
 
     @Test
     fun mixedEventUsesTheSmallPotLine() =
-        assertEquals("Bring Boris and Cedar in for the night, or move it against a wall.", advice(AlertType.ROOT_FREEZE_CAUTION, "Boris" to 0.5, "Cedar" to 20.0))
+        assertEquals("Bring Boris and Cedar in for the night, or at least against a wall.", advice(AlertType.ROOT_FREEZE_CAUTION, "Boris" to 0.5, "Cedar" to 20.0))
 
     @Test
     fun strongAndTenderKeepTheirLines() {
