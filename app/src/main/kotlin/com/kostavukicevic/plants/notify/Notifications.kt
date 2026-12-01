@@ -513,7 +513,7 @@ class Scheduler(private val context: Context, private val graph: Graph) {
     private fun forgetColdDays(today: LocalDate) {
         val old = prefs.all.keys.filter { k ->
             (k.startsWith(NIGHT_PREFIX) || k.startsWith(MORNING_PREFIX)) &&
-                runCatching { LocalDate.parse(k.substringAfter('|')) }.getOrNull().let { it == null || it < today }
+                LocalDate.Formats.ISO.parseOrNull(k.substringAfter('|')).let { it == null || it < today }
         }
         if (old.isNotEmpty()) prefs.edit { old.forEach(::remove) }
     }
