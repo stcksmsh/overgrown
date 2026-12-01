@@ -137,6 +137,8 @@ Nothing the engine derives is stored. Each plant's state is replayed from its fi
 
 Prompts and alerts are planned ahead from the cached forecast at every fetch and every change, as WorkManager one-time jobs with a delay. No exact-alarm permission. WorkManager restores its jobs after a reboot, which covers "reschedule on boot". Each job re-checks that its prompt is still due when it fires. Times (PRIOR): prompts at 09:00; winter soil checks (November-March) at 12:00, the brief's midday window; weather alerts at 18:00 the evening before, so there is time to move or wrap a pot; each alert once per plant, type and day. If the newest forecast is 3 days old, one notification asks the person to open the app, where MET Norway may be used.
 
+Superseded in part by D92 (timing).
+
 ## D22. "Watered" from a notification
 
 A notification cannot ask whether water ran out of the bottom. The dose shown already includes extra to run through a drained pot, so "Watered" from a notification records `ran out = yes` when the pot has drainage holes and `no` when it has none. In the app, the question is asked.
@@ -756,3 +758,21 @@ The pin moves from aa2c641 to 6b0b14c. Data #31 (data D20) sets `min_temp_c` on 
 `ColdMinimaPinTest` checks on the real asset that the mediterranean shrub gets COLD at a forecast minimum of -4.0 and none at -3.0, the leafy herb gets it at -1.5 and none at -0.5, and the hydrangea group has no minimum. The check fails against the aa2c641 asset, where both archetypes have no minimum.
 
 `min_temp_c` is not a watering input. The `docs/reports/archetype-test.md` header hash is regenerated; `sim-report.md` is unchanged and no archetype verdict changed.
+
+## D92. Cold alerts timed by the sun, once per night
+
+Cold alerts are timed by the sun and come once per night. This supersedes D21's 18:00 timing for every alert.
+
+`Solar.sunriseSunset` uses the FAO-56 declination and equation of time (eq. 24, 32–33) with the standard −0.833° altitude for refraction and the solar disc. Those constants stay in Solar beside its other formula constants, because they are geometry, not model coefficients. It agrees with timeanddate.com (NOAA method) for Belgrade within about 3 min. Times come from the first plant's place. Where the sun does not set or rise, or the place is unknown, the fallbacks are 18:00 for the evening and 09:00 for the morning.
+
+A COLD event's first evening posts the usual event alert. Each later evening posts "Tonight about −N °C" in the same notification slot. On each event day whose forecast high is above 0 °C, a morning nudge with no actions replaces it. The high used is the lowest fetched maximum across the event's places, and no nudge is sent without a fetched forecast.
+
+Owner's rule: Done or Dismiss on an evening notification (the first night's alert or a later "Tonight about") answers that night only. Nothing is stored for the event and the notification is taken down; later evenings and mornings still come. Done on the alert's card in the app ends the spell: no more evening or morning notifications, also after later reschedules. Dismiss on the card follows D35, hiding the event today only. Today's evening and morning are skipped, and later ones are still scheduled. Heat, rain and wind notifications keep their event-level Done and Dismiss.
+
+A past evening is not scheduled. An event that starts today gets its morning nudge at the usual time if that is still ahead; if that time has passed it posts at once before noon, and after noon it is skipped. Once-only records (`cold-night|date`, `cold-morning|date`) are pruned when their day has passed. Jobs are unique by name (`night-<date>`, `morning-<date>`) and replaced on every reschedule, so they never duplicate. Heat, rain and wind alerts still get one alert each, moved from 18:00 to sunset the evening before.
+
+Known and accepted edge: on the first reschedule after upgrading, an event already alerted under the old scheme may get one more evening notification.
+
+## D93. Pin overgrown-data at 018582c (data #32), four species
+
+The `overgrown-data` submodule moves from `6b0b14c` to `018582c` (data PR #32). Four reviewed species ship: tomato (solanum-lycopersicum), pepper (capsicum-annuum, sweet and chilli), rosemary (salvia-rosmarinus) and English lavender (lavandula-angustifolia). User-visible: add-plant search now returns a species with its own care data, and a rosemary plant gets the archetype's -3.8 C cold minimum. Toxicity is unknown for all four and is not shown as safe. A name on both a species and a name row of the same taxon (tomato, rosemary, sweet pepper) shows one result: the existing rule leaves out the name row when the species matched, so no D84/D85 grouping applies. "chilli pepper" stays on the Capsicum genus row; "lavender" shows both the Lavandula genus row and English lavender. `CareDataPinTest` asserts the ten species ids and `SpeciesPin2Test` the searches and the rosemary minimum. The simulation report is unchanged; the archetype report carries the new data commit.
