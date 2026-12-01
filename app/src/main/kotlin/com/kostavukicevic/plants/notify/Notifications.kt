@@ -33,7 +33,9 @@ import com.kostavukicevic.plants.Voice
 import com.kostavukicevic.plants.data.AlertAck
 import com.kostavukicevic.plants.data.AlertEvent
 import com.kostavukicevic.plants.data.AlertKind
+import com.kostavukicevic.plants.data.alertEvents
 import com.kostavukicevic.plants.data.alreadyPosted
+import com.kostavukicevic.plants.data.applyAcks
 import com.kostavukicevic.plants.data.decodeAckList
 import com.kostavukicevic.plants.data.encodeAckList
 import com.kostavukicevic.plants.data.eventHigh
@@ -200,8 +202,8 @@ object Notifier {
 
     /**
      * The evening notification before one more night of a cold event already posted as [posted]: "Tonight about −5 °C:
-     * Boris", then what to do. It takes the event's notification slot and actions, so Done or Dismiss here stops the
-     * rest. [minC] is that night's forecast low, null where there is none. True if it was shown.
+     * Boris", then what to do. It takes the event's notification slot; Done or Dismiss here answers this night only.
+     * [minC] is that night's forecast low, null where there is none. True if it was shown.
      */
     fun postNight(c: Context, posted: AlertAck, e: AlertEvent, minC: Double?, boris: Boolean): Boolean {
         if (!allowed(c)) return false
@@ -303,10 +305,12 @@ class ActionReceiver : BroadcastReceiver() {
                     }
                     NotificationManagerCompat.from(context).cancel(Notifier.promptId(plantId))
                 } else if (posted != null) {
+                    // A cold spell's notification answers its own night only, so its later evenings and mornings
+                    // still come; Done for the whole spell is on its card in the app (D92).
                     // Matched by overlap, so a tap on a later day still finds the event. One already gone (Done on
                     // Today) or now worse than the notification said has nothing to store: the person did not see it.
                     // A refresh can split the posted range at a milder day; the answer covers every part (D42).
-                    for (e in g.garden.alertEvents().filter { alreadyPosted(listOf(posted), it) }) {
+                    if (posted.kind != AlertKind.COLD) for (e in g.garden.alertEvents().filter { alreadyPosted(listOf(posted), it) }) {
                         if (action == ACTION_DONE) g.garden.done(e) else g.garden.dismiss(e)
                     }
                     Notifier.cancelAlert(context, posted)
@@ -401,13 +405,19 @@ class Scheduler(private val context: Context, private val graph: Graph) {
         }
         forgetPrompts(keep = statuses.map { it.plant.id }.toSet())
         forgetColdDays(today)
-        // Events marked Done or dismissed are not visible, so they are not scheduled.
-        for (e in graph.garden.alertEvents(statuses)) {
+        // Events marked Done or dismissed are not visible, so they are not scheduled; but a cold spell dismissed on
+        // its card is hidden today only (D35), so its evenings and mornings after today still come.
+        val visible = graph.garden.alertEvents(statuses)
+        val dones = graph.settings.alertAcks().filter { it.dismissedOn == null }
+        val dismissedCold = alertEvents(statuses, today).filter { e ->
+            e.kind == AlertKind.COLD && visible.none { it.key == e.key } && applyAcks(listOf(e), dones, today).first.isNotEmpty()
+        }
+        for (e in visible + dismissedCold) {
             // Timed by the sun at the first plant's place.
             val place = statuses.find { it.plant.id == e.plants.first().id }?.place
             val record = encodeAckList(listOf(AlertAck.of(e)))
             if (e.kind == AlertKind.COLD) {
-                scheduleColdDays(e, statuses, place, record, today, now, zone)
+                scheduleColdDays(e, statuses, place, record, today, now, zone, afterToday = e in dismissedCold)
                 continue
             }
             if (eventPosted(e, today)) continue
@@ -428,13 +438,17 @@ class Scheduler(private val context: Context, private val graph: Graph) {
      * A cold event's jobs: at sunset the evening before each of its days (the night that ends on it), and at sunrise
      * plus [MORNING_AFTER_SUNRISE] on each day whose forecast high is above 0 °C. An evening already past is skipped
      * unless it is today's, which posts now. A morning already past is posted now on its own day before noon, else
-     * skipped. Each is checked again when it runs (D92).
+     * skipped. [afterToday] (dismissed today) leaves out today's evening and morning. Each is checked again when it
+     * runs (D92).
      */
-    private fun scheduleColdDays(e: AlertEvent, statuses: List<PlantStatus>, place: PlaceEntity?, record: String, today: LocalDate, now: Instant, zone: TimeZone) {
+    private fun scheduleColdDays(
+        e: AlertEvent, statuses: List<PlantStatus>, place: PlaceEntity?, record: String, today: LocalDate, now: Instant, zone: TimeZone,
+        afterToday: Boolean,
+    ) {
         var day = e.start
         while (day <= e.end) {
             val evening = day.minus(DatePeriod(days = 1))
-            if (evening >= today) {
+            if (evening > today || evening == today && !afterToday) {
                 enqueue(
                     "night-$day", eveningAt(place, evening, zone) - now,
                     workDataOf(NotifyWorker.KIND to NotifyWorker.KIND_NIGHT, NotifyWorker.KEY to record, NotifyWorker.DAY to day.toString()),
@@ -442,7 +456,7 @@ class Scheduler(private val context: Context, private val graph: Graph) {
             }
             val high = eventHigh(e, statuses, day)
             val morning = morningAt(place, day, zone)
-            if (high != null && high > 0 && !alertPosted(morningKey(day)) && (morning >= now || beforeNoon(day, now, zone))) {
+            if (high != null && high > 0 && !alertPosted(morningKey(day)) && !(afterToday && day <= today) && (morning >= now || beforeNoon(day, now, zone))) {
                 enqueue(
                     "morning-$day", morning - now,
                     workDataOf(NotifyWorker.KIND to NotifyWorker.KIND_MORNING, NotifyWorker.KEY to record, NotifyWorker.DAY to day.toString()),
@@ -455,7 +469,7 @@ class Scheduler(private val context: Context, private val graph: Graph) {
     /**
      * The evening job before the cold night ending on [night]. The first evening of an event, or one that has grown
      * more severe or reached another plant, posts the event's alert; every later evening posts "Tonight about −5 °C",
-     * once. Nothing once the event is Done or dismissed: it is no longer visible.
+     * once. Nothing once the event is Done on its card, or on a day it is dismissed there: it is not visible then.
      */
     suspend fun runNight(scheduled: AlertAck, night: LocalDate) {
         val statuses = graph.garden.statuses()
@@ -477,7 +491,7 @@ class Scheduler(private val context: Context, private val graph: Graph) {
 
     /**
      * The morning job on a cold-event [day]: the plants can go back out, once, if the day's forecast high is still
-     * above 0 °C. Not on another day or after noon (a job held up), and not once the event is Done or dismissed.
+     * above 0 °C. Not on another day or after noon (a job held up), and not while the event is hidden on its card.
      */
     suspend fun runMorning(scheduled: AlertAck, day: LocalDate) {
         val statuses = graph.garden.statuses()

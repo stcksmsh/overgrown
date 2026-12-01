@@ -47,6 +47,7 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atTime
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
+import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -700,42 +701,98 @@ class NotificationsTest {
         assertEquals(5, pending(coldJobs()).size)
     }
 
-    @Test
-    fun doneOnTheEventStopsItsEveningsAndMornings() {
+    /**
+     * [action] (0 Done, 1 Dismiss) on the first evening's notification answers that night only: the spell stays on
+     * Today, and its later evenings and mornings are still scheduled and posted, also after the next day's reschedule.
+     */
+    private fun answeringOneNightKeepsTheRest(action: Int) {
         allow()
         val e = coldSpell()
+        val (d2, d3, d4) = Triple(day(2), day(3), day(4))
+        runBlocking {
+            g.scheduler.reschedule()
+            g.scheduler.runNight(AlertAck.of(e), d2)
+        }
+        tap(nm.getNotification(Notifier.ALERT_TAG, Notifier.alertId(AlertAck.of(e))).actions[action])
+        waitUntil("the notification is taken down") { nm.allNotifications.isEmpty() }
+        assertEquals(listOf(e.key), runBlocking { g.garden.alertEvents() }.map { it.key })
+        assertEquals(5, pending(coldJobs()).size)
+        // The next day, as the daily refresh would.
+        passDays(1)
+        runBlocking { g.scheduler.reschedule() }
+        for (job in listOf("night-$d3", "night-$d4", "morning-$d2", "morning-$d4")) assertTrue(job, jobAt(job) != null)
+        passDays(2)
+        runBlocking { g.scheduler.runMorning(AlertAck.of(e), d2) }
+        assertEquals("Above freezing today: Boris", nm.allNotifications.single().extras.getString(Notification.EXTRA_TITLE))
+        runBlocking { g.scheduler.runNight(AlertAck.of(e), d3) }
+        assertEquals("Tonight about −8 °C: Boris", nm.allNotifications.single().extras.getString(Notification.EXTRA_TITLE))
+    }
+
+    @Test
+    fun doneOnTonightsNotificationAnswersThatNightOnly() = answeringOneNightKeepsTheRest(0)
+
+    @Test
+    fun dismissOnTonightsNotificationAnswersThatNightOnly() = answeringOneNightKeepsTheRest(1)
+
+    @Test
+    fun doneOnTheCardStopsTheSpellsEveningsAndMornings() {
+        allow()
+        val e = coldSpell()
+        val d3 = day(3)
         runBlocking { g.scheduler.reschedule() }
         assertEquals(5, pending(coldJobs()).size)
-        assertTrue(runBlocking { g.scheduler.postEvent(AlertAck.of(e)) })
-        tap(nm.getNotification(Notifier.ALERT_TAG, Notifier.alertId(AlertAck.of(e))).actions[0])
-        waitUntil("Done is stored") { runBlocking { g.garden.alertEvents() }.isEmpty() }
-        waitUntil("the cold jobs are cancelled") { pending(coldJobs()).isEmpty() }
+        // As the card's Done on Today does it.
+        runBlocking {
+            g.garden.done(e)
+            g.scheduler.cancelEvent(e)
+            g.scheduler.reschedule()
+        }
+        assertTrue(pending(coldJobs()).isEmpty())
+        passDays(1)
+        runBlocking { g.scheduler.reschedule() }
+        assertTrue(pending(coldJobs()).isEmpty())
         // A job already running finds the event gone and posts nothing.
-        runBlocking { g.scheduler.runNight(AlertAck.of(e), day(3)) }
+        runBlocking { g.scheduler.runNight(AlertAck.of(e), d3) }
         assertTrue(nm.allNotifications.isEmpty())
     }
 
     @Test
-    fun dismissOnTheEventStopsItsEveningsAndMornings() {
+    fun dismissOnTheCardHidesTheSpellTodayOnly() {
         allow()
         val e = coldSpell()
-        runBlocking { g.scheduler.reschedule() }
-        assertTrue(runBlocking { g.scheduler.postEvent(AlertAck.of(e)) })
-        tap(nm.getNotification(Notifier.ALERT_TAG, Notifier.alertId(AlertAck.of(e))).actions[1])
-        waitUntil("Dismiss is stored") { runBlocking { g.garden.alertEvents() }.isEmpty() }
-        waitUntil("the cold jobs are cancelled") { pending(coldJobs()).isEmpty() }
-        runBlocking { g.scheduler.runNight(AlertAck.of(e), day(3)) }
-        assertTrue(nm.allNotifications.isEmpty())
+        runBlocking {
+            g.garden.dismiss(e)
+            g.scheduler.cancelEvent(e)
+            g.scheduler.reschedule()
+        }
+        assertTrue(runBlocking { g.garden.alertEvents() }.isEmpty())
+        // Every evening and morning of this spell is after today, so all of them still come.
+        assertEquals(5, pending(coldJobs()).size)
+        passDays(1)
+        assertEquals(listOf(e.key), runBlocking { g.garden.alertEvents() }.map { it.key })
     }
 
     @Test
     fun aHeatAlertComesAtSunsetTheEveningBefore() {
-        heatWave(g, "Boris", from = 2)
-        val e = runBlocking { g.garden.alertEvents() }.single()
-        assertEquals(day(2), e.start)
-        runBlocking { g.scheduler.reschedule() }
-        val sunset = Solar.sunriseSunset(BALCONY.latitude, BALCONY.longitude, day(1), zone)!!.second
-        assertAbout(sunset, jobAt("alert-${e.key}"), "the heat alert")
+        // Pinned to Belgrade in December, where sunset (about 16:00) is far from the old 18:00.
+        val saved = java.util.TimeZone.getDefault()
+        try {
+            java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Europe/Belgrade"))
+            val belgrade = TimeZone.of("Europe/Belgrade")
+            val year = Clock.System.now().toLocalDateTime(belgrade).year + 1
+            val at = LocalDate(year, 12, 1).atTime(10, 0).toInstant(belgrade)
+            val now: () -> Instant = { at }
+            Garden::class.java.getDeclaredField("now").apply { isAccessible = true }.set(g.garden, now)
+            heatWave(g, "Boris", from = 2)
+            val e = runBlocking { g.garden.alertEvents() }.single()
+            assertEquals(LocalDate(year, 12, 3), e.start)
+            runBlocking { g.scheduler.reschedule() }
+            val sunset = Solar.sunriseSunset(BALCONY.latitude, BALCONY.longitude, LocalDate(year, 12, 2), belgrade)!!.second
+            assertTrue(sunset.toLocalDateTime(belgrade).hour < 17)
+            assertAbout(sunset, jobAt("alert-${e.key}"), "the heat alert")
+        } finally {
+            java.util.TimeZone.setDefault(saved)
+        }
     }
 
     /** A plant with a repot reminder due today and no watering prompt. */
