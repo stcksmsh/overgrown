@@ -31,6 +31,8 @@ import com.kostavukicevic.plants.engine.Action
 import com.kostavukicevic.plants.data.PlantEntity
 import com.kostavukicevic.plants.data.isPrompt
 import com.kostavukicevic.plants.engine.PromptReason
+import com.kostavukicevic.plants.engine.Solar
+import com.kostavukicevic.plants.ui.BALCONY
 import com.kostavukicevic.plants.ui.heatWave
 import com.kostavukicevic.plants.ui.place
 import com.kostavukicevic.plants.ui.plant
@@ -45,6 +47,7 @@ import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atTime
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
+import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -61,6 +64,7 @@ import kotlin.concurrent.thread
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 /** What the notifications offer and what their actions store, through the real ActionReceiver. */
@@ -241,6 +245,12 @@ class NotificationsTest {
                 { voice: Boolean -> posted(Notifier.promptId(boris)) { assertTrue(Notifier.postPrompt(app, boris, "Boris", action, reminders, voice)) } }
             } + events.map { e ->
                 { voice: Boolean -> posted(Notifier.alertId(AlertAck.of(e)), Notifier.ALERT_TAG) { assertTrue(Notifier.postAlert(app, e, today, voice)) } }
+            } + events.filter { it.kind == AlertKind.COLD }.flatMap { e ->
+                val slot = Notifier.alertId(AlertAck.of(e))
+                listOf(
+                    { voice: Boolean -> posted(slot, Notifier.ALERT_TAG) { assertTrue(Notifier.postNight(app, AlertAck.of(e), e, -5.2, voice)) } },
+                    { voice: Boolean -> posted(slot, Notifier.ALERT_TAG) { assertTrue(Notifier.postMorning(app, AlertAck.of(e), e, voice)) } },
+                )
             } + listOf { voice: Boolean -> posted(Notifier.STALE_ID) { Notifier.postStale(app, voice) } }
         var voiced = 0
         for (kind in kinds) {
@@ -592,6 +602,196 @@ class NotificationsTest {
                 g.scheduler.runPrompt(fern)
             }
             assertEquals(1, nm.allNotifications.size)
+        }
+    }
+
+    // ---- Cold nights, timed by the sun ----------------------------------------------------
+
+    private val zone get() = TimeZone.currentSystemDefault()
+
+    private fun day(n: Int) = g.garden.today().plus(DatePeriod(days = n))
+
+    /**
+     * Boris, a potted conifer on the balcony, with cold nights (-8 °C) ending on days 2, 3 and 4 from today and mild
+     * ones around them. Day 3 stays below freezing (high -1 °C); days 2 and 4 rise above it.
+     */
+    private fun coldSpell(): AlertEvent {
+        val shipped: () -> com.kostavukicevic.plants.caredb.CareDb? = { g.careDb }
+        Garden::class.java.getDeclaredField("careDb").apply { isAccessible = true }.set(g.garden, shipped)
+        val db = Garden::class.java.getDeclaredField("db").apply { isAccessible = true }.get(g.garden) as GardenDb
+        val placeId = runBlocking { g.garden.savePlace(BALCONY.copy(id = 0)) }
+        val fetched = Clock.System.now().toEpochMilliseconds()
+        val highs = mapOf(2 to 3.0, 3 to -1.0, 4 to 2.0)
+        val days = (0..9).map { n ->
+            WeatherDayEntity(placeId, day(n).toString(), if (n in highs) -8.0 else 5.0, highs[n] ?: 12.0, 0.0, provider = "OPEN_METEO", fetchedAtEpochMs = fetched)
+        }
+        runBlocking {
+            db.dao().upsertWeather(days)
+            g.garden.savePlant(PlantEntity(name = "Boris", placeId = placeId, archetypeId = "hardy-potted-conifer", canopyWidthCm = 20.0, potVolumeL = 0.5, acquiredOn = "2026-01-01"))
+        }
+        val e = runBlocking { g.garden.alertEvents() }.single()
+        assertEquals(AlertKind.COLD to (day(2) to day(4)), e.kind to (e.start to e.end))
+        return e
+    }
+
+    private fun pending(names: List<String>): List<WorkInfo> =
+        WorkManager.getInstance(app).getWorkInfos(WorkQuery.fromUniqueWorkNames(names)).get().filter { it.state == WorkInfo.State.ENQUEUED }
+
+    /** When the pending job named [name] runs, or null when none is pending. */
+    private fun jobAt(name: String): Instant? =
+        pending(listOf(name)).also { assertTrue("more than one $name", it.size <= 1) }.singleOrNull()?.let { Instant.fromEpochMilliseconds(it.nextScheduleTimeMillis) }
+
+    private fun assertAbout(expected: Instant, actual: Instant?, what: String) {
+        assertTrue("$what at $actual, expected $expected", actual != null && (actual - expected).absoluteValue < 1.minutes)
+    }
+
+    private fun coldJobs() = (0..9).flatMap { listOf("night-${day(it)}", "morning-${day(it)}") }
+
+    @Test
+    fun aColdSpellGetsAnEveningAlertAtSunsetBeforeEachNightAndAMorningNudgeOnDaysAboveFreezing() {
+        coldSpell()
+        runBlocking { g.scheduler.reschedule() }
+        val nights = (0..9).filter { jobAt("night-${day(it)}") != null }
+        assertEquals(listOf(2, 3, 4), nights)
+        for (n in nights) {
+            val sunset = Solar.sunriseSunset(BALCONY.latitude, BALCONY.longitude, day(n - 1), zone)!!.second
+            assertAbout(sunset, jobAt("night-${day(n)}"), "evening before day $n")
+        }
+        // Day 3 stays below freezing, so the plants stay in.
+        val mornings = (0..9).filter { jobAt("morning-${day(it)}") != null }
+        assertEquals(listOf(2, 4), mornings)
+        for (n in mornings) {
+            val sunrise = Solar.sunriseSunset(BALCONY.latitude, BALCONY.longitude, day(n), zone)!!.first
+            assertAbout(sunrise + 2.hours, jobAt("morning-${day(n)}"), "morning of day $n")
+        }
+    }
+
+    @Test
+    fun aLaterColdEveningPostsTonightsLowOnceInTheEventsSlot() {
+        allow()
+        val e = coldSpell()
+        // The first evening posts the event's own alert.
+        runBlocking { g.scheduler.runNight(AlertAck.of(e), day(2)) }
+        assertEquals(1, nm.allNotifications.size)
+        runBlocking { g.scheduler.runNight(AlertAck.of(e), day(3)) }
+        val n = nm.getNotification(Notifier.ALERT_TAG, Notifier.alertId(AlertAck.of(e)))
+        assertEquals(1, nm.allNotifications.size)
+        assertEquals("Tonight about −8 °C: Boris", n.extras.getString(Notification.EXTRA_TITLE))
+        assertEquals(Texts.eventAdvice(app, e, boris = true), n.extras.getCharSequence(Notification.EXTRA_TEXT).toString())
+        assertEquals(listOf(R.string.alert_done, R.string.alert_dismiss).map { app.getString(it) }, n.actions.map { it.title.toString() })
+        // Run again, as after a reschedule past sunset: nothing new.
+        app.getSystemService(NotificationManager::class.java).cancelAll()
+        runBlocking {
+            g.scheduler.runNight(AlertAck.of(e), day(2))
+            g.scheduler.runNight(AlertAck.of(e), day(3))
+        }
+        assertTrue(nm.allNotifications.isEmpty())
+    }
+
+    @Test
+    fun reschedulingTwiceSchedulesNoDuplicates() {
+        coldSpell()
+        heatWave(g, "Fern", place = "Roof", from = 6)
+        fun jobs() = WorkManager.getInstance(app).getWorkInfos(WorkQuery.fromTags("notify")).get().filter { it.state == WorkInfo.State.ENQUEUED }
+        runBlocking { g.scheduler.reschedule() }
+        val first = jobs()
+        runBlocking { g.scheduler.reschedule() }
+        val second = jobs()
+        assertEquals(first.size, second.size)
+        assertEquals(5, pending(coldJobs()).size)
+    }
+
+    /**
+     * [action] (0 Done, 1 Dismiss) on the first evening's notification answers that night only: the spell stays on
+     * Today, and its later evenings and mornings are still scheduled and posted, also after the next day's reschedule.
+     */
+    private fun answeringOneNightKeepsTheRest(action: Int) {
+        allow()
+        val e = coldSpell()
+        val (d2, d3, d4) = Triple(day(2), day(3), day(4))
+        runBlocking {
+            g.scheduler.reschedule()
+            g.scheduler.runNight(AlertAck.of(e), d2)
+        }
+        tap(nm.getNotification(Notifier.ALERT_TAG, Notifier.alertId(AlertAck.of(e))).actions[action])
+        waitUntil("the notification is taken down") { nm.allNotifications.isEmpty() }
+        assertEquals(listOf(e.key), runBlocking { g.garden.alertEvents() }.map { it.key })
+        assertEquals(5, pending(coldJobs()).size)
+        // The next day, as the daily refresh would.
+        passDays(1)
+        runBlocking { g.scheduler.reschedule() }
+        for (job in listOf("night-$d3", "night-$d4", "morning-$d2", "morning-$d4")) assertTrue(job, jobAt(job) != null)
+        passDays(2)
+        runBlocking { g.scheduler.runMorning(AlertAck.of(e), d2) }
+        assertEquals("Above freezing today: Boris", nm.allNotifications.single().extras.getString(Notification.EXTRA_TITLE))
+        runBlocking { g.scheduler.runNight(AlertAck.of(e), d3) }
+        assertEquals("Tonight about −8 °C: Boris", nm.allNotifications.single().extras.getString(Notification.EXTRA_TITLE))
+    }
+
+    @Test
+    fun doneOnTonightsNotificationAnswersThatNightOnly() = answeringOneNightKeepsTheRest(0)
+
+    @Test
+    fun dismissOnTonightsNotificationAnswersThatNightOnly() = answeringOneNightKeepsTheRest(1)
+
+    @Test
+    fun doneOnTheCardStopsTheSpellsEveningsAndMornings() {
+        allow()
+        val e = coldSpell()
+        val d3 = day(3)
+        runBlocking { g.scheduler.reschedule() }
+        assertEquals(5, pending(coldJobs()).size)
+        // As the card's Done on Today does it.
+        runBlocking {
+            g.garden.done(e)
+            g.scheduler.cancelEvent(e)
+            g.scheduler.reschedule()
+        }
+        assertTrue(pending(coldJobs()).isEmpty())
+        passDays(1)
+        runBlocking { g.scheduler.reschedule() }
+        assertTrue(pending(coldJobs()).isEmpty())
+        // A job already running finds the event gone and posts nothing.
+        runBlocking { g.scheduler.runNight(AlertAck.of(e), d3) }
+        assertTrue(nm.allNotifications.isEmpty())
+    }
+
+    @Test
+    fun dismissOnTheCardHidesTheSpellTodayOnly() {
+        allow()
+        val e = coldSpell()
+        runBlocking {
+            g.garden.dismiss(e)
+            g.scheduler.cancelEvent(e)
+            g.scheduler.reschedule()
+        }
+        assertTrue(runBlocking { g.garden.alertEvents() }.isEmpty())
+        // Every evening and morning of this spell is after today, so all of them still come.
+        assertEquals(5, pending(coldJobs()).size)
+        passDays(1)
+        assertEquals(listOf(e.key), runBlocking { g.garden.alertEvents() }.map { it.key })
+    }
+
+    @Test
+    fun aHeatAlertComesAtSunsetTheEveningBefore() {
+        // Pinned to Belgrade in December, where sunset (about 16:00) is far from the old 18:00.
+        val saved = java.util.TimeZone.getDefault()
+        try {
+            java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Europe/Belgrade"))
+            val belgrade = TimeZone.of("Europe/Belgrade")
+            val year = Clock.System.now().toLocalDateTime(belgrade).year + 1
+            val at = LocalDate(year, 12, 1).atTime(10, 0).toInstant(belgrade)
+            val now: () -> Instant = { at }
+            Garden::class.java.getDeclaredField("now").apply { isAccessible = true }.set(g.garden, now)
+            heatWave(g, "Boris", from = 2)
+            val e = runBlocking { g.garden.alertEvents() }.single()
+            assertEquals(LocalDate(year, 12, 3), e.start)
+            runBlocking { g.scheduler.reschedule() }
+            val sunset = Solar.sunriseSunset(BALCONY.latitude, BALCONY.longitude, LocalDate(year, 12, 2), belgrade)!!.second
+            assertTrue(sunset.toLocalDateTime(belgrade).hour < 17)
+            assertAbout(sunset, jobAt("alert-${e.key}"), "the heat alert")
+        } finally {
+            java.util.TimeZone.setDefault(saved)
         }
     }
 

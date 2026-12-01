@@ -187,6 +187,18 @@ class AlertEventsTest {
     }
 
     @Test
+    fun aDaysHighIsTheLowestFetchedMaximumAmongTheEventsPlaces() {
+        // weather() gives each day a maximum six degrees above its minimum.
+        val b = boris(ROOT_FREEZE_CAUTION to mon, ROOT_FREEZE_CAUTION to tue, ROOT_FREEZE_CAUTION to wed)
+            .copy(forecast = weather(mon to -5.0, tue to -8.0) + weather(wed to -4.0, quality = WeatherQuality.CLIMATOLOGY_FILL))
+        val f = status(2, "Fern", ROOT_FREEZE_CAUTION to mon, placeId = 2).copy(forecast = weather(mon to -6.5, tue to -7.0))
+        val e = alertEvents(listOf(b, f), mon).single()
+        assertEquals(-0.5, eventHigh(e, listOf(b, f), mon))
+        assertEquals(-2.0, eventHigh(e, listOf(b, f), tue))
+        assertEquals(null, eventHigh(e, listOf(b, f), wed))
+    }
+
+    @Test
     fun thePageFindsTheEventCoveringItsDayOrTodayOnceThatDayHasPassed() {
         val events = alertEvents(listOf(boris(ROOT_FREEZE_CAUTION to tue, ROOT_FREEZE_CAUTION to wed, HEAT to thu)), mon)
         assertEquals(tue, eventFor(events, AlertKind.COLD, tue, mon)?.start)

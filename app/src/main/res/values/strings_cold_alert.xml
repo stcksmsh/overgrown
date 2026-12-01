@@ -8,6 +8,15 @@
     <string name="event_do_tender_boris">Bring %1$s indoors or cover for the night. Tender. Not built for this.</string>
     <!-- The alert notification's title: the event's days, then the plants. -->
     <string name="notif_event_cold">Cold %1$s: %2$s</string>
+    <!-- The notification at sunset before each cold night of the event: that night's forecast low, rounded, then the plants. -->
+    <string name="notif_night_cold">Tonight about %1$s: %2$s</string>
+    <!-- As notif_night_cold, for a night without a fetched forecast. -->
+    <string name="notif_night_cold_unknown">Cold tonight: %1$s</string>
+    <!-- The notification two hours after sunrise on a cold-event day whose forecast high is above 0 °C. -->
+    <string name="notif_morning_mild">Above freezing today: %1$s</string>
+    <string name="event_back_out">%1$s can go back out or be uncovered for the day.</string>
+    <!-- Translators: Boris twin of event_back_out, a notification body. Keep the plain line and the plant names (%1$s) first and whole; one dry line after it. -->
+    <string name="event_back_out_boris">%1$s can go back out or be uncovered for the day. The night was the hard part.</string>
     <!-- One alert on the plant screen: its date, then what to do. -->
     <string name="alert_cold">%1$s: colder than this plant takes. Bring it indoors or cover it.</string>
     <string name="alert_frost">%1$s: frost, and this plant is frost-tender. Bring it indoors or cover it.</string>
