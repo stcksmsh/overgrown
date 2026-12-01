@@ -776,5 +776,3 @@ Known and accepted edge: on the first reschedule after upgrading, an event alrea
 ## D93. Pin overgrown-data at 018582c (data #32), four species
 
 The `overgrown-data` submodule moves from `6b0b14c` to `018582c` (data PR #32). Four reviewed species ship: tomato (solanum-lycopersicum), pepper (capsicum-annuum, sweet and chilli), rosemary (salvia-rosmarinus) and English lavender (lavandula-angustifolia). User-visible: add-plant search now returns a species with its own care data, and a rosemary plant gets the archetype's -3.8 C cold minimum. Toxicity is unknown for all four and is not shown as safe. A name on both a species and a name row of the same taxon (tomato, rosemary, sweet pepper) shows one result: the existing rule leaves out the name row when the species matched, so no D84/D85 grouping applies. "chilli pepper" stays on the Capsicum genus row; "lavender" shows both the Lavandula genus row and English lavender. `CareDataPinTest` asserts the ten species ids and `SpeciesPin2Test` the searches and the rosemary minimum. The simulation report is unchanged; the archetype report carries the new data commit.
-
-Outside the slice: none
