@@ -49,5 +49,6 @@ class SpeciesPin3Test {
         val hits = searchCare(db, "mint")
         assertEquals(1, hits.count { it.detail == "Mentha" })
         assertEquals(listOf("mentha"), hits.mapNotNull { it.slug })
+        assertTrue(hits.any { it.slug == null && it.detail == "Mentha spicata" })
     }
 }
