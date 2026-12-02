@@ -52,16 +52,18 @@ object Learning {
      * "Dry" that covers Dry and Bone dry) is open above: an empty pot hides how long it has been empty.
      */
     fun band(moisture: Moisture, dryFraction: Double = 1.0): ClosedFloatingPointRange<Double> {
-        // "OK" means the soil does not need water yet, so it ends at the plant's dry point and "Dry" starts there.
+        // "OK" means the soil does not need water yet, so it ends at the plant's dry point. The dry bands keep
+        // their place: between the dry point and their start, "Dry" reads as a little drier than predicted, which
+        // is what lets the quick "Dry" at a water-now prompt still raise K (D96).
         val okTop = C.BAND_OK_MAX.coerceAtMost(dryFraction)
         // A dry point at or under the wet band's top would leave "OK" empty: the wet band then ends below it.
         val wetTop = C.BAND_TOO_WET_MAX.coerceAtMost(okTop * C.BAND_TOO_WET_SHARE_OF_DRY)
         return when (moisture) {
             Moisture.TOO_WET -> 0.0..wetTop
             Moisture.OK -> wetTop..okTop
-            Moisture.DRY -> okTop..C.BAND_DRY_MAX
+            Moisture.DRY -> C.BAND_OK_MAX..C.BAND_DRY_MAX
             Moisture.BONE_DRY -> C.BAND_DRY_MAX..1.0
-            Moisture.DRY_OR_BONE_DRY -> okTop..1.0
+            Moisture.DRY_OR_BONE_DRY -> C.BAND_OK_MAX..1.0
         }
     }
 

@@ -5,6 +5,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.Month
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 /**
@@ -52,11 +53,19 @@ class SoilAnswersTest {
             val asked = asked(plant)
             assertTrue(asked.isNotEmpty(), "${plant.profile}")
             for (d in asked) {
-                // The answer whose band holds the true depletion; with K right, the model's depletion is the true one.
-                // At a shared edge the drier answer is the honest one: at the dry point the soil needs water.
-                val honest = offered.lastOrNull { d in Learning.band(it, dryFraction(plant)) }
-                assertTrue(honest != null, "no honest answer at $d for ${plant.profile}: $offered")
                 val before = EngineState(depletion = d)
+                if (d >= dryFraction(plant) && d < Coefficients.BAND_OK_MAX) {
+                    // Past the dry point but short of the dry bands: "Dry" is the honest answer. It reads as a little
+                    // drier than predicted, so the plant is watered now and K does not come down.
+                    val honest = offered.first { it == Moisture.DRY || it == Moisture.DRY_OR_BONE_DRY }
+                    val after = Engine.apply(plant, before, Event.CheckIn(june1, honest))
+                    assertTrue(after.belief.logKMean >= before.belief.logKMean, "K came down at $d answering $honest for ${plant.profile}")
+                    assertIs<Action.WaterNow>(Engine.recommend(plant, after, warm).action, "at $d answering $honest for ${plant.profile}")
+                    continue
+                }
+                // The answer whose band holds the true depletion; with K right, the model's depletion is the true one.
+                val honest = offered.firstOrNull { d in Learning.band(it, dryFraction(plant)) }
+                assertTrue(honest != null, "no honest answer at $d for ${plant.profile}: $offered")
                 val after = Engine.apply(plant, before, Event.CheckIn(june1, honest))
                 assertEquals(before.belief.logKMean, after.belief.logKMean, "K moved at $d answering $honest for ${plant.profile}")
                 assertEquals(d, after.depletion, "depletion moved at $d answering $honest for ${plant.profile}")

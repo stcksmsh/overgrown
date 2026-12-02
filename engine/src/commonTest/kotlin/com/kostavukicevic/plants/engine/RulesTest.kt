@@ -304,7 +304,7 @@ class RulesTest {
     @Test
     fun fernsActOnDryAtOnce() {
         val fern = Plant(CareProfile(WaterStrategy.EVENLY_MOIST, droughtAsymmetry = DroughtAsymmetry.ALWAYS), 30.0, Pot(2.0), Place.Indoor(44.8, LightClass.MEDIUM))
-        val state = EngineState(depletion = 0.35)
+        val state = EngineState(depletion = 0.5)
         assertTrue(Engine.apply(fern, state, Event.CheckIn(june1, Moisture.DRY)).belief.k > 1.0)
         assertEquals(1.0, Engine.apply(fern, state, Event.CheckIn(june1, Moisture.TOO_WET)).belief.k)
     }
