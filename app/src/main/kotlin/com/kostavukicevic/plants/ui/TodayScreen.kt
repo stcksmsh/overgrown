@@ -31,6 +31,7 @@ import com.kostavukicevic.plants.Texts
 import com.kostavukicevic.plants.voicedPlural
 import com.kostavukicevic.plants.voicedResource
 import com.kostavukicevic.plants.data.AlertEvent
+import com.kostavukicevic.plants.data.AwayPeriod
 import com.kostavukicevic.plants.data.PlantStatus
 import com.kostavukicevic.plants.ui.theme.Overgrown
 import com.kostavukicevic.plants.ui.theme.Spacing
@@ -44,7 +45,15 @@ import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 
 @Composable
-fun TodayScreen(onPlant: (Long) -> Unit, onAdd: () -> Unit, onPlaces: () -> Unit, onSettings: () -> Unit, onAlert: (AlertEvent) -> Unit = {}) {
+fun TodayScreen(
+    onPlant: (Long) -> Unit,
+    onAdd: () -> Unit,
+    onPlaces: () -> Unit,
+    onSettings: () -> Unit,
+    onAlert: (AlertEvent) -> Unit = {},
+    /** Set by the captures of both entries only (D95). */
+    awayEntry: AwayEntry = AWAY_ENTRY,
+) {
     val g = rememberGraph()
     val c = LocalContext.current
     val tick = changeTick()
@@ -61,6 +70,8 @@ fun TodayScreen(onPlant: (Long) -> Unit, onAdd: () -> Unit, onPlaces: () -> Unit
         value = ids?.mapNotNull { g.garden.lastFetchOnce(it) }?.maxOrNull()?.let { it to g.garden.providers(ids) }
     }
     // Any fetch, also the one on opening the app, not only this screen's Refresh.
+    // Ended on the morning of its return day, so read again on each change; null until read and while home.
+    val away by produceState<AwayPeriod?>(null, tick) { value = g.garden.away() }
     val refreshing by g.fetching.collectAsState()
     val failed by g.fetchFailed.collectAsState()
 
@@ -88,10 +99,13 @@ fun TodayScreen(onPlant: (Long) -> Unit, onAdd: () -> Unit, onPlaces: () -> Unit
     ) {
         val list = statuses ?: return@Page
         val visible = (events ?: return@Page).filterNot { it.key in answered }
+        val today = g.garden.today()
+        // The reschedule in act moves or restores the prompts and reminders of the days away.
+        away?.let { a -> AwayBanner(a.back, today, onBack = { act { g.garden.endAway() } }) }
         if (list.isNotEmpty() && off.isNotEmpty() && !dismissed && !asking) RemindersOffLine(off, onDismiss = { dismissed = true; Onboarding.dismiss(c) })
         TodayContent(
             list,
-            g.garden.today(),
+            today,
             onPlant = onPlant,
             onAdd = onAdd,
             onWatered = { s -> act { waterFromToday(g.garden, s.plant) } },
@@ -116,6 +130,7 @@ fun TodayScreen(onPlant: (Long) -> Unit, onAdd: () -> Unit, onPlaces: () -> Unit
                     g.changed()
                 }
             }
+            GoingAway(today, g.garden.defaultLeave(), onSave = { p -> act { g.garden.setAway(p) } }, variant = awayEntry)
         }
     }
 }
