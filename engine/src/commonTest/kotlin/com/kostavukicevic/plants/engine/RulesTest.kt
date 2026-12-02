@@ -304,7 +304,7 @@ class RulesTest {
     @Test
     fun fernsActOnDryAtOnce() {
         val fern = Plant(CareProfile(WaterStrategy.EVENLY_MOIST, droughtAsymmetry = DroughtAsymmetry.ALWAYS), 30.0, Pot(2.0), Place.Indoor(44.8, LightClass.MEDIUM))
-        val state = EngineState(depletion = 0.5)
+        val state = EngineState(depletion = 0.35)
         assertTrue(Engine.apply(fern, state, Event.CheckIn(june1, Moisture.DRY)).belief.k > 1.0)
         assertEquals(1.0, Engine.apply(fern, state, Event.CheckIn(june1, Moisture.TOO_WET)).belief.k)
     }
@@ -312,11 +312,20 @@ class RulesTest {
     @Test
     fun answerInsidePredictedBandBarelyMovesKAndGainsConfidence() {
         val plant = balconyPlant()
-        val state = EngineState(depletion = 0.5)
+        val state = EngineState(depletion = 0.4)
         val after = Engine.apply(plant, state, Event.CheckIn(june1, Moisture.OK))
         assertTrue(kotlin.math.abs(after.belief.logKMean) < 0.1, "moved to ${after.belief.logKMean}")
         assertTrue(after.belief.logKVariance < state.belief.logKVariance)
-        assertTrue(after.depletion in 0.3..0.7)
+        assertTrue(after.depletion in 0.3..0.5)
+    }
+
+    @Test
+    fun okAtTheDryPointLowersKAndLeavesThePlantShortOfDue() {
+        val plant = balconyPlant()
+        val state = EngineState(depletion = Coefficients.DRY_FRACTION_CONIFER_IN_POT)
+        val after = Engine.apply(plant, state, Event.CheckIn(june1, Moisture.OK))
+        assertTrue(after.belief.logKMean < state.belief.logKMean, "moved to ${after.belief.logKMean}")
+        assertTrue(after.depletion < Coefficients.DRY_FRACTION_CONIFER_IN_POT)
     }
 
     @Test

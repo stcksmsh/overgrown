@@ -51,12 +51,18 @@ object Learning {
      * Depletion band for an answer, as [low, high]. A band reaching 1.0 ("Bone dry", and the quick
      * "Dry" that covers Dry and Bone dry) is open above: an empty pot hides how long it has been empty.
      */
-    fun band(moisture: Moisture): ClosedFloatingPointRange<Double> = when (moisture) {
-        Moisture.TOO_WET -> 0.0..C.BAND_TOO_WET_MAX
-        Moisture.OK -> C.BAND_TOO_WET_MAX..C.BAND_OK_MAX
-        Moisture.DRY -> C.BAND_OK_MAX..C.BAND_DRY_MAX
-        Moisture.BONE_DRY -> C.BAND_DRY_MAX..1.0
-        Moisture.DRY_OR_BONE_DRY -> C.BAND_OK_MAX..1.0
+    fun band(moisture: Moisture, dryFraction: Double = 1.0): ClosedFloatingPointRange<Double> {
+        // "OK" means the soil does not need water yet, so it ends at the plant's dry point and "Dry" starts there.
+        val okTop = C.BAND_OK_MAX.coerceAtMost(dryFraction)
+        // A dry point at or under the wet band's top would leave "OK" empty: the wet band then ends below it.
+        val wetTop = C.BAND_TOO_WET_MAX.coerceAtMost(okTop * C.BAND_TOO_WET_SHARE_OF_DRY)
+        return when (moisture) {
+            Moisture.TOO_WET -> 0.0..wetTop
+            Moisture.OK -> wetTop..okTop
+            Moisture.DRY -> okTop..C.BAND_DRY_MAX
+            Moisture.BONE_DRY -> C.BAND_DRY_MAX..1.0
+            Moisture.DRY_OR_BONE_DRY -> okTop..1.0
+        }
     }
 
     /**
@@ -78,16 +84,6 @@ object Learning {
         else -> listOf(Moisture.OK, Moisture.DRY, Moisture.BONE_DRY)
     }
 
-    /**
-     * The OK band for a plant that is due at [dryFraction]: up to the dry point where that is below the band's top.
-     * A dry point at or below the band's bottom (wet feet) moves the bottom down, to half the dry point, so the band
-     * is never empty.
-     */
-    private fun okBand(dryFraction: Double): ClosedFloatingPointRange<Double> {
-        val top = C.BAND_OK_MAX.coerceAtMost(dryFraction)
-        return C.BAND_TOO_WET_MAX.coerceAtMost(top / 2)..top
-    }
-
     /** Wet, OK and Dry, where Dry covers the Dry and Bone dry bands. */
     val QUICK_ANSWERS = listOf(Moisture.TOO_WET, Moisture.OK, Moisture.DRY_OR_BONE_DRY)
 
@@ -98,8 +94,8 @@ object Learning {
      * @param drySideFast act on "drier than predicted" at once and wait on "wetter" (drought kills
      *   faster). Otherwise the reverse: "too wet" acts at once.
      * @param fastObservation use the smaller observation noise (an undrained pot reported too wet).
-     * @param dryFraction the plant's dry point. "OK" says the soil does not need water yet, so its band ends there
-     *   and the depletion it leaves is short of it.
+     * @param dryFraction the plant's dry point, which sets the bands (see [band]). The depletion an "OK" leaves is
+     *   short of it.
      */
     fun update(
         b: KBelief,
@@ -111,7 +107,7 @@ object Learning {
     ): AnswerUpdate {
         val r = if (fastObservation) C.OBSERVATION_SD_FAST else C.OBSERVATION_SD
         val d = predictedDepletion.coerceAtLeast(C.MIN_PREDICTED_DEPLETION)
-        val band = if (moisture == Moisture.OK) okBand(dryFraction) else band(moisture)
+        val band = band(moisture, dryFraction)
         // The depletion an answer can leave. For "OK", a margin short of the dry point, so the plant is not due
         // on the day the person said its soil is fine.
         val soil = if (moisture == Moisture.OK) {

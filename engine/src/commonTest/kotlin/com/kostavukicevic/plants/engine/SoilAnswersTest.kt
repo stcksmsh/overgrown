@@ -43,6 +43,8 @@ class SoilAnswersTest {
         if (plant.profile.winterRules) grid
         else grid.filter { Engine.recommend(plant, EngineState(depletion = it), warm).action is Action.CheckSoil }
 
+    private fun dryFraction(plant: Plant) = WaterBalance.dryFraction(plant.profile)
+
     @Test
     fun atEveryDepletionTheCheckShowsAnHonestAnswerLeavesARightKWhereItIs() {
         for (plant in plants) {
@@ -51,7 +53,8 @@ class SoilAnswersTest {
             assertTrue(asked.isNotEmpty(), "${plant.profile}")
             for (d in asked) {
                 // The answer whose band holds the true depletion; with K right, the model's depletion is the true one.
-                val honest = offered.firstOrNull { d in Learning.band(it) }
+                // At a shared edge the drier answer is the honest one: at the dry point the soil needs water.
+                val honest = offered.lastOrNull { d in Learning.band(it, dryFraction(plant)) }
                 assertTrue(honest != null, "no honest answer at $d for ${plant.profile}: $offered")
                 val before = EngineState(depletion = d)
                 val after = Engine.apply(plant, before, Event.CheckIn(june1, honest))
@@ -59,9 +62,9 @@ class SoilAnswersTest {
                 assertEquals(d, after.depletion, "depletion moved at $d answering $honest for ${plant.profile}")
             }
             // And no answer that could never be honest while the check shows.
-            for (m in offered) assertTrue(asked.any { it in Learning.band(m) }, "$m is never honest for ${plant.profile}")
+            for (m in offered) assertTrue(asked.any { it in Learning.band(m, dryFraction(plant)) }, "$m is never honest for ${plant.profile}")
             // The bands do not overlap but at their edges, so the honest answer is one answer.
-            for ((a, b) in offered.zipWithNext()) assertTrue(Learning.band(a).endInclusive <= Learning.band(b).start, "$a, $b for ${plant.profile}")
+            for ((a, b) in offered.zipWithNext()) assertTrue(Learning.band(a, dryFraction(plant)).endInclusive <= Learning.band(b, dryFraction(plant)).start, "$a, $b for ${plant.profile}")
         }
     }
 

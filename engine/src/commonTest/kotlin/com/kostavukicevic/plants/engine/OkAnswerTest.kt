@@ -4,6 +4,7 @@ package com.kostavukicevic.plants.engine
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.Month
+import kotlinx.datetime.daysUntil
 import kotlinx.datetime.plus
 import kotlin.test.Test
 import kotlin.test.assertFalse
@@ -59,7 +60,10 @@ class OkAnswerTest {
         assertTrue(after.depletion == 0.5)
     }
 
-    /** Soaked on day 0, "Too wet" on day 1, "OK" on day 2, as the planner replays a timeline. */
+    /**
+     * Soaked on day 0, "Too wet" on day 1, "OK" on day 2, as the planner replays a timeline. On c3509da this left
+     * K at 0.61 and said "Water now" on day 2.
+     */
     @Test
     fun aSlowIndoorPotLearnsFromTooWetThenOk() {
         val timeline = days(nov30, 4)
@@ -70,9 +74,28 @@ class OkAnswerTest {
         state = Engine.advance(pachira, state, timeline[1])
         state = Engine.apply(pachira, state, Event.CheckIn(timeline[2].date, Moisture.OK))
         assertFalse(Engine.recommend(pachira, state, timeline.drop(2)).action is Action.WaterNow)
-        assertTrue(state.belief.k < 0.3, "K ${state.belief.k} after day 2")
+        assertTrue(state.belief.k < 0.55, "K ${state.belief.k} after day 2")
         state = Engine.advance(pachira, state, timeline[2])
         assertFalse(Engine.recommend(pachira, state, timeline.drop(3)).action is Action.WaterNow)
+    }
+
+    /** The pot uses about 0.06 of itself a day; answers given from that keep pulling K down, past the old floor. */
+    @Test
+    fun repeatedAnswersOnASlowPotKeepLoweringK() {
+        val dryFraction = WaterBalance.dryFraction(pachira.profile)
+        val timeline = days(nov30, 8)
+        var state = Engine.apply(pachira, Engine.initial(pachira), Event.Watered(nov30, ranOutOfBottom = true))
+        state = Engine.advance(pachira, state, timeline[0])
+        val ks = mutableListOf(state.belief.k)
+        for (day in timeline.drop(1)) {
+            val trueDepletion = 0.06 * nov30.daysUntil(day.date)
+            val answer = listOf(Moisture.TOO_WET, Moisture.OK).first { trueDepletion in Learning.band(it, dryFraction) }
+            state = Engine.apply(pachira, state, Event.CheckIn(day.date, answer))
+            ks += state.belief.k
+            state = Engine.advance(pachira, state, day)
+        }
+        for ((a, b) in ks.zipWithNext()) assertTrue(b <= a, "K rose: $ks")
+        assertTrue(ks.last() < 0.3, "K $ks")
     }
 
     @Test
