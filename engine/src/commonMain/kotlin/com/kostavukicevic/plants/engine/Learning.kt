@@ -78,6 +78,16 @@ object Learning {
         else -> listOf(Moisture.OK, Moisture.DRY, Moisture.BONE_DRY)
     }
 
+    /**
+     * The OK band for a plant that is due at [dryFraction]: up to the dry point where that is below the band's top.
+     * A dry point at or below the band's bottom (wet feet) moves the bottom down, to half the dry point, so the band
+     * is never empty.
+     */
+    private fun okBand(dryFraction: Double): ClosedFloatingPointRange<Double> {
+        val top = C.BAND_OK_MAX.coerceAtMost(dryFraction)
+        return C.BAND_TOO_WET_MAX.coerceAtMost(top / 2)..top
+    }
+
     /** Wet, OK and Dry, where Dry covers the Dry and Bone dry bands. */
     val QUICK_ANSWERS = listOf(Moisture.TOO_WET, Moisture.OK, Moisture.DRY_OR_BONE_DRY)
 
@@ -88,6 +98,8 @@ object Learning {
      * @param drySideFast act on "drier than predicted" at once and wait on "wetter" (drought kills
      *   faster). Otherwise the reverse: "too wet" acts at once.
      * @param fastObservation use the smaller observation noise (an undrained pot reported too wet).
+     * @param dryFraction the plant's dry point. "OK" says the soil does not need water yet, so its band ends there
+     *   and the depletion it leaves is short of it.
      */
     fun update(
         b: KBelief,
@@ -95,13 +107,21 @@ object Learning {
         moisture: Moisture,
         drySideFast: Boolean,
         fastObservation: Boolean = false,
+        dryFraction: Double = 1.0,
     ): AnswerUpdate {
         val r = if (fastObservation) C.OBSERVATION_SD_FAST else C.OBSERVATION_SD
         val d = predictedDepletion.coerceAtLeast(C.MIN_PREDICTED_DEPLETION)
-        val band = band(moisture)
+        val band = if (moisture == Moisture.OK) okBand(dryFraction) else band(moisture)
+        // The depletion an answer can leave. For "OK", a margin short of the dry point, so the plant is not due
+        // on the day the person said its soil is fine.
+        val soil = if (moisture == Moisture.OK) {
+            band.start..band.endInclusive.coerceAtMost(dryFraction * C.OK_DEPLETION_SHARE_OF_DRY)
+        } else {
+            band
+        }
         val lo = if (band.start <= 0.0) Double.NEGATIVE_INFINITY else ln(band.start / d)
         val hi = if (band.endInclusive >= 1.0) Double.POSITIVE_INFINITY else ln(band.endInclusive / d)
-        val inBand = predictedDepletion in band
+        val inBand = predictedDepletion in band && (moisture != Moisture.OK || predictedDepletion < dryFraction)
 
         var p = b.logKVariance
         var pendingIncrease = b.pendingIncrease
@@ -121,7 +141,7 @@ object Learning {
                     val waiting = if (increase) b.copy(logKVariance = p, pendingIncrease = count, pendingDecrease = 0)
                     else b.copy(logKVariance = p, pendingDecrease = count, pendingIncrease = 0)
                     // K waits for a second answer, but the soil is as the person says.
-                    return AnswerUpdate(waiting, predictedDepletion.coerceIn(band))
+                    return AnswerUpdate(waiting, predictedDepletion.coerceIn(soil))
                 }
             }
             pendingIncrease = 0
@@ -141,7 +161,7 @@ object Learning {
             pendingIncrease = pendingIncrease,
             pendingDecrease = pendingDecrease,
         )
-        return AnswerUpdate(belief, post.depletion.coerceIn(band))
+        return AnswerUpdate(belief, post.depletion.coerceIn(soil))
     }
 
     private class Posterior(val mean: Double, val variance: Double, val depletion: Double)

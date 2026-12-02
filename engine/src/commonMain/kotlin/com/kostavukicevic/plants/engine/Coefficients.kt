@@ -212,10 +212,14 @@ object Coefficients {
 
     // ---- Learning -----------------------------------------------------------------------
 
-    /** PRIOR: start at K = 1 with standard deviation 0.5 in log units; clamp K to 0.3-3. */
+    /**
+     * PRIOR: start at K = 1 with standard deviation 0.5 in log units; clamp K to 0.1-3. The floor was 0.3, which
+     * held predicted use at 0.3 of the model; small indoor pots in winter have been weighed using about an eighth
+     * of it, so 0.1 leaves room for them with a margin.
+     */
     const val LOGK_INITIAL_MEAN = 0.0
     const val LOGK_INITIAL_SD = 0.5
-    const val K_MIN = 0.3
+    const val K_MIN = 0.1
     const val K_MAX = 3.0
 
     /** PRIOR: observation noise, 0.4-0.5 log units. The lower value is used where "too wet" must act faster. */
@@ -247,6 +251,13 @@ object Coefficients {
     const val BAND_TOO_WET_MAX = 0.3
     const val BAND_OK_MAX = 0.7
     const val BAND_DRY_MAX = 0.95
+
+    /**
+     * PRIOR: an "OK" answer leaves the depletion at most this share of the plant's dry point. "OK" says the soil
+     * does not need water yet; at the dry point itself the same answer would read as "water now". 0.95 is the
+     * smallest step that keeps the plant short of due while moving the depletion as little as possible.
+     */
+    const val OK_DEPLETION_SHARE_OF_DRY = 0.95
 
     /** PRIOR: below this standard deviation of logK, the engine says "water now" instead of "check the soil". */
     const val CONFIDENT_SD = 0.2

@@ -90,7 +90,7 @@ object Engine : WateringModel<EngineState> {
             DroughtAsymmetry.IN_HEAT -> inHeat(state)
         }
         val fast = moisture == Moisture.TOO_WET && !plant.pot.drainageHoles
-        val update = Learning.update(state.belief, state.depletion, moisture, drySideFast, fast)
+        val update = Learning.update(state.belief, state.depletion, moisture, drySideFast, fast, WaterBalance.dryFraction(plant.profile))
         return state.copy(belief = update.belief, depletion = update.depletion, lastSoilCheck = date)
     }
 
