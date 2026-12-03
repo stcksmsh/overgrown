@@ -27,11 +27,18 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.job
+import kotlinx.coroutines.joinAll
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.TimeZone
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlin.time.Clock
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.seconds
 
 class OvergrownApp : Application() {
     lateinit var graph: Graph
@@ -41,6 +48,15 @@ class OvergrownApp : Application() {
         super.onCreate()
         graph = Graph(this)
         Notifier.createChannels(this)
+    }
+
+    /**
+     * Never called on a device. Robolectric calls it when a test ends, before it tears the context down, so work a
+     * test started in [Graph.scope] finishes here instead of touching a torn-down context during the next test.
+     */
+    override fun onTerminate() {
+        if (::graph.isInitialized) graph.finishWork(10.seconds)
+        super.onTerminate()
     }
 }
 
@@ -73,6 +89,23 @@ class Graph(context: Context) {
      * caught here: it ends the app as it did from a screen's scope.
      */
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default.limitedParallelism(1))
+
+    /**
+     * Waits for the work in [scope], then cancels it. Only for an emulated process's end ([OvergrownApp.onTerminate]):
+     * it blocks the calling thread. Work still running after [timeout] is cancelled and reported as an error.
+     */
+    internal fun finishWork(timeout: Duration) = runBlocking {
+        val finished = withTimeoutOrNull(timeout) {
+            // Work can start more work, so wait until none is left.
+            while (true) {
+                val work = scope.coroutineContext.job.children.toList()
+                if (work.isEmpty()) break
+                work.joinAll()
+            }
+        }
+        scope.cancel()
+        check(finished != null) { "work in the app scope still running $timeout after the test ended" }
+    }
 
     /**
      * [block] in [scope], awaited, for a screen that acts on the result (a message, navigating away). A caller that
