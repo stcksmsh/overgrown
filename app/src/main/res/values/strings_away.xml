@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- Going away on Today: the entry, its sheet and the banner while away (D95). Plain only: no Boris twins. -->
+<resources>
+    <string name="away_going">Going away</string>
+    <string name="away_back_on">Back on…</string>
+    <string name="away_leaving_today">Leaving today</string>
+    <string name="away_leaving_tomorrow">Leaving tomorrow</string>
+    <string name="away_paused">Watering reminders pause while you are away.</string>
+    <string name="away_until">Away until %1$s</string>
+    <string name="away_im_back">I\'m back</string>
+</resources>

@@ -1,0 +1,146 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package com.kostavukicevic.plants.ui
+
+import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import com.kostavukicevic.plants.Graph
+import com.kostavukicevic.plants.R
+import com.kostavukicevic.plants.data.AwayPeriod
+import com.kostavukicevic.plants.ui.theme.OvergrownTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.datetime.LocalDate
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.RuleChain
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import kotlin.time.Instant
+
+/** "Going away" on the real Today screen: what the chips store, and the banner while away (D95). */
+@RunWith(RobolectricTestRunner::class)
+class AwayTest {
+
+    private val compose = createAndroidComposeRule<ComponentActivity>()
+
+    @get:Rule
+    val rules: RuleChain = RuleChain.outerRule(RegisterHostActivity()).around(compose)
+
+    private lateinit var g: Graph
+
+    private fun s(id: Int, vararg args: Any) = compose.activity.getString(id, *args)
+
+    /** A garden of one plant on Tuesday 24 November 2026 at [at] UTC, with no trip stored. */
+    private fun garden(at: String = "10:00") {
+        g = fixedClockGraph({ Instant.parse("2026-11-24T$at:00Z") }).first
+        runBlocking { g.settings.clearAway() }
+        plant(g, "Fern", place(g, "Hall"))
+    }
+
+    private fun showToday() = compose.setContent { OvergrownTheme { TodayScreen(onPlant = {}, onAdd = {}, onPlaces = {}, onSettings = {}) } }
+
+    private fun waitFor(text: String) = compose.waitUntil(10_000) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
+
+    private fun waitGone(text: String) = compose.waitUntil(10_000) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isEmpty() }
+
+    // Read off the main thread, which the screen's own DataStore reads may be waiting for; null until read.
+    private fun stored(): AwayPeriod? = runBlocking { withTimeoutOrNull(1_000) { withContext(Dispatchers.IO) { g.settings.away.first() } } }
+
+    private fun waitStored(expected: AwayPeriod?) = compose.waitUntil(10_000) { stored() == expected }
+
+    private fun chooseMonday() {
+        showToday()
+        waitFor(s(R.string.away_going))
+        compose.onNodeWithText(s(R.string.away_going)).performScrollTo().performClick()
+        waitFor(s(R.string.away_back_on))
+        compose.onNodeWithText("Mon").performClick()
+    }
+
+    @Test
+    fun backMondayChosenOnATuesdayMorningIsFromTodayToMonday() {
+        garden("10:00")
+        chooseMonday()
+        waitStored(AwayPeriod(LocalDate(2026, 11, 24), LocalDate(2026, 11, 30)))
+        // The sheet closes on the tap, and the banner says when the trip ends.
+        waitGone(s(R.string.away_back_on))
+        waitFor(s(R.string.away_until, "Monday"))
+    }
+
+    @Test
+    fun backMondayChosenOnATuesdayEveningLeavesTomorrow() {
+        garden("17:00")
+        chooseMonday()
+        waitStored(AwayPeriod(LocalDate(2026, 11, 25), LocalDate(2026, 11, 30)))
+    }
+
+    @Test
+    fun aNewTripReplacesTheOneStored() {
+        garden("10:00")
+        runBlocking { g.settings.setAway(AwayPeriod(LocalDate(2026, 11, 26), LocalDate(2026, 12, 3))) }
+        chooseMonday()
+        waitStored(AwayPeriod(LocalDate(2026, 11, 24), LocalDate(2026, 11, 30)))
+    }
+
+    @Test
+    fun whileAwayTodaySaysUntilWhenAndImBackEndsIt() {
+        garden("10:00")
+        runBlocking { g.settings.setAway(AwayPeriod(LocalDate(2026, 11, 23), LocalDate(2026, 11, 30))) }
+        showToday()
+        waitFor(s(R.string.away_until, "Monday"))
+        compose.onNodeWithText(s(R.string.away_im_back)).performClick()
+        waitGone(s(R.string.away_until, "Monday"))
+        waitStored(null)
+        compose.onNodeWithText(s(R.string.away_im_back)).assertDoesNotExist()
+    }
+
+    @Test
+    fun atHomeTodayShowsNoBanner() {
+        garden("10:00")
+        showToday()
+        waitFor(s(R.string.away_going))
+        compose.onNodeWithText(s(R.string.away_im_back)).assertDoesNotExist()
+    }
+
+    @Test
+    fun onTheMorningOfTheReturnDayTheTripHasEnded() {
+        garden("10:00")
+        runBlocking { g.settings.setAway(AwayPeriod(LocalDate(2026, 11, 20), LocalDate(2026, 11, 24))) }
+        showToday()
+        waitFor(s(R.string.away_going))
+        compose.onNodeWithText(s(R.string.away_im_back)).assertDoesNotExist()
+        waitStored(null)
+        assertNull(runBlocking { g.garden.away() })
+    }
+
+    @Test
+    fun todayLeftOpenOverMidnightIntoTheReturnDayDropsTheBanner() {
+        var now = Instant.parse("2026-11-29T23:59:58Z")
+        g = fixedClockGraph({ now }).first
+        runBlocking { g.settings.setAway(AwayPeriod(LocalDate(2026, 11, 27), LocalDate(2026, 11, 30))) }
+        plant(g, "Fern", place(g, "Hall"))
+        showToday()
+        waitFor(s(R.string.away_until, "Monday"))
+        now = Instant.parse("2026-11-30T00:00:01Z")
+        waitGone(s(R.string.away_until, "Monday"))
+        compose.onNodeWithText(s(R.string.away_im_back)).assertDoesNotExist()
+    }
+
+    @Test
+    fun returnChipsAreWeekdaysForAWeekThenDated() {
+        val tue = LocalDate(2026, 11, 24)
+        assertEquals("Mon", returnChipLabel(LocalDate(2026, 11, 30), tue))
+        assertEquals("Tue", returnChipLabel(LocalDate(2026, 12, 1), tue))
+        assertEquals("Wed 2 Dec", returnChipLabel(LocalDate(2026, 12, 2), tue))
+        assertEquals("Monday", returnDay(LocalDate(2026, 11, 30), tue))
+        assertEquals("Tue 1 Dec", returnDay(LocalDate(2026, 12, 1), tue))
+    }
+}

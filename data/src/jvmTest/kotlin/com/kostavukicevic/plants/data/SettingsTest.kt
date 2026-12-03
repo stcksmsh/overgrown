@@ -11,12 +11,14 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import okio.Path.Companion.toOkioPath
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class SettingsTest {
@@ -88,5 +90,36 @@ class SettingsTest {
         firstRun.cancelAndJoin()
         val after = Settings(PreferenceDataStoreFactory.createWithPath(scope = CoroutineScope(Dispatchers.IO + Job())) { file.toOkioPath() })
         assertFalse(after.borisVoice.first())
+    }
+
+    @Test
+    fun aTripIsStoredAsTwoLocalDatesAndANewOneReplacesIt() = runTest {
+        assertNull(settings.away.first())
+        settings.setAway(AwayPeriod(LocalDate(2026, 12, 4), LocalDate(2026, 12, 7)))
+        assertEquals(AwayPeriod(LocalDate(2026, 12, 4), LocalDate(2026, 12, 7)), settings.away.first())
+        settings.setAway(AwayPeriod(LocalDate(2026, 12, 5), LocalDate(2026, 12, 6)))
+        assertEquals(AwayPeriod(LocalDate(2026, 12, 5), LocalDate(2026, 12, 6)), settings.away.first())
+        settings.clearAway()
+        assertNull(settings.away.first())
+    }
+
+    @Test
+    fun anUnreadableTripReadsAsNone() = runTest {
+        store.edit {
+            it[stringPreferencesKey("away_leave")] = "2026-12-07"
+            it[stringPreferencesKey("away_back")] = "2026-12-04"
+        }
+        assertNull(settings.away.first())
+        store.edit { it[stringPreferencesKey("away_back")] = "Monday" }
+        assertNull(settings.away.first())
+    }
+
+    @Test
+    fun aTripPausesFromItsLeaveDayUntilTheMorningItEnds() {
+        val trip = AwayPeriod(LocalDate(2026, 12, 4), LocalDate(2026, 12, 7))
+        assertFalse(trip.pauses(LocalDate(2026, 12, 3)))
+        assertTrue(trip.pauses(LocalDate(2026, 12, 4)))
+        assertTrue(trip.pauses(LocalDate(2026, 12, 6)))
+        assertFalse(trip.pauses(LocalDate(2026, 12, 7)))
     }
 }

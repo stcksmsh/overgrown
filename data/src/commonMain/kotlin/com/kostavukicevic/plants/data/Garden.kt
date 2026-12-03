@@ -44,6 +44,7 @@ import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
@@ -58,6 +59,7 @@ import java.util.UUID
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
+import kotlin.time.Duration
 import kotlin.time.Instant
 
 class EventDateFuture(date: LocalDate) : IllegalArgumentException("date is in the future: $date")
@@ -315,6 +317,34 @@ class Garden(
 
     /** "Not now": hidden for today. */
     suspend fun dismiss(event: AlertEvent) = settings.updateAlertAcks { acked(it, event, dismissedOn = today()) }
+
+    // ---- Away -----------------------------------------------------------------------------
+
+    /**
+     * The day a trip saved now starts by default: today, or tomorrow from [AwayPeriod.LEAVE_TOMORROW_FROM], when
+     * the person is more likely packing for a morning departure.
+     */
+    fun defaultLeave(): LocalDate {
+        val local = now().toLocalDateTime(timeZone())
+        return if (local.time >= AwayPeriod.LEAVE_TOMORROW_FROM) local.date.plus(DatePeriod(days = 1)) else local.date
+    }
+
+    /** The stored trip until the morning of its return day, which ends it; an ended one is removed here. */
+    suspend fun away(): AwayPeriod? {
+        val p = settings.away.first() ?: return null
+        if (p.back > today()) return p
+        settings.clearAway()
+        return null
+    }
+
+    /** How long until [day] starts here; negative once it has. */
+    fun timeUntil(day: LocalDate): Duration = day.atStartOfDayIn(timeZone()) - now()
+
+    /** Stores a trip, replacing any other. */
+    suspend fun setAway(p: AwayPeriod) = settings.setAway(p)
+
+    /** "I'm back": the trip ends now. */
+    suspend fun endAway() = settings.clearAway()
 
     // ---- Export, import, calibration CSV ------------------------------------------------
 
@@ -595,6 +625,8 @@ class Settings(private val store: DataStore<Preferences>) : FallbackState {
     private val themeKey = stringPreferencesKey("theme")
     private val weighingKey = booleanPreferencesKey("weighing")
     private val borisVoiceKey = booleanPreferencesKey("boris_voice")
+    private val awayLeaveKey = stringPreferencesKey("away_leave")
+    private val awayBackKey = stringPreferencesKey("away_back")
     private val acksSerializer = ListSerializer(AlertAck.serializer())
 
     override suspend fun useFallback() = store.data.first()[fallbackKey] ?: false
@@ -630,6 +662,28 @@ class Settings(private val store: DataStore<Preferences>) : FallbackState {
     val borisVoice: Flow<Boolean> get() = store.data.map { it[borisVoiceKey] ?: true }
     suspend fun setBorisVoice(on: Boolean) { store.edit { it[borisVoiceKey] = on } }
 
+    /**
+     * The person's trip, as local dates, so a clock or zone change on the way keeps the days. Kept on the phone only:
+     * not in the export. An unreadable or empty pair reads as none.
+     */
+    val away: Flow<AwayPeriod?> get() = store.data.map { p ->
+        val leave = p[awayLeaveKey]?.let { LocalDate.Formats.ISO.parseOrNull(it) }
+        val back = p[awayBackKey]?.let { LocalDate.Formats.ISO.parseOrNull(it) }
+        if (leave != null && back != null && back > leave) AwayPeriod(leave, back) else null
+    }
+    suspend fun setAway(a: AwayPeriod) {
+        store.edit {
+            it[awayLeaveKey] = a.leave.toString()
+            it[awayBackKey] = a.back.toString()
+        }
+    }
+    suspend fun clearAway() {
+        store.edit {
+            it.remove(awayLeaveKey)
+            it.remove(awayBackKey)
+        }
+    }
+
     /** Done and Dismiss on alert events, as JSON. An unreadable value is treated as none, so alerts show again. */
     suspend fun alertAcks(): List<AlertAck> = decodeAcks(store.data.first()[alertAcksKey])
 
@@ -650,6 +704,22 @@ class Settings(private val store: DataStore<Preferences>) : FallbackState {
         /** The owner's default (docs/DECISIONS.md D39). */
         val DEFAULT_REMINDER_TIME = LocalTime(8, 0)
         private const val MINUTES_PER_DAY = 24 * 60
+    }
+}
+
+/**
+ * A trip: away from [leave] and home again on [back], a later day. Watering prompts and reminders are paused on
+ * [leave] and each day after it before [back]; [back] itself is home.
+ */
+data class AwayPeriod(val leave: LocalDate, val back: LocalDate) {
+    init {
+        require(back > leave) { "back $back is not after leave $leave" }
+    }
+
+    fun pauses(day: LocalDate) = day >= leave && day < back
+
+    companion object {
+        val LEAVE_TOMORROW_FROM = LocalTime(16, 0)
     }
 }
 
