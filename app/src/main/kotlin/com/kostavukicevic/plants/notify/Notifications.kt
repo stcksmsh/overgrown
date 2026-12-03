@@ -542,6 +542,11 @@ class Scheduler(private val context: Context, private val graph: Graph) {
         val status = graph.garden.status(plantId) ?: return
         val today = graph.garden.today()
         if (!status.today.isPrompt()) return
+        // Armed before the trip was saved, or by a reschedule that could not move it: armed again past the trip.
+        if (graph.garden.away()?.pauses(today) == true) {
+            schedulePrompt(plantId, today, today)
+            return
+        }
         if (!promptPosted(plantId, today)) {
             if (lateAtNight()) {
                 val now = Clock.System.now()
@@ -561,14 +566,15 @@ class Scheduler(private val context: Context, private val graph: Graph) {
     /**
      * The reminder job: posts the plant's feed or repot reminders once a day, then arms the next. The once-a-day
      * record is keyed by [scheduled], the day the job was armed for, not the day it happens to run: a job that runs
-     * late, past midnight, still belongs to the day it was meant for. Held up into the night it does not post (D42).
+     * late, past midnight, still belongs to the day it was meant for. Held up into the night it does not post (D42),
+     * nor on a day away (D95); it is armed again instead.
      */
     suspend fun runReminder(plantId: Long, scheduled: LocalDate?) {
         // Recomputed now: a feed or repot logged since scheduling clears the reminder.
         val status = graph.garden.status(plantId) ?: return
         val today = graph.garden.today()
         val key = remindersKey(plantId, scheduled ?: today)
-        if (lateAtNight()) {
+        if (lateAtNight() || graph.garden.away()?.pauses(today) == true) {
             scheduleReminder(status, today, includeToday = true)
             return
         }
@@ -600,9 +606,14 @@ class Scheduler(private val context: Context, private val graph: Graph) {
         armPrompt(plantId, at, now)
     }
 
-    private fun armPrompt(plantId: Long, at: Instant, now: Instant) {
-        val day = at.toLocalDateTime(TimeZone.currentSystemDefault()).date
-        enqueue("prompt-$plantId-$day", at - now, workDataOf(NotifyWorker.KIND to NotifyWorker.KIND_PROMPT, NotifyWorker.PLANT to plantId))
+    /** A prompt that would fall on a day away waits for the morning of the return day. */
+    private suspend fun armPrompt(plantId: Long, at: Instant, now: Instant) {
+        val zone = TimeZone.currentSystemDefault()
+        val away = graph.garden.away()
+        val armed = at.toLocalDateTime(zone).date
+        val shifted = if (away?.pauses(armed) == true) nextAt(away.back, graph.settings.reminderTime.first(), zone, now) else at
+        val day = shifted.toLocalDateTime(zone).date
+        enqueue("prompt-$plantId-$day", shifted - now, workDataOf(NotifyWorker.KIND to NotifyWorker.KIND_PROMPT, NotifyWorker.PLANT to plantId))
     }
 
     /**
@@ -648,8 +659,13 @@ class Scheduler(private val context: Context, private val graph: Graph) {
      */
     suspend fun scheduleReminder(s: PlantStatus, today: LocalDate, includeToday: Boolean) {
         val shownToday = prefs.contains(remindersKey(s.plant.id, today))
-        val day = if (includeToday && s.reminders.isNotEmpty() && !shownToday) today else s.nextReminder ?: return
-        val at = nextAt(day, graph.settings.reminderTime.first(), TimeZone.currentSystemDefault(), Clock.System.now())
+        val due = if (includeToday && s.reminders.isNotEmpty() && !shownToday) today else s.nextReminder ?: return
+        val time = graph.settings.reminderTime.first()
+        val zone = TimeZone.currentSystemDefault()
+        val first = nextAt(due, time, zone, Clock.System.now())
+        // A reminder that would fall on a day away waits for the morning of the return day.
+        val away = graph.garden.away()
+        val at = if (away?.pauses(first.toLocalDateTime(zone).date) == true) nextAt(away.back, time, zone, Clock.System.now()) else first
         val armedFor = at.toLocalDateTime(TimeZone.currentSystemDefault()).date
         enqueue(
             "reminder-${s.plant.id}-$armedFor", at - Clock.System.now(),

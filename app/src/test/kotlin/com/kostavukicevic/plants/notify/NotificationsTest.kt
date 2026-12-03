@@ -16,6 +16,7 @@ import com.kostavukicevic.plants.Texts
 import com.kostavukicevic.plants.data.AlertAck
 import com.kostavukicevic.plants.data.AlertEvent
 import com.kostavukicevic.plants.data.AlertKind
+import com.kostavukicevic.plants.data.AwayPeriod
 import com.kostavukicevic.plants.data.CareSource
 import com.kostavukicevic.plants.data.PlantStatus
 import com.kostavukicevic.plants.engine.CareProfile
@@ -40,6 +41,8 @@ import com.kostavukicevic.plants.ui.useTestDatabase
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.DayOfWeek
+import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalDateTime
 import kotlinx.datetime.LocalTime
@@ -846,5 +849,63 @@ class NotificationsTest {
             }
             assertEquals(1, nm.allNotifications.size)
         }
+    }
+
+    /** The day names of the pending prompt and reminder jobs of [plants] on [days]. */
+    private fun jobsOn(plants: List<Long>, days: List<LocalDate>): List<String> {
+        val names = plants.flatMap { p -> days.flatMap { d -> listOf("prompt-$p-$d", "reminder-$p-$d") } }
+        return names.filter { name ->
+            WorkManager.getInstance(app).getWorkInfos(WorkQuery.fromUniqueWorkNames(listOf(name))).get().any { it.state == WorkInfo.State.ENQUEUED }
+        }
+    }
+
+    @Test
+    fun awayFridayToMondayPausesPromptsAndRemindersUntilImBack() {
+        allow()
+        // The garden's clock on the coming Friday; the jobs are timed by the real clock, so Friday is still ahead.
+        val real = runBlocking { g.garden.today() }
+        val toFriday = ((DayOfWeek.FRIDAY.isoDayNumber - real.dayOfWeek.isoDayNumber) % 7 + 7) % 7 + if (real.dayOfWeek == DayOfWeek.FRIDAY) 7 else 0
+        passDays(toFriday)
+        val fri = runBlocking { g.garden.today() }
+        assertEquals(DayOfWeek.FRIDAY, fri.dayOfWeek)
+        val (sat, sun, mon) = (1..3).map { fri.plus(DatePeriod(days = it)) }
+        val fern = plant(g, "Fern", place(g, "Hall"))
+        val orchid = remindedPlant()
+        val plants = listOf(fern, orchid)
+        runBlocking {
+            g.settings.setReminderTime(LocalTime(9, 0))
+            g.scheduler.reschedule()
+        }
+        // Without a trip, the fern is asked about on Friday and the orchid reminded then.
+        assertEquals(listOf("prompt-$fern-$fri", "reminder-$orchid-$fri"), jobsOn(plants, listOf(fri)))
+
+        runBlocking {
+            g.garden.setAway(AwayPeriod(fri, mon))
+            g.scheduler.reschedule()
+        }
+        assertEquals(emptyList<String>(), jobsOn(plants, listOf(fri, sat, sun)))
+        // So does the orchid's next prompt, where it falls within the trip.
+        val monday = jobsOn(plants, listOf(mon))
+        assertTrue(monday.toString(), monday.containsAll(listOf("prompt-$fern-$mon", "reminder-$orchid-$mon")))
+
+        // A job that runs on Saturday all the same posts nothing.
+        passDays(toFriday + 1)
+        assertTrue(runBlocking { g.garden.status(fern) }!!.today.isPrompt())
+        runBlocking {
+            g.settings.setReminderTime(hoursAgo(1))
+            g.scheduler.runPrompt(fern)
+            g.scheduler.runReminder(orchid, sat)
+        }
+        assertTrue(nm.allNotifications.isEmpty())
+        assertFalse(g.scheduler.promptPosted(fern, sat))
+
+        // "I'm back" on Friday: the prompts and reminders are planned again from that day.
+        passDays(toFriday)
+        runBlocking {
+            g.settings.setReminderTime(LocalTime(9, 0))
+            g.garden.endAway()
+            g.scheduler.reschedule()
+        }
+        assertEquals(listOf("prompt-$fern-$fri", "reminder-$orchid-$fri"), jobsOn(plants, listOf(fri)))
     }
 }

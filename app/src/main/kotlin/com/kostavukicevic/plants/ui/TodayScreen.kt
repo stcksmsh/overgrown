@@ -31,6 +31,7 @@ import com.kostavukicevic.plants.Texts
 import com.kostavukicevic.plants.voicedPlural
 import com.kostavukicevic.plants.voicedResource
 import com.kostavukicevic.plants.data.AlertEvent
+import com.kostavukicevic.plants.data.AwayPeriod
 import com.kostavukicevic.plants.data.PlantStatus
 import com.kostavukicevic.plants.ui.theme.Overgrown
 import com.kostavukicevic.plants.ui.theme.Spacing
@@ -38,13 +39,20 @@ import kotlinx.coroutines.CancellationException
 import com.kostavukicevic.plants.ui.theme.Type
 import com.kostavukicevic.plants.weather.MetNorway
 import com.kostavukicevic.plants.weather.OpenMeteo
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 
 @Composable
-fun TodayScreen(onPlant: (Long) -> Unit, onAdd: () -> Unit, onPlaces: () -> Unit, onSettings: () -> Unit, onAlert: (AlertEvent) -> Unit = {}) {
+fun TodayScreen(
+    onPlant: (Long) -> Unit,
+    onAdd: () -> Unit,
+    onPlaces: () -> Unit,
+    onSettings: () -> Unit,
+    onAlert: (AlertEvent) -> Unit = {},
+) {
     val g = rememberGraph()
     val c = LocalContext.current
     val tick = changeTick()
@@ -59,6 +67,13 @@ fun TodayScreen(onPlant: (Long) -> Unit, onAdd: () -> Unit, onPlaces: () -> Unit
     val lastFetch by produceState<Pair<Long, List<String>>?>(null, tick, statuses) {
         val ids = statuses?.filter { it.place.outdoor }?.map { it.place.id }?.distinct()
         value = ids?.mapNotNull { g.garden.lastFetchOnce(it) }?.maxOrNull()?.let { it to g.garden.providers(ids) }
+    }
+    // Ended on the morning of its return day: read again on each change, and once more when that day starts, for a
+    // screen left open over midnight. Null until read and while home.
+    val away by produceState<AwayPeriod?>(null, tick) {
+        val trip = g.garden.away().also { value = it } ?: return@produceState
+        delay(g.garden.timeUntil(trip.back))
+        value = g.garden.away()
     }
     // Any fetch, also the one on opening the app, not only this screen's Refresh.
     val refreshing by g.fetching.collectAsState()
@@ -88,10 +103,13 @@ fun TodayScreen(onPlant: (Long) -> Unit, onAdd: () -> Unit, onPlaces: () -> Unit
     ) {
         val list = statuses ?: return@Page
         val visible = (events ?: return@Page).filterNot { it.key in answered }
+        val today = g.garden.today()
+        // The reschedule in act moves or restores the prompts and reminders of the days away.
+        away?.let { a -> AwayBanner(a.back, today, onBack = { act { g.garden.endAway() } }) }
         if (list.isNotEmpty() && off.isNotEmpty() && !dismissed && !asking) RemindersOffLine(off, onDismiss = { dismissed = true; Onboarding.dismiss(c) })
         TodayContent(
             list,
-            g.garden.today(),
+            today,
             onPlant = onPlant,
             onAdd = onAdd,
             onWatered = { s -> act { waterFromToday(g.garden, s.plant) } },
@@ -116,6 +134,7 @@ fun TodayScreen(onPlant: (Long) -> Unit, onAdd: () -> Unit, onPlaces: () -> Unit
                     g.changed()
                 }
             }
+            GoingAway(today, g.garden.defaultLeave(), onSave = { p -> act { g.garden.setAway(p) } })
         }
     }
 }
