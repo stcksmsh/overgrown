@@ -58,7 +58,7 @@ Sizes are sp and must scale with the system font size up to 1.3x without clippin
 ## 4. Shape and spacing
 
 - 4 dp grid. Screen padding 20. Gap between cards 10. Card padding 16-18.
-- Radius: card 20, button and input 12, glyph chip 16, bars 5-6.
+- Radius: card 20, button and input 12, glyph chip a circle, bars 5-6.
 - Touch targets at least 48 dp high. Button height 48.
 - No shadows, no gradients, no borders on state blocks.
 
@@ -66,13 +66,13 @@ Sizes are sp and must scale with the system font size up to 1.3x without clippin
 
 **PotGauge.** Trapezoid pot (top wider than base, with a rim line) filled from the bottom to the share of water left. Sizes 40, 44, 84. On a state block: outline and fill in that block's text colour, empty part white. On surface: outline ink, fill moss. Content description: "Water left: N percent". This shape is also the app icon. The percentage shown is water **left**, never "used".
 
-**Glyph.** One per care profile, used on cards, on the picker and as the fallback when a plant has no photo. Rules: 48 unit grid; filled shapes only, one colour; built from at most 6 primitives (ellipses, circles, triangles) plus stems; no outlines, faces, pots or shading; reads at 24 dp. Current set: conifer, succulent, leafy, fern, orchid, herb. One new glyph per new archetype.
+**Glyph.** One per care profile, used on cards, on the picker and as the fallback when a plant has no chosen picture. A plant's chosen photo replaces the glyph, cropped round, at the same size (one shared PlantIcon); the glyph's chip is a circle of that size, so both share one footprint. Rules: 48 unit grid; filled shapes only, one colour; built from at most 6 primitives (ellipses, circles, triangles) plus stems; no outlines, faces, pots or shading; reads at 24 dp. Current set: conifer, succulent, leafy, fern, orchid, herb. One new glyph per new archetype.
 
 **ActionCard** (Today, "Do now"). State block; title = plant name; body = the action in plain words; glyph top right; then either:
 - water: PotGauge + short level word + primary button **Watered**;
 - soil check: three equal buttons **Wet / OK / Dry**.
 
-**RestingTile** (Today, "All fine"). Half width, two per row, always surface. Glyph in a moss or moss-tint chip, small gauge, name, one line ("Fine. Check Thu."). A full moss card is used only for the plant-name block on the plant screen and for a selected tile. (The Today mockup shows a moss tile for Boris; that is superseded.)
+**RestingTile** (Today, "All fine"). Half width, two per row, always surface. Glyph in a circular moss or moss-tint chip (a chosen picture takes the chip's place), small gauge, name, one line ("Fine. Check Thu."). A full moss card is used only for the plant-name block on the plant screen and for a selected tile. (The Today mockup shows a moss tile for Boris; that is superseded.)
 
 **AlertCard.** Brick. One per weather event per day range, never one per day: "Cold nights Mon-Wed. Move Boris against the wall." Icon + text + **Done** (surface button). Several plants in one event are named in one card.
 
@@ -95,7 +95,7 @@ Not mocked yet; build to the rules above and submit screenshots for review:
 - **Empty Today.** One sentence on what the app does, one button "Add your first plant". No weather controls before a place exists.
 - **Navigation:** two bottom tabs, Today and Plants; Places and Settings open from an icon in the top bar.
 - **Plants list, Places list** (edit, delete with Undo).
-- **Plant photo:** shown only on the plant screen in V1; cards and tiles always use the glyph.
+- **Plant photo:** a plant's chosen picture (one of its photos) shows round wherever its glyph would; without one, the glyph.
 - **History** on the plant screen: grouped by week, each entry editable and deletable.
 - **Settings:** notification times, theme, units, export/import (import behind a brick confirmation), weighing (calibration), about.
 - **Notifications:** water = "Pothos needs water, about 700 ml" + Watered / Snooze; soil check = Wet / OK / Dry; alert title starts with the event ("Frost Mon-Wed: Boris").
@@ -128,7 +128,7 @@ Sentences are short, sentence case, no exclamation marks, no emoji.
 4. Soil answers: Wet / OK / Dry on Today cards and notifications; "Bone dry" also offered on the plant screen. Before building, confirm the learning rule (D18) handles the three-answer path: "Dry" from a quick answer covers the Dry and Bone dry bands together.
 5. Pot size asked as width across the top + shape; litres computed, editable under "Advanced".
 6. "Not sure" on rain and wind = partly / normal for now; learning exposure from answers after rain is post-V1.
-7. Glyphs on cards; photo only on the plant screen in V1.
+7. Glyphs on cards; a plant's chosen picture replaces its glyph everywhere, round.
 8. Resting tiles are surface with a moss chip.
 9. Indoor plants are in V1.
 10. Launch coverage: about 12 owner-reviewed archetypes plus a name table of about 300 common plant names mapped to them. Archetype review comes before species entries.

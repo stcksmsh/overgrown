@@ -14,23 +14,24 @@ Handover for the next coordinator. Read this, then run `nonslop status` in BOTH 
 
 ## Done (this round)
 
-App #120 away mode (D95, variant A chips; reminders on away days move to the return morning; weather alerts not paused); #121 pin 888236f (D97); #123 K_MIN 0.3 -> 0.1 (D96). Data #33 five species (data D22). Closed unmerged: #122 (capping the depletion after an OK answer fights D82, where "Top 2-3 cm dry" is meant to lead to watering, and made learning run the wrong way). Last APK sent: 16e4b40.
+App #120 away mode (D95, variant A chips; reminders on away days move to the return morning; weather alerts not paused); #121 pin 888236f (D97); #123 K_MIN 0.3 -> 0.1 (D96); #125 plant picture (D98, round photo instead of glyph through one PlantIcon, merged at e27dee9). Data #33 five species (data D22). Closed unmerged: #122 (capping the depletion after an OK answer fights D82, where "Top 2-3 cm dry" is meant to lead to watering, and made learning run the wrong way). Last APK sent: 16e4b40.
 
 ## In flight
 
-- PR #125 plant picture (claude/plant-picture @ 8c2f7be, verify ok there, review NOT yet at this head): round photo instead of glyph through one shared `PlantIcon` (Glyph.kt); falls back to the glyph; the glyph sits on a tile of the same shape. Shape switch `PICTURE_SHAPE` (tests: `LocalPictureShape`): a Circle, b LargeCircle 1.5x, c Oval 3:4. Waiting on the owner's pick (captures sent). Then: set the constant, drop the other variants and goldens, verify, fresh review, own full run with --rerun-tasks (TodayAlertTest flake: re-run once), merge, D98 from the PR body, send an APK. Follow-up: docs/DESIGN.md 9.8 still says rounded-square glyph chip.
+Nothing.
 
 ## Next, in order
 
-1. Indoor calibration, waiting on about a week more field weighings: the indoor model over-predicts a 1.5 L HIGH-light pot about 7x (241 vs 33 ml/day); a fern fits (28 vs 27). A fit needs the BRIEF section 11 indoor fixture (73 ml/day at the reference, UF/IFAS pothos) moved to about 31 ml, a flatter canopy term and a flatter light term above the reference: an owner decision on real data. Brief draft `.claude/tmp/c25/briefs/indoor-calibration.md`. Weighings are an internal calibration tool only: the engine never reads weights.
-2. Away mode part 2: evening-before checklist (water / bring in), catch-up on return.
-3. Data docs: D20 rosemary -3.8 stays (reason in the old STATE); D17/PIPELINE WFO-synonym tie, P171 genus names.
-4. outdoor-hardy-flowering-shrub min_temp_c still null. Pelargonium archetype question: 55 F move-indoors line is generic (data D22).
-5. Polish backlog `.claude/tmp/fffc12d9/polish-backlog.md` (check against main first).
+1. Fix the app-scope coroutine leak between Robolectric tests (brief .claude/tmp/ca99/briefs/test-scope-leak.md).
+2. Indoor calibration, waiting on about a week more field weighings: the indoor model over-predicts a 1.5 L HIGH-light pot about 7x (241 vs 33 ml/day); a fern fits (28 vs 27). A fit needs the BRIEF section 11 indoor fixture (73 ml/day at the reference, UF/IFAS pothos) moved to about 31 ml, a flatter canopy term and a flatter light term above the reference: an owner decision on real data. Brief draft `.claude/tmp/c25/briefs/indoor-calibration.md`. Weighings are an internal calibration tool only: the engine never reads weights.
+3. Away mode part 2: evening-before checklist (water / bring in), catch-up on return.
+4. Data docs: D20 rosemary -3.8 stays (reason in the old STATE); D17/PIPELINE WFO-synonym tie, P171 genus names.
+5. outdoor-hardy-flowering-shrub min_temp_c still null. Pelargonium archetype question: 55 F move-indoors line is generic (data D22).
+6. Polish backlog `.claude/tmp/fffc12d9/polish-backlog.md` (check against main first).
 
 ## Waiting on the owner
 
-- Pick the plant picture shape a/b/c (PR #125 captures).
+- Test the APK at e27dee9: add a photo, Yes on 'Use as <plant>'s picture?', the round picture on Today and the plant screen, 'Use as picture' in history, 'Show glyph instead'.
 - Test the APK at 16e4b40: "Going away" under Today, the banner and "I'm back"; search "geranium", "petunia", "parsley", "mint", "monstera"; plus older checks in git history of this file.
 - Review monstera toxicity (data repo). Confirm the pachira's light class (HIGH vs MEDIUM).
 - Optional CI changes (PR #63 body snippet; archetypeReport in the report step).
