@@ -798,3 +798,7 @@ K_MIN 0.3 -> 0.1 (PRIOR). Field weighings of a slow indoor pot showed use at abo
 ## D97. Pin overgrown-data at 888236f (data #33), five species (PR #121)
 
 Pin overgrown-data at 888236f, adding geranium (pelargonium, genus rank), petunia, parsley, mint (mentha, genus rank) and monstera as species. Why: they are reviewed in data PR #33. "mint" moves from the genus name row to the mentha species by the D84/D85 grouping. Monstera's draft toxicity ships as unknown until the owner reviews it. archetype-test.md is regenerated because it records the data commit and the species table.
+
+## D98. Plant picture (PR #125)
+
+Plant picture (one of the plant's own photos in place of its glyph): stored as a nullable `plant.pictureId` (database 6, automatic migration 5 to 6, so existing plants keep their glyph). Deleting the photo clears it in the same transaction. Import clears an id whose photo was not imported or belongs to another plant. The export format version is unchanged: the field is optional and older exports import with the glyph. Round photo, circle at the glyph's size, everywhere a plant's glyph shows, through one shared PlantIcon; the glyph sits on a circle tile of the same size; no strip, no shape switch; owner's pick from captures. The picture is decoded per icon, downsampled to its spot, off the main thread, with no cache. It uses the glyph's shared-element key. "Show glyph instead" is in the plant screen's action row, so it works even when the picture's photo is past the 30-photo history cap.
