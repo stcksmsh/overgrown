@@ -142,4 +142,35 @@ class MigrationTest {
             db.close()
         }
     }
+
+    @Test
+    fun versionFiveMigratesWithPlantsAndPhotosKeptAndNoPicture() = runTest {
+        val path = Files.createTempDirectory("migration-test").resolve(GardenDb.FILE_NAME).toString()
+        oldDatabase(
+            path, 5,
+            listOf(
+                "UPDATE plant SET lightClass = 'HIGH', lux = 6200.0, potWidthCm = 18.0 WHERE id = 7",
+                "INSERT INTO photo (id, plantId, date, file) VALUES (4, 7, '2026-11-21', 'a.jpg')",
+            ),
+        )
+
+        val db = Room.databaseBuilder<GardenDb>(path)
+            .setDriver(BundledSQLiteDriver())
+            .setQueryCoroutineContext(Dispatchers.Default)
+            .build()
+        try {
+            val dao = db.dao()
+            val plant = dao.allPlants().single()
+            assertEquals(7L to "Boris", plant.id to plant.name)
+            assertEquals("HIGH" to 6200.0, plant.lightClass to plant.lux)
+            assertEquals(18.0, plant.potWidthCm)
+            assertNull(plant.pictureId)
+            assertEquals(listOf(PhotoEntity(id = 4, plantId = 7, date = "2026-11-21", file = "a.jpg")), dao.allPhotos())
+            assertEquals(listOf(EventEntity(id = 3, plantId = 7, date = "2026-11-20", type = "WATERED", ranOutOfBottom = true)), dao.allEvents())
+            dao.setPicture(7, 4)
+            assertEquals(4L, dao.plant(7)?.pictureId)
+        } finally {
+            db.close()
+        }
+    }
 }

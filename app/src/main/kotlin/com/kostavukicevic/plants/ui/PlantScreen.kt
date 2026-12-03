@@ -115,9 +115,23 @@ fun PlantScreen(
     var editError by remember { mutableStateOf<String?>(null) }
     // Survives the activity being recreated while the camera app is in front.
     var cameraFile by rememberSaveable { mutableStateOf<String?>(null) }
+    // The photo just added, while "Use as its picture?" is asked.
+    var askPicture by rememberSaveable { mutableStateOf<Long?>(null) }
 
     // In the app's scope: Back pressed with the tap, or deleting the plant, must not cancel the write or the reschedule.
     fun act(block: suspend () -> Unit) = g.scope.launch { block(); g.scheduler.reschedule(); g.changed() }
+
+    // A picture changes no care, so nothing is rescheduled.
+    fun usePicture(photoId: Long?) {
+        g.scope.launch {
+            try {
+                g.garden.setPicture(plantId, photoId)
+            } catch (_: IllegalArgumentException) {
+                // The photo was deleted meanwhile: the glyph stays, which is what a missing picture shows anyway.
+            }
+            g.changed()
+        }
+    }
 
     fun addPhoto(read: () -> ByteArray?) = g.scope.launch {
         photoMessage = try {
@@ -126,7 +140,7 @@ fun PlantScreen(
                 ?: throw IOException(res.getString(R.string.photo_unreadable))
             val today = g.garden.today()
             val date = takenOn(bytes)?.takeIf { it <= today } ?: today
-            g.garden.addPhoto(plantId, withContext(Dispatchers.Default) { forStorage(bytes) }, date)
+            askPicture = g.garden.addPhoto(plantId, withContext(Dispatchers.Default) { forStorage(bytes) }, date)
             null
         } catch (e: IOException) {
             res.getString(R.string.photo_failed, e.message)
@@ -164,10 +178,8 @@ fun PlantScreen(
             if (s == null || log == null) return@Column
             val today = g.garden.today()
             NameBlock(
-                plantId = plantId,
-                name = s.plant.name,
+                plant = s.plant,
                 typeAndPlace = plantType(s, careDb)?.let { stringResource(R.string.plant_type_and_place, it, s.place.name) } ?: s.place.name,
-                glyph = glyphFor(s.plant.archetypeId),
                 waterLeft = (1 - s.state.depletion).toFloat(),
                 onBack = onBack,
                 onEdit = onEdit,
@@ -211,6 +223,7 @@ fun PlantScreen(
                 SecondaryButton(stringResource(R.string.plant_repotted), onClick = { act { g.garden.repotted(plantId) } })
                 SecondaryButton(stringResource(R.string.plant_fed), onClick = { act { g.garden.fed(plantId) } })
                 SecondaryButton(stringResource(R.string.photo_add), onClick = { askPhotoSource = true })
+                if (s.plant.pictureId != null) SecondaryButton(stringResource(R.string.photo_show_glyph), onClick = { usePicture(null) })
             }
             photoMessage?.let { Text(it, style = Type.secondary, color = colors.errorText) }
 
@@ -241,7 +254,11 @@ fun PlantScreen(
                                 },
                             )
                         }
-                        is PhotoEntity -> TimelinePhoto(item, onDelete = { deletePhoto = item })
+                        is PhotoEntity -> TimelinePhoto(
+                            item,
+                            onUse = if (item.id == s.plant.pictureId) null else ({ usePicture(item.id) }),
+                            onDelete = { deletePhoto = item },
+                        )
                     }
                 }
             }
@@ -337,9 +354,20 @@ fun PlantScreen(
             onDismissRequest = { deletePhoto = null },
             title = { Text(stringResource(R.string.photo_delete_question), Modifier.semantics { heading() }) },
             confirmButton = {
-                DeleteButton(onClick = { deletePhoto = null; g.scope.launch { g.garden.deletePhoto(photo.id) } })
+                // The plant reloads: a deleted picture gives its glyph back.
+                DeleteButton(onClick = { deletePhoto = null; g.scope.launch { g.garden.deletePhoto(photo.id); g.changed() } })
             },
             dismissButton = { TextButton(onClick = { deletePhoto = null }) { Text(stringResource(R.string.cancel)) } },
+        )
+    }
+
+    askPicture?.let { photoId ->
+        AlertDialog(
+            onDismissRequest = { askPicture = null },
+            title = { Text(stringResource(R.string.photo_use_question, status?.plant?.name.orEmpty()), Modifier.semantics { heading() }) },
+            confirmButton = { TextButton(onClick = { askPicture = null; usePicture(photoId) }) { Text(stringResource(R.string.yes)) } },
+            // Stores nothing: the plant keeps what it shows.
+            dismissButton = { TextButton(onClick = { askPicture = null }) { Text(stringResource(R.string.photo_not_now)) } },
         )
     }
 }
@@ -350,7 +378,7 @@ private fun plantType(s: PlantStatus, db: CareDb?): String? =
         ?: s.plant.archetypeId?.let { db?.archetypes?.get(it)?.name }
 
 @Composable
-private fun TimelinePhoto(photo: PhotoEntity, onDelete: () -> Unit) {
+private fun TimelinePhoto(photo: PhotoEntity, onUse: (() -> Unit)?, onDelete: () -> Unit) {
     val g = rememberGraph()
     val longSidePx = with(LocalDensity.current) { THUMBNAIL_DP.dp.roundToPx() }
     val thumb by produceState<Thumb?>(null, photo.file) {
@@ -374,6 +402,8 @@ private fun TimelinePhoto(photo: PhotoEntity, onDelete: () -> Unit) {
         !t.present -> Text(stringResource(R.string.photo_missing), style = MaterialTheme.typography.bodySmall)
         else -> Text(stringResource(R.string.photo_unreadable), style = MaterialTheme.typography.bodySmall)
     }
+    // Only a photo that shows can be the plant's picture; null when it already is.
+    if (t.bitmap != null && onUse != null) SecondaryButton(stringResource(R.string.photo_use), onClick = onUse)
     DeleteButton(onDelete, label = stringResource(R.string.photo_delete))
 }
 

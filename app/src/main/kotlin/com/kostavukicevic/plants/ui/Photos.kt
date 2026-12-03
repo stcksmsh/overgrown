@@ -14,6 +14,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
+import kotlin.math.roundToInt
 
 /** Above this a photo is downscaled before it is stored; below it is kept byte for byte. */
 private const val MAX_STORED_BYTES = 4 * 1024 * 1024
@@ -74,6 +75,22 @@ fun thumbnail(file: File, longSidePx: Int): Bitmap? {
     val decoded = BitmapFactory.decodeFile(file.path, options) ?: return null
     return scaleUpright(decoded, longSidePx, file.inputStream().use { orientation(it) })
 }
+
+/**
+ * The stored photo decoded just large enough to cover a [widthPx] by [heightPx] slot when cropped to it, upright;
+ * null if the file is gone or unreadable. Its shorter side reaches the slot's longer one, so the crop never scales
+ * up whichever way the photo is turned.
+ */
+fun cover(file: File, widthPx: Int, heightPx: Int): Bitmap? {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeFile(file.path, bounds)
+    if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+    // A panorama would otherwise be decoded many times wider than any slot.
+    val ratio = minOf(MAX_COVER_RATIO, maxOf(bounds.outWidth, bounds.outHeight).toFloat() / minOf(bounds.outWidth, bounds.outHeight))
+    return thumbnail(file, (maxOf(widthPx, heightPx) * ratio).roundToInt())
+}
+
+private const val MAX_COVER_RATIO = 3f
 
 /** The largest power of two that keeps the decoded long side at or above [longSidePx]: the cheap part of the scaling. */
 private fun sampleFor(bounds: BitmapFactory.Options, longSidePx: Int): Int {

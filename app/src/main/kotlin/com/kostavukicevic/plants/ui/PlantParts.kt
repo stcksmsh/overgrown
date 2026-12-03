@@ -63,6 +63,7 @@ import com.kostavukicevic.plants.R
 import com.kostavukicevic.plants.Texts
 import com.kostavukicevic.plants.data.EventEntity
 import com.kostavukicevic.plants.data.OutlookDay
+import com.kostavukicevic.plants.data.PlantEntity
 import com.kostavukicevic.plants.engine.Moisture
 import com.kostavukicevic.plants.engine.WaterStrategy
 import com.kostavukicevic.plants.ui.theme.Overgrown
@@ -157,63 +158,72 @@ fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modi
     ) { Text(text, style = Type.label) }
 }
 
-/** The full moss card at the top: back and edit, name, type and place, glyph, and the 84 dp gauge. */
+/** The full moss card at the top: back and edit, name, type and place, glyph or picture, and the 84 dp gauge. */
 @Composable
-fun NameBlock(plantId: Long, name: String, typeAndPlace: String, glyph: GlyphKind, waterLeft: Float, onBack: () -> Unit, onEdit: () -> Unit) {
+fun NameBlock(plant: PlantEntity, typeAndPlace: String, waterLeft: Float, onBack: () -> Unit, onEdit: () -> Unit) {
     val block = StateBlock.Moss
-    val key = "plant:$plantId"
-    Column(
-        Modifier.fillMaxWidth().sharedPlant("card", key).clip(RoundedCornerShape(Radius.card)).background(block.fill)
-            .padding(start = Spacing.grid * 2, end = Spacing.grid * 2, top = Spacing.grid, bottom = Spacing.cardPaddingLarge),
-        verticalArrangement = Arrangement.spacedBy(Spacing.grid * 2),
-    ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            TextButton(onClick = onBack, modifier = Modifier.heightIn(min = Spacing.minTouchTarget)) {
-                Text(stringResource(R.string.back), style = Type.label, color = block.text)
-            }
-            TextButton(onClick = onEdit, modifier = Modifier.heightIn(min = Spacing.minTouchTarget)) {
-                Text(stringResource(R.string.edit), style = Type.label, color = block.text)
-            }
-        }
-        BoxWithConstraints(Modifier.padding(horizontal = Spacing.grid * 3)) {
-            val autoSize = WholeWords(Type.display.fontSize)
-            val glyphSize = 72.dp
-            val glyph = @Composable { Glyph(glyph, block.text, contentDescription = null, Modifier.sharedPlant("glyph", key), size = glyphSize) }
-            val texts = @Composable {
-                Text(name, Modifier.sharedPlant("name", key).semantics { heading() }, color = block.text, autoSize = autoSize, style = Type.display)
-                Text(typeAndPlace, style = Type.label, color = block.text)
-            }
-            // The glyph goes under the name only when, beside it, the name would break a word even at its smallest
-            // size, as a 12-letter name does at 2.0x font scale on a narrow phone.
-            val room = constraints.maxWidth - with(LocalDensity.current) { glyphSize.roundToPx() }
-            val measurer = rememberTextMeasurer()
-            val beside = room > 0 && !measurer.measure(name, Type.display.copy(fontSize = autoSize.smallest), constraints = Constraints(maxWidth = room)).breaksAWord()
-            if (beside) {
-                Row(verticalAlignment = Alignment.Bottom) {
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.grid)) { texts() }
-                    glyph()
-                }
-            } else {
-                Column(verticalArrangement = Arrangement.spacedBy(Spacing.grid)) {
-                    texts()
-                    glyph()
-                }
-            }
-        }
-        Row(
-            Modifier.padding(horizontal = Spacing.grid * 3),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(Spacing.cardPadding),
+    val name = plant.name
+    val key = "plant:${plant.id}"
+    val glyphSize = 72.dp
+    val picture = rememberPicture(plant, round = glyphSize, stripHeight = HEADER_STRIP_HEIGHT)
+    Column(Modifier.fillMaxWidth().sharedPlant("card", key).clip(RoundedCornerShape(Radius.card)).background(block.fill)) {
+        PictureStrip(picture, name, key, HEADER_STRIP_HEIGHT)
+        Column(
+            Modifier.padding(start = Spacing.grid * 2, end = Spacing.grid * 2, top = Spacing.grid, bottom = Spacing.cardPaddingLarge),
+            verticalArrangement = Arrangement.spacedBy(Spacing.grid * 2),
         ) {
-            PotGauge(waterLeft, PotGaugeSize.Large, block = block)
-            // The gauge already says "Water left: N percent" to TalkBack; the numeral would repeat it.
-            Column(Modifier.clearAndSetSemantics {}) {
-                Text(stringResource(R.string.plant_water_left_percent, waterLeftPercent(waterLeft)), style = Type.title, color = block.text)
-                Text(stringResource(R.string.plant_water_left), style = Type.secondary, color = block.text)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                TextButton(onClick = onBack, modifier = Modifier.heightIn(min = Spacing.minTouchTarget)) {
+                    Text(stringResource(R.string.back), style = Type.label, color = block.text)
+                }
+                TextButton(onClick = onEdit, modifier = Modifier.heightIn(min = Spacing.minTouchTarget)) {
+                    Text(stringResource(R.string.edit), style = Type.label, color = block.text)
+                }
+            }
+            BoxWithConstraints(Modifier.padding(horizontal = Spacing.grid * 3)) {
+                val autoSize = WholeWords(Type.display.fontSize)
+                val glyph = @Composable {
+                    PlantMark(picture, name, key, glyphSize) { Glyph(glyphFor(plant.archetypeId), block.text, contentDescription = null, it, size = glyphSize) }
+                }
+                val texts = @Composable {
+                    Text(name, Modifier.sharedPlant("name", key).semantics { heading() }, color = block.text, autoSize = autoSize, style = Type.display)
+                    Text(typeAndPlace, style = Type.label, color = block.text)
+                }
+                // The glyph goes under the name only when, beside it, the name would break a word even at its smallest
+                // size, as a 12-letter name does at 2.0x font scale on a narrow phone.
+                val room = constraints.maxWidth - with(LocalDensity.current) { glyphSize.roundToPx() }
+                val measurer = rememberTextMeasurer()
+                val beside = room > 0 && !measurer.measure(name, Type.display.copy(fontSize = autoSize.smallest), constraints = Constraints(maxWidth = room)).breaksAWord()
+                if (beside) {
+                    Row(verticalAlignment = Alignment.Bottom) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.grid)) { texts() }
+                        glyph()
+                    }
+                } else {
+                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.grid)) {
+                        texts()
+                        glyph()
+                    }
+                }
+            }
+            Row(
+                Modifier.padding(horizontal = Spacing.grid * 3),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Spacing.cardPadding),
+            ) {
+                PotGauge(waterLeft, PotGaugeSize.Large, block = block)
+                // The gauge already says "Water left: N percent" to TalkBack; the numeral would repeat it.
+                Column(Modifier.clearAndSetSemantics {}) {
+                    Text(stringResource(R.string.plant_water_left_percent, waterLeftPercent(waterLeft)), style = Type.title, color = block.text)
+                    Text(stringResource(R.string.plant_water_left), style = Type.secondary, color = block.text)
+                }
             }
         }
     }
 }
+
+/** The picture strip's height on the plant screen header, in the strip look. */
+private val HEADER_STRIP_HEIGHT = 180.dp
 
 /** Ten days of predicted water left with frost, rain and heat marks; the next day with something to do is ink and bold. */
 @Composable

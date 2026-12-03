@@ -706,6 +706,89 @@ class GardenTest {
     }
 
     @Test
+    fun aPictureIsChosenAndGivenBack() = runTest {
+        val g = garden("picture")
+        val plantId = g.seed()
+        val photoId = g.addPhoto(plantId, jpeg)
+        g.setPicture(plantId, photoId)
+        val plant = assertNotNull(g.plant(plantId))
+        assertEquals(photoId, plant.pictureId)
+        assertEquals(g.photoFile(dbs.last().dao().photo(photoId)!!), g.pictureFile(plant))
+
+        g.setPicture(plantId, null)
+        assertNull(g.plant(plantId)?.pictureId)
+        assertNull(g.pictureFile(assertNotNull(g.plant(plantId))))
+    }
+
+    @Test
+    fun anotherPlantsPhotoIsRefusedAsAPicture() = runTest {
+        val g = garden("picture-other")
+        val plantId = g.seed()
+        val otherId = g.savePlant(assertNotNull(g.plant(plantId)).copy(id = 0, name = "Ivy"))
+        val photoId = g.addPhoto(otherId, jpeg)
+        assertIs<IllegalArgumentException>(runCatching { g.setPicture(plantId, photoId) }.exceptionOrNull())
+        assertNull(g.plant(plantId)?.pictureId)
+    }
+
+    @Test
+    fun deletingThePicturesPhotoGivesTheGlyphBack() = runTest {
+        val g = garden("picture-delete")
+        val plantId = g.seed()
+        val photoId = g.addPhoto(plantId, jpeg)
+        g.setPicture(plantId, photoId)
+        g.deletePhoto(photoId)
+        val plant = assertNotNull(g.plant(plantId))
+        assertNull(plant.pictureId)
+        assertNull(g.pictureFile(plant))
+    }
+
+    @Test
+    fun exportZipAndImportKeepThePicture() = runTest {
+        val a = garden("picture-zip-a")
+        val plantId = a.seed()
+        a.addPhoto(plantId, jpeg)
+        val photoId = a.addPhoto(plantId, jpeg + byteArrayOf(1))
+        a.setPicture(plantId, photoId)
+        val zip = a.zip()
+
+        val b = garden("picture-zip-b")
+        assertEquals(0, b.import(ByteArrayInputStream(zip)))
+        val plant = assertNotNull(b.plant(plantId))
+        assertEquals(photoId, plant.pictureId)
+        assertContentEquals(jpeg + byteArrayOf(1), assertNotNull(b.pictureFile(plant)).readBytes())
+    }
+
+    @Test
+    fun anExportWithoutThePictureImportsWithTheGlyph() = runTest {
+        val a = garden("no-picture-a")
+        val plantId = a.seed()
+        a.setPicture(plantId, a.addPhoto(plantId, jpeg))
+        val full = entries(a.zip())
+        // An export from before pictures were kept has no such field.
+        val old = full.getValue(Export.ZIP_JSON).decodeToString().replace(Regex(",\\s*\"pictureId\": [^,\\n]*"), "")
+        assertFalse("pictureId" in old)
+        val zip = zipOf(*(full + (Export.ZIP_JSON to old.encodeToByteArray())).toList().toTypedArray())
+
+        val b = garden("no-picture-b")
+        assertEquals(0, b.import(ByteArrayInputStream(zip)))
+        assertEquals(1, b.photos(plantId).first().size)
+        assertNull(b.plant(plantId)?.pictureId)
+    }
+
+    @Test
+    fun aPictureWhosePhotoIsLeftOutOfTheImportGivesTheGlyph() = runTest {
+        val a = garden("picture-dropped-a")
+        val plantId = a.seed()
+        a.setPicture(plantId, a.addPhoto(plantId, jpeg))
+        val full = entries(a.zip())
+        val zip = zipOf(*full.filterKeys { !it.startsWith(Export.ZIP_PHOTOS) }.toList().toTypedArray())
+
+        val b = garden("picture-dropped-b")
+        assertEquals(1, b.import(ByteArrayInputStream(zip)))
+        assertNull(b.plant(plantId)?.pictureId)
+    }
+
+    @Test
     fun aPlaceWithAPlantIsNotDeletedAndAnEmptyOneIs() = runTest {
         val g = garden("delete-place")
         val plantId = g.seed()

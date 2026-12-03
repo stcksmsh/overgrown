@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -67,6 +68,10 @@ internal class TodayGroups(list: List<PlantStatus>) {
 
 /** Water left, 0 to 1, as the plant screen reads it from the engine's state. */
 private val PlantStatus.waterLeft get() = 1 - state.depletion
+
+/** The picture strip's height in the strip look: a full-width card, and a half-width tile. */
+private val ACTION_STRIP_HEIGHT = 120.dp
+private val TILE_STRIP_HEIGHT = 88.dp
 
 /**
  * "Watered" on Today. A notification cannot ask whether water ran out of the pot, and neither does this one-tap
@@ -177,53 +182,57 @@ internal fun ActionCard(s: PlantStatus, onOpen: () -> Unit, onWatered: () -> Uni
     val c = LocalContext.current
     val action = s.today
     val block = if (action is Action.WaterNow) StateBlock.Sky else StateBlock.Marigold
+    val key = "plant:${s.plant.id}"
+    val picture = rememberPicture(s.plant, round = Spacing.grid * 16, stripHeight = ACTION_STRIP_HEIGHT)
     Column(
-        Modifier.fillMaxWidth().sharedPlant("card", "plant:${s.plant.id}").clip(RoundedCornerShape(Radius.card)).background(block.fill)
-            .clickable(onClick = onOpen).padding(Spacing.cardPaddingLarge),
-        verticalArrangement = Arrangement.spacedBy(Spacing.grid * 3),
+        Modifier.fillMaxWidth().sharedPlant("card", key).clip(RoundedCornerShape(Radius.card)).background(block.fill)
+            .clickable(onClick = onOpen),
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 3)) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.grid / 2)) {
-                Text(s.plant.name, Modifier.sharedPlant("name", "plant:${s.plant.id}"), style = Type.title, color = block.text, autoSize = WholeWords(Type.title.fontSize))
-                val body = when (action) {
-                    is Action.WaterNow -> stringResource(R.string.today_water_dose, Texts.roundDose(action.doseMl))
-                    is Action.CheckSoil -> stringResource(R.string.today_soil_question)
-                    else -> Texts.action(c, action)
+        PictureStrip(picture, s.plant.name, key, ACTION_STRIP_HEIGHT)
+        Column(Modifier.padding(Spacing.cardPaddingLarge), verticalArrangement = Arrangement.spacedBy(Spacing.grid * 3)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 3)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.grid / 2)) {
+                    Text(s.plant.name, Modifier.sharedPlant("name", "plant:${s.plant.id}"), style = Type.title, color = block.text, autoSize = WholeWords(Type.title.fontSize))
+                    val body = when (action) {
+                        is Action.WaterNow -> stringResource(R.string.today_water_dose, Texts.roundDose(action.doseMl))
+                        is Action.CheckSoil -> stringResource(R.string.today_soil_question)
+                        else -> Texts.action(c, action)
+                    }
+                    Text(body, style = Type.body, color = block.text)
+                    if (action is Action.CheckSoil) Texts.soilQuestion(s).hint?.let { Text(stringResource(it), style = Type.secondary, color = block.text) }
+                    for (r in s.reminders) Text(Texts.reminder(c, r), style = Type.secondary, color = block.text)
                 }
-                Text(body, style = Type.body, color = block.text)
-                if (action is Action.CheckSoil) Texts.soilQuestion(s).hint?.let { Text(stringResource(it), style = Type.secondary, color = block.text) }
-                for (r in s.reminders) Text(Texts.reminder(c, r), style = Type.secondary, color = block.text)
+                PlantMark(picture, s.plant.name, key, Spacing.grid * 16) { Glyph(glyphFor(s.plant.archetypeId), block.text, contentDescription = null, it, size = Spacing.grid * 16) }
             }
-            Glyph(glyphFor(s.plant.archetypeId), block.text, contentDescription = null, Modifier.sharedPlant("glyph", "plant:${s.plant.id}"), size = Spacing.grid * 16)
-        }
-        when (action) {
-            is Action.WaterNow -> BesideOrUnder(under = Spacing.grid * 3, main = {
-                Row(Modifier.padding(end = Spacing.grid * 3), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 3)) {
-                    PotGauge(s.waterLeft.toFloat(), PotGaugeSize.Medium, block = block)
-                    Text(
-                        stringResource(R.string.today_level, Texts.waterLevel(c, s.waterLeft), waterLeftPercent(s.waterLeft.toFloat())),
-                        Modifier.weight(1f),
-                        style = Type.secondary,
-                        color = block.text,
-                    )
+            when (action) {
+                is Action.WaterNow -> BesideOrUnder(under = Spacing.grid * 3, main = {
+                    Row(Modifier.padding(end = Spacing.grid * 3), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 3)) {
+                        PotGauge(s.waterLeft.toFloat(), PotGaugeSize.Medium, block = block)
+                        Text(
+                            stringResource(R.string.today_level, Texts.waterLevel(c, s.waterLeft), waterLeftPercent(s.waterLeft.toFloat())),
+                            Modifier.weight(1f),
+                            style = Type.secondary,
+                            color = block.text,
+                        )
+                    }
+                }) {
+                    // Primary on a state block: the block's own ink, the same in both themes like the block itself.
+                    Button(
+                        onClick = onWatered,
+                        modifier = Modifier.heightIn(min = Spacing.buttonHeight),
+                        shape = RoundedCornerShape(Radius.button),
+                        colors = ButtonDefaults.buttonColors(containerColor = block.text, contentColor = LightColors.onInk),
+                    ) { Text(stringResource(R.string.plant_watered), style = Type.label) }
                 }
-            }) {
-                // Primary on a state block: the block's own ink, the same in both themes like the block itself.
-                Button(
-                    onClick = onWatered,
-                    modifier = Modifier.heightIn(min = Spacing.buttonHeight),
-                    shape = RoundedCornerShape(Radius.button),
-                    colors = ButtonDefaults.buttonColors(containerColor = block.text, contentColor = LightColors.onInk),
-                ) { Text(stringResource(R.string.plant_watered), style = Type.label) }
-            }
-            is Action.CheckSoil -> {
-                val question = Texts.soilQuestion(s)
-                AnswerRows {
-                    // The answers run to four words and may wrap at a large font, so their lines are centred.
-                    for ((label, moisture) in question.answers) OnBlockButton(stringResource(label), { onAnswer(moisture) }, textAlign = TextAlign.Center)
+                is Action.CheckSoil -> {
+                    val question = Texts.soilQuestion(s)
+                    AnswerRows {
+                        // The answers run to four words and may wrap at a large font, so their lines are centred.
+                        for ((label, moisture) in question.answers) OnBlockButton(stringResource(label), { onAnswer(moisture) }, textAlign = TextAlign.Center)
+                    }
                 }
+                else -> Unit
             }
-            else -> Unit
         }
     }
 }
@@ -238,21 +247,26 @@ internal fun RestingTile(s: PlantStatus, today: LocalDate, modifier: Modifier = 
         s.today is Action.Hold -> Texts.action(c, s.today)
         else -> s.nextPrompt?.let { voicedResource(R.string.tile_fine_check, Texts.day(it.first, today)) } ?: voicedResource(R.string.tile_fine)
     }
-    Column(
-        modifier.sharedPlant("card", "plant:${s.plant.id}").clip(RoundedCornerShape(Radius.card)).background(colors.surface)
-            .clickable(onClick = onOpen).padding(Spacing.cardPadding),
-        verticalArrangement = Arrangement.spacedBy(Spacing.grid * 2),
-    ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            // A solid moss chip with a white glyph (DESIGN.md section 9.8), the same in both themes.
-            Box(Modifier.size(Spacing.grid * 12).background(StateBlock.Moss.fill, RoundedCornerShape(Radius.glyphChip)), contentAlignment = Alignment.Center) {
-                Glyph(glyphFor(s.plant.archetypeId), StateBlock.Moss.text, contentDescription = null, Modifier.sharedPlant("glyph", "plant:${s.plant.id}"), size = Spacing.grid * 8)
+    val key = "plant:${s.plant.id}"
+    val picture = rememberPicture(s.plant, round = Spacing.grid * 12, stripHeight = TILE_STRIP_HEIGHT)
+    Column(modifier.sharedPlant("card", key).clip(RoundedCornerShape(Radius.card)).background(colors.surface).clickable(onClick = onOpen)) {
+        PictureStrip(picture, s.plant.name, key, TILE_STRIP_HEIGHT)
+        Column(Modifier.padding(Spacing.cardPadding), verticalArrangement = Arrangement.spacedBy(Spacing.grid * 2)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                PlantMark(picture, s.plant.name, key, Spacing.grid * 12) {
+                    // A solid moss chip with a white glyph (DESIGN.md section 9.8), the same in both themes.
+                    Box(Modifier.size(Spacing.grid * 12).background(StateBlock.Moss.fill, RoundedCornerShape(Radius.glyphChip)), contentAlignment = Alignment.Center) {
+                        Glyph(glyphFor(s.plant.archetypeId), StateBlock.Moss.text, contentDescription = null, it, size = Spacing.grid * 8)
+                    }
+                }
+                // Keeps the gauge at the end when a strip picture leaves the glyph's spot empty.
+                Spacer(Modifier.weight(1f))
+                PotGauge(s.waterLeft.toFloat(), PotGaugeSize.Small)
             }
-            PotGauge(s.waterLeft.toFloat(), PotGaugeSize.Small)
+            // No line limit: a long name wraps and the tile grows, so it is never cut.
+            Text(s.plant.name, Modifier.sharedPlant("name", key), style = Type.cardTitle, color = colors.ink, autoSize = WholeWords(Type.cardTitle.fontSize))
+            Text(line, style = Type.secondary, color = colors.ink)
         }
-        // No line limit: a long name wraps and the tile grows, so it is never cut.
-        Text(s.plant.name, Modifier.sharedPlant("name", "plant:${s.plant.id}"), style = Type.cardTitle, color = colors.ink, autoSize = WholeWords(Type.cardTitle.fontSize))
-        Text(line, style = Type.secondary, color = colors.ink)
     }
 }
 

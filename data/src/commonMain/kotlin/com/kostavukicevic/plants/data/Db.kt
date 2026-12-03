@@ -72,6 +72,8 @@ data class PlantEntity(
     val lightClass: String? = null,
     /** A measured lux, which the engine prefers over [lightClass]; the light check never stores one (D28). */
     val lux: Double? = null,
+    /** One of the plant's own photos, shown in place of its glyph; null shows the glyph. */
+    val pictureId: Long? = null,
 )
 
 @Serializable
@@ -163,6 +165,8 @@ interface GardenDao {
     @Query("SELECT * FROM plant WHERE id = :id") suspend fun plant(id: Long): PlantEntity?
     @Upsert suspend fun upsertPlant(p: PlantEntity): Long
     @Query("DELETE FROM plant WHERE id = :id") suspend fun deletePlant(id: Long)
+    @Query("UPDATE plant SET pictureId = :photoId WHERE id = :plantId") suspend fun setPicture(plantId: Long, photoId: Long?)
+    @Query("UPDATE plant SET pictureId = NULL WHERE pictureId = :photoId") suspend fun clearPicture(photoId: Long)
 
     @Insert suspend fun insertEvent(e: EventEntity): Long
     @Query("SELECT * FROM event WHERE plantId = :plantId ORDER BY date, id") suspend fun events(plantId: Long): List<EventEntity>
@@ -221,6 +225,12 @@ interface GardenDao {
         deleteEventsOf(plantId); deleteCalibrationOf(plantId); deletePhotosOf(plantId); deletePlant(plantId)
     }
 
+    /** A photo, and its plant goes back to the glyph if this was its picture. The caller deletes the file. */
+    @Transaction
+    suspend fun deletePhotoFully(id: Long) {
+        clearPicture(id); deletePhoto(id)
+    }
+
     /** A place, its plants and its weather. */
     @Transaction
     suspend fun deletePlaceFully(placeId: Long) {
@@ -245,12 +255,13 @@ interface GardenDao {
         PlaceEntity::class, PlantEntity::class, EventEntity::class, WeatherDayEntity::class,
         ClimatologyEntity::class, ResponseEntity::class, CalibrationEntity::class, PhotoEntity::class,
     ],
-    version = 5,
+    version = 6,
     // 2 adds the photo table and changes nothing else. 3 adds plant.addedOn and plant.potChangedOn, null on existing rows.
     // 4 adds plant.potWidthCm, null on existing rows. 5 adds plant.lightClass and plant.lux, copied from the plant's place.
+    // 6 adds plant.pictureId, null on existing rows, so every plant keeps its glyph.
     autoMigrations = [
         AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4),
-        AutoMigration(from = 4, to = 5, spec = LightToPlant::class),
+        AutoMigration(from = 4, to = 5, spec = LightToPlant::class), AutoMigration(from = 5, to = 6),
     ],
 )
 @ConstructedBy(GardenDbConstructor::class)
