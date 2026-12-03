@@ -310,9 +310,9 @@ class NameTablePinTest {
     }
 
     @Test
-    fun searchingTheShippedAssetForMintFindsTheLeafyHerbNameRow() {
+    fun searchingTheShippedAssetForMintFindsTheMenthaSpecies() {
         val hits = searchCare(db, "mint")
-        assertTrue(hits.any { it.slug == null && it.archetype == "outdoor-leafy-herb" && it.detail == "Mentha" })
+        assertTrue(hits.any { it.slug == "mentha" && it.detail == "Mentha" })
     }
 
     @Test
