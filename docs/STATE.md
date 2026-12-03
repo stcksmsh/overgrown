@@ -18,19 +18,19 @@ App #120 away mode (D95, variant A chips; reminders on away days move to the ret
 
 ## In flight
 
-Nothing.
+- PR #125 plant picture (claude/plant-picture @ 8c2f7be, verify ok there, review NOT yet at this head): round photo instead of glyph through one shared `PlantIcon` (Glyph.kt); falls back to the glyph; the glyph sits on a tile of the same shape. Shape switch `PICTURE_SHAPE` (tests: `LocalPictureShape`): a Circle, b LargeCircle 1.5x, c Oval 3:4. Waiting on the owner's pick (captures sent). Then: set the constant, drop the other variants and goldens, verify, fresh review, own full run with --rerun-tasks (TodayAlertTest flake: re-run once), merge, D98 from the PR body, send an APK. Follow-up: docs/DESIGN.md 9.8 still says rounded-square glyph chip.
 
 ## Next, in order
 
 1. Indoor calibration, waiting on about a week more field weighings: the indoor model over-predicts a 1.5 L HIGH-light pot about 7x (241 vs 33 ml/day); a fern fits (28 vs 27). A fit needs the BRIEF section 11 indoor fixture (73 ml/day at the reference, UF/IFAS pothos) moved to about 31 ml, a flatter canopy term and a flatter light term above the reference: an owner decision on real data. Brief draft `.claude/tmp/c25/briefs/indoor-calibration.md`. Weighings are an internal calibration tool only: the engine never reads weights.
-2. Plant picture instead of glyph (owner's idea): after adding a photo ask "Use as <plant>'s picture?"; "Use as picture" in history; "Show glyph instead"; per plant, no global setting. Captures of two looks (round in the glyph spot, header strip) for the owner to pick.
-3. Away mode part 2: evening-before checklist (water / bring in), catch-up on return.
-4. Data docs: D20 rosemary -3.8 stays (reason in the old STATE); D17/PIPELINE WFO-synonym tie, P171 genus names.
-5. outdoor-hardy-flowering-shrub min_temp_c still null. Pelargonium archetype question: 55 F move-indoors line is generic (data D22).
-6. Polish backlog `.claude/tmp/fffc12d9/polish-backlog.md` (check against main first).
+2. Away mode part 2: evening-before checklist (water / bring in), catch-up on return.
+3. Data docs: D20 rosemary -3.8 stays (reason in the old STATE); D17/PIPELINE WFO-synonym tie, P171 genus names.
+4. outdoor-hardy-flowering-shrub min_temp_c still null. Pelargonium archetype question: 55 F move-indoors line is generic (data D22).
+5. Polish backlog `.claude/tmp/fffc12d9/polish-backlog.md` (check against main first).
 
 ## Waiting on the owner
 
+- Pick the plant picture shape a/b/c (PR #125 captures sent 3 Dec).
 - Test the APK at 16e4b40: "Going away" under Today, the banner and "I'm back"; search "geranium", "petunia", "parsley", "mint", "monstera"; plus older checks in git history of this file.
 - Review monstera toxicity (data repo). Confirm the pachira's light class (HIGH vs MEDIUM).
 - Optional CI changes (PR #63 body snippet; archetypeReport in the report step).
@@ -38,7 +38,7 @@ Nothing.
 
 ## Decisions (do not re-argue)
 
-Earlier: D31-D45 owner answers; advisor answers (D18 interval likelihood, engine constants as PRIORs with citations, Open-Meteo default, winter floor "dry", Chamaecyparis 50 %). Pre-release, behaviour changes are fine: prefer the right fix over cautious patches. Weighings never become a customer feature. Answer bands follow D82; do not cap OK answers. Notifications allow three action buttons, so quick answers stay three.
+Earlier: D31-D45 owner answers; advisor answers (D18 interval likelihood, engine constants as PRIORs with citations, Open-Meteo default, winter floor "dry", Chamaecyparis 50 %). Pre-release, behaviour changes are fine: prefer the right fix over cautious patches. Weighings never become a customer feature. Answer bands follow D82; do not cap OK answers. Notifications allow three action buttons, so quick answers stay three. Plant picture (3 Dec): round, everywhere a plant's glyph shows, one shared icon composable; no strip look.
 
 ## Hard-won facts
 
@@ -49,4 +49,6 @@ Earlier: D31-D45 owner answers; advisor answers (D18 interval likelihood, engine
 - Builders can loop re-sending their report after DONE: once pushed and clean, TaskStop them.
 - A builder whose branch is checked out in another worktree pushes with `git push origin HEAD:<branch>`.
 - The archetype report records the data commit and species table: every data pin changes it.
+- Known flake: TodayAlertTest.doneOnTodayTakesDownThePostedNotificationAndBlocksALaterOne fails with UncaughtExceptionsBeforeTest when an earlier test's app-scope coroutine (TodayScreen.kt:118 -> Scheduler.cancelEvent) reads SharedPreferences after Robolectric teardown. Worth a polish slice.
+- Data worktrees of names-batch-5/6 hold staged name rows never pushed (acer-palmatum, hatiora, abutilon, amelanchier, lonicera, plectranthus, citrus-aurantiifolia, edits to a few others): check whether they were dropped on purpose before removing.
 - Name rows inherit archetype cold fields: a frost-tender plant must not map to a hardy archetype.
