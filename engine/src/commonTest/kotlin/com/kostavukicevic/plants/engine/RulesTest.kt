@@ -312,20 +312,11 @@ class RulesTest {
     @Test
     fun answerInsidePredictedBandBarelyMovesKAndGainsConfidence() {
         val plant = balconyPlant()
-        val state = EngineState(depletion = 0.4)
+        val state = EngineState(depletion = 0.5)
         val after = Engine.apply(plant, state, Event.CheckIn(june1, Moisture.OK))
         assertTrue(kotlin.math.abs(after.belief.logKMean) < 0.1, "moved to ${after.belief.logKMean}")
         assertTrue(after.belief.logKVariance < state.belief.logKVariance)
-        assertTrue(after.depletion in 0.3..0.5)
-    }
-
-    @Test
-    fun okAtTheDryPointLowersKAndLeavesThePlantShortOfDue() {
-        val plant = balconyPlant()
-        val state = EngineState(depletion = Coefficients.DRY_FRACTION_CONIFER_IN_POT)
-        val after = Engine.apply(plant, state, Event.CheckIn(june1, Moisture.OK))
-        assertTrue(after.belief.logKMean < state.belief.logKMean, "moved to ${after.belief.logKMean}")
-        assertTrue(after.depletion < Coefficients.DRY_FRACTION_CONIFER_IN_POT)
+        assertTrue(after.depletion in 0.3..0.7)
     }
 
     @Test

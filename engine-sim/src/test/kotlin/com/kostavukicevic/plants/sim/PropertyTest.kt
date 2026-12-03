@@ -208,13 +208,7 @@ class PropertyTest {
                 if (answers >= HARMLESS_AFTER + 30) break
                 val action = Engine.recommend(plant, s, listOf(day, day)).action
                 if (action is Action.CheckSoil || action is Action.WaterNow) {
-                    // An honest answer under the plant's bands: OK ends at its dry point, and past that the soil is dry.
-                    val dryFraction = WaterBalance.dryFraction(plant.profile)
-                    val trueBand = when {
-                        truth >= dryFraction -> bandOf(max(truth, Coefficients.BAND_OK_MAX))
-                        truth < Learning.band(Moisture.TOO_WET, dryFraction).endInclusive -> Moisture.TOO_WET
-                        else -> Moisture.OK
-                    }
+                    val trueBand = bandOf(truth)
                     val answer = if (quick && trueBand.ordinal >= Moisture.DRY.ordinal) Moisture.DRY_OR_BONE_DRY else trueBand
                     answers++
                     val tooDry = trueBand.ordinal >= intended.ordinal + 2

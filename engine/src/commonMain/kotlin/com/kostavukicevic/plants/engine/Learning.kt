@@ -51,20 +51,12 @@ object Learning {
      * Depletion band for an answer, as [low, high]. A band reaching 1.0 ("Bone dry", and the quick
      * "Dry" that covers Dry and Bone dry) is open above: an empty pot hides how long it has been empty.
      */
-    fun band(moisture: Moisture, dryFraction: Double = 1.0): ClosedFloatingPointRange<Double> {
-        // "OK" means the soil does not need water yet, so it ends at the plant's dry point. The dry bands keep
-        // their place: between the dry point and their start, "Dry" reads as a little drier than predicted, which
-        // is what lets the quick "Dry" at a water-now prompt still raise K (D96).
-        val okTop = C.BAND_OK_MAX.coerceAtMost(dryFraction)
-        // A dry point at or under the wet band's top would leave "OK" empty: the wet band then ends below it.
-        val wetTop = C.BAND_TOO_WET_MAX.coerceAtMost(okTop * C.BAND_TOO_WET_SHARE_OF_DRY)
-        return when (moisture) {
-            Moisture.TOO_WET -> 0.0..wetTop
-            Moisture.OK -> wetTop..okTop
-            Moisture.DRY -> C.BAND_OK_MAX..C.BAND_DRY_MAX
-            Moisture.BONE_DRY -> C.BAND_DRY_MAX..1.0
-            Moisture.DRY_OR_BONE_DRY -> C.BAND_OK_MAX..1.0
-        }
+    fun band(moisture: Moisture): ClosedFloatingPointRange<Double> = when (moisture) {
+        Moisture.TOO_WET -> 0.0..C.BAND_TOO_WET_MAX
+        Moisture.OK -> C.BAND_TOO_WET_MAX..C.BAND_OK_MAX
+        Moisture.DRY -> C.BAND_OK_MAX..C.BAND_DRY_MAX
+        Moisture.BONE_DRY -> C.BAND_DRY_MAX..1.0
+        Moisture.DRY_OR_BONE_DRY -> C.BAND_OK_MAX..1.0
     }
 
     /**
@@ -96,8 +88,8 @@ object Learning {
      * @param drySideFast act on "drier than predicted" at once and wait on "wetter" (drought kills
      *   faster). Otherwise the reverse: "too wet" acts at once.
      * @param fastObservation use the smaller observation noise (an undrained pot reported too wet).
-     * @param dryFraction the plant's dry point, which sets the bands (see [band]). The depletion an "OK" leaves is
-     *   short of it.
+     * @param dryFraction the plant's dry point. "OK" says the soil does not need water yet, so the depletion it
+     *   leaves is short of it, whatever it does to K.
      */
     fun update(
         b: KBelief,
@@ -109,17 +101,17 @@ object Learning {
     ): AnswerUpdate {
         val r = if (fastObservation) C.OBSERVATION_SD_FAST else C.OBSERVATION_SD
         val d = predictedDepletion.coerceAtLeast(C.MIN_PREDICTED_DEPLETION)
-        val band = band(moisture, dryFraction)
-        // The depletion an answer can leave. For "OK", a margin short of the dry point, so the plant is not due
-        // on the day the person said its soil is fine.
+        val band = band(moisture)
+        val lo = if (band.start <= 0.0) Double.NEGATIVE_INFINITY else ln(band.start / d)
+        val hi = if (band.endInclusive >= 1.0) Double.POSITIVE_INFINITY else ln(band.endInclusive / d)
+        val inBand = predictedDepletion in band
+        // The depletion the answer can leave.
         val soil = if (moisture == Moisture.OK) {
-            band.start..band.endInclusive.coerceAtMost(dryFraction * C.OK_DEPLETION_SHARE_OF_DRY)
+            val cap = dryFraction * C.OK_DEPLETION_SHARE_OF_DRY
+            band.start.coerceAtMost(cap)..band.endInclusive.coerceAtMost(cap)
         } else {
             band
         }
-        val lo = if (band.start <= 0.0) Double.NEGATIVE_INFINITY else ln(band.start / d)
-        val hi = if (band.endInclusive >= 1.0) Double.POSITIVE_INFINITY else ln(band.endInclusive / d)
-        val inBand = predictedDepletion in band && (moisture != Moisture.OK || predictedDepletion < dryFraction)
 
         var p = b.logKVariance
         var pendingIncrease = b.pendingIncrease
@@ -151,7 +143,7 @@ object Learning {
             // The answer agrees: K stays (brief 5.7), and confidence grows only as far as the
             // band's width allows. Moving K towards the band's middle on every agreeing answer
             // makes it creep until the plant is over-watered (found by the property tests).
-            return AnswerUpdate(b.copy(logKVariance = post.variance.coerceIn(1e-6, p)), predictedDepletion)
+            return AnswerUpdate(b.copy(logKVariance = post.variance.coerceIn(1e-6, p)), predictedDepletion.coerceAtMost(soil.endInclusive))
         }
         val belief = KBelief(
             logKMean = (b.logKMean + post.mean).coerceIn(logKMin, logKMax),

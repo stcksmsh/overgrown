@@ -7,6 +7,7 @@ import kotlinx.datetime.Month
 import kotlinx.datetime.daysUntil
 import kotlinx.datetime.plus
 import kotlin.test.Test
+import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 
@@ -46,10 +47,11 @@ class OkAnswerTest {
     }
 
     @Test
-    fun anOkAnswerPastTheDryPointLowersK() {
+    fun anOkAnswerPastTheDryPointKeepsKAndMovesTheSoilShortOfIt() {
         val state = EngineState(depletion = 0.65, belief = KBelief(logKMean = -0.37, logKVariance = 0.295 * 0.295))
         val after = Engine.apply(pachira, state, Event.CheckIn(nov30, Moisture.OK))
-        assertTrue(after.belief.logKMean < state.belief.logKMean, "K ${state.belief.k} -> ${after.belief.k}")
+        assertEquals(state.belief.logKMean, after.belief.logKMean)
+        assertEquals(WaterBalance.dryFraction(pachira.profile) * Coefficients.OK_DEPLETION_SHARE_OF_DRY, after.depletion, 1e-12)
     }
 
     @Test
@@ -61,11 +63,11 @@ class OkAnswerTest {
     }
 
     /**
-     * Soaked on day 0, "Too wet" on day 1, "OK" on day 2, as the planner replays a timeline. On c3509da this left
-     * K at 0.61 and said "Water now" on day 2.
+     * Soaked on day 0, "Too wet" on day 1, "OK" on day 2, as the planner replays a timeline. On c3509da this said
+     * "Water now" on day 2, right after the "OK".
      */
     @Test
-    fun aSlowIndoorPotLearnsFromTooWetThenOk() {
+    fun aSlowIndoorPotIsNotWateredAfterTooWetThenOk() {
         val timeline = days(nov30, 4)
         var state = Engine.initial(pachira)
         state = Engine.apply(pachira, state, Event.Watered(nov30, ranOutOfBottom = true))
@@ -74,7 +76,6 @@ class OkAnswerTest {
         state = Engine.advance(pachira, state, timeline[1])
         state = Engine.apply(pachira, state, Event.CheckIn(timeline[2].date, Moisture.OK))
         assertFalse(Engine.recommend(pachira, state, timeline.drop(2)).action is Action.WaterNow)
-        assertTrue(state.belief.k < 0.55, "K ${state.belief.k} after day 2")
         state = Engine.advance(pachira, state, timeline[2])
         assertFalse(Engine.recommend(pachira, state, timeline.drop(3)).action is Action.WaterNow)
     }
@@ -82,14 +83,13 @@ class OkAnswerTest {
     /** The pot uses about 0.06 of itself a day; answers given from that keep pulling K down, past the old floor. */
     @Test
     fun repeatedAnswersOnASlowPotKeepLoweringK() {
-        val dryFraction = WaterBalance.dryFraction(pachira.profile)
         val timeline = days(nov30, 8)
         var state = Engine.apply(pachira, Engine.initial(pachira), Event.Watered(nov30, ranOutOfBottom = true))
         state = Engine.advance(pachira, state, timeline[0])
         val ks = mutableListOf(state.belief.k)
         for (day in timeline.drop(1)) {
             val trueDepletion = 0.06 * nov30.daysUntil(day.date)
-            val answer = listOf(Moisture.TOO_WET, Moisture.OK).first { trueDepletion in Learning.band(it, dryFraction) }
+            val answer = listOf(Moisture.TOO_WET, Moisture.OK).first { trueDepletion in Learning.band(it) }
             state = Engine.apply(pachira, state, Event.CheckIn(day.date, answer))
             ks += state.belief.k
             state = Engine.advance(pachira, state, day)

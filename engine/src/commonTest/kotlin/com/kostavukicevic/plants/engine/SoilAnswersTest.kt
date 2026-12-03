@@ -5,7 +5,6 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.Month
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertIs
 import kotlin.test.assertTrue
 
 /**
@@ -44,8 +43,6 @@ class SoilAnswersTest {
         if (plant.profile.winterRules) grid
         else grid.filter { Engine.recommend(plant, EngineState(depletion = it), warm).action is Action.CheckSoil }
 
-    private fun dryFraction(plant: Plant) = WaterBalance.dryFraction(plant.profile)
-
     @Test
     fun atEveryDepletionTheCheckShowsAnHonestAnswerLeavesARightKWhereItIs() {
         for (plant in plants) {
@@ -53,27 +50,25 @@ class SoilAnswersTest {
             val asked = asked(plant)
             assertTrue(asked.isNotEmpty(), "${plant.profile}")
             for (d in asked) {
-                val before = EngineState(depletion = d)
-                if (d >= dryFraction(plant) && d < Coefficients.BAND_OK_MAX) {
-                    // Past the dry point but short of the dry bands: "Dry" is the honest answer. It reads as a little
-                    // drier than predicted, so the plant is watered now and K does not come down.
-                    val honest = offered.first { it == Moisture.DRY || it == Moisture.DRY_OR_BONE_DRY }
-                    val after = Engine.apply(plant, before, Event.CheckIn(june1, honest))
-                    assertTrue(after.belief.logKMean >= before.belief.logKMean, "K came down at $d answering $honest for ${plant.profile}")
-                    assertIs<Action.WaterNow>(Engine.recommend(plant, after, warm).action, "at $d answering $honest for ${plant.profile}")
-                    continue
-                }
                 // The answer whose band holds the true depletion; with K right, the model's depletion is the true one.
-                val honest = offered.firstOrNull { d in Learning.band(it, dryFraction(plant)) }
+                val honest = offered.firstOrNull { d in Learning.band(it) }
                 assertTrue(honest != null, "no honest answer at $d for ${plant.profile}: $offered")
+                val before = EngineState(depletion = d)
                 val after = Engine.apply(plant, before, Event.CheckIn(june1, honest))
                 assertEquals(before.belief.logKMean, after.belief.logKMean, "K moved at $d answering $honest for ${plant.profile}")
-                assertEquals(d, after.depletion, "depletion moved at $d answering $honest for ${plant.profile}")
+                val okCap = WaterBalance.dryFraction(plant.profile) * Coefficients.OK_DEPLETION_SHARE_OF_DRY
+                if (honest == Moisture.OK && d > okCap) {
+                    // "OK" says the soil does not need water yet: it moves the depletion short of the dry point.
+                    assertEquals(okCap, after.depletion, 1e-12, "depletion at $d answering OK for ${plant.profile}")
+                    assertTrue(Engine.recommend(plant, after, warm).action !is Action.WaterNow, "due after OK at $d for ${plant.profile}")
+                } else {
+                    assertEquals(d, after.depletion, "depletion moved at $d answering $honest for ${plant.profile}")
+                }
             }
             // And no answer that could never be honest while the check shows.
-            for (m in offered) assertTrue(asked.any { it in Learning.band(m, dryFraction(plant)) }, "$m is never honest for ${plant.profile}")
+            for (m in offered) assertTrue(asked.any { it in Learning.band(m) }, "$m is never honest for ${plant.profile}")
             // The bands do not overlap but at their edges, so the honest answer is one answer.
-            for ((a, b) in offered.zipWithNext()) assertTrue(Learning.band(a, dryFraction(plant)).endInclusive <= Learning.band(b, dryFraction(plant)).start, "$a, $b for ${plant.profile}")
+            for ((a, b) in offered.zipWithNext()) assertTrue(Learning.band(a).endInclusive <= Learning.band(b).start, "$a, $b for ${plant.profile}")
         }
     }
 

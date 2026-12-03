@@ -259,13 +259,6 @@ object Coefficients {
      */
     const val OK_DEPLETION_SHARE_OF_DRY = 0.95
 
-    /**
-     * PRIOR: where a plant's dry point is low enough that the wet band would reach it (wet feet, dry point 0.3), the
-     * wet band ends at this share of the dry point instead, so "OK" keeps a width. It must stay above
-     * exp(-LOGK_INITIAL_SD) = 0.61, where the soil check first shows, or the wet band could never be an honest answer.
-     */
-    const val BAND_TOO_WET_SHARE_OF_DRY = 0.75
-
     /** PRIOR: below this standard deviation of logK, the engine says "water now" instead of "check the soil". */
     const val CONFIDENT_SD = 0.2
 
