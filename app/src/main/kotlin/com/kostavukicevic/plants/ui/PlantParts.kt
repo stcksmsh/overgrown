@@ -63,6 +63,7 @@ import com.kostavukicevic.plants.R
 import com.kostavukicevic.plants.Texts
 import com.kostavukicevic.plants.data.EventEntity
 import com.kostavukicevic.plants.data.OutlookDay
+import com.kostavukicevic.plants.data.PlantEntity
 import com.kostavukicevic.plants.engine.Moisture
 import com.kostavukicevic.plants.engine.WaterStrategy
 import com.kostavukicevic.plants.ui.theme.Overgrown
@@ -159,9 +160,10 @@ fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modi
 
 /** The full moss card at the top: back and edit, name, type and place, glyph, and the 84 dp gauge. */
 @Composable
-fun NameBlock(plantId: Long, name: String, typeAndPlace: String, glyph: GlyphKind, waterLeft: Float, onBack: () -> Unit, onEdit: () -> Unit) {
+fun NameBlock(plant: PlantEntity, typeAndPlace: String, waterLeft: Float, onBack: () -> Unit, onEdit: () -> Unit) {
     val block = StateBlock.Moss
-    val key = "plant:$plantId"
+    val key = "plant:${plant.id}"
+    val name = plant.name
     Column(
         Modifier.fillMaxWidth().sharedPlant("card", key).clip(RoundedCornerShape(Radius.card)).background(block.fill)
             .padding(start = Spacing.grid * 2, end = Spacing.grid * 2, top = Spacing.grid, bottom = Spacing.cardPaddingLarge),
@@ -178,7 +180,7 @@ fun NameBlock(plantId: Long, name: String, typeAndPlace: String, glyph: GlyphKin
         BoxWithConstraints(Modifier.padding(horizontal = Spacing.grid * 3)) {
             val autoSize = WholeWords(Type.display.fontSize)
             val glyphSize = 72.dp
-            val glyph = @Composable { Glyph(glyph, block.text, contentDescription = null, Modifier.sharedPlant("glyph", key), size = glyphSize) }
+            val glyph = @Composable { PlantIcon(plant, block.text, glyphSize) }
             val texts = @Composable {
                 Text(name, Modifier.sharedPlant("name", key).semantics { heading() }, color = block.text, autoSize = autoSize, style = Type.display)
                 Text(typeAndPlace, style = Type.label, color = block.text)

@@ -174,6 +174,16 @@ class Garden(
     fun photos(plantId: Long) = dao.photosFlow(plantId)
     fun photoFile(photo: PhotoEntity) = File(photoDir, photo.file)
 
+    /** Shows [photoId], one of the plant's own photos, in place of its glyph; null goes back to the glyph. */
+    suspend fun setPicture(plantId: Long, photoId: Long?) {
+        if (photoId != null) require(dao.photo(photoId)?.plantId == plantId) { "photo $photoId is not of plant $plantId" }
+        dao.setPicture(plantId, photoId)
+    }
+
+    /** The file of the plant's picture, or null when it shows its glyph. The file itself may be missing or unreadable. */
+    suspend fun pictureFile(plant: PlantEntity): File? =
+        plant.pictureId?.let { dao.photo(it) }?.takeIf { it.plantId == plant.id }?.let(::photoFile)
+
     /** Stores the image bytes as they are, under a new name, and records them for the plant on the given day. */
     suspend fun addPhoto(plantId: Long, bytes: ByteArray, date: LocalDate = today()): Long {
         require(bytes.isNotEmpty()) { "empty photo" }
@@ -193,7 +203,7 @@ class Garden(
 
     suspend fun deletePhoto(id: Long) {
         val photo = dao.photo(id) ?: return
-        dao.deletePhoto(id)
+        dao.deletePhotoFully(id)
         deleteFiles(listOf(photo.file))
     }
 
@@ -466,7 +476,10 @@ class Garden(
                     File(staging, p.file).copyTo(File(photoDir, p.file), overwrite = true)
                 }
             }
-            dao.replaceAll(parsed.places, parsed.plants, parsed.events, parsed.weather, parsed.calibration, photos)
+            // A picture whose photo was left out, or is another plant's, gives the plant its glyph back.
+            val photoOwner = photos.associate { it.id to it.plantId }
+            val plants = parsed.plants.map { p -> if (p.pictureId != null && photoOwner[p.pictureId] != p.id) p.copy(pictureId = null) else p }
+            dao.replaceAll(parsed.places, plants, parsed.events, parsed.weather, parsed.calibration, photos)
         } catch (t: Throwable) {
             deleteFiles(copied)
             throw t

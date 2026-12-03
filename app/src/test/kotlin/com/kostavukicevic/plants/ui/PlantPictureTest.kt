@@ -1,0 +1,226 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package com.kostavukicevic.plants.ui
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.net.Uri
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivityResultRegistryOwner
+import androidx.activity.result.ActivityResultRegistry
+import androidx.activity.result.ActivityResultRegistryOwner
+import androidx.activity.result.contract.ActivityResultContract
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasAnyAncestor
+import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.core.app.ActivityOptionsCompat
+import com.kostavukicevic.plants.Graph
+import com.kostavukicevic.plants.R
+import com.kostavukicevic.plants.data.PlaceEntity
+import com.kostavukicevic.plants.data.PlantEntity
+import com.kostavukicevic.plants.ui.theme.OvergrownTheme
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.RuleChain
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.GraphicsMode
+import java.io.ByteArrayOutputStream
+import java.io.File
+
+/** A plant's own photo in place of its glyph: chosen after adding a photo or from the history, given back, and lost with its file. */
+@RunWith(RobolectricTestRunner::class)
+// Real image decoding, so a stored photo turns into a picture as it does on a phone.
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+class PlantPictureTest {
+
+    private val compose = createAndroidComposeRule<ComponentActivity>()
+
+    @get:Rule
+    val rules: RuleChain = RuleChain.outerRule(RegisterHostActivity()).around(compose)
+
+    private lateinit var g: Graph
+    private var plantId = 0L
+
+    /** The gallery: hands back a photo written to a file, as the system picker hands back a content Uri. */
+    private val gallery = object : ActivityResultRegistryOwner {
+        override val activityResultRegistry = object : ActivityResultRegistry() {
+            override fun <I, O> onLaunch(requestCode: Int, contract: ActivityResultContract<I, O>, input: I, options: ActivityOptionsCompat?) {
+                val file = File(compose.activity.cacheDir, "picked.png").apply { writeBytes(testPhoto()) }
+                dispatchResult(requestCode, Uri.fromFile(file))
+            }
+        }
+    }
+
+    @Before
+    fun setUp() {
+        g = fixedClockGraph().first
+        plantId = runBlocking {
+            val placeId = g.garden.savePlace(PlaceEntity(name = "Hall", outdoor = false, latitude = 44.8, longitude = 20.5))
+            g.garden.savePlant(PlantEntity(name = "Fern", placeId = placeId, canopyWidthCm = 20.0, potVolumeL = 2.0, acquiredOn = "2026-11-01"))
+        }
+    }
+
+    private fun s(id: Int, vararg args: Any) = compose.activity.getString(id, *args)
+
+    private var today by mutableStateOf(false)
+
+    /** The plant screen, or Today once [today] is set, both over the test database. */
+    private fun start() = compose.setContent {
+        CompositionLocalProvider(LocalActivityResultRegistryOwner provides gallery) {
+            OvergrownTheme {
+                if (today) TodayScreen(onPlant = {}, onAdd = {}, onPlaces = {}, onSettings = {})
+                else PlantScreen(plantId, onBack = {}, onEdit = {})
+            }
+        }
+    }
+
+    private val picture get() = hasContentDescription(s(R.string.photo_of_plant, "Fern"))
+    private val glyph get() = hasTestTag(GLYPH_TAG)
+
+    private fun waitFor(matcher: SemanticsMatcher) =
+        compose.waitUntil(15_000) { compose.onAllNodes(matcher, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
+
+    private fun waitGone(matcher: SemanticsMatcher) =
+        compose.waitUntil(15_000) { compose.onAllNodes(matcher, useUnmergedTree = true).fetchSemanticsNodes().isEmpty() }
+
+    /** Shows the picture and not the glyph. */
+    private fun waitForPicture() {
+        waitFor(picture)
+        waitGone(glyph)
+    }
+
+    private fun waitForGlyph() {
+        waitFor(glyph)
+        waitGone(picture)
+    }
+
+    // The photo history loads after the header, so its buttons can appear a frame later than the picture.
+    private fun tap(text: String) {
+        waitFor(hasText(text))
+        compose.onNodeWithText(text).performScrollTo().performClick()
+    }
+
+    private fun pictureId() = runBlocking { g.garden.plant(plantId)?.pictureId }
+
+    private fun storedPhoto(): Long = runBlocking { g.garden.addPhoto(plantId, testPhoto()) }
+
+    private fun addPhotoFromGallery() {
+        waitFor(hasText(s(R.string.photo_add)))
+        tap(s(R.string.photo_add))
+        waitFor(hasText(s(R.string.photo_gallery)))
+        compose.onNodeWithText(s(R.string.photo_gallery)).performClick()
+        waitFor(hasText(s(R.string.photo_use_question, "Fern")))
+    }
+
+    @Test
+    fun yesAfterAddingAPhotoShowsItOnThePlantScreenAndToday() {
+        start()
+        waitFor(glyph)
+        addPhotoFromGallery()
+        compose.onNodeWithText(s(R.string.yes)).performClick()
+        waitForPicture()
+        today = true
+        waitFor(hasText("Fern"))
+        waitForPicture()
+    }
+
+    @Test
+    fun notNowStoresNothingAndKeepsTheGlyph() {
+        start()
+        addPhotoFromGallery()
+        compose.onNodeWithText(s(R.string.photo_not_now)).performClick()
+        waitGone(hasText(s(R.string.photo_use_question, "Fern")))
+        compose.waitForIdle()
+        assertNull(pictureId())
+        compose.onNode(glyph, useUnmergedTree = true).assertExists()
+    }
+
+    @Test
+    fun aPlantWithAPictureIsAskedAgainAndYesReplacesIt() {
+        val first = storedPhoto()
+        runBlocking { g.garden.setPicture(plantId, first) }
+        start()
+        waitForPicture()
+        addPhotoFromGallery()
+        compose.onNodeWithText(s(R.string.yes)).performClick()
+        compose.waitUntil(15_000) { pictureId().let { it != null && it != first } }
+        waitForPicture()
+    }
+
+    @Test
+    fun aHistoryPhotoBecomesThePictureAndShowGlyphGivesTheGlyphBack() {
+        val photo = storedPhoto()
+        start()
+        waitFor(hasText(s(R.string.photo_use)))
+        waitFor(glyph)
+        tap(s(R.string.photo_use))
+        waitForPicture()
+        assertEquals(photo, pictureId())
+        // The picture's own photo offers nothing more to use.
+        waitGone(hasText(s(R.string.photo_use)))
+
+        tap(s(R.string.photo_show_glyph))
+        waitForGlyph()
+        assertNull(pictureId())
+        waitGone(hasText(s(R.string.photo_show_glyph)))
+    }
+
+    @Test
+    fun deletingThePicturesPhotoGivesTheGlyphBack() {
+        runBlocking { g.garden.setPicture(plantId, storedPhoto()) }
+        start()
+        waitForPicture()
+        tap(s(R.string.photo_delete))
+        waitFor(hasText(s(R.string.photo_delete_question)))
+        // The plant's own Delete button is on the page too.
+        compose.onNode(hasText(s(R.string.delete)) and hasAnyAncestor(isDialog())).performClick()
+        waitForGlyph()
+        assertNull(pictureId())
+    }
+
+    @Test
+    fun aMissingPictureFileShowsTheGlyph() {
+        val photo = storedPhoto()
+        runBlocking {
+            g.garden.setPicture(plantId, photo)
+            assertTrue(g.garden.photoFile(g.garden.photos(plantId).first().single()).delete())
+        }
+        start()
+        waitForGlyph()
+        today = true
+        waitFor(hasText("Fern"))
+        waitForGlyph()
+    }
+}
+
+/** A small landscape photo: sky over a green leaf. PNG, so every machine decodes the same pixels for the captures. */
+internal fun testPhoto(): ByteArray {
+    val bitmap = Bitmap.createBitmap(160, 120, Bitmap.Config.ARGB_8888)
+    val canvas = Canvas(bitmap)
+    canvas.drawColor(Color.rgb(150, 190, 220))
+    val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    paint.color = Color.rgb(110, 80, 50)
+    canvas.drawRect(0f, 90f, 160f, 120f, paint)
+    paint.color = Color.rgb(60, 130, 60)
+    canvas.drawOval(50f, 20f, 110f, 100f, paint)
+    return ByteArrayOutputStream().also { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }.toByteArray()
+}

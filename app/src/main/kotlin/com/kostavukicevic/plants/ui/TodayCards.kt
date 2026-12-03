@@ -194,7 +194,7 @@ internal fun ActionCard(s: PlantStatus, onOpen: () -> Unit, onWatered: () -> Uni
                 if (action is Action.CheckSoil) Texts.soilQuestion(s).hint?.let { Text(stringResource(it), style = Type.secondary, color = block.text) }
                 for (r in s.reminders) Text(Texts.reminder(c, r), style = Type.secondary, color = block.text)
             }
-            Glyph(glyphFor(s.plant.archetypeId), block.text, contentDescription = null, Modifier.sharedPlant("glyph", "plant:${s.plant.id}"), size = Spacing.grid * 16)
+            PlantIcon(s.plant, block.text, Spacing.grid * 16)
         }
         when (action) {
             is Action.WaterNow -> BesideOrUnder(under = Spacing.grid * 3, main = {
@@ -244,10 +244,8 @@ internal fun RestingTile(s: PlantStatus, today: LocalDate, modifier: Modifier = 
         verticalArrangement = Arrangement.spacedBy(Spacing.grid * 2),
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            // A solid moss chip with a white glyph (DESIGN.md section 9.8), the same in both themes.
-            Box(Modifier.size(Spacing.grid * 12).background(StateBlock.Moss.fill, RoundedCornerShape(Radius.glyphChip)), contentAlignment = Alignment.Center) {
-                Glyph(glyphFor(s.plant.archetypeId), StateBlock.Moss.text, contentDescription = null, Modifier.sharedPlant("glyph", "plant:${s.plant.id}"), size = Spacing.grid * 8)
-            }
+            // A solid moss chip with a white glyph (DESIGN.md section 9.8), the same in both themes, round like a picture.
+            PlantIcon(s.plant, StateBlock.Moss.text, Spacing.grid * 12, glyphSize = Spacing.grid * 8, chip = StateBlock.Moss.fill)
             PotGauge(s.waterLeft.toFloat(), PotGaugeSize.Small)
         }
         // No line limit: a long name wraps and the tile grows, so it is never cut.
