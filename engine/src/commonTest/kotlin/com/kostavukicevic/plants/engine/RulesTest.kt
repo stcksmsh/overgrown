@@ -312,7 +312,8 @@ class RulesTest {
     @Test
     fun answerInsidePredictedBandBarelyMovesKAndGainsConfidence() {
         val plant = balconyPlant()
-        val state = EngineState(depletion = 0.5)
+        // Short of the conifer's dry point: an "OK" given once the plant is due is no evidence K is right (D96).
+        val state = EngineState(depletion = 0.4)
         val after = Engine.apply(plant, state, Event.CheckIn(june1, Moisture.OK))
         assertTrue(kotlin.math.abs(after.belief.logKMean) < 0.1, "moved to ${after.belief.logKMean}")
         assertTrue(after.belief.logKVariance < state.belief.logKVariance)

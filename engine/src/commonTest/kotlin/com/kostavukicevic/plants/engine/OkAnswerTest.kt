@@ -54,6 +54,18 @@ class OkAnswerTest {
         assertEquals(WaterBalance.dryFraction(pachira.profile) * Coefficients.OK_DEPLETION_SHARE_OF_DRY, after.depletion, 1e-12)
     }
 
+    /** Each "OK" here comes when the model says the plant is due: "not yet" says nothing about K being right. */
+    @Test
+    fun tenDailyOksWithNoWateringNeverMakeThePlantConfident() {
+        val plant = Plant(CareProfile(WaterStrategy.DRY_TOP_PART), 20.0, Pot(2.0), Place.Indoor(44.8, LightClass.MEDIUM))
+        var state = Engine.initial(plant)
+        for (day in days(nov30, 10)) {
+            state = Engine.apply(plant, state, Event.CheckIn(day.date, Moisture.OK))
+            assertTrue(state.belief.sd >= Coefficients.CONFIDENT_SD, "sd ${state.belief.sd} on ${day.date}")
+            state = Engine.advance(plant, state, day)
+        }
+    }
+
     @Test
     fun anOkAnswerShortOfTheDryPointIsAgreement() {
         val state = EngineState(depletion = 0.5, belief = KBelief(logKMean = -0.37, logKVariance = 0.295 * 0.295))

@@ -138,12 +138,17 @@ object Learning {
             pendingDecrease = 0
         }
 
+        if (inBand && moisture == Moisture.OK && predictedDepletion >= soil.endInclusive) {
+            // The model said the plant is due and the person said not yet: that is no evidence K is right, so
+            // neither K nor confidence moves; only the soil is as the person says.
+            return AnswerUpdate(b, soil.endInclusive)
+        }
         val post = posterior(p, lo, hi, r, d)
         if (inBand) {
             // The answer agrees: K stays (brief 5.7), and confidence grows only as far as the
             // band's width allows. Moving K towards the band's middle on every agreeing answer
             // makes it creep until the plant is over-watered (found by the property tests).
-            return AnswerUpdate(b.copy(logKVariance = post.variance.coerceIn(1e-6, p)), predictedDepletion.coerceAtMost(soil.endInclusive))
+            return AnswerUpdate(b.copy(logKVariance = post.variance.coerceIn(1e-6, p)), predictedDepletion)
         }
         val belief = KBelief(
             logKMean = (b.logKMean + post.mean).coerceIn(logKMin, logKMax),
