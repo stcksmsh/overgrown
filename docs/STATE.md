@@ -30,7 +30,7 @@ App #120 away mode (D95, variant A chips; reminders on away days move to the ret
 
 ## Waiting on the owner
 
-- Pick the plant picture shape a/b/c (PR #125 captures sent 3 Dec).
+- Pick the plant picture shape a/b/c (PR #125 captures).
 - Test the APK at 16e4b40: "Going away" under Today, the banner and "I'm back"; search "geranium", "petunia", "parsley", "mint", "monstera"; plus older checks in git history of this file.
 - Review monstera toxicity (data repo). Confirm the pachira's light class (HIGH vs MEDIUM).
 - Optional CI changes (PR #63 body snippet; archetypeReport in the report step).
@@ -38,7 +38,7 @@ App #120 away mode (D95, variant A chips; reminders on away days move to the ret
 
 ## Decisions (do not re-argue)
 
-Earlier: D31-D45 owner answers; advisor answers (D18 interval likelihood, engine constants as PRIORs with citations, Open-Meteo default, winter floor "dry", Chamaecyparis 50 %). Pre-release, behaviour changes are fine: prefer the right fix over cautious patches. Weighings never become a customer feature. Answer bands follow D82; do not cap OK answers. Notifications allow three action buttons, so quick answers stay three. Plant picture (3 Dec): round, everywhere a plant's glyph shows, one shared icon composable; no strip look.
+Earlier: D31-D45 owner answers; advisor answers (D18 interval likelihood, engine constants as PRIORs with citations, Open-Meteo default, winter floor "dry", Chamaecyparis 50 %). Pre-release, behaviour changes are fine: prefer the right fix over cautious patches. Weighings never become a customer feature. Answer bands follow D82; do not cap OK answers. Notifications allow three action buttons, so quick answers stay three. Plant picture: round, everywhere a plant's glyph shows, one shared icon composable; no strip look.
 
 ## Hard-won facts
 
