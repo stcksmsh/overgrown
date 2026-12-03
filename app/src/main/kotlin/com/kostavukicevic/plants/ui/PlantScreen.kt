@@ -361,10 +361,13 @@ fun PlantScreen(
         )
     }
 
-    askPicture?.let { photoId ->
+    // Waits for the plant to load, so the question always names it.
+    val pictureFor = status?.plant?.name
+    val photoId = askPicture
+    if (photoId != null && pictureFor != null) {
         AlertDialog(
             onDismissRequest = { askPicture = null },
-            title = { Text(stringResource(R.string.photo_use_question, status?.plant?.name.orEmpty()), Modifier.semantics { heading() }) },
+            title = { Text(stringResource(R.string.photo_use_question, pictureFor), Modifier.semantics { heading() }) },
             confirmButton = { TextButton(onClick = { askPicture = null; usePicture(photoId) }) { Text(stringResource(R.string.yes)) } },
             // Stores nothing: the plant keeps what it shows.
             dismissButton = { TextButton(onClick = { askPicture = null }) { Text(stringResource(R.string.photo_not_now)) } },

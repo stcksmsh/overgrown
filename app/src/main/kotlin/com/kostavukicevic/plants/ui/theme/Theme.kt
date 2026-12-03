@@ -143,7 +143,6 @@ object Radius {
     val card = 20.dp
     val button = 12.dp
     val input = button
-    val glyphChip = 16.dp
     /** Bars run 5-6. */
     val barNarrow = 5.dp
     val bar = 6.dp

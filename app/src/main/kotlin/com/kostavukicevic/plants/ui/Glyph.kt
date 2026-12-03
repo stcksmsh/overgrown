@@ -3,28 +3,29 @@ package com.kostavukicevic.plants.ui
 
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.GenericShape
 import androidx.compose.material3.Icon
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.DpSize
 import androidx.compose.ui.unit.dp
 import com.kostavukicevic.plants.R
 import com.kostavukicevic.plants.data.PlantEntity
@@ -60,83 +61,55 @@ fun Glyph(kind: GlyphKind, color: Color, contentDescription: String?, modifier: 
     Icon(painterResource(kind.drawable), contentDescription, modifier.then(Modifier.size(size)), tint = color)
 }
 
-/** How a plant's own photo stands in for its glyph. The owner picks one of the two; the other then goes. */
-enum class PictureLook {
-    /** The photo cropped round in the glyph's spot. */
-    Round,
-    /** The photo as a strip across the top of the card. */
-    Strip,
+/** The shape a plant's picture is cropped to. The owner picks one; the others then go. */
+enum class PictureShape {
+    /** A circle the size of the glyph's spot. */
+    Circle,
+    /** A circle one and a half times the glyph's spot. */
+    LargeCircle,
+    /** A portrait oval, 3:4, as high as [LargeCircle]. */
+    Oval,
 }
 
-/** The look in use until the owner has picked one. Not a setting: screenshot tests provide the other through [LocalPictureLook]. */
-val PICTURE_LOOK = PictureLook.Round
+/** The shape in use until the owner has picked one. Not a setting: screenshot tests provide the others through [LocalPictureShape]. */
+internal val PICTURE_SHAPE = PictureShape.Circle
 
-internal val LocalPictureLook = staticCompositionLocalOf { PICTURE_LOOK }
+internal val LocalPictureShape = staticCompositionLocalOf { PICTURE_SHAPE }
 
-/** Marks the glyph wherever a picture could stand in its place, so tests can tell the two apart. */
+/** The picture's size for a glyph spot of [size] in [shape]. */
+internal fun pictureSize(shape: PictureShape, size: Dp): DpSize = when (shape) {
+    PictureShape.Circle -> DpSize(size, size)
+    PictureShape.LargeCircle -> DpSize(size * 1.5f, size * 1.5f)
+    PictureShape.Oval -> DpSize(size * 1.5f * 3 / 4, size * 1.5f)
+}
+
+/** Marks a plant's glyph, so tests can tell it from its picture. */
 internal const val GLYPH_TAG = "plant_glyph"
 
-/** A plant's picture: none, so its glyph shows; still being decoded; or ready. */
-internal sealed interface Picture {
-    data object None : Picture
-    data object Loading : Picture
-    class Ready(val bitmap: ImageBitmap) : Picture
-}
-
 /**
- * The plant's picture decoded off the main thread, just large enough for its slot in the current look: a [round]
- * circle, or a strip as wide as the window and [stripHeight] high. [Picture.None] when the plant has no picture or
- * its file is gone or unreadable, so the glyph shows.
+ * A plant's icon: its picture, or its glyph in [color], in the same [PictureShape] footprint either way, so pictured
+ * and glyph plants line up. The glyph sits on a [chip] of that shape when one is given and grows with the footprint.
+ * It also shows while the picture decodes, off the main thread and just large enough for its slot, and when the
+ * picture's file is gone or unreadable. [size] is the glyph's spot in the [PictureShape.Circle] shape, [glyphSize] the
+ * glyph inside it. Both carry the plant's shared-element key, so either one grows into the plant screen.
  */
 @Composable
-internal fun rememberPicture(plant: PlantEntity, round: Dp, stripHeight: Dp): Picture {
-    if (plant.pictureId == null) return Picture.None
-    val density = LocalDensity.current
-    val (widthPx, heightPx) = when (LocalPictureLook.current) {
-        PictureLook.Round -> with(density) { round.roundToPx() to round.roundToPx() }
-        PictureLook.Strip -> LocalWindowInfo.current.containerSize.width to with(density) { stripHeight.roundToPx() }
-    }
+internal fun PlantIcon(plant: PlantEntity, color: Color, size: Dp, glyphSize: Dp = size, chip: Color? = null) {
+    val key = "plant:${plant.id}"
+    val slot = pictureSize(LocalPictureShape.current, size)
+    val (widthPx, heightPx) = with(LocalDensity.current) { slot.width.roundToPx() to slot.height.roundToPx() }
     val g = rememberGraph()
-    val picture by produceState<Picture>(Picture.Loading, plant.id, plant.pictureId, widthPx, heightPx) {
-        value = withContext(Dispatchers.IO) { g.garden.pictureFile(plant)?.let { cover(it, widthPx, heightPx) } }
-            ?.let { Picture.Ready(it.asImageBitmap()) } ?: Picture.None
+    val picture by produceState<ImageBitmap?>(null, plant.id, plant.pictureId, widthPx, heightPx) {
+        value = if (plant.pictureId == null) null
+        else withContext(Dispatchers.IO) { g.garden.pictureFile(plant)?.let { cover(it, widthPx, heightPx) } }?.asImageBitmap()
     }
-    return picture
-}
-
-/**
- * The glyph's spot: the glyph, drawn by [glyph] with the modifier it is given, or in the round look the picture
- * cropped to a [size] circle. In the strip look a picture is drawn by [PictureStrip] and the spot stays empty.
- * [key] is the plant's shared-element key, so either one grows into the plant screen.
- */
-@Composable
-internal fun PlantMark(picture: Picture, name: String, key: String, size: Dp, glyph: @Composable (Modifier) -> Unit) {
-    when {
-        picture is Picture.None -> glyph(Modifier.sharedPlant("glyph", key).testTag(GLYPH_TAG))
-        LocalPictureLook.current == PictureLook.Strip -> Unit
-        picture is Picture.Ready -> Image(
-            picture.bitmap,
-            stringResource(R.string.photo_of_plant, name),
-            Modifier.sharedPlant("glyph", key).size(size).clip(CircleShape),
-            contentScale = ContentScale.Crop,
-        )
-        // Held at its size while decoding, so the card does not move when the picture lands.
-        else -> Spacer(Modifier.size(size))
+    val modifier = Modifier.sharedPlant("glyph", key).size(slot)
+    picture?.let { return Image(it, stringResource(R.string.photo_of_plant, plant.name), modifier.clip(OvalShape), contentScale = ContentScale.Crop) }
+    // Not clipped: a glyph as large as its spot keeps its tips.
+    Box(if (chip != null) modifier.background(chip, OvalShape) else modifier, contentAlignment = Alignment.Center) {
+        Glyph(glyphFor(plant.archetypeId), color, contentDescription = null, Modifier.testTag(GLYPH_TAG), size = glyphSize * (slot.width / size))
     }
 }
 
-/** In the strip look, the plant's picture across the top of its card, [height] high; nothing otherwise. */
-@Composable
-internal fun PictureStrip(picture: Picture, name: String, key: String, height: Dp) {
-    if (LocalPictureLook.current != PictureLook.Strip) return
-    when (picture) {
-        is Picture.Ready -> Image(
-            picture.bitmap,
-            stringResource(R.string.photo_of_plant, name),
-            Modifier.sharedPlant("glyph", key).fillMaxWidth().height(height),
-            contentScale = ContentScale.Crop,
-        )
-        Picture.Loading -> Spacer(Modifier.fillMaxWidth().height(height))
-        Picture.None -> Unit
-    }
-}
+/** An oval fills its bounds; in a square it is a circle. */
+private val OvalShape = GenericShape { s, _ -> addOval(Rect(0f, 0f, s.width, s.height)) }
