@@ -122,6 +122,19 @@ class AwayTest {
     }
 
     @Test
+    fun todayLeftOpenOverMidnightIntoTheReturnDayDropsTheBanner() {
+        var now = Instant.parse("2026-11-29T23:59:58Z")
+        g = fixedClockGraph({ now }).first
+        runBlocking { g.settings.setAway(AwayPeriod(LocalDate(2026, 11, 27), LocalDate(2026, 11, 30))) }
+        plant(g, "Fern", place(g, "Hall"))
+        showToday()
+        waitFor(s(R.string.away_until, "Monday"))
+        now = Instant.parse("2026-11-30T00:00:01Z")
+        waitGone(s(R.string.away_until, "Monday"))
+        compose.onNodeWithText(s(R.string.away_im_back)).assertDoesNotExist()
+    }
+
+    @Test
     fun returnChipsAreWeekdaysForAWeekThenDated() {
         val tue = LocalDate(2026, 11, 24)
         assertEquals("Mon", returnChipLabel(LocalDate(2026, 11, 30), tue))

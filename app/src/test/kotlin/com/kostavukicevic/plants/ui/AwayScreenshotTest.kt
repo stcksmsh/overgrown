@@ -35,8 +35,8 @@ import java.util.TimeZone
 import kotlin.time.Instant
 
 /**
- * Golden images of both "Going away" entries (D95), light at 1.0x, for the owner to choose from: Today with the entry,
- * each sheet open, and the banner while away. Thursday 26 November 2026 at 17:00, so both sheets leave tomorrow.
+ * Golden images of "Going away" (D95), light at 1.0x: Today with the entry, the sheet open, and the banner while away.
+ * Thursday 26 November 2026 at 17:00, so the sheet leaves tomorrow.
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -75,8 +75,8 @@ class AwayScreenshotTest {
 
     private fun s(id: Int) = compose.activity.getString(id)
 
-    private fun show(entry: AwayEntry) = compose.setContent {
-        OvergrownTheme(dark = false) { TodayScreen(onPlant = {}, onAdd = {}, onPlaces = {}, onSettings = {}, awayEntry = entry) }
+    private fun show() = compose.setContent {
+        OvergrownTheme(dark = false) { TodayScreen(onPlant = {}, onAdd = {}, onPlaces = {}, onSettings = {}) }
     }
 
     private fun waitFor(text: String) = compose.waitUntil(10_000) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
@@ -94,7 +94,7 @@ class AwayScreenshotTest {
 
     @Test
     fun chipsClosed() {
-        show(AwayEntry.CHIPS)
+        show()
         waitFor(s(R.string.away_going))
         compose.onNodeWithText(s(R.string.away_going)).performScrollTo()
         capture("A_closed")
@@ -102,24 +102,16 @@ class AwayScreenshotTest {
 
     @Test
     fun chipsSheet() {
-        show(AwayEntry.CHIPS)
+        show()
         open()
         waitFor(s(R.string.away_back_on))
         capture("A_sheet")
     }
 
     @Test
-    fun nightsSheet() {
-        show(AwayEntry.NIGHTS)
-        open()
-        waitFor(compose.activity.getString(R.string.away_back_day, "Monday"))
-        capture("B_sheet")
-    }
-
-    @Test
     fun banner() {
         runBlocking { g.garden.setAway(AwayPeriod(LocalDate(2026, 11, 27), LocalDate(2026, 11, 30))) }
-        show(AwayEntry.CHIPS)
+        show()
         waitFor(compose.activity.getString(R.string.away_until, "Monday"))
         capture("banner")
     }

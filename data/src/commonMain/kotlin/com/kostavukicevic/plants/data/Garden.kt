@@ -44,6 +44,7 @@ import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
@@ -58,6 +59,7 @@ import java.util.UUID
 import java.util.zip.ZipEntry
 import java.util.zip.ZipInputStream
 import java.util.zip.ZipOutputStream
+import kotlin.time.Duration
 import kotlin.time.Instant
 
 class EventDateFuture(date: LocalDate) : IllegalArgumentException("date is in the future: $date")
@@ -334,6 +336,9 @@ class Garden(
         settings.clearAway()
         return null
     }
+
+    /** How long until [day] starts here; negative once it has. */
+    fun timeUntil(day: LocalDate): Duration = day.atStartOfDayIn(timeZone()) - now()
 
     /** Stores a trip, replacing any other. */
     suspend fun setAway(p: AwayPeriod) = settings.setAway(p)

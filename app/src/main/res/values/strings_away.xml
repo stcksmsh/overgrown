@@ -7,17 +7,6 @@
     <string name="away_leaving_today">Leaving today</string>
     <string name="away_leaving_tomorrow">Leaving tomorrow</string>
     <string name="away_paused">Watering reminders pause while you are away.</string>
-    <string name="away_for">Away for</string>
-    <plurals name="away_nights">
-        <item quantity="one">%d night</item>
-        <item quantity="other">%d nights</item>
-    </plurals>
-    <string name="away_fewer">One night fewer</string>
-    <string name="away_more">One night more</string>
-    <string name="away_leaving">leaving</string>
-    <string name="away_today">today</string>
-    <string name="away_tomorrow">tomorrow</string>
-    <string name="away_back_day">Back %1$s</string>
     <string name="away_until">Away until %1$s</string>
     <string name="away_im_back">I\'m back</string>
 </resources>

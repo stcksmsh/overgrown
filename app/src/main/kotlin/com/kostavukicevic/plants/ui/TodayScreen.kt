@@ -39,6 +39,7 @@ import kotlinx.coroutines.CancellationException
 import com.kostavukicevic.plants.ui.theme.Type
 import com.kostavukicevic.plants.weather.MetNorway
 import com.kostavukicevic.plants.weather.OpenMeteo
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
@@ -51,8 +52,6 @@ fun TodayScreen(
     onPlaces: () -> Unit,
     onSettings: () -> Unit,
     onAlert: (AlertEvent) -> Unit = {},
-    /** Set by the captures of both entries only (D95). */
-    awayEntry: AwayEntry = AWAY_ENTRY,
 ) {
     val g = rememberGraph()
     val c = LocalContext.current
@@ -69,9 +68,14 @@ fun TodayScreen(
         val ids = statuses?.filter { it.place.outdoor }?.map { it.place.id }?.distinct()
         value = ids?.mapNotNull { g.garden.lastFetchOnce(it) }?.maxOrNull()?.let { it to g.garden.providers(ids) }
     }
+    // Ended on the morning of its return day: read again on each change, and once more when that day starts, for a
+    // screen left open over midnight. Null until read and while home.
+    val away by produceState<AwayPeriod?>(null, tick) {
+        val trip = g.garden.away().also { value = it } ?: return@produceState
+        delay(g.garden.timeUntil(trip.back))
+        value = g.garden.away()
+    }
     // Any fetch, also the one on opening the app, not only this screen's Refresh.
-    // Ended on the morning of its return day, so read again on each change; null until read and while home.
-    val away by produceState<AwayPeriod?>(null, tick) { value = g.garden.away() }
     val refreshing by g.fetching.collectAsState()
     val failed by g.fetchFailed.collectAsState()
 
@@ -130,7 +134,7 @@ fun TodayScreen(
                     g.changed()
                 }
             }
-            GoingAway(today, g.garden.defaultLeave(), onSave = { p -> act { g.garden.setAway(p) } }, variant = awayEntry)
+            GoingAway(today, g.garden.defaultLeave(), onSave = { p -> act { g.garden.setAway(p) } })
         }
     }
 }
