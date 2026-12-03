@@ -113,7 +113,11 @@ class PlantPictureTest {
         waitGone(picture)
     }
 
-    private fun tap(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
+    // The photo history loads after the header, so its buttons can appear a frame later than the picture.
+    private fun tap(text: String) {
+        waitFor(hasText(text))
+        compose.onNodeWithText(text).performScrollTo().performClick()
+    }
 
     private fun pictureId() = runBlocking { g.garden.plant(plantId)?.pictureId }
 
