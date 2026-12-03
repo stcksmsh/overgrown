@@ -215,7 +215,9 @@ object Coefficients {
     /** PRIOR: start at K = 1 with standard deviation 0.5 in log units; clamp K to 0.3-3. */
     const val LOGK_INITIAL_MEAN = 0.0
     const val LOGK_INITIAL_SD = 0.5
-    const val K_MIN = 0.3
+
+    /** PRIOR: slow indoor pots weighed at about an eighth of the model's use; 0.3 held them far above (D96). */
+    const val K_MIN = 0.1
     const val K_MAX = 3.0
 
     /** PRIOR: observation noise, 0.4-0.5 log units. The lower value is used where "too wet" must act faster. */
