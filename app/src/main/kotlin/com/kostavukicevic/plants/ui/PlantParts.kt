@@ -187,7 +187,7 @@ fun NameBlock(plant: PlantEntity, typeAndPlace: String, waterLeft: Float, onBack
             }
             // The glyph goes under the name only when, beside it, the name would break a word even at its smallest
             // size, as a 12-letter name does at 2.0x font scale on a narrow phone.
-            val room = constraints.maxWidth - with(LocalDensity.current) { pictureSize(LocalPictureShape.current, glyphSize).width.roundToPx() }
+            val room = constraints.maxWidth - with(LocalDensity.current) { glyphSize.roundToPx() }
             val measurer = rememberTextMeasurer()
             val beside = room > 0 && !measurer.measure(name, Type.display.copy(fontSize = autoSize.smallest), constraints = Constraints(maxWidth = room)).breaksAWord()
             if (beside) {

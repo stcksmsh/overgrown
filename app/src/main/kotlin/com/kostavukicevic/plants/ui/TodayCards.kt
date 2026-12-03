@@ -244,7 +244,7 @@ internal fun RestingTile(s: PlantStatus, today: LocalDate, modifier: Modifier = 
         verticalArrangement = Arrangement.spacedBy(Spacing.grid * 2),
     ) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-            // A solid moss chip with a white glyph (DESIGN.md section 9.8), the same in both themes, shaped like a picture.
+            // A solid moss chip with a white glyph (DESIGN.md section 9.8), the same in both themes, round like a picture.
             PlantIcon(s.plant, StateBlock.Moss.text, Spacing.grid * 12, glyphSize = Spacing.grid * 8, chip = StateBlock.Moss.fill)
             PotGauge(s.waterLeft.toFloat(), PotGaugeSize.Small)
         }

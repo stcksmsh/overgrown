@@ -55,21 +55,21 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
 /**
- * Golden images of a plant's own photo in place of its glyph, in each [PictureShape], light and dark: Today with a
- * plant showing its picture next to one showing its glyph, two such tiles, the plant screen header, and the question
- * asked after a photo is added, over a plant screen whose glyph takes the shape's footprint.
+ * Golden images of a plant's own photo in place of its glyph, light and dark: Today with a plant showing its picture
+ * next to one showing its glyph, two such tiles, the plant screen header, and the question asked after a photo is
+ * added.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w400dp-h900dp-xhdpi")
-class PictureScreenshotTest(private val dark: Boolean, private val shape: PictureShape) {
+class PictureScreenshotTest(private val dark: Boolean) {
 
     private val compose = createAndroidComposeRule<ComponentActivity>()
 
     @get:Rule
     val rules: RuleChain = RuleChain.outerRule(RegisterHostActivity()).around(compose)
 
-    private val suffix = "${shape.name.lowercase()}_${if (dark) "dark" else "light"}"
+    private val suffix = if (dark) "dark" else "light"
 
     private val exact = RoborazziOptions(
         compareOptions = RoborazziOptions.CompareOptions(changeThreshold = 0f, imageComparator = SimpleImageComparator(maxDistance = 0f)),
@@ -88,10 +88,8 @@ class PictureScreenshotTest(private val dark: Boolean, private val shape: Pictur
     }
 
     private fun show(content: @Composable () -> Unit) = compose.setContent {
-        CompositionLocalProvider(LocalPictureShape provides shape) {
-            OvergrownTheme(dark = dark) {
-                Box(Modifier.fillMaxWidth().background(Overgrown.colors.ground).padding(Spacing.screen)) { content() }
-            }
+        OvergrownTheme(dark = dark) {
+            Box(Modifier.fillMaxWidth().background(Overgrown.colors.ground).padding(Spacing.screen)) { content() }
         }
     }
 
@@ -156,7 +154,7 @@ class PictureScreenshotTest(private val dark: Boolean, private val shape: Pictur
             }
         }
         compose.setContent {
-            CompositionLocalProvider(LocalPictureShape provides shape, LocalActivityResultRegistryOwner provides gallery) {
+            CompositionLocalProvider(LocalActivityResultRegistryOwner provides gallery) {
                 OvergrownTheme(dark = dark) { PlantScreen(fern.id, onBack = {}, onEdit = {}) }
             }
         }
@@ -172,7 +170,7 @@ class PictureScreenshotTest(private val dark: Boolean, private val shape: Pictur
 
     companion object {
         @JvmStatic
-        @ParameterizedRobolectricTestRunner.Parameters(name = "dark={0} shape={1}")
-        fun params() = PictureShape.entries.flatMap { shape -> listOf(arrayOf<Any>(false, shape), arrayOf<Any>(true, shape)) }
+        @ParameterizedRobolectricTestRunner.Parameters(name = "dark={0}")
+        fun params() = listOf(arrayOf<Any>(false), arrayOf<Any>(true))
     }
 }
