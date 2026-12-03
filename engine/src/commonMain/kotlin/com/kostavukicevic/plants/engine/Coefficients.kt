@@ -212,7 +212,7 @@ object Coefficients {
 
     // ---- Learning -----------------------------------------------------------------------
 
-    /** PRIOR: start at K = 1 with standard deviation 0.5 in log units; clamp K to 0.3-3. */
+    /** PRIOR: start at K = 1 with standard deviation 0.5 in log units; clamp K to 0.1-3. */
     const val LOGK_INITIAL_MEAN = 0.0
     const val LOGK_INITIAL_SD = 0.5
 

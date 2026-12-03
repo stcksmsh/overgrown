@@ -776,3 +776,25 @@ Known and accepted edge: on the first reschedule after upgrading, an event alrea
 ## D93. Pin overgrown-data at 018582c (data #32), four species
 
 The `overgrown-data` submodule moves from `6b0b14c` to `018582c` (data PR #32). Four reviewed species ship: tomato (solanum-lycopersicum), pepper (capsicum-annuum, sweet and chilli), rosemary (salvia-rosmarinus) and English lavender (lavandula-angustifolia). User-visible: add-plant search now returns a species with its own care data, and a rosemary plant gets the archetype's -3.8 C cold minimum. Toxicity is unknown for all four and is not shown as safe. A name on both a species and a name row of the same taxon (tomato, rosemary, sweet pepper) shows one result: the existing rule leaves out the name row when the species matched, so no D84/D85 grouping applies. "chilli pepper" stays on the Capsicum genus row; "lavender" shows both the Lavandula genus row and English lavender. `CareDataPinTest` asserts the ten species ids and `SpeciesPin2Test` the searches and the rosemary minimum. The simulation report is unchanged; the archetype report carries the new data commit.
+
+## D94. Small-pot root-freeze caution line (PR #118)
+
+A root-freeze caution line for a small pot says to bring it in for the night, reusing the engine's small-pot rule (`potVolumeL < SMALL_POT_LITRES`, the same one that alerts small pots 2 C earlier) rather than a new constant. Reason: the wall does not protect a 0.5 L pot, and the What to do page already advises bringing it in. `potVolumeL` is a non-null Double, so the "unknown volume keeps the wall line" edge cannot occur. Mixed events use the small-pot line because it still names the wall. The Boris line keeps the existing dry sentence and adds no advice.
+
+## D95. Going away (PR #120)
+
+Going away: Today gets a "Going away" entry that stores a trip as two local dates (leave, back) in the DataStore settings, never in the export.
+
+- **Entry.** One chip per return day for the next 14 days: weekday names for the first week, then "Mon 14 Dec". One tap saves. Leave defaults to today, or to tomorrow from 16:00 on. The owner chose this entry (A) on the captures, 2026-12-03. The other entry built for comparison (B, "Away for − 3 nights +" with Save) was removed, together with its strings and capture.
+- **Pause.** On days from leave up to, but not including, back, watering prompts, soil-check prompts and feed/repot reminders are neither planned nor posted. They wait for the morning of the return day, and nothing missed is posted afterwards. Weather alerts are not paused; a later slice decides.
+- **Ending.** The trip ends on the morning of the return day, or on "I'm back", which reschedules at once. A new trip replaces the stored one.
+- **Banner.** The banner shows as soon as a trip is saved, at any time before leaving, so a trip saved by mistake can be ended from Today. This is intended.
+- **Why.** The owner asked for something quicker than a date picker. Local dates keep the trip's days through clock or time-zone changes.
+
+## D96. K_MIN lowered to 0.1 (PR #123)
+
+K_MIN 0.3 -> 0.1 (PRIOR). Field weighings of a slow indoor pot showed use at about an eighth of the model's; with a 0.3 floor repeated "Too wet" answers could never take K below it. The indoor calibration itself waits for more data. Reason for 0.1 and not lower: still an order of magnitude below the model while keeping K positive and bounded.
+
+## D97. Pin overgrown-data at 888236f (data #33), five species (PR #121)
+
+Pin overgrown-data at 888236f, adding geranium (pelargonium, genus rank), petunia, parsley, mint (mentha, genus rank) and monstera as species. Why: they are reviewed in data PR #33. "mint" moves from the genus name row to the mentha species by the D84/D85 grouping. Monstera's draft toxicity ships as unknown until the owner reviews it. archetype-test.md is regenerated because it records the data commit and the species table.
