@@ -14,11 +14,11 @@ Handover for the next coordinator. Read this, then run `nonslop status` in BOTH 
 
 ## Done (this round)
 
-App #120 away mode (D95, variant A chips; reminders on away days move to the return morning; weather alerts not paused); #121 pin 888236f (D97); #123 K_MIN 0.3 -> 0.1 (D96); #125 plant picture (D98, round photo instead of glyph through one PlantIcon, merged at e27dee9). Data #33 five species (data D22). #130 Before you go card, away mode part 2 (D100, merged at 67b21a0). Closed unmerged: #122 (capping the depletion after an OK answer fights D82, where "Top 2-3 cm dry" is meant to lead to watering, and made learning run the wrong way). #128 app-scope work ends before Robolectric teardown (D99). Last APK sent: 67b21a0.
+App #120 away mode (D95, variant A chips; reminders on away days move to the return morning; weather alerts not paused); #121 pin 888236f (D97); #123 K_MIN 0.3 -> 0.1 (D96); #125 plant picture (D98, round photo instead of glyph through one PlantIcon, merged at e27dee9). Data #33 five species (data D22). #130 Before you go card, away mode part 2 (D100, merged at 67b21a0). Closed unmerged: #122 (capping the depletion after an OK answer fights D82, where "Top 2-3 cm dry" is meant to lead to watering, and made learning run the wrong way). #128 app-scope work ends before Robolectric teardown (D99). #133 pot height follows the shape until typed (D101, option A clearing). Last APK sent: cae77a2.
 
 ## In flight
 
-- PR #133 pot height (claude/pot-height-fit, brief `.claude/tmp/ca99/briefs/pot-height-fit.md`): review minor at 59d8700; a builder is applying the owner's option A for clearing the field (below). Then verify, fresh review, own full run with `--rerun-tasks`, merge, append the PR body's Decision entry as D101, send an APK.
+Nothing.
 
 ## Next, in order
 
@@ -26,11 +26,11 @@ App #120 away mode (D95, variant A chips; reminders on away days move to the ret
 2. Away mode part 3: catch-up on return.
 3. Data docs: D20 rosemary -3.8 stays (reason in the old STATE); D17/PIPELINE WFO-synonym tie, P171 genus names.
 4. outdoor-hardy-flowering-shrub min_temp_c still null. Pelargonium archetype question: 55 F move-indoors line is generic (data D22).
-5. Polish backlog `.claude/tmp/fffc12d9/polish-backlog.md` (check against main first).
+5. Polish backlog `.claude/tmp/fffc12d9/polish-backlog.md` (check against main first); also split app WizardTest.kt (over 1500 lines).
 
 ## Waiting on the owner
 
-- Test the APK at 67b21a0: set a trip leaving tomorrow, check the "Before you go" card on Today, tick Watered then untick (the watering disappears from history), "Still moist" on a soil line, the evening-before notification; and the plant picture (add a photo, Yes on 'Use as <plant>'s picture?', round picture on Today and plant screen, 'Use as picture' in history, 'Show glyph instead').
+- Test the APK at cae77a2: pot step, pick Tall with width 20 (height shows 30), type a height (shape deselects), clear the height and type a new one; plus the earlier "Before you go" card (trip leaving tomorrow, tick Watered then untick, "Still moist", evening-before notification) and plant picture checks (add a photo, Yes on 'Use as <plant>'s picture?', round picture on Today and plant screen, 'Use as picture' in history, 'Show glyph instead').
 - Review monstera toxicity (data repo). Confirm the pachira's light class (HIGH vs MEDIUM).
 - Pachira: yellow dots and crumbly leaves; photo of a leaf underside to tell spider mites from cold glass.
 - Optional CI changes (PR #63 body snippet; archetypeReport in the report step).
