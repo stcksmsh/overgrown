@@ -9,4 +9,23 @@
     <string name="away_paused">Watering reminders pause while you are away.</string>
     <string name="away_until">Away until %1$s</string>
     <string name="away_im_back">I\'m back</string>
+    <!-- Before you go: the card on Today from saving a trip to the end of its leave day, and its notification. -->
+    <string name="before_title">Before you go</string>
+    <string name="before_water">Water %1$s before you go, about %2$d ml</string>
+    <string name="before_watered_label">%1$s watered</string>
+    <string name="before_protect_label">%1$s done</string>
+    <string name="before_done">Done</string>
+    <string name="before_to_do">Not done yet</string>
+    <string name="before_fine">Fine until you\'re back: %1$s</string>
+    <string name="before_forecast_end">%1$s (forecast covers up to %2$s)</string>
+    <string name="before_ready">Ready to go</string>
+    <string name="before_notify">Before you go: %1$s</string>
+    <plurals name="before_notify_water">
+        <item quantity="one">water %d plant</item>
+        <item quantity="other">water %d plants</item>
+    </plurals>
+    <plurals name="before_notify_protect">
+        <item quantity="one">protect %d plant</item>
+        <item quantity="other">protect %d plants</item>
+    </plurals>
 </resources>

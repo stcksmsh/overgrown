@@ -1,0 +1,211 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package com.kostavukicevic.plants.ui
+
+import androidx.activity.ComponentActivity
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import com.kostavukicevic.plants.App
+import com.kostavukicevic.plants.Graph
+import com.kostavukicevic.plants.R
+import com.kostavukicevic.plants.Texts
+import com.kostavukicevic.plants.data.AwayPeriod
+import com.kostavukicevic.plants.data.BeforeYouGo
+import com.kostavukicevic.plants.data.GardenDb
+import com.kostavukicevic.plants.data.PlantEntity
+import com.kostavukicevic.plants.data.WeatherDayEntity
+import com.kostavukicevic.plants.ui.theme.OvergrownTheme
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
+import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.plus
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.RuleChain
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import kotlin.time.Instant
+
+/** "Before you go" on the real Today screen, from saving a trip to the end of its leave day. */
+@RunWith(RobolectricTestRunner::class)
+class BeforeYouGoCardTest {
+
+    private val compose = createAndroidComposeRule<ComponentActivity>()
+
+    @get:Rule
+    val rules: RuleChain = RuleChain.outerRule(RegisterHostActivity()).around(compose)
+
+    private lateinit var g: Graph
+    private lateinit var db: GardenDb
+    private var now = PLANT_TEST_NOW
+
+    /** Today, or another screen in its place while [shown] is false. */
+    private var shown by mutableStateOf(true)
+
+    private fun s(id: Int, vararg args: Any) = compose.activity.getString(id, *args)
+    private fun day(n: Int) = TODAY.plus(DatePeriod(days = n))
+
+    /** A garden on Tuesday 24 November 2026 with the clock at [at], with no trip stored. */
+    private fun garden(at: Instant = PLANT_TEST_NOW) {
+        now = at
+        fixedClockGraph({ now }).let { (graph, d) -> g = graph; db = d }
+        runBlocking { g.settings.clearAway() }
+    }
+
+    /** Boris, a potted conifer on the balcony, with nights of -8 °C ending on days 2 to 4 from today. */
+    private fun coldBoris(): Long {
+        val placeId = runBlocking { g.garden.savePlace(BALCONY.copy(id = 0)) }
+        val days = (0..9).map { n ->
+            WeatherDayEntity(placeId, day(n).toString(), if (n in 2..4) -8.0 else 5.0, 12.0, 0.0, provider = "OPEN_METEO", fetchedAtEpochMs = now.toEpochMilliseconds())
+        }
+        return runBlocking {
+            db.dao().upsertWeather(days)
+            g.garden.savePlant(PlantEntity(name = "Boris", placeId = placeId, archetypeId = "hardy-potted-conifer", canopyWidthCm = 20.0, potVolumeL = 0.5, acquiredOn = "2026-01-01"))
+        }
+    }
+
+    private fun trip(leave: LocalDate, back: LocalDate) = runBlocking { g.garden.setAway(AwayPeriod(leave, back)) }
+
+    /** The plan as Today reads it; off the main thread, which the screen's own DataStore reads may be waiting for. */
+    private fun plan(): BeforeYouGo? = runBlocking {
+        withContext(Dispatchers.IO) { g.garden.statuses().let { g.garden.beforeYouGo(it, g.garden.alertEvents(it)) } }
+    }
+
+    private fun showToday() = compose.setContent {
+        OvergrownTheme { if (shown) TodayScreen(onPlant = {}, onAdd = {}, onPlaces = {}, onSettings = {}) else Text("Elsewhere") }
+    }
+
+    private fun waitFor(text: String) = compose.waitUntil(10_000) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
+    private fun waitGone(text: String) = compose.waitUntil(10_000) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isEmpty() }
+
+    /** Whether the line reading [text] says it is done. */
+    private fun ticked(text: String) =
+        compose.onAllNodes(hasText(text) and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, s(R.string.before_done)))
+            .fetchSemanticsNodes().isNotEmpty()
+
+    private fun waterings(plantId: Long) =
+        runBlocking { withTimeoutOrNull(1_000) { withContext(Dispatchers.IO) { g.garden.events(plantId).first() } } }.orEmpty().count { it.type == "WATERED" }
+
+    @Test
+    fun theWaterLineNamesThePlantAndDoseAndWateredLogsAWatering() {
+        garden()
+        val fern = plant(g, "Fern", place(g, "Hall"))
+        trip(TODAY, day(3))
+        val dose = Texts.roundDose(plan()!!.water.single().doseMl)
+        val line = s(R.string.before_water, "Fern", dose)
+        showToday()
+        waitFor(s(R.string.before_title))
+        waitFor(line)
+        compose.onNodeWithContentDescription(s(R.string.before_watered_label, "Fern")).performScrollTo().performClick()
+        compose.waitUntil(10_000) { waterings(fern) == 1 }
+        // Its only line done, the card is ready.
+        waitFor(s(R.string.before_ready))
+    }
+
+    @Test
+    fun coldInTheTripGetsAProtectLineThatOpensItsWhatToDoPage() {
+        garden()
+        coldBoris()
+        // Back on Friday: the nights ending on Thursday and Friday are away, Saturday's is not.
+        trip(TODAY, day(3))
+        val e = plan()!!.protect.single().event
+        assertEquals(day(2) to day(3), e.start to e.end)
+        val line = Texts.eventCard(compose.activity, e, TODAY)
+        compose.setContent { OvergrownTheme { App(null) } }
+        waitFor(line)
+        compose.onNodeWithText(line).performScrollTo().performClick()
+        waitFor(s(R.string.help_plants, "Boris"))
+    }
+
+    @Test
+    fun coldAfterTheReturnGetsNoProtectLine() {
+        garden()
+        coldBoris()
+        trip(TODAY, day(1))
+        assertTrue(plan()!!.protect.isEmpty())
+        showToday()
+        waitFor(s(R.string.before_title))
+        compose.onNodeWithContentDescription(s(R.string.before_protect_label, "Boris")).assertDoesNotExist()
+    }
+
+    @Test
+    fun ticksStayAfterLeavingTodayAndAllTickedIsReadyToGo() {
+        garden()
+        coldBoris()
+        plant(g, "Fern", place(g, "Hall"))
+        trip(TODAY, day(3))
+        val p = plan()!!
+        val water = s(R.string.before_water, "Fern", Texts.roundDose(p.water.single().doseMl))
+        val protect = Texts.eventCard(compose.activity, p.protect.single().event, TODAY)
+        showToday()
+        waitFor(protect)
+        compose.onNodeWithContentDescription(s(R.string.before_protect_label, "Boris")).performScrollTo().performClick()
+        compose.waitUntil(10_000) { ticked(protect) }
+        assertTrue(!ticked(water))
+
+        shown = false
+        waitFor("Elsewhere")
+        shown = true
+        waitFor(protect)
+        compose.waitUntil(10_000) { ticked(protect) }
+        assertTrue(!ticked(water))
+
+        compose.onNodeWithContentDescription(s(R.string.before_watered_label, "Fern")).performScrollTo().performClick()
+        waitFor(s(R.string.before_ready))
+        waitGone(protect)
+        shown = false
+        waitFor("Elsewhere")
+        shown = true
+        waitFor(s(R.string.before_ready))
+    }
+
+    @Test
+    fun theCardGoesWhenTheLeaveDayEnds() {
+        garden(Instant.parse("2026-11-25T23:59:58Z"))
+        plant(g, "Fern", place(g, "Hall"))
+        trip(day(1), day(4))
+        showToday()
+        waitFor(s(R.string.before_title))
+        now = Instant.parse("2026-11-26T00:00:01Z")
+        waitGone(s(R.string.before_title))
+        // The trip itself goes on.
+        waitFor(s(R.string.away_im_back))
+    }
+
+    @Test
+    fun imBackOrANewTripClearsTheCardAndItsTicks() {
+        garden()
+        plant(g, "Fern", place(g, "Hall"))
+        trip(TODAY, day(3))
+        val line = s(R.string.before_water, "Fern", Texts.roundDose(plan()!!.water.single().doseMl))
+        showToday()
+        waitFor(line)
+        compose.onNodeWithContentDescription(s(R.string.before_watered_label, "Fern")).performScrollTo().performClick()
+        waitFor(s(R.string.before_ready))
+
+        // A new trip starts with nothing ticked: Fern, watered today, needs nothing before it.
+        trip(TODAY, day(2))
+        g.changed()
+        waitGone(s(R.string.before_ready))
+        waitFor(s(R.string.before_fine, "Fern"))
+        assertTrue(runBlocking { withContext(Dispatchers.IO) { g.settings.awayTicks.first() } }.isEmpty())
+
+        compose.onNodeWithText(s(R.string.away_im_back)).performScrollTo().performClick()
+        waitGone(s(R.string.before_title))
+    }
+}

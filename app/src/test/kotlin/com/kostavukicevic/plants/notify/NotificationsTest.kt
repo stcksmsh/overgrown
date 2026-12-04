@@ -11,6 +11,7 @@ import androidx.work.WorkInfo
 import androidx.work.WorkManager
 import androidx.work.WorkQuery
 import com.kostavukicevic.plants.Graph
+import com.kostavukicevic.plants.MainActivity
 import com.kostavukicevic.plants.R
 import com.kostavukicevic.plants.Texts
 import com.kostavukicevic.plants.data.AlertAck
@@ -31,6 +32,7 @@ import com.kostavukicevic.plants.data.WeatherDayEntity
 import com.kostavukicevic.plants.engine.Action
 import com.kostavukicevic.plants.data.PlantEntity
 import com.kostavukicevic.plants.data.isPrompt
+import com.kostavukicevic.plants.data.waterTick
 import com.kostavukicevic.plants.engine.PromptReason
 import com.kostavukicevic.plants.engine.Solar
 import com.kostavukicevic.plants.ui.BALCONY
@@ -907,5 +909,115 @@ class NotificationsTest {
             g.scheduler.reschedule()
         }
         assertEquals(listOf("prompt-$fern-$fri", "reminder-$orchid-$fri"), jobsOn(plants, listOf(fri)))
+    }
+
+    // ---- Before you go -----------------------------------------------------------------
+
+    private fun before(): Notification? = nm.getNotification(Notifier.BEFORE_TAG, 0)
+
+    private fun beforeText(water: Int) = app.getString(R.string.before_notify, app.resources.getQuantityString(R.plurals.before_notify_water, water, water))
+
+    @Test
+    fun beforeYouGoPostsAtTheReminderTimeTheDayBeforeLeavingAndOpensToday() {
+        allow()
+        runBlocking { g.settings.clearAway() }
+        plant(g, "Fern", place(g, "Hall"))
+        runBlocking {
+            g.settings.setReminderTime(LocalTime(9, 0))
+            g.garden.setAway(AwayPeriod(day(3), day(6)))
+            g.scheduler.reschedule()
+            g.scheduler.reschedule()
+        }
+        assertEquals(1, pending(listOf("before")).size)
+        assertAbout(day(2).atTime(LocalTime(9, 0)).toInstant(zone), jobAt("before"), "before you go")
+
+        assertTrue(runBlocking { g.scheduler.runBefore() })
+        val n = before()!!
+        assertEquals(beforeText(1), n.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
+        val open = shadowOf(n.contentIntent).savedIntent
+        assertEquals(MainActivity::class.java.name, open.component?.className)
+        assertEquals(-1L, open.getLongExtra(MainActivity.EXTRA_PLANT, 0L))
+    }
+
+    @Test
+    fun aTripSavedForTodayPastTheReminderTimePostsAtOnceAndOnlyOnce() {
+        allow()
+        runBlocking { g.settings.clearAway() }
+        plant(g, "Fern", place(g, "Hall"))
+        runBlocking {
+            g.settings.setReminderTime(hoursAgo(1))
+            g.garden.setAway(AwayPeriod(day(0), day(3)))
+            g.scheduler.reschedule()
+            g.scheduler.reschedule()
+        }
+        assertAbout(Clock.System.now() + 1.minutes, jobAt("before"), "before you go")
+
+        assertTrue(runBlocking { g.scheduler.runBefore() })
+        assertEquals(beforeText(1), before()!!.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
+        // Posted for this trip: rescheduling arms nothing more, and a job left over posts nothing.
+        runBlocking { g.scheduler.reschedule() }
+        assertNull(jobAt("before"))
+        assertFalse(runBlocking { g.scheduler.runBefore() })
+        assertEquals(1, nm.allNotifications.size)
+    }
+
+    @Test
+    fun beforeYouGoIsNotPostedWhenNothingIsLeftToDo() {
+        allow()
+        runBlocking {
+            g.settings.clearAway()
+            g.settings.setReminderTime(hoursAgo(1))
+            g.garden.setAway(AwayPeriod(day(0), day(3)))
+            g.scheduler.reschedule()
+        }
+        // No plants.
+        assertNull(jobAt("before"))
+        assertFalse(runBlocking { g.scheduler.runBefore() })
+
+        // Its one line already ticked on Today.
+        val fern = plant(g, "Fern", place(g, "Hall"))
+        runBlocking {
+            g.garden.tickBefore(waterTick(fern))
+            g.scheduler.reschedule()
+        }
+        assertNull(jobAt("before"))
+        assertFalse(runBlocking { g.scheduler.runBefore() })
+        assertNull(before())
+    }
+
+    @Test
+    fun imBackTakesBeforeYouGoDownAndANewTripPostsItsOwn() {
+        allow()
+        runBlocking { g.settings.clearAway() }
+        plant(g, "Fern", place(g, "Hall"))
+        runBlocking {
+            g.settings.setReminderTime(hoursAgo(1))
+            g.garden.setAway(AwayPeriod(day(0), day(3)))
+            g.scheduler.reschedule()
+            g.scheduler.runBefore()
+        }
+        assertTrue(before() != null)
+
+        runBlocking {
+            g.garden.endAway()
+            g.scheduler.reschedule()
+        }
+        assertNull(before())
+        assertNull(jobAt("before"))
+
+        // A trip saved again is a new one: it has its own notification.
+        runBlocking {
+            g.garden.setAway(AwayPeriod(day(0), day(2)))
+            g.scheduler.reschedule()
+        }
+        assertTrue(jobAt("before") != null)
+
+        // A replacing trip with nothing posted yet takes the pending one's place.
+        runBlocking {
+            g.garden.setAway(AwayPeriod(day(4), day(6)))
+            g.scheduler.reschedule()
+        }
+        val time = runBlocking { g.settings.reminderTime.first() }
+        assertAbout(day(3).atTime(time).toInstant(zone), jobAt("before"), "the new trip's")
     }
 }

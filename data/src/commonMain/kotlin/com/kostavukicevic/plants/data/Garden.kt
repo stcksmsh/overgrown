@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import com.kostavukicevic.plants.caredb.CareDb
@@ -356,6 +357,15 @@ class Garden(
     /** "I'm back": the trip ends now. */
     suspend fun endAway() = settings.clearAway()
 
+    /** "Before you go" for the stored trip, from [statuses] and the [visible] alert events; null when there is none to show. */
+    suspend fun beforeYouGo(statuses: List<PlantStatus>, visible: List<AlertEvent>): BeforeYouGo? {
+        val trip = away() ?: return null
+        return beforeYouGo(statuses, visible, trip, today(), settings.awayTicks.first())
+    }
+
+    /** Ticks a "Before you go" line, [WaterBefore.tick] or [ProtectBefore.tick], for the stored trip. */
+    suspend fun tickBefore(tick: String) = settings.tickAway(tick)
+
     // ---- Export, import, calibration CSV ------------------------------------------------
 
     private val json = Json { prettyPrint = true; ignoreUnknownKeys = true; encodeDefaults = true }
@@ -640,6 +650,7 @@ class Settings(private val store: DataStore<Preferences>) : FallbackState {
     private val borisVoiceKey = booleanPreferencesKey("boris_voice")
     private val awayLeaveKey = stringPreferencesKey("away_leave")
     private val awayBackKey = stringPreferencesKey("away_back")
+    private val awayTicksKey = stringSetPreferencesKey("away_ticks")
     private val acksSerializer = ListSerializer(AlertAck.serializer())
 
     override suspend fun useFallback() = store.data.first()[fallbackKey] ?: false
@@ -684,18 +695,25 @@ class Settings(private val store: DataStore<Preferences>) : FallbackState {
         val back = p[awayBackKey]?.let { LocalDate.Formats.ISO.parseOrNull(it) }
         if (leave != null && back != null && back > leave) AwayPeriod(leave, back) else null
     }
+    /** A new trip starts with nothing ticked before it. */
     suspend fun setAway(a: AwayPeriod) {
         store.edit {
             it[awayLeaveKey] = a.leave.toString()
             it[awayBackKey] = a.back.toString()
+            it.remove(awayTicksKey)
         }
     }
     suspend fun clearAway() {
         store.edit {
             it.remove(awayLeaveKey)
             it.remove(awayBackKey)
+            it.remove(awayTicksKey)
         }
     }
+
+    /** The "Before you go" lines ticked for the stored trip, kept with it on the phone only. */
+    val awayTicks: Flow<Set<String>> get() = store.data.map { it[awayTicksKey] ?: emptySet() }
+    suspend fun tickAway(tick: String) { store.edit { it[awayTicksKey] = (it[awayTicksKey] ?: emptySet()) + tick } }
 
     /** Done and Dismiss on alert events, as JSON. An unreadable value is treated as none, so alerts show again. */
     suspend fun alertAcks(): List<AlertAck> = decodeAcks(store.data.first()[alertAcksKey])

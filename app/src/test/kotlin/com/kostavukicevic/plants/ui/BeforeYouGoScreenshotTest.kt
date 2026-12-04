@@ -1,0 +1,85 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package com.kostavukicevic.plants.ui
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.dropbox.differ.SimpleImageComparator
+import com.github.takahirom.roborazzi.RoborazziOptions
+import com.github.takahirom.roborazzi.captureRoboImage
+import com.kostavukicevic.plants.data.AwayPeriod
+import com.kostavukicevic.plants.data.BeforeYouGo
+import com.kostavukicevic.plants.data.alertEvents
+import com.kostavukicevic.plants.data.beforeYouGo
+import com.kostavukicevic.plants.engine.Action
+import com.kostavukicevic.plants.engine.PromptReason
+import com.kostavukicevic.plants.ui.theme.Overgrown
+import com.kostavukicevic.plants.ui.theme.OvergrownTheme
+import com.kostavukicevic.plants.ui.theme.Spacing
+import kotlinx.datetime.LocalDate
+import org.junit.Assert.assertEquals
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.ParameterizedRobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/** Golden images of "Before you go", light and dark, at 1.0x and 2.0x font scale: partly ticked, and ready. */
+@RunWith(ParameterizedRobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w400dp-h1600dp-xhdpi")
+class BeforeYouGoScreenshotTest(private val dark: Boolean, private val fontScale: Float) {
+
+    private val suffix = "${if (dark) "dark" else "light"}_${fontScale}x"
+
+    private val exact = RoborazziOptions(
+        compareOptions = RoborazziOptions.CompareOptions(changeThreshold = 0f, imageComparator = SimpleImageComparator(maxDistance = 0f)),
+    )
+
+    /** Leaving today, back Friday: two plants to water, Boris to protect from a cold night, two fine. */
+    private fun plan(ticks: Set<String>): BeforeYouGo {
+        val statuses = fullToday().map { s ->
+            when (s.plant.name) {
+                "Pothos", "Snake plant" -> s.copy(nextPrompt = TODAY to Action.CheckSoil(PromptReason.DRY_BY_MODEL))
+                "Boris" -> s.copy(nextPrompt = null)
+                else -> s
+            }
+        }
+        return beforeYouGo(statuses, alertEvents(statuses, TODAY), AwayPeriod(TODAY, LocalDate(2026, 11, 27)), TODAY, ticks)!!
+    }
+
+    private fun capture(name: String, plan: BeforeYouGo) =
+        captureRoboImage("src/test/snapshots/before_${name}_$suffix.png", roborazziOptions = exact) {
+            FontScaled(fontScale) {
+                OvergrownTheme(dark = dark) {
+                    Box(Modifier.width(400.dp).background(Overgrown.colors.ground).padding(Spacing.screen)) {
+                        BeforeYouGoCard(plan, TODAY, emptySet(), onWatered = { _, _ -> }, onTick = {}, onOpen = {})
+                    }
+                }
+            }
+        }
+
+    @Test
+    fun partlyTicked() {
+        val all = plan(emptySet())
+        assertEquals(listOf("Pothos", "Snake plant"), all.water.map { it.status.plant.name })
+        assertEquals(listOf("Boris"), all.protect.single().event.plants.map { it.name })
+        assertEquals(listOf("Fern", "Moth orchid"), all.fine.map { it.name })
+        capture("partly", plan(setOf(all.water.first().tick)))
+    }
+
+    @Test
+    fun readyToGo() {
+        val all = plan(emptySet())
+        capture("ready", plan((all.water.map { it.tick } + all.protect.map { it.tick }).toSet()))
+    }
+
+    companion object {
+        @JvmStatic
+        @ParameterizedRobolectricTestRunner.Parameters(name = "dark={0} fontScale={1}")
+        fun params() = listOf(1.0f, 2.0f).flatMap { scale -> listOf(arrayOf<Any>(false, scale), arrayOf<Any>(true, scale)) }
+    }
+}
