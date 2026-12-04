@@ -18,15 +18,16 @@ App #120 away mode (D95, variant A chips; reminders on away days move to the ret
 
 ## In flight
 
-Away mode part 2: Before you go card (claude/away-before).
+- PR #130 Before you go card (claude/away-before, brief `.claude/tmp/ca99/briefs/away-before.md`): review round 2 must-fix sent to the builder at 62fa5e9; check `nonslop status` for newer commits. Decided fixes: "Mark not done" on a water line deletes the watering that tick logged (store its event id; Garden.deleteEvent); soil-check lines get a second action "Still moist" (same check-in as the soil card's moist answer, ticks as "Checked", untick removes it); a line ticked today stays on the card ticked for that day; at font scale above 1.5 actions go under the sentence, start-aligned, tight spacing (owner: the 2.0x captures looked bad; 1.0x good). Then verify, review, own full run, merge, D100 from the PR body, APK.
 
 ## Next, in order
 
 1. Indoor calibration, waiting on more field weighings: the indoor model over-predicts a 1.5 L HIGH-light pot about 7x (241 vs 33 ml/day); a fern fits (28 vs 27). A fit needs the BRIEF section 11 indoor fixture (73 ml/day at the reference, UF/IFAS pothos) moved to about 31 ml, a flatter canopy term and a flatter light term above the reference: an owner decision on real data. Brief draft `.claude/tmp/c25/briefs/indoor-calibration.md`. Weighings are an internal calibration tool only: the engine never reads weights.
-2. Away mode part 2: evening-before checklist (water / bring in), catch-up on return.
-3. Data docs: D20 rosemary -3.8 stays (reason in the old STATE); D17/PIPELINE WFO-synonym tie, P171 genus names.
-4. outdoor-hardy-flowering-shrub min_temp_c still null. Pelargonium archetype question: 55 F move-indoors line is generic (data D22).
-5. Polish backlog `.claude/tmp/fffc12d9/polish-backlog.md` (check against main first).
+2. Pot step: the height follows the chosen shape until typed; typing deselects the shape (owner's ask). Brief `.claude/tmp/ca99/briefs/pot-height-fit.md`; dispatch after PR #130 merges (same ui files). Run `nonslop slice new` on it first.
+3. Away mode part 3: catch-up on return.
+4. Data docs: D20 rosemary -3.8 stays (reason in the old STATE); D17/PIPELINE WFO-synonym tie, P171 genus names.
+5. outdoor-hardy-flowering-shrub min_temp_c still null. Pelargonium archetype question: 55 F move-indoors line is generic (data D22).
+6. Polish backlog `.claude/tmp/fffc12d9/polish-backlog.md` (check against main first).
 
 ## Waiting on the owner
 
@@ -38,7 +39,7 @@ Away mode part 2: Before you go card (claude/away-before).
 
 ## Decisions (do not re-argue)
 
-Earlier: D31-D45 owner answers; advisor answers (D18 interval likelihood, engine constants as PRIORs with citations, Open-Meteo default, winter floor "dry", Chamaecyparis 50 %). Pre-release, behaviour changes are fine: prefer the right fix over cautious patches. Weighings never become a customer feature. Answer bands follow D82; do not cap OK answers. Notifications allow three action buttons, so quick answers stay three. Plant picture: round, everywhere a plant's glyph shows, one shared icon composable; no strip look.
+Earlier: D31-D45 owner answers; advisor answers (D18 interval likelihood, engine constants as PRIORs with citations, Open-Meteo default, winter floor "dry", Chamaecyparis 50 %). Pre-release, behaviour changes are fine: prefer the right fix over cautious patches. Weighings never become a customer feature. Answer bands follow D82; do not cap OK answers. Notifications allow three action buttons, so quick answers stay three. Large font sizes: fine as long as nothing is egregious; no app-wide revamp. Plant picture: round, everywhere a plant's glyph shows, one shared icon composable; no strip look.
 
 ## Hard-won facts
 
