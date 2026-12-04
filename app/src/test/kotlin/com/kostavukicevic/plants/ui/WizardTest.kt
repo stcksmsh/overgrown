@@ -16,6 +16,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsFocused
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
@@ -28,10 +29,12 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.requestFocus
 import com.kostavukicevic.plants.Graph
 import com.kostavukicevic.plants.R
 import com.kostavukicevic.plants.caredb.Archetype
@@ -516,8 +519,12 @@ class WizardTest {
         st.typeHeight("13")
         assertNull(st.shape)
         assertEquals(1.54, st.computedVolumeL()!!, 0.005)
-        // Cleared, the shape nearest 13 / 14 sets the height again: Standard, 0.9 * 14 = 12.6 cm.
+        // Cleared, nothing sets the height until the field is left.
         st.typeHeight("")
+        assertNull(st.shape)
+        assertNull(st.computedVolumeL())
+        // Left empty, the shape nearest 13 / 14 sets the height again: Standard, 0.9 * 14 = 12.6 cm.
+        st.leaveHeight()
         assertEquals("STANDARD", st.shape)
         assertEquals(1.50, st.computedVolumeL()!!, 0.005)
         assertEquals(potVolumeL(14.0, "STANDARD"), st.computedVolumeL()!!, 0.0)
@@ -625,21 +632,70 @@ class WizardTest {
         height().assert(hasText("18"))
     }
 
+    private fun assertNoShapeSelected() {
+        for (shape in listOf(R.string.shape_shallow, R.string.shape_standard, R.string.shape_tall)) shapeTile(shape).assertIsNotSelected()
+    }
+
     @Test
-    fun clearingTheHeightSelectsTheNearestShape() {
+    fun aClearedHeightStaysEmptyUntilTheFieldIsLeft() {
         toPotStep()
-        field(R.string.wizard_pot_width).performTextInput("10")
-        field(R.string.wizard_pot_height).performTextReplacement("6")
-        // 6 / 10 is nearest Shallow's 0.5, which then sets the height: 0.5 * 10.
+        field(R.string.wizard_pot_width).performTextInput("20")
+        field(R.string.wizard_pot_height).performTextReplacement("30")
         field(R.string.wizard_pot_height).performTextClearance()
-        shapeTile(R.string.shape_shallow).assertIsSelected()
-        height().assert(hasText("5"))
-        // Without a width there is no ratio, so clearing a typed height goes to Standard.
-        field(R.string.wizard_pot_width).performTextClearance()
+        compose.waitForIdle()
+        height().assertIsFocused()
+        height().assert(hasText(""))
+        assertNoShapeSelected()
+        // 30 / 20 is nearest Tall's 1.5, which then sets the height: 1.5 * 20.
+        field(R.string.wizard_plant_width).requestFocus()
+        shapeTile(R.string.shape_tall).assertIsSelected()
+        height().assert(hasText("30"))
+    }
+
+    @Test
+    fun aClearedHeightLeftWithDoneAndNoWidthGoesToStandard() {
+        toPotStep()
         field(R.string.wizard_pot_height).performTextReplacement("25")
         field(R.string.wizard_pot_height).performTextClearance()
+        assertNoShapeSelected()
+        height().performImeAction()
         shapeTile(R.string.shape_standard).assertIsSelected()
         height().assert(hasText(""))
+    }
+
+    @Test
+    fun aHeightTypedAfterClearingIsKeptAndATileTapWinsOverTheNearestShape() {
+        toPotStep()
+        field(R.string.wizard_pot_width).performTextInput("20")
+        tap(R.string.shape_tall)
+        field(R.string.wizard_pot_height).performTextClearance()
+        field(R.string.wizard_pot_height).performTextInput("25")
+        field(R.string.wizard_plant_width).requestFocus()
+        height().assert(hasText("25"))
+        assertNoShapeSelected()
+        // Cleared and a tile tapped before leaving: the tapped shape, not Standard (nearest 25 / 20), sets the height.
+        field(R.string.wizard_pot_height).performTextClearance()
+        tap(R.string.shape_shallow)
+        field(R.string.wizard_plant_width).requestFocus()
+        shapeTile(R.string.shape_shallow).assertIsSelected()
+        height().assert(hasText("10"))
+    }
+
+    @Test
+    fun nextOnAClearedHeightAdvancesWithTheNearestShape() {
+        toPotStep()
+        field(R.string.wizard_pot_width).performTextInput("10")
+        field(R.string.wizard_plant_width).performTextInput("20")
+        field(R.string.wizard_pot_height).performTextReplacement("6")
+        field(R.string.wizard_pot_height).performTextClearance()
+        press(R.string.wizard_next_exposure)
+        assertStep(4)
+        tap(R.string.light_low)
+        saveAndWait()
+        // 6 / 10 is nearest Shallow's 0.5, so the pot is Shallow and 0.5 * 10 high.
+        val p = plants().single()
+        assertEquals("SHALLOW", p.potShape)
+        assertEquals(5.0, p.potHeightCm!!, 1e-9)
     }
 
     @Test
@@ -676,6 +732,13 @@ class WizardTest {
         shapeTile(R.string.shape_tall).assertIsSelected()
         field(R.string.wizard_pot_width).performTextReplacement("20")
         height().assert(hasText("30"))
+
+        // A cleared height comes back as left: the shape nearest the last height.
+        field(R.string.wizard_pot_height).performTextReplacement("10")
+        field(R.string.wizard_pot_height).performTextClearance()
+        tester.emulateSavedInstanceStateRestore()
+        shapeTile(R.string.shape_shallow).assertIsSelected()
+        height().assert(hasText("10"))
     }
 
     @Test

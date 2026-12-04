@@ -29,6 +29,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -58,6 +59,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -72,6 +74,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -382,13 +385,18 @@ internal class WizardState(acquiredOn: String) {
         shape = s; potHeight = ""
     }
 
-    /** A typed height replaces the shape; cleared, the shape nearest the last height comes back. */
+    /** The height shown before the field was cleared; the shape nearest it comes back when the field is left empty. */
+    var heightBeforeClear: Double? = null
+
+    /** A typed height replaces the shape. Cleared, the field stays empty while the person is still in it. */
     fun typeHeight(text: String) {
-        if (text.isNotBlank()) {
-            shape = null; potHeight = text
-        } else {
-            pickShape(nearestShape(width(potHeightShown()), potWidthValue()))
-        }
+        if (text.isBlank() && potHeightShown().isNotBlank()) heightBeforeClear = width(potHeightShown())
+        shape = null; potHeight = text
+    }
+
+    /** Leaving the height field empty selects the shape nearest the height it showed before it was cleared. */
+    fun leaveHeight() {
+        if (shape == null && potHeight.isBlank()) pickShape(nearestShape(heightBeforeClear, potWidthValue()))
     }
 
     fun computedVolumeL(): Double? = potWidthValue()?.let { w ->
@@ -419,7 +427,7 @@ internal class WizardState(acquiredOn: String) {
                     s.step, s.loaded, s.showErrors, s.name, s.speciesSlug, s.speciesLabel, s.archetype, s.look?.ordinal,
                     s.outdoor, s.placeId, s.newPlace, s.placeName, s.cityQuery, s.cityPicked, s.lat, s.lon, s.placeAdvanced,
                     s.potWidth, s.storedPotWidth, s.potHeight, s.shape, s.material, s.drainage, s.nursery, s.canopy, s.volumeOverride, s.potAdvanced, s.acquiredOn,
-                    s.rain?.ordinal, s.wind?.ordinal, s.sun?.ordinal, s.light, s.savedPlantId,
+                    s.rain?.ordinal, s.wind?.ordinal, s.sun?.ordinal, s.light, s.savedPlantId, s.heightBeforeClear,
                 )
             },
             restore = { saved ->
@@ -437,6 +445,9 @@ internal class WizardState(acquiredOn: String) {
                     potWidth = str(); storedPotWidth = strOrNull(); potHeight = str(); shape = strOrNull(); material = str(); drainage = bool(); nursery = bool(); canopy = str()
                     volumeOverride = str(); potAdvanced = bool(); acquiredOn = str()
                     rain = answer(); wind = answer(); sun = answer(); light = strOrNull(); savedPlantId = v.next() as Long?
+                    heightBeforeClear = v.next() as Double?
+                    // The field is not focused after a restore, so a cleared height counts as left.
+                    leaveHeight()
                 }
             },
         )
@@ -487,6 +498,7 @@ fun AddPlantWizard(plantId: Long?, onDone: () -> Unit, careDb: CareDb? = remembe
 
     val known = places ?: emptyList()
     fun back() {
+        st.leaveHeight()
         if (st.step > 1) { st.step--; st.showErrors = false } else onDone()
     }
     BackHandler(enabled = st.step > 1 && LocalScreenIsTop.current) { back() }
@@ -494,6 +506,7 @@ fun AddPlantWizard(plantId: Long?, onDone: () -> Unit, careDb: CareDb? = remembe
     fun save() {
         // A second tap can land before the disabled button is drawn.
         if (saving) return
+        st.leaveHeight()
         val firstBad = (1..STEPS).firstOrNull { !st.valid(it, known) }
         if (firstBad != null) { st.step = firstBad; st.showErrors = true; return }
         saving = true
@@ -530,7 +543,7 @@ fun AddPlantWizard(plantId: Long?, onDone: () -> Unit, careDb: CareDb? = remembe
                 step = st.step,
                 editing = plantId != null,
                 enabled = !saving && (plantId == null || st.loaded) && places != null,
-                onNext = { if (st.valid(st.step, known)) { st.step++; st.showErrors = false } else st.showErrors = true },
+                onNext = { st.leaveHeight(); if (st.valid(st.step, known)) { st.step++; st.showErrors = false } else st.showErrors = true },
                 onSave = ::save,
             )
         },
@@ -906,6 +919,7 @@ private fun PotStep(st: WizardState) {
             st.shape == null -> null
             else -> stringResource(R.string.wizard_pot_height_hint)
         },
+        onLeave = st::leaveHeight,
     ) { st.typeHeight(it) }
     Text(stringResource(R.string.wizard_pot_shape), style = Type.secondary, color = c.ink)
     TileGrid(listOf("SHALLOW", "STANDARD", "TALL"), columns = 3, minHeight = 104.dp) { shape, m ->
@@ -1154,15 +1168,25 @@ private fun Title(text: String) =
 private fun ErrorText(text: String) = Text(text, style = Type.secondary, color = Overgrown.colors.errorText)
 
 @Composable
-private fun DecimalField(label: String, value: String, error: Boolean, supporting: String? = null, onChange: (String) -> Unit) {
+private fun DecimalField(
+    label: String,
+    value: String,
+    error: Boolean,
+    supporting: String? = null,
+    onLeave: () -> Unit = {},
+    onChange: (String) -> Unit,
+) {
     OutlinedTextField(
         value, onChange,
         label = { Text(label) },
         isError = error,
         supportingText = supporting?.let { { Text(it) } },
         singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-        modifier = Modifier.fillMaxWidth(),
+        // Done, what a single line gets by default, named so the action below is the one it runs.
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+        // Done hides the keyboard but keeps focus, so it counts as leaving the field too.
+        keyboardActions = KeyboardActions(onDone = { onLeave(); defaultKeyboardAction(ImeAction.Done) }),
+        modifier = Modifier.fillMaxWidth().onFocusChanged { if (!it.isFocused) onLeave() },
     )
 }
 
