@@ -14,16 +14,16 @@ Handover for the next coordinator. Read this, then run `nonslop status` in BOTH 
 
 ## Done (this round)
 
-App #120 away mode (D95, variant A chips; reminders on away days move to the return morning; weather alerts not paused); #121 pin 888236f (D97); #123 K_MIN 0.3 -> 0.1 (D96); #125 plant picture (D98, round photo instead of glyph through one PlantIcon, merged at e27dee9). Data #33 five species (data D22). #130 Before you go card, away mode part 2 (D100, merged at 67b21a0). Closed unmerged: #122 (capping the depletion after an OK answer fights D82, where "Top 2-3 cm dry" is meant to lead to watering, and made learning run the wrong way). #128 app-scope work ends before Robolectric teardown (D99). #133 pot height follows the shape until typed (D101, option A clearing). Last APK sent: cae77a2.
+App #120 away mode (D95, variant A chips; reminders on away days move to the return morning; weather alerts not paused); #121 pin 888236f (D97); #123 K_MIN 0.3 -> 0.1 (D96); #125 plant picture (D98, round photo instead of glyph through one PlantIcon, merged at e27dee9). Data #33 five species (data D22). #130 Before you go card, away mode part 2 (D100, merged at 67b21a0). Closed unmerged: #122 (capping the depletion after an OK answer fights D82, where "Top 2-3 cm dry" is meant to lead to watering, and made learning run the wrong way). #128 app-scope work ends before Robolectric teardown (D99). #133 pot height follows the shape until typed (D101, option A clearing). #136 Welcome back card + one return-morning notification, away mode part 3 (D102, merged at 60eef70; review minors in the polish backlog). Last APK sent: cae77a2.
 
 ## In flight
 
-- PR #136 away mode part 3, Welcome back card + one grouped return-morning notification (claude/away-back, brief `.claude/tmp/ca99/briefs/away-back.md`): verify ok and review minor at a394557 (minors logged in the polish backlog). Coordinator full run with `--rerun-tasks` at a394557 was started; result in `.claude/tmp/ca99/fulltest-136b.log` (last line rc=0 means green). If green and the branch still contains main: merge, append the PR body's Decision entry as D102, send an APK.
+Nothing.
 
 ## Next, in order
 
 1. Indoor calibration, waiting on more field weighings: the indoor model over-predicts a 1.5 L HIGH-light pot about 7x (241 vs 33 ml/day); a fern fits (28 vs 27). A fit needs the BRIEF section 11 indoor fixture (73 ml/day at the reference, UF/IFAS pothos) moved to about 31 ml, a flatter canopy term and a flatter light term above the reference: an owner decision on real data. Brief draft `.claude/tmp/c25/briefs/indoor-calibration.md`. Weighings are an internal calibration tool only: the engine never reads weights.
-2. After #136: owner judges the Welcome back card spacing on the APK (gaps at 1.0x are wide).
+2. Send an APK at 60eef70 or later; the owner judges the Welcome back card spacing (gaps at 1.0x are wide).
 3. Data docs: D20 rosemary -3.8 stays (reason in the old STATE); D17/PIPELINE WFO-synonym tie, P171 genus names.
 4. outdoor-hardy-flowering-shrub min_temp_c still null. Pelargonium archetype question: 55 F move-indoors line is generic (data D22).
 5. Polish backlog `.claude/tmp/fffc12d9/polish-backlog.md` (check against main first); also split app WizardTest.kt (over 1500 lines).
