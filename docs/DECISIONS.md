@@ -828,8 +828,6 @@ Away mode part 2, "Before you go":
 
 Pot height follows the shape until typed. The pot step's height field shows the selected shape's height (width x ratio, whole cm) and follows the width; a typed height deselects the shape and stays put; tapping a shape refits; a cleared field stays empty while it is focused, and only when it is left empty (focus moves away, IME Done, Next, Back or Save) is the shape nearest the last height selected (Standard without a width), so a new height can be typed from scratch (owner's option A). With a typed height the stored shape is the one nearest height over width, because every plant has a shape. The stored height for a shape stays unrounded so volumes match earlier saves. Without a schema change a typed height exactly equal to a shape's height reopens as that shape selected, as the stored plant cannot tell the two apart; the pot is the same either way.
 
-
-
 ## D102. Welcome back (PR #136)
 
 On a trip's return day, Today opens with "Back from N nights away".

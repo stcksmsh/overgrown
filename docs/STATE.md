@@ -29,7 +29,7 @@ Nothing.
 
 ## Waiting on the owner
 
-- Test the APK at 60eef70: Welcome back (start a trip with a plant due during it, then tap "I'm back" a day or more later; card lines, X hides it for the day, the return-morning notification; judge the card spacing at 1.0x). Earlier checks from cae77a2: pot step, pick Tall with width 20 (height shows 30), type a height (shape deselects), clear the height and type a new one; plus the earlier "Before you go" card (trip leaving tomorrow, tick Watered then untick, "Still moist", evening-before notification) and plant picture checks (add a photo, Yes on 'Use as <plant>'s picture?', round picture on Today and plant screen, 'Use as picture' in history, 'Show glyph instead').
+- Test the APK at 60eef70: Welcome back (card: start a trip with a plant due during it, tap "I'm back" a day or more later; check the lines, X hides it for the day, and judge the spacing at 1.0x. Notification: a one-night trip left to end on its own posts "Welcome back" at the reminder time on the return morning). Earlier checks from cae77a2: pot step, pick Tall with width 20 (height shows 30), type a height (shape deselects), clear the height and type a new one; plus the earlier "Before you go" card (trip leaving tomorrow, tick Watered then untick, "Still moist", evening-before notification) and plant picture checks (add a photo, Yes on 'Use as <plant>'s picture?', round picture on Today and plant screen, 'Use as picture' in history, 'Show glyph instead').
 - Review monstera toxicity (data repo). Confirm the pachira's light class (HIGH vs MEDIUM).
 - Pachira: yellow dots and crumbly leaves; photo of a leaf underside to tell spider mites from cold glass.
 - Optional CI changes (PR #63 body snippet; archetypeReport in the report step).
@@ -42,7 +42,6 @@ Earlier: D31-D45 owner answers; advisor answers (D18 interval likelihood, engine
 ## Hard-won facts
 
 - PRs have no CI, so main can go red unseen: after each merge, watch the main run to the end (`gh run watch <id> --exit-status`).
-
 - Run `gh pr merge` with `-R stcksmsh/overgrown` from the app checkout, as a single command; `gh pr ready` separately.
 - Worktrees need `git submodule update --init`, `ANDROID_HOME=~/Android/Sdk` and local.properties.
 - `nonslop slice new` parses parentheses in Scope lines as paths.
