@@ -806,3 +806,20 @@ Plant picture (one of the plant's own photos in place of its glyph): stored as a
 ## D99. App-scope work ends before Robolectric teardown (PR #128)
 
 Use `Application.onTerminate` to end app-scope work in tests, instead of a JUnit rule in every test class. Robolectric calls it before each teardown and a device never calls it, so it covers every Robolectric test that uses the app class without touching each test or changing device behaviour. Work still running after 10 s fails the test that started it.
+
+## D100. Before you go card (PR #130)
+
+Away mode part 2, "Before you go":
+
+- **Water now.** A plant whose planner next prompt (WaterNow, CheckSoil or RepotOrWaterDaily) falls before the return morning. The dose is `WaterBalance.doseMl` at today's depletion. A plant watered today is not listed unless it was ticked on the card.
+- **Protect.** Outdoor plants only, with COLD alerts on the nights away (dates after leave up to back, since a cold day is the night ending on it) and HEAT alerts on days leave..back. Grouped like AlertEvents. Only events still shown on Today (not marked Done or dismissed) get a line, because the line opens that event's page.
+- **Past the forecast.** Past the 10-day forecast, the planner's own behaviour stands. The "(forecast covers up to <day>)" note sits on the fine line, which is the call that depends on days past the horizon.
+- **Ticks.** Keyed by plant (water) or by kind plus plants (protect), so a forecast refresh that moves an event keeps its tick. Stored in DataStore `away_ticks` next to the trip, never exported, cleared by a new trip or "I'm back".
+- **Card states.** When every line is ticked, the card shows only "Ready to go". With no lines at all it shows only the fine line. The card disappears at the start of the day after leaving.
+- **Notification.** Once per trip (keyed by leave and back), at the reminder time the day before leaving, or after a minute when that has passed. It goes on the prompts channel with tag `before`. Tapping it opens Today. It is not posted when nothing is left, and is checked again when it runs.
+- **Wording.** "protect N plant(s)" rather than the brief's "bring N in", because heat and root-freeze advice is not "bring in". The line itself uses the AlertEvents wording.
+- **Untick deletes the watering.** The tick stores the id of the watering event it logged, and unticking a water line deletes exactly that event.
+- **Still moist.** Soil-check lines have a second action, "Still moist". It logs the soil card's moist answer and ticks the line as "Checked"; unticking deletes that check-in.
+- **Ticked stays today.** A line ticked today stays on the card, ticked, for the rest of that day.
+- **Latest tick only.** A new tick of a line replaces that line's older stored tick without deleting its event, so untick only ever deletes the latest action. The owner chose this (option A) after review round 3.
+- **Layout.** At font scale above 1.5, and on two-action lines, the actions sit under the sentence, start-aligned.
