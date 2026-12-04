@@ -520,6 +520,8 @@ internal fun useTestDatabase(): Graph {
         { TimeZone.currentSystemDefault() }, File(app.filesDir, "photos"),
     )
     Graph::class.java.getDeclaredField("garden").apply { isAccessible = true }.set(g, garden)
+    // The same database under the graph, for what reads past days from it directly.
+    Graph::class.java.getDeclaredField("db").apply { isAccessible = true }.set(g, db)
     return g
 }
 

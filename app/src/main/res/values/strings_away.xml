@@ -34,4 +34,16 @@
         <item quantity="one">protect %d plant</item>
         <item quantity="other">protect %d plants</item>
     </plurals>
+    <!-- Welcome back: the card on Today on a trip's return day, and its notification that morning. -->
+    <plurals name="back_title">
+        <item quantity="one">Back from %d night away</item>
+        <item quantity="other">Back from %d nights away</item>
+    </plurals>
+    <string name="back_due_since">%1$s: due since %2$s</string>
+    <string name="back_weather">%1$s Look over %2$s.</string>
+    <string name="back_nothing">Nothing waited for you.</string>
+    <plurals name="back_notify">
+        <item quantity="one">Welcome back: %d plant needs you</item>
+        <item quantity="other">Welcome back: %d plants need you</item>
+    </plurals>
 </resources>
