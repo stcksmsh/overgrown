@@ -802,3 +802,7 @@ Pin overgrown-data at 888236f, adding geranium (pelargonium, genus rank), petuni
 ## D98. Plant picture (PR #125)
 
 Plant picture (one of the plant's own photos in place of its glyph): stored as a nullable `plant.pictureId` (database 6, automatic migration 5 to 6, so existing plants keep their glyph). Deleting the photo clears it in the same transaction. Import clears an id whose photo was not imported or belongs to another plant. The export format version is unchanged: the field is optional and older exports import with the glyph. Round photo, circle at the glyph's size, everywhere a plant's glyph shows, through one shared PlantIcon; the glyph sits on a circle tile of the same size; no strip, no shape switch; owner's pick from captures. The picture is decoded per icon, downsampled to its spot, off the main thread, with no cache. It uses the glyph's shared-element key. "Show glyph instead" is in the plant screen's action row, so it works even when the picture's photo is past the 30-photo history cap.
+
+## D99. App-scope work ends before Robolectric teardown (PR #128)
+
+Use `Application.onTerminate` to end app-scope work in tests, instead of a JUnit rule in every test class. Robolectric calls it before each teardown and a device never calls it, so it covers every Robolectric test that uses the app class without touching each test or changing device behaviour. Work still running after 10 s fails the test that started it.
