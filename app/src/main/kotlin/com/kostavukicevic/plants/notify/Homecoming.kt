@@ -15,6 +15,8 @@ import com.kostavukicevic.plants.data.isPrompt
 import com.kostavukicevic.plants.data.kind
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
@@ -75,11 +77,9 @@ class Homecoming(private val context: Context, private val graph: Graph) {
     suspend fun welcome(): WelcomeBack? {
         val trip = endedToday() ?: return null
         if (prefs.getString(CLOSED, null) == key(trip)) return null
-        return withContext(Dispatchers.Default) {
-            val waited = graph.dao.allPlants().mapNotNull { p -> waitedSince(p, trip)?.let { Waited(p, it) } }
-                .sortedWith(compareBy({ it.since }, { it.plant.name }, { it.plant.id }))
-            WelcomeBack(trip, waited, weather(trip))
-        }
+        val r = replayed(trip)
+        val waited = r.waited.map { (p, since) -> Waited(p, since) }.sortedWith(compareBy({ it.since }, { it.plant.name }, { it.plant.id }))
+        return WelcomeBack(trip, waited, r.weather)
     }
 
     /** Closes "Welcome back" for the rest of [trip]'s return day. */
@@ -88,13 +88,42 @@ class Homecoming(private val context: Context, private val graph: Graph) {
     /** Whether [plantId] waited through the trip that ended today. */
     suspend fun waitedThrough(plantId: Long): Boolean {
         val trip = endedToday() ?: return false
-        val plant = graph.dao.plant(plantId) ?: return false
-        return withContext(Dispatchers.Default) { waitedSince(plant, trip) != null }
+        return replayed(trip).waited.keys.any { it.id == plantId }
     }
 
     /** The plants that waited through [trip] and still need watering today. */
-    suspend fun waiting(trip: AwayPeriod): List<PlantEntity> = withContext(Dispatchers.Default) {
-        graph.dao.allPlants().filter { p -> waitedSince(p, trip) != null && graph.garden.status(p.id)?.today?.isPrompt() == true }
+    suspend fun waiting(trip: AwayPeriod): List<PlantEntity> =
+        replayed(trip).waited.keys.filter { p -> graph.garden.status(p.id)?.today?.isPrompt() == true }
+
+    /** What the days of a trip came to: each plant that waited, with the day it waited from, and the weather. */
+    private class Replayed(val waited: Map<PlantEntity, LocalDate>, val weather: List<AlertEvent>)
+
+    private val lock = Mutex()
+    private var cached: Pair<List<Any?>, Replayed>? = null
+
+    /**
+     * [trip]'s days replayed, once for as long as what they were replayed from stays as it was: the plants, their
+     * events before the return, their places and those places' weather. Today's screen reads it on every change and
+     * each prompt job of the return morning asks too, and a replay runs the planner for every plant on every day.
+     */
+    private suspend fun replayed(trip: AwayPeriod): Replayed = lock.withLock {
+        val dao = graph.dao
+        val plants = dao.allPlants()
+        val placeIds = plants.map { it.placeId }.distinct()
+        val from = listOf(
+            trip,
+            graph.garden.today(),
+            plants,
+            plants.map { p -> dao.events(p.id).filter { LocalDate.parse(it.date) < trip.back } },
+            placeIds.map { dao.place(it) },
+            placeIds.map { dao.weather(it) },
+        )
+        cached?.takeIf { it.first == from }?.let { return@withLock it.second }
+        val r = withContext(Dispatchers.Default) {
+            Replayed(plants.mapNotNull { p -> waitedSince(p, trip)?.let { p to it } }.toMap(), weather(plants, trip))
+        }
+        cached = from to r
+        r
     }
 
     /**
@@ -103,7 +132,7 @@ class Homecoming(private val context: Context, private val graph: Graph) {
      * count as not prompting.
      */
     private suspend fun waitedSince(plant: PlantEntity, trip: AwayPeriod): LocalDate? {
-        val added = plant.addedOn?.let { LocalDate.Formats.ISO.parseOrNull(it) }
+        val added = added(plant)
         var since: LocalDate? = null
         var d = trip.leave
         while (d < trip.back) {
@@ -116,21 +145,31 @@ class Homecoming(private val context: Context, private val graph: Graph) {
 
     /**
      * The alert events of the outdoor plants on [trip]'s days, grouped as on Today and read from the weather stored
-     * for them as on the leave day: a cold day is the night ending on it, so cold counts from the day after leaving
-     * to the return day, and every other kind from the leave day to the day before the return.
+     * for them: a cold day is the night ending on it, so cold counts from the day after leaving to the return day,
+     * and every other kind from the leave day to the day before the return. The planner reads alerts a forecast
+     * ahead, so a trip longer than that is replayed from each forecast's first day in turn.
      */
-    private suspend fun weather(trip: AwayPeriod): List<AlertEvent> {
-        val statuses = graph.dao.allPlants().mapNotNull { p ->
-            val added = p.addedOn?.let { LocalDate.Formats.ISO.parseOrNull(it) }
-            if (added != null && added > trip.leave) null else replay(p, trip.leave)?.takeIf { it.place.outdoor }
-        }
-        val during = statuses.map { s ->
-            s.copy(alerts = s.alerts.filter { a ->
+    private suspend fun weather(plants: List<PlantEntity>, trip: AwayPeriod): List<AlertEvent> {
+        val statuses = plants.mapNotNull { p ->
+            val added = added(p)
+            if (added != null && added > trip.leave) return@mapNotNull null
+            val first = replay(p, trip.leave)?.takeIf { it.place.outdoor } ?: return@mapNotNull null
+            val alerts = buildList {
+                addAll(first.alerts)
+                var d = trip.leave.plus(DatePeriod(days = Planner.FORECAST_DAYS))
+                while (d <= trip.back) {
+                    replay(p, d)?.let { addAll(it.alerts) }
+                    d = d.plus(DatePeriod(days = Planner.FORECAST_DAYS))
+                }
+            }
+            first.copy(alerts = alerts.distinctBy { it.type to it.date }.filter { a ->
                 if (a.type.kind() == AlertKind.COLD) a.date > trip.leave && a.date <= trip.back else a.date >= trip.leave && a.date < trip.back
             })
         }
-        return alertEvents(during, trip.leave).sortedWith(compareBy({ it.start }, { it.kind }))
+        return alertEvents(statuses, trip.leave).sortedWith(compareBy({ it.start }, { it.kind }))
     }
+
+    private fun added(plant: PlantEntity) = plant.addedOn?.let { LocalDate.Formats.ISO.parseOrNull(it) }
 
     /** [plant]'s status as the planner saw it on [day], from what was logged up to then. */
     private suspend fun replay(plant: PlantEntity, day: LocalDate): PlantStatus? {

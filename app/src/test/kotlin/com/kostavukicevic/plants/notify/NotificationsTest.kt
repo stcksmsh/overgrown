@@ -1100,6 +1100,26 @@ class NotificationsTest {
     }
 
     @Test
+    fun aWaitedPlantKeepsItsOwnPromptWhenWelcomeBackCouldNotBePosted() {
+        allow()
+        runBlocking { g.settings.clearAway() }
+        val fern = oldPlant("Fern", place(g, "Hall"))
+        backFromThreeNights()
+        val today = runBlocking { g.garden.today() }
+        // Notifications turned off: nothing can be posted, so the prompt is not recorded as told.
+        allow(granted = false)
+        runBlocking { g.scheduler.runPrompt(fern) }
+        assertFalse(g.scheduler.promptPosted(fern, today))
+        assertNull(back())
+        // Turned on again, the next run tells it in the "Welcome back".
+        allow()
+        runBlocking { g.scheduler.runPrompt(fern) }
+        assertTrue(g.scheduler.promptPosted(fern, today))
+        assertEquals(backText(1), back()!!.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
+        assertEquals(1, nm.allNotifications.size)
+    }
+
+    @Test
     fun aPromptThatDidNotWaitStillPostsOnTheReturnDay() {
         allow()
         runBlocking { g.settings.clearAway() }

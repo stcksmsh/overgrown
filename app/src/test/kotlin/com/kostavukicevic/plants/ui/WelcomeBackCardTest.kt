@@ -195,6 +195,25 @@ class WelcomeBackCardTest {
     }
 
     @Test
+    fun aColdNightBeyondTheFirstForecastOfALongTripStillGetsALine() {
+        garden()
+        val balcony = runBlocking { g.garden.savePlace(BALCONY.copy(id = 0)) }
+        // Fourteen nights away, the longest trip the sheet offers, with a -8 °C twelfth night: past the ten days
+        // the planner reads alerts for from the leave day.
+        runBlocking {
+            db.dao().upsertWeather((-20..5).map { n ->
+                WeatherDayEntity(balcony, day(n).toString(), if (n == -2) -8.0 else 5.0, 12.0, 0.0, provider = "OPEN_METEO", fetchedAtEpochMs = PLANT_TEST_NOW.toEpochMilliseconds())
+            })
+        }
+        val boris = plant("Boris", balcony, LocalDate(2026, 11, 1), archetype = "hardy-potted-conifer")
+        trip(day(-14), TODAY)
+        val e = welcome()!!.weather.single()
+        assertEquals(AlertKind.COLD, e.kind)
+        assertEquals(day(-2), e.start)
+        assertEquals(listOf(boris), e.plants.map { it.id })
+    }
+
+    @Test
     fun withNothingWaitingTheCardSaysSo() {
         garden()
         trip(day(-3), TODAY)

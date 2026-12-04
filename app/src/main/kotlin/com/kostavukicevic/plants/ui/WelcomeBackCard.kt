@@ -4,7 +4,6 @@ package com.kostavukicevic.plants.ui
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -49,8 +48,8 @@ internal fun WelcomeBackCard(back: WelcomeBack, onPlant: (Long) -> Unit, onClose
     val close = stringResource(R.string.close)
     Column(
         Modifier.fillMaxWidth().background(Overgrown.colors.surface, RoundedCornerShape(Radius.card))
-            .padding(start = Spacing.cardPadding, end = Spacing.grid * 2, bottom = Spacing.cardPadding),
-        verticalArrangement = Arrangement.spacedBy(Spacing.grid),
+            // The lines' own padding makes up the rest of the card's padding below them.
+            .padding(start = Spacing.cardPadding, end = Spacing.grid * 2, bottom = Spacing.grid),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
@@ -62,7 +61,7 @@ internal fun WelcomeBackCard(back: WelcomeBack, onPlant: (Long) -> Unit, onClose
             IconButton(onClick = onClose, modifier = Modifier.semantics { contentDescription = close }) { CloseMark(Overgrown.colors.muted) }
         }
         if (back.waited.isEmpty() && back.weather.isEmpty()) {
-            Text(stringResource(R.string.back_nothing), style = Type.body, color = Overgrown.colors.muted)
+            Text(stringResource(R.string.back_nothing), Modifier.padding(top = Spacing.grid, bottom = Spacing.grid * 3), style = Type.body, color = Overgrown.colors.muted)
         }
         // Weekdays counted from the leave day, so each day of the trip's first week reads as its name.
         for (w in back.waited) {
@@ -74,13 +73,16 @@ internal fun WelcomeBackCard(back: WelcomeBack, onPlant: (Long) -> Unit, onClose
     }
 }
 
-/** A sentence that opens a page; it wraps at any font size, so it needs no separate large-text layout. */
+/**
+ * A sentence that opens a page; it wraps at any font size, so it needs no separate large-text layout. Its padding
+ * makes one line of body text a full touch target, so the space between lines stays the same at any font size.
+ */
 @Composable
 private fun OpenLine(text: String, onOpen: () -> Unit) = Text(
     text,
     Modifier.fillMaxWidth().heightIn(min = Spacing.minTouchTarget)
         .clickable(onClickLabel = stringResource(R.string.help_open), role = Role.Button, onClick = onOpen)
-        .padding(end = Spacing.grid * 2).wrapContentHeight(),
+        .padding(top = Spacing.grid * 3, bottom = Spacing.grid * 3, end = Spacing.grid * 2).wrapContentHeight(),
     style = Type.body,
     color = Overgrown.colors.ink,
 )

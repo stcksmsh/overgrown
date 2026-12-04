@@ -57,7 +57,9 @@ class WelcomeBackScreenshotTest(private val dark: Boolean, private val fontScale
     fun plantsAndWeather() {
         val statuses = fullToday()
         val plants = statuses.associate { it.plant.name to it.plant }
+        // The fixture's cold nights fall after this return; moved to the trip's last night, where a past one would be.
         val cold = alertEvents(statuses, trip.leave).filter { it.kind == AlertKind.COLD }
+            .map { it.copy(start = TODAY, end = TODAY) }
         assertEquals(listOf("Boris"), cold.single().plants.map { it.name })
         val waited = listOf(Waited(plants.getValue("Snake plant"), trip.leave), Waited(plants.getValue("Pothos"), TODAY.minus(DatePeriod(days = 1))))
         capture("plants", WelcomeBack(trip, waited, cold))
