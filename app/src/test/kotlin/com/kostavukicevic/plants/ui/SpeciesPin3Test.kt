@@ -34,9 +34,9 @@ class SpeciesPin3Test {
     }
 
     @Test
-    fun monsteraDraftToxicityShowsAsUnknownNotSafe() {
+    fun monsteraReviewedToxicityIsToxicToHumansAndUnknownElsewhere() {
         val t = db.species("monstera-deliciosa")!!.toxicity
-        assertEquals(listOf("unknown", "unknown", "unknown", "unknown"), listOf(t.cats, t.dogs, t.horses, t.humans))
+        assertEquals(listOf("unknown", "unknown", "unknown", "toxic"), listOf(t.cats, t.dogs, t.horses, t.humans))
     }
 
     @Test
