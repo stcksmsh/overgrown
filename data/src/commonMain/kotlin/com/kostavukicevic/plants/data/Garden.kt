@@ -724,7 +724,14 @@ class Settings(private val store: DataStore<Preferences>) : FallbackState {
 
     /** The "Before you go" lines ticked for the stored trip, kept with it on the phone only. */
     val awayTicks: Flow<Set<String>> get() = store.data.map { it[awayTicksKey] ?: emptySet() }
-    suspend fun tickAway(tick: String) { store.edit { it[awayTicksKey] = (it[awayTicksKey] ?: emptySet()) + tick } }
+    /**
+     * Stores [tick] in place of the line's older ticks, without deleting their events: a line is ticked again only once
+     * its older tick no longer counts, and unticking must then undo only the latest one.
+     */
+    suspend fun tickAway(tick: String) {
+        val line = tick.substringBefore('@')
+        store.edit { p -> p[awayTicksKey] = (p[awayTicksKey] ?: emptySet()).filterNot { it == line || it.startsWith("$line@") }.toSet() + tick }
+    }
 
     /** Removes [tick], also as stored with the day it was ticked ([tickedOn]). */
     suspend fun untickAway(tick: String) {
