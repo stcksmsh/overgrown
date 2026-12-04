@@ -6,6 +6,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasText
@@ -22,6 +23,7 @@ import com.kostavukicevic.plants.data.AwayPeriod
 import com.kostavukicevic.plants.data.BeforeYouGo
 import com.kostavukicevic.plants.data.GardenDb
 import com.kostavukicevic.plants.data.PlantEntity
+import com.kostavukicevic.plants.data.WaterBefore
 import com.kostavukicevic.plants.data.WeatherDayEntity
 import com.kostavukicevic.plants.ui.theme.OvergrownTheme
 import kotlinx.coroutines.Dispatchers
@@ -98,6 +100,12 @@ class BeforeYouGoCardTest {
         compose.onAllNodes(hasText(text) and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, s(R.string.before_done)))
             .fetchSemanticsNodes().isNotEmpty()
 
+    private fun clickLabel(label: String) = SemanticsMatcher("click label $label") { it.config.getOrElseNullable(SemanticsActions.OnClick) { null }?.label == label }
+
+    /** The water line as the card words it: a soil check first where the planner asks for one. */
+    private fun line(w: WaterBefore) =
+        s(if (w.checkFirst) R.string.before_check else R.string.before_water, w.status.plant.name, Texts.roundDose(w.doseMl))
+
     private fun waterings(plantId: Long) =
         runBlocking { withTimeoutOrNull(1_000) { withContext(Dispatchers.IO) { g.garden.events(plantId).first() } } }.orEmpty().count { it.type == "WATERED" }
 
@@ -106,8 +114,10 @@ class BeforeYouGoCardTest {
         garden()
         val fern = plant(g, "Fern", place(g, "Hall"))
         trip(TODAY, day(3))
-        val dose = Texts.roundDose(plan()!!.water.single().doseMl)
-        val line = s(R.string.before_water, "Fern", dose)
+        val w = plan()!!.water.single()
+        assertEquals("Fern", w.status.plant.name)
+        val line = line(w)
+        assertTrue(line.contains("Fern") && line.contains("${Texts.roundDose(w.doseMl)}\u00A0ml"))
         showToday()
         waitFor(s(R.string.before_title))
         waitFor(line)
@@ -150,7 +160,7 @@ class BeforeYouGoCardTest {
         plant(g, "Fern", place(g, "Hall"))
         trip(TODAY, day(3))
         val p = plan()!!
-        val water = s(R.string.before_water, "Fern", Texts.roundDose(p.water.single().doseMl))
+        val water = line(p.water.single())
         val protect = Texts.eventCard(compose.activity, p.protect.single().event, TODAY)
         showToday()
         waitFor(protect)
@@ -175,6 +185,28 @@ class BeforeYouGoCardTest {
     }
 
     @Test
+    fun tappingADoneLineMarksItNotDone() {
+        garden()
+        coldBoris()
+        trip(TODAY, day(3))
+        val protect = Texts.eventCard(compose.activity, plan()!!.protect.single().event, TODAY)
+        showToday()
+        waitFor(protect)
+        compose.onNodeWithContentDescription(s(R.string.before_protect_label, "Boris")).performScrollTo().performClick()
+        // Its only line done, the card is ready; ticked in a second line it would read done and offer to undo.
+        waitFor(s(R.string.before_ready))
+
+        plant(g, "Fern", place(g, "Hall"))
+        g.changed()
+        waitFor(protect)
+        compose.waitUntil(10_000) { ticked(protect) }
+        compose.onNode(hasText(protect) and clickLabel(s(R.string.before_untick))).performScrollTo().performClick()
+        compose.waitUntil(10_000) { !ticked(protect) }
+        compose.onNodeWithContentDescription(s(R.string.before_protect_label, "Boris")).assertExists()
+        assertTrue(plan()!!.protectLeft == 1)
+    }
+
+    @Test
     fun theCardGoesWhenTheLeaveDayEnds() {
         garden(Instant.parse("2026-11-25T23:59:58Z"))
         plant(g, "Fern", place(g, "Hall"))
@@ -192,7 +224,7 @@ class BeforeYouGoCardTest {
         garden()
         plant(g, "Fern", place(g, "Hall"))
         trip(TODAY, day(3))
-        val line = s(R.string.before_water, "Fern", Texts.roundDose(plan()!!.water.single().doseMl))
+        val line = line(plan()!!.water.single())
         showToday()
         waitFor(line)
         compose.onNodeWithContentDescription(s(R.string.before_watered_label, "Fern")).performScrollTo().performClick()

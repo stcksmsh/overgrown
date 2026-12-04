@@ -1020,4 +1020,27 @@ class NotificationsTest {
         val time = runBlocking { g.settings.reminderTime.first() }
         assertAbout(day(3).atTime(time).toInstant(zone), jobAt("before"), "the new trip's")
     }
+
+    @Test
+    fun replacingATripTakesDownTheOnePostedForTheOldOne() {
+        allow()
+        runBlocking { g.settings.clearAway() }
+        plant(g, "Fern", place(g, "Hall"))
+        runBlocking {
+            g.settings.setReminderTime(hoursAgo(1))
+            g.garden.setAway(AwayPeriod(day(0), day(3)))
+            g.scheduler.reschedule()
+            g.scheduler.runBefore()
+        }
+        assertTrue(before() != null)
+
+        // Leaving next week instead: nothing to say until the day before that.
+        runBlocking {
+            g.garden.setAway(AwayPeriod(day(7), day(9)))
+            g.scheduler.reschedule()
+        }
+        assertNull(before())
+        val time = runBlocking { g.settings.reminderTime.first() }
+        assertAbout(day(6).atTime(time).toInstant(zone), jobAt("before"), "the new trip's")
+    }
 }

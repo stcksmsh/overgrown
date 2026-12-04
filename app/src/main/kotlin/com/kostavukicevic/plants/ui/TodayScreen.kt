@@ -84,8 +84,9 @@ fun TodayScreen(
         delay(g.garden.timeUntil(plan.trip.leave.plus(DatePeriod(days = 1))))
         value = null
     }
-    // A tick shows at once, until the reload after storing it.
+    // A tick or untick shows at once, until the reload after storing it.
     var ticked by remember(before) { mutableStateOf(emptySet<String>()) }
+    var unticked by remember(before) { mutableStateOf(emptySet<String>()) }
     // Any fetch, also the one on opening the app, not only this screen's Refresh.
     val refreshing by g.fetching.collectAsState()
     val failed by g.fetchFailed.collectAsState()
@@ -122,9 +123,11 @@ fun TodayScreen(
                 plan,
                 today,
                 ticked,
+                unticked,
                 // Ticked first: once watered, the plant would no longer be listed unless ticked.
-                onWatered = { s, t -> ticked += t; act { g.garden.tickBefore(t); waterFromToday(g.garden, s.plant) } },
-                onTick = { t -> ticked += t; act { g.garden.tickBefore(t) } },
+                onWatered = { s, t -> ticked += t; unticked -= t; act { g.garden.tickBefore(t); waterFromToday(g.garden, s.plant) } },
+                onTick = { t -> ticked += t; unticked -= t; act { g.garden.tickBefore(t) } },
+                onUntick = { t -> ticked -= t; unticked += t; act { g.garden.untickBefore(t) } },
                 onOpen = onAlert,
             )
         }

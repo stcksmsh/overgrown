@@ -473,8 +473,9 @@ class Scheduler(private val context: Context, private val graph: Graph) {
     private suspend fun scheduleBefore(plan: BeforeYouGo?, now: Instant, zone: TimeZone) {
         val key = plan?.let { beforeKey(it) }
         val stale = prefs.all.keys.filter { it.startsWith(BEFORE_PREFIX) && it != key }
+        // One posted for an ended or replaced trip comes down with its record.
         if (stale.isNotEmpty()) prefs.edit { for (k in stale) remove(k) }
-        if (plan == null) Notifier.cancelBefore(context)
+        if (plan == null || stale.isNotEmpty()) Notifier.cancelBefore(context)
         if (plan == null || key == null || alertPosted(key) || plan.waterLeft + plan.protectLeft == 0) return
         val at = plan.trip.leave.minus(DatePeriod(days = 1)).atTime(graph.settings.reminderTime.first()).toInstant(zone)
         enqueue("before", at - now, workDataOf(NotifyWorker.KIND to NotifyWorker.KIND_BEFORE))

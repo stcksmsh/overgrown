@@ -7,6 +7,7 @@ import com.kostavukicevic.plants.engine.AlertType
 import com.kostavukicevic.plants.engine.AlertType.COLD
 import com.kostavukicevic.plants.engine.AlertType.HEAT
 import com.kostavukicevic.plants.engine.AlertType.WIND
+import com.kostavukicevic.plants.engine.HoldReason
 import com.kostavukicevic.plants.engine.PromptReason
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
@@ -32,12 +33,13 @@ class BeforeYouGoTest {
 
     private fun status(
         id: Long, name: String, vararg alerts: Pair<AlertType, LocalDate>, prompt: LocalDate? = null, place: PlaceEntity = balcony,
-        watered: LocalDate? = null,
+        watered: LocalDate? = null, action: Action = Action.None, check: Boolean = false,
     ) = base.copy(
         plant = base.plant.copy(id = id, name = name, placeId = place.id),
         place = place,
         alerts = alerts.map { Alert(it.first, it.second) },
-        nextPrompt = prompt?.let { it to Action.WaterNow(100, PromptReason.DRY_BY_MODEL) },
+        today = action,
+        nextPrompt = prompt?.let { it to if (check) Action.CheckSoil(PromptReason.UNCERTAIN) else Action.WaterNow(100, PromptReason.DRY_BY_MODEL) },
         lastWatered = watered,
     )
 
@@ -56,11 +58,38 @@ class BeforeYouGoTest {
 
     @Test
     fun aPlantWateredTodayIsNotListedUnlessItWasTickedHere() {
-        val watered = status(1, "Boris", prompt = mon, watered = mon)
-        assertTrue(plan(watered)!!.water.isEmpty())
-        val ticked = plan(watered, ticks = setOf(waterTick(1)))!!
+        val watered = status(1, "Boris", prompt = day(1), watered = day(1))
+        assertTrue(plan(watered, today = day(1))!!.water.isEmpty())
+        val ticked = plan(watered, today = day(1), ticks = setOf(tickedOn(waterTick(1), day(1))))!!
         assertEquals(listOf("Boris"), ticked.water.map { it.status.plant.name })
         assertEquals(0, ticked.waterLeft)
+    }
+
+    @Test
+    fun aWateringTickedBeforeTheDayBeforeLeavingNoLongerCounts() {
+        val due = status(1, "Boris", prompt = day(1))
+        val old = plan(due, today = day(1), ticks = setOf(tickedOn(waterTick(1), mon)))!!
+        assertEquals(listOf("Boris"), old.water.map { it.status.plant.name })
+        assertEquals(1, old.waterLeft)
+        assertEquals(0, plan(due, today = day(1), ticks = setOf(tickedOn(waterTick(1), day(1))))!!.waterLeft)
+        assertEquals(0, plan(due, today = day(2), ticks = setOf(tickedOn(waterTick(1), day(2))))!!.waterLeft)
+    }
+
+    @Test
+    fun aPlantHeldTodayIsNotWateredBeforeTheTrip() {
+        val frost = status(1, "Boris", prompt = day(1), action = Action.Hold(HoldReason.FROST))
+        val p = plan(frost)!!
+        assertTrue(p.water.isEmpty())
+        assertEquals(listOf("Boris"), p.fine.map { it.name })
+        // With a protect line instead, it is not also fine.
+        val cold = status(1, "Boris", COLD to day(3), prompt = day(1), action = Action.Hold(HoldReason.TOO_COLD))
+        assertTrue(plan(cold)!!.fine.isEmpty())
+    }
+
+    @Test
+    fun aSoilCheckPromptAsksToCheckFirst() {
+        val p = plan(status(1, "Boris", prompt = day(1), check = true), status(2, "Fern", prompt = day(1)))!!
+        assertEquals(listOf(true, false), p.water.map { it.checkFirst })
     }
 
     @Test

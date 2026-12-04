@@ -363,8 +363,11 @@ class Garden(
         return beforeYouGo(statuses, visible, trip, today(), settings.awayTicks.first())
     }
 
-    /** Ticks a "Before you go" line, [WaterBefore.tick] or [ProtectBefore.tick], for the stored trip. */
-    suspend fun tickBefore(tick: String) = settings.tickAway(tick)
+    /** Ticks a "Before you go" line, [WaterBefore.tick] or [ProtectBefore.tick], today, for the stored trip. */
+    suspend fun tickBefore(tick: String) = settings.tickAway(tickedOn(tick, today()))
+
+    /** Unticks a "Before you go" line, whenever it was ticked. */
+    suspend fun untickBefore(tick: String) = settings.untickAway(tick)
 
     // ---- Export, import, calibration CSV ------------------------------------------------
 
@@ -714,6 +717,11 @@ class Settings(private val store: DataStore<Preferences>) : FallbackState {
     /** The "Before you go" lines ticked for the stored trip, kept with it on the phone only. */
     val awayTicks: Flow<Set<String>> get() = store.data.map { it[awayTicksKey] ?: emptySet() }
     suspend fun tickAway(tick: String) { store.edit { it[awayTicksKey] = (it[awayTicksKey] ?: emptySet()) + tick } }
+
+    /** Removes [tick], also as stored with the day it was ticked ([tickedOn]). */
+    suspend fun untickAway(tick: String) {
+        store.edit { p -> p[awayTicksKey] = (p[awayTicksKey] ?: emptySet()).filterNot { it == tick || it.startsWith("$tick@") }.toSet() }
+    }
 
     /** Done and Dismiss on alert events, as JSON. An unreadable value is treated as none, so alerts show again. */
     suspend fun alertAcks(): List<AlertAck> = decodeAcks(store.data.first()[alertAcksKey])

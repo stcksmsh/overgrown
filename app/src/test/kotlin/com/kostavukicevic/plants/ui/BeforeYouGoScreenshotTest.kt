@@ -14,6 +14,7 @@ import com.kostavukicevic.plants.data.AwayPeriod
 import com.kostavukicevic.plants.data.BeforeYouGo
 import com.kostavukicevic.plants.data.alertEvents
 import com.kostavukicevic.plants.data.beforeYouGo
+import com.kostavukicevic.plants.data.tickedOn
 import com.kostavukicevic.plants.engine.Action
 import com.kostavukicevic.plants.engine.PromptReason
 import com.kostavukicevic.plants.ui.theme.Overgrown
@@ -27,7 +28,7 @@ import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** Golden images of "Before you go", light and dark, at 1.0x and 2.0x font scale: partly ticked, and ready. */
+/** Golden images of "Before you go", light and dark, at 1.0x and 2.0x font scale: nothing ticked, partly ticked, and ready. */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w400dp-h1600dp-xhdpi")
@@ -48,7 +49,8 @@ class BeforeYouGoScreenshotTest(private val dark: Boolean, private val fontScale
                 else -> s
             }
         }
-        return beforeYouGo(statuses, alertEvents(statuses, TODAY), AwayPeriod(TODAY, LocalDate(2026, 11, 27)), TODAY, ticks)!!
+        val trip = AwayPeriod(TODAY, LocalDate(2026, 11, 27))
+        return beforeYouGo(statuses, alertEvents(statuses, TODAY), trip, TODAY, ticks.map { tickedOn(it, TODAY) }.toSet())!!
     }
 
     private fun capture(name: String, plan: BeforeYouGo) =
@@ -56,11 +58,14 @@ class BeforeYouGoScreenshotTest(private val dark: Boolean, private val fontScale
             FontScaled(fontScale) {
                 OvergrownTheme(dark = dark) {
                     Box(Modifier.width(400.dp).background(Overgrown.colors.ground).padding(Spacing.screen)) {
-                        BeforeYouGoCard(plan, TODAY, emptySet(), onWatered = { _, _ -> }, onTick = {}, onOpen = {})
+                        BeforeYouGoCard(plan, TODAY, emptySet(), emptySet(), onWatered = { _, _ -> }, onTick = {}, onUntick = {}, onOpen = {})
                     }
                 }
             }
         }
+
+    @Test
+    fun nothingTicked() = capture("open", plan(emptySet()))
 
     @Test
     fun partlyTicked() {
