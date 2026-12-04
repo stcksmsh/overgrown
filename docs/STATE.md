@@ -18,7 +18,7 @@ App #120 away mode (D95, variant A chips; reminders on away days move to the ret
 
 ## In flight
 
-Nothing.
+- claude/ci-picture-today (builder; brief `.claude/tmp/ca99aceb/briefs/ci-picture-today.md`): main CI red on every push since e27dee9 (#125) because `PictureScreenshotTest.today` differs on the runner only. Fix proven by a `workflow_dispatch` run on the branch.
 
 ## Next, in order
 
@@ -40,6 +40,8 @@ Nothing.
 Earlier: D31-D45 owner answers; advisor answers (D18 interval likelihood, engine constants as PRIORs with citations, Open-Meteo default, winter floor "dry", Chamaecyparis 50 %). Pre-release, behaviour changes are fine: prefer the right fix over cautious patches. Weighings never become a customer feature. Answer bands follow D82; do not cap OK answers. Notifications allow three action buttons, so quick answers stay three. Large font sizes: fine as long as nothing is egregious; no app-wide revamp. Plant picture: round, everywhere a plant's glyph shows, one shared icon composable; no strip look. Before you go: a new tick of a line replaces its older stored tick, so untick deletes only the latest action (D100, option A). Pot height field: while focused and empty it stays empty; only on leaving it empty does the nearest shape refit (option A, PR #133).
 
 ## Hard-won facts
+
+- PRs have no CI, so main can go red unseen: after each merge, watch the main run to the end (`gh run watch <id> --exit-status`).
 
 - Run `gh pr merge` with `-R stcksmsh/overgrown` from the app checkout, as a single command; `gh pr ready` separately.
 - Worktrees need `git submodule update --init`, `ANDROID_HOME=~/Android/Sdk` and local.properties.
