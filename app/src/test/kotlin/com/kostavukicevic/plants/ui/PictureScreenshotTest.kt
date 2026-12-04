@@ -45,6 +45,8 @@ import com.kostavukicevic.plants.ui.theme.OvergrownTheme
 import com.kostavukicevic.plants.ui.theme.Spacing
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
+import org.junit.After
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
@@ -53,6 +55,7 @@ import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
+import java.util.TimeZone
 
 /**
  * Golden images of a plant's own photo in place of its glyph, light and dark: Today with a plant showing its picture
@@ -74,6 +77,18 @@ class PictureScreenshotTest(private val dark: Boolean) {
     private val exact = RoborazziOptions(
         compareOptions = RoborazziOptions.CompareOptions(changeThreshold = 0f, imageComparator = SimpleImageComparator(maxDistance = 0f)),
     )
+
+    private var zone: TimeZone? = null
+
+    // Today shows the forecast time in the device's zone; pin it so the captures match on every machine.
+    @Before
+    fun pinZone() {
+        zone = TimeZone.getDefault()
+        TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
+    }
+
+    @After
+    fun restoreZone() = TimeZone.setDefault(zone)
 
     private val g: Graph by lazy { fixedClockGraph().first }
 
