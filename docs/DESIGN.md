@@ -58,7 +58,7 @@ Sizes are sp and must scale with the system font size up to 1.3x without clippin
 ## 4. Shape and spacing
 
 - 4 dp grid. Screen padding 20. Gap between cards 10. Card padding 16-18.
-- Radius: card 20, button and input 12, glyph chip a circle, bars 5-6.
+- Radius: card 20, button and input 12, bars 5-6.
 - Touch targets at least 48 dp high. Button height 48.
 - No shadows, no gradients, no borders on state blocks.
 
