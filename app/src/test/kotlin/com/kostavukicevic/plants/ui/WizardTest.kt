@@ -286,8 +286,10 @@ class WizardTest {
         for ((query, slug) in listOf("basil" to "ocimum-basilicum", "boxwood" to "buxus-sempervirens", "lemon" to "citrus-limon", "impatiens" to "impatiens-walleriana")) {
             assertEquals(slug, searchCare(db, query).first().slug)
         }
-        for (s in db.species.values) {
-            for (level in listOf(s.toxicity.forCats, s.toxicity.forDogs, s.toxicity.forHorses, s.toxicity.forHumans)) assertEquals(ToxicityLevel.UNKNOWN, level)
+        for ((slug, s) in db.species) {
+            // Only monstera's human toxicity is reviewed so far; every other category stays unknown, never safe.
+            val humans = if (slug == "monstera-deliciosa") ToxicityLevel.TOXIC else ToxicityLevel.UNKNOWN
+            assertEquals(listOf(ToxicityLevel.UNKNOWN, ToxicityLevel.UNKNOWN, ToxicityLevel.UNKNOWN, humans), listOf(s.toxicity.forCats, s.toxicity.forDogs, s.toxicity.forHorses, s.toxicity.forHumans))
         }
     }
 
