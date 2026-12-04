@@ -16,6 +16,7 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -512,22 +513,22 @@ class WizardTest {
         val st = WizardState("2026-01-01")
         st.potWidth = "14"
         // V = pi * 13 * 14^2 * (1 + 0.75 + 0.5625) / 12, in cm^3.
-        st.potHeight = "13"
+        st.typeHeight("13")
+        assertNull(st.shape)
         assertEquals(1.54, st.computedVolumeL()!!, 0.005)
-        st.shape = "TALL"
-        assertEquals(1.54, st.computedVolumeL()!!, 0.005)
-        // Cleared, the shape sets the height again: Standard, 0.9 * 14 = 12.6 cm.
-        st.potHeight = ""
-        st.shape = "STANDARD"
+        // Cleared, the shape nearest 13 / 14 sets the height again: Standard, 0.9 * 14 = 12.6 cm.
+        st.typeHeight("")
+        assertEquals("STANDARD", st.shape)
         assertEquals(1.50, st.computedVolumeL()!!, 0.005)
         assertEquals(potVolumeL(14.0, "STANDARD"), st.computedVolumeL()!!, 0.0)
         // The litres field still wins over both.
-        st.potHeight = "13"
+        st.typeHeight("13")
         st.volumeOverride = "2"
         assertEquals(2.0, st.volumeL()!!, 0.0)
-        // Out of range, the height is refused rather than ignored.
+        // Out of range, the height is refused rather than ignored, and no shape stands in for it.
         for (bad in listOf("0", "301", "x")) {
-            st.potHeight = bad
+            st.typeHeight(bad)
+            assertNull(st.shape)
             assertNull(st.potHeightValue())
             assertFalse(st.valid(3, emptyList()))
         }
@@ -543,10 +544,10 @@ class WizardTest {
         tap("Room")
         press(R.string.wizard_next_pot)
         compose.onNodeWithText(s(R.string.wizard_pot_height_hint)).assertExists()
-        // With a width and no height the shape still sets the height.
+        // With a width and no typed height the shape still sets the height.
         field(R.string.wizard_pot_width).performTextInput("14")
         compose.onNodeWithText(s(R.string.wizard_pot_height_hint)).assertExists()
-        field(R.string.wizard_pot_height).performTextInput("13")
+        field(R.string.wizard_pot_height).performTextReplacement("12")
         compose.onNodeWithText(s(R.string.wizard_pot_height_hint)).assertDoesNotExist()
     }
 
@@ -560,7 +561,8 @@ class WizardTest {
         tap("Room")
         press(R.string.wizard_next_pot)
         field(R.string.wizard_pot_width).performTextInput("14")
-        field(R.string.wizard_pot_height).performTextInput("13")
+        tap(R.string.shape_shallow)
+        field(R.string.wizard_pot_height).performTextReplacement("13")
         field(R.string.wizard_plant_width).performTextInput("20")
         tap(R.string.wizard_advanced)
         compose.onNodeWithText(s(R.string.wizard_volume_computed_height, oneDecimal(potVolumeL(14.0, 13.0)))).assertExists()
@@ -573,6 +575,126 @@ class WizardTest {
         assertEquals(potVolumeL(14.0, 13.0), p.potVolumeL, 1e-9)
         assertEquals(13.0, p.potHeightCm!!, 1e-9)
         assertEquals(14.0, p.potWidthCm!!, 1e-9)
+        // No shape was selected once the height was typed; the one stored is the nearest, 13 / 14 being near Standard's 0.9.
+        assertEquals("STANDARD", p.potShape)
+    }
+
+    /** Through the pot step of a new plant with an indoor place, to the empty pot fields. */
+    private fun toPotStep() {
+        runBlocking { g.garden.savePlace(PlaceEntity(name = "Room", outdoor = false, latitude = 44.8, longitude = 20.5)) }
+        start()
+        field(R.string.wizard_name).performTextInput("Zzplant")
+        press(R.string.wizard_next_where)
+        tap(R.string.place_indoor)
+        tap("Room")
+        press(R.string.wizard_next_pot)
+    }
+
+    private fun height() = compose.onNode(hasSetTextAction() and hasText(s(R.string.wizard_pot_height)))
+    private fun shapeTile(id: Int) = compose.onNodeWithText(s(id)).performScrollTo()
+
+    @Test
+    fun theHeightFollowsTheSelectedShapeAsTheWidthChanges() {
+        toPotStep()
+        // No width yet: nothing to fit, but a shape can still be picked.
+        tap(R.string.shape_tall)
+        height().assert(hasText(""))
+        field(R.string.wizard_pot_width).performTextInput("20")
+        height().assert(hasText("30"))
+        field(R.string.wizard_pot_width).performTextReplacement("10")
+        height().assert(hasText("15"))
+        shapeTile(R.string.shape_tall).assertIsSelected()
+    }
+
+    @Test
+    fun typingAHeightDeselectsTheShapeUntilOneIsTapped() {
+        toPotStep()
+        field(R.string.wizard_pot_width).performTextInput("20")
+        tap(R.string.shape_tall)
+        // The shape's own value, retyped, is still the person's height.
+        field(R.string.wizard_pot_height).performTextReplacement("3")
+        field(R.string.wizard_pot_height).performTextInput("0")
+        height().assert(hasText("30"))
+        for (shape in listOf(R.string.shape_shallow, R.string.shape_standard, R.string.shape_tall)) shapeTile(shape).assertIsNotSelected()
+        field(R.string.wizard_pot_width).performTextReplacement("10")
+        height().assert(hasText("30"))
+        tap(R.string.shape_standard)
+        shapeTile(R.string.shape_standard).assertIsSelected()
+        height().assert(hasText("9"))
+        field(R.string.wizard_pot_width).performTextReplacement("20")
+        height().assert(hasText("18"))
+    }
+
+    @Test
+    fun clearingTheHeightSelectsTheNearestShape() {
+        toPotStep()
+        field(R.string.wizard_pot_width).performTextInput("10")
+        field(R.string.wizard_pot_height).performTextReplacement("6")
+        // 6 / 10 is nearest Shallow's 0.5, which then sets the height: 0.5 * 10.
+        field(R.string.wizard_pot_height).performTextClearance()
+        shapeTile(R.string.shape_shallow).assertIsSelected()
+        height().assert(hasText("5"))
+        // Without a width there is no ratio, so clearing a typed height goes to Standard.
+        field(R.string.wizard_pot_width).performTextClearance()
+        field(R.string.wizard_pot_height).performTextReplacement("25")
+        field(R.string.wizard_pot_height).performTextClearance()
+        shapeTile(R.string.shape_standard).assertIsSelected()
+        height().assert(hasText(""))
+    }
+
+    @Test
+    fun theNearestShapeGoesByHeightOverWidth() {
+        assertEquals("SHALLOW", nearestShape(5.0, 10.0))
+        assertEquals("STANDARD", nearestShape(10.0, 10.0))
+        assertEquals("TALL", nearestShape(14.0, 10.0))
+        assertEquals("STANDARD", nearestShape(14.0, null))
+        assertEquals("STANDARD", nearestShape(null, 10.0))
+    }
+
+    @Test
+    fun aRestoreKeepsWhetherTheHeightIsTypedOrFollowsTheShape() {
+        runBlocking { g.garden.savePlace(PlaceEntity(name = "Room", outdoor = false, latitude = 44.8, longitude = 20.5)) }
+        val tester = StateRestorationTester(compose)
+        tester.setContent { OvergrownTheme { AddPlantWizard(null, onDone = { done = true }, careDb = FIXTURE_DB) } }
+        field(R.string.wizard_name).performTextInput("Zzplant")
+        press(R.string.wizard_next_where)
+        tap(R.string.place_indoor)
+        tap("Room")
+        press(R.string.wizard_next_pot)
+        field(R.string.wizard_pot_width).performTextInput("20")
+        field(R.string.wizard_pot_height).performTextReplacement("25")
+
+        tester.emulateSavedInstanceStateRestore()
+        height().assert(hasText("25"))
+        shapeTile(R.string.shape_standard).assertIsNotSelected()
+        // A typed height still does not follow the width.
+        field(R.string.wizard_pot_width).performTextReplacement("10")
+        height().assert(hasText("25"))
+
+        tap(R.string.shape_tall)
+        tester.emulateSavedInstanceStateRestore()
+        shapeTile(R.string.shape_tall).assertIsSelected()
+        field(R.string.wizard_pot_width).performTextReplacement("20")
+        height().assert(hasText("30"))
+    }
+
+    @Test
+    fun editingAPlantWithTheShapesHeightSelectsTheShapeAndShowsTheHeight() {
+        val id = stored(
+            PlantEntity(
+                name = "Shaped plant", placeId = 0, archetypeId = "indoor-tropical-foliage", canopyWidthCm = 25.0,
+                potVolumeL = potVolumeL(20.0, "TALL"), potHeightCm = 20.0 * TALL_HEIGHT_TO_WIDTH, potWidthCm = 20.0,
+                potShape = "TALL", acquiredOn = "2026-01-01",
+            ),
+        )
+        val before = runBlocking { g.garden.plant(id) }
+        startEditing(id, "Shaped plant")
+        press(R.string.wizard_next_where)
+        press(R.string.wizard_next_pot)
+        shapeTile(R.string.shape_tall).assertIsSelected()
+        height().assert(hasText("30"))
+        saveAndWait()
+        assertEquals(before, runBlocking { g.garden.plant(id) })
     }
 
     @Test
@@ -589,6 +711,8 @@ class WizardTest {
         press(R.string.wizard_next_pot)
         compose.onNode(hasSetTextAction() and hasText(s(R.string.wizard_pot_width))).assert(hasText("14"))
         compose.onNode(hasSetTextAction() and hasText(s(R.string.wizard_pot_height))).assert(hasText("13"))
+        // The height is the person's, so no shape is selected.
+        compose.onNodeWithText(s(R.string.shape_standard)).performScrollTo().assertIsNotSelected()
         // A volume that follows from the width and height is not shown as an override.
         compose.onNode(hasSetTextAction() and hasText(s(R.string.field_pot_volume))).assertDoesNotExist()
         saveAndWait()

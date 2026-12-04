@@ -39,7 +39,7 @@
     <string name="wizard_pot_width">Width across the top, cm</string>
     <string name="wizard_width_invalid">Enter a width above 0 and up to 300 cm.</string>
     <string name="wizard_pot_height">Height, cm</string>
-    <string name="wizard_pot_height_hint">Optional. Without it, the shape below sets the height.</string>
+    <string name="wizard_pot_height_hint">Set by the shape below. Type your own to change it.</string>
     <string name="wizard_height_invalid">Enter a height above 0 and up to 300 cm, or leave it empty.</string>
     <string name="wizard_pot_shape">Shape</string>
     <string name="wizard_plant_width">How wide is the plant, cm?</string>

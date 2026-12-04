@@ -222,9 +222,10 @@ class WizardScreenshotTest(private val dark: Boolean, private val fontScale: Flo
         next(R.string.wizard_next_pot)
         // The click action rather than a touch, so no ripple is caught mid-fade in the image.
         compose.onNodeWithText(s(R.string.wizard_advanced)).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        // The height first, while the field is empty: typed after the width it would add to the shape's fitted height.
+        type(R.string.wizard_pot_height, "13")
         type(R.string.wizard_pot_width, "14")
         type(R.string.wizard_plant_width, "30")
-        type(R.string.wizard_pot_height, "13")
         unfocus()
         compose.onNodeWithText(s(R.string.wizard_pot_title)).performScrollTo()
         capture("step3_height")
