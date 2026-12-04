@@ -14,11 +14,11 @@ Handover for the next coordinator. Read this, then run `nonslop status` in BOTH 
 
 ## Done (this round)
 
-App #120 away mode (D95, variant A chips; reminders on away days move to the return morning; weather alerts not paused); #121 pin 888236f (D97); #123 K_MIN 0.3 -> 0.1 (D96); #125 plant picture (D98, round photo instead of glyph through one PlantIcon, merged at e27dee9). Data #33 five species (data D22). #130 Before you go card, away mode part 2 (D100, merged at 67b21a0). Closed unmerged: #122 (capping the depletion after an OK answer fights D82, where "Top 2-3 cm dry" is meant to lead to watering, and made learning run the wrong way). #128 app-scope work ends before Robolectric teardown (D99). #133 pot height follows the shape until typed (D101, option A clearing). #136 Welcome back card + one return-morning notification, away mode part 3 (D102, merged at 60eef70; review minors in the polish backlog). Last APK sent: 60eef70.
+App #120 away mode (D95, variant A chips; reminders on away days move to the return morning; weather alerts not paused); #121 pin 888236f (D97); #123 K_MIN 0.3 -> 0.1 (D96); #125 plant picture (D98, round photo instead of glyph through one PlantIcon, merged at e27dee9). Data #33 five species (data D22). #130 Before you go card, away mode part 2 (D100, merged at 67b21a0). Closed unmerged: #122 (capping the depletion after an OK answer fights D82, where "Top 2-3 cm dry" is meant to lead to watering, and made learning run the wrong way). #128 app-scope work ends before Robolectric teardown (D99). #133 pot height follows the shape until typed (D101, option A clearing). #136 Welcome back card + one return-morning notification, away mode part 3 (D102, merged at 60eef70; review minors in the polish backlog). #138 main CI green again: PictureScreenshotTest pins UTC like TodayScreenshotTest (fetch time is formatted in the JVM zone; main was red from e27dee9 to 60eef70). Last APK sent: 60eef70.
 
 ## In flight
 
-- claude/ci-picture-today (builder; brief `.claude/tmp/ca99aceb/briefs/ci-picture-today.md`): main CI red on every push since e27dee9 (#125) because `PictureScreenshotTest.today` differs on the runner only. Fix proven by a `workflow_dispatch` run on the branch.
+Nothing.
 
 ## Next, in order
 
