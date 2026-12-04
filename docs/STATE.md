@@ -18,12 +18,12 @@ App #120 away mode (D95, variant A chips; reminders on away days move to the ret
 
 ## In flight
 
-Nothing.
+- PR #136 away mode part 3, Welcome back card + one grouped return-morning notification (claude/away-back, brief `.claude/tmp/ca99/briefs/away-back.md`): verify ok and review minor at a394557 (minors logged in the polish backlog). Coordinator full run with `--rerun-tasks` at a394557 was started; result in `.claude/tmp/ca99/fulltest-136b.log` (last line rc=0 means green). If green and the branch still contains main: merge, append the PR body's Decision entry as D102, send an APK.
 
 ## Next, in order
 
 1. Indoor calibration, waiting on more field weighings: the indoor model over-predicts a 1.5 L HIGH-light pot about 7x (241 vs 33 ml/day); a fern fits (28 vs 27). A fit needs the BRIEF section 11 indoor fixture (73 ml/day at the reference, UF/IFAS pothos) moved to about 31 ml, a flatter canopy term and a flatter light term above the reference: an owner decision on real data. Brief draft `.claude/tmp/c25/briefs/indoor-calibration.md`. Weighings are an internal calibration tool only: the engine never reads weights.
-2. Away mode part 3: catch-up on return.
+2. After #136: owner judges the Welcome back card spacing on the APK (gaps at 1.0x are wide).
 3. Data docs: D20 rosemary -3.8 stays (reason in the old STATE); D17/PIPELINE WFO-synonym tie, P171 genus names.
 4. outdoor-hardy-flowering-shrub min_temp_c still null. Pelargonium archetype question: 55 F move-indoors line is generic (data D22).
 5. Polish backlog `.claude/tmp/fffc12d9/polish-backlog.md` (check against main first); also split app WizardTest.kt (over 1500 lines).
