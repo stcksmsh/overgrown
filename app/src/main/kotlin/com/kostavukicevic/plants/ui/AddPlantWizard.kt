@@ -29,6 +29,7 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
@@ -58,6 +59,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -72,6 +74,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -132,6 +135,14 @@ internal fun heightToWidth(shape: String): Double = when (shape) {
     "TALL" -> TALL_HEIGHT_TO_WIDTH
     else -> STANDARD_HEIGHT_TO_WIDTH
 }
+
+/** The shape whose height over width is nearest [heightCm] over [widthCm]; Standard without both. */
+internal fun nearestShape(heightCm: Double?, widthCm: Double?): String =
+    if (heightCm == null || widthCm == null) {
+        "STANDARD"
+    } else {
+        listOf("SHALLOW", "STANDARD", "TALL").minBy { abs(heightToWidth(it) - heightCm / widthCm) }
+    }
 
 private const val FRUSTUM_FACTOR = 1 + POT_BASE_TO_TOP + POT_BASE_TO_TOP * POT_BASE_TO_TOP
 
@@ -294,9 +305,10 @@ internal class WizardState(acquiredOn: String) {
     var potWidth by mutableStateOf("")
     /** The width as loaded for an edit. Left as it is, it is accepted even above [MAX_WIDTH_CM], so an older large pot still saves. */
     var storedPotWidth by mutableStateOf<String?>(null)
-    /** Blank when the shape sets the height. */
+    /** The typed height; blank while [shape] sets it. */
     var potHeight by mutableStateOf("")
-    var shape by mutableStateOf("STANDARD")
+    /** Null once a height is typed: the height is then the person's and no longer follows the width. */
+    var shape by mutableStateOf<String?>("STANDARD")
     var material by mutableStateOf("PLASTIC")
     var drainage by mutableStateOf(true)
     var nursery by mutableStateOf(false)
@@ -365,8 +377,30 @@ internal class WizardState(acquiredOn: String) {
     /** The typed height, or null when it is blank or out of range. */
     fun potHeightValue(): Double? = width(potHeight)
 
+    /** What the height field shows: the shape's height for the width in whole cm, or the typed height. */
+    fun potHeightShown(): String =
+        shape?.let { s -> potWidthValue()?.let { (it * heightToWidth(s)).roundToLong().toString() }.orEmpty() } ?: potHeight
+
+    fun pickShape(s: String) {
+        shape = s; potHeight = ""
+    }
+
+    /** The height shown before the field was cleared; the shape nearest it comes back when the field is left empty. */
+    var heightBeforeClear: Double? = null
+
+    /** A typed height replaces the shape. Cleared, the field stays empty while the person is still in it. */
+    fun typeHeight(text: String) {
+        if (text.isBlank() && potHeightShown().isNotBlank()) heightBeforeClear = width(potHeightShown())
+        shape = null; potHeight = text
+    }
+
+    /** Leaving the height field empty selects the shape nearest the height it showed before it was cleared. */
+    fun leaveHeight() {
+        if (shape == null && potHeight.isBlank()) pickShape(nearestShape(heightBeforeClear, potWidthValue()))
+    }
+
     fun computedVolumeL(): Double? = potWidthValue()?.let { w ->
-        if (potHeight.isBlank()) potVolumeL(w, shape) else potHeightValue()?.let { potVolumeL(w, it) }
+        shape?.let { potVolumeL(w, it) } ?: potHeightValue()?.let { potVolumeL(w, it) }
     }
 
     fun volumeL(): Double? = if (volumeOverride.isBlank()) computedVolumeL() else positive(volumeOverride)
@@ -381,7 +415,7 @@ internal class WizardState(acquiredOn: String) {
         } else {
             places.any { it.id == placeId && it.outdoor == outdoor }
         }
-        3 -> potWidthValue() != null && (potHeight.isBlank() || potHeightValue() != null) && width(canopy) != null &&
+        3 -> potWidthValue() != null && (shape != null || potHeightValue() != null) && width(canopy) != null &&
             volumeL() != null && acquiredOn.isNotEmpty()
         else -> if (outdoor == true) rain != null && wind != null else light != null
     }
@@ -393,7 +427,7 @@ internal class WizardState(acquiredOn: String) {
                     s.step, s.loaded, s.showErrors, s.name, s.speciesSlug, s.speciesLabel, s.archetype, s.look?.ordinal,
                     s.outdoor, s.placeId, s.newPlace, s.placeName, s.cityQuery, s.cityPicked, s.lat, s.lon, s.placeAdvanced,
                     s.potWidth, s.storedPotWidth, s.potHeight, s.shape, s.material, s.drainage, s.nursery, s.canopy, s.volumeOverride, s.potAdvanced, s.acquiredOn,
-                    s.rain?.ordinal, s.wind?.ordinal, s.sun?.ordinal, s.light, s.savedPlantId,
+                    s.rain?.ordinal, s.wind?.ordinal, s.sun?.ordinal, s.light, s.savedPlantId, s.heightBeforeClear,
                 )
             },
             restore = { saved ->
@@ -408,9 +442,12 @@ internal class WizardState(acquiredOn: String) {
                     archetype = strOrNull(); look = (v.next() as Int?)?.let(Look.entries::get)
                     outdoor = v.next() as Boolean?; placeId = v.next() as Long?; newPlace = bool(); placeName = str(); cityQuery = str()
                     cityPicked = strOrNull(); lat = str(); lon = str(); placeAdvanced = bool()
-                    potWidth = str(); storedPotWidth = strOrNull(); potHeight = str(); shape = str(); material = str(); drainage = bool(); nursery = bool(); canopy = str()
+                    potWidth = str(); storedPotWidth = strOrNull(); potHeight = str(); shape = strOrNull(); material = str(); drainage = bool(); nursery = bool(); canopy = str()
                     volumeOverride = str(); potAdvanced = bool(); acquiredOn = str()
                     rain = answer(); wind = answer(); sun = answer(); light = strOrNull(); savedPlantId = v.next() as Long?
+                    heightBeforeClear = v.next() as Double?
+                    // The field is not focused after a restore, so a cleared height counts as left.
+                    leaveHeight()
                 }
             },
         )
@@ -449,9 +486,11 @@ fun AddPlantWizard(plantId: Long?, onDone: () -> Unit, careDb: CareDb? = remembe
             ?: p.speciesSlug?.let { p.name }
         if (p.speciesSlug == null) st.look = Look.entries.firstOrNull { it.archetype != null && it.archetype == p.archetypeId }
         if (place != null) { st.outdoor = place.outdoor; st.pickPlace(place, p.lightClass) }
-        st.shape = p.potShape; st.material = p.potMaterial; st.drainage = p.drainageHoles; st.nursery = p.inNurseryPot
+        st.material = p.potMaterial; st.drainage = p.drainageHoles; st.nursery = p.inNurseryPot
         st.canopy = plain(p.canopyWidthCm); st.acquiredOn = p.acquiredOn
         val (w, h, litres) = storedPot(p)
+        // A stored height that is not the shape's was typed, so no shape is selected.
+        st.shape = p.potShape.takeIf { h.isEmpty() }
         st.potWidth = w; st.storedPotWidth = w; st.potHeight = h; st.volumeOverride = litres; st.potAdvanced = litres.isNotEmpty()
         st.loaded = true
     }
@@ -459,6 +498,7 @@ fun AddPlantWizard(plantId: Long?, onDone: () -> Unit, careDb: CareDb? = remembe
 
     val known = places ?: emptyList()
     fun back() {
+        st.leaveHeight()
         if (st.step > 1) { st.step--; st.showErrors = false } else onDone()
     }
     BackHandler(enabled = st.step > 1 && LocalScreenIsTop.current) { back() }
@@ -466,6 +506,7 @@ fun AddPlantWizard(plantId: Long?, onDone: () -> Unit, careDb: CareDb? = remembe
     fun save() {
         // A second tap can land before the disabled button is drawn.
         if (saving) return
+        st.leaveHeight()
         val firstBad = (1..STEPS).firstOrNull { !st.valid(it, known) }
         if (firstBad != null) { st.step = firstBad; st.showErrors = true; return }
         saving = true
@@ -502,7 +543,7 @@ fun AddPlantWizard(plantId: Long?, onDone: () -> Unit, careDb: CareDb? = remembe
                 step = st.step,
                 editing = plantId != null,
                 enabled = !saving && (plantId == null || st.loaded) && places != null,
-                onNext = { if (st.valid(st.step, known)) { st.step++; st.showErrors = false } else st.showErrors = true },
+                onNext = { st.leaveHeight(); if (st.valid(st.step, known)) { st.step++; st.showErrors = false } else st.showErrors = true },
                 onSave = ::save,
             )
         },
@@ -568,16 +609,20 @@ private suspend fun savePlantAndPlace(g: Graph, st: WizardState, plantId: Long?,
     val stored = (plantId ?: st.savedPlantId)?.let { g.garden.plant(it) }
     val base = stored ?: PlantEntity(name = "", placeId = placeId, canopyWidthCm = canopy, potVolumeL = volume, acquiredOn = st.acquiredOn)
     // Fields showing what was stored keep the stored number: rounding for display must not rewrite it.
-    val potKept = stored != null && st.shape == stored.potShape && Triple(st.potWidth, st.potHeight, st.volumeOverride) == storedPot(stored)
+    val potKept = stored != null && storedPot(stored).let { shown ->
+        shown == Triple(st.potWidth, st.potHeight, st.volumeOverride) && st.shape == stored.potShape.takeIf { shown.second.isEmpty() }
+    }
+    // A typed height is stored with the shape nearest it, as every plant has a shape.
+    val shape = st.shape ?: nearestShape(st.potHeightValue(), potWidth)
     val canopyKept = stored != null && st.canopy == plain(stored.canopyWidthCm)
     st.savedPlantId = g.garden.savePlant(
         base.copy(
             name = st.name.trim(), placeId = placeId, speciesSlug = st.speciesSlug, archetypeId = st.archetype,
             canopyWidthCm = if (canopyKept) base.canopyWidthCm else canopy,
             potVolumeL = if (potKept) base.potVolumeL else volume,
-            potHeightCm = if (potKept) base.potHeightCm else st.potHeightValue() ?: (potWidth * heightToWidth(st.shape)),
+            potHeightCm = if (potKept) base.potHeightCm else st.potHeightValue() ?: (potWidth * heightToWidth(shape)),
             potWidthCm = if (potKept) base.potWidthCm else potWidth,
-            potShape = st.shape, potMaterial = st.material, drainageHoles = st.drainage, inNurseryPot = st.nursery,
+            potShape = if (potKept) base.potShape else shape, potMaterial = st.material, drainageHoles = st.drainage, inNurseryPot = st.nursery,
             acquiredOn = st.acquiredOn,
             lightClass = if (outdoor) null else st.light,
             // A stored lux wins over the class in WaterBalance, so a changed class clears it (D28).
@@ -865,16 +910,17 @@ private fun PotStep(st: WizardState) {
     val badWidth = st.showErrors && st.potWidthValue() == null
     val widthMessage = stringResource(R.string.wizard_width_invalid)
     DecimalField(stringResource(R.string.wizard_pot_width), st.potWidth, badWidth, widthMessage.takeIf { badWidth }) { st.potWidth = it }
-    val badHeight = st.showErrors && st.potHeight.isNotBlank() && st.potHeightValue() == null
+    val badHeight = st.showErrors && st.shape == null && st.potHeightValue() == null
     DecimalField(
-        stringResource(R.string.wizard_pot_height), st.potHeight, badHeight,
+        stringResource(R.string.wizard_pot_height), st.potHeightShown(), badHeight,
         when {
             badHeight -> stringResource(R.string.wizard_height_invalid)
-            // A typed height replaces the shape's, so the hint no longer applies.
-            st.potHeightValue() != null -> null
+            // A typed height is the person's own, so the hint no longer applies.
+            st.shape == null -> null
             else -> stringResource(R.string.wizard_pot_height_hint)
         },
-    ) { st.potHeight = it }
+        onLeave = st::leaveHeight,
+    ) { st.typeHeight(it) }
     Text(stringResource(R.string.wizard_pot_shape), style = Type.secondary, color = c.ink)
     TileGrid(listOf("SHALLOW", "STANDARD", "TALL"), columns = 3, minHeight = 104.dp) { shape, m ->
         val label = when (shape) {
@@ -882,7 +928,7 @@ private fun PotStep(st: WizardState) {
             "TALL" -> R.string.shape_tall
             else -> R.string.shape_standard
         }
-        Tile(stringResource(label), st.shape == shape, { st.shape = shape }, m) { color -> PotOutline(shape, color) }
+        Tile(stringResource(label), st.shape == shape, { st.pickShape(shape) }, m) { color -> PotOutline(shape, color) }
     }
     Choice(
         stringResource(R.string.field_pot_material),
@@ -929,7 +975,7 @@ private fun PotStep(st: WizardState) {
 
     AdvancedToggle(st.potAdvanced) { st.potAdvanced = it }
     if (st.potAdvanced) {
-        val computedLine = if (st.potHeight.isBlank()) R.string.wizard_volume_computed else R.string.wizard_volume_computed_height
+        val computedLine = if (st.shape != null) R.string.wizard_volume_computed else R.string.wizard_volume_computed_height
         st.computedVolumeL()?.let { Text(stringResource(computedLine, oneDecimal(it)), style = Type.secondary, color = c.ink) }
         val badVolume = st.showErrors && st.volumeOverride.isNotBlank() && positive(st.volumeOverride) == null
         DecimalField(
@@ -1122,15 +1168,25 @@ private fun Title(text: String) =
 private fun ErrorText(text: String) = Text(text, style = Type.secondary, color = Overgrown.colors.errorText)
 
 @Composable
-private fun DecimalField(label: String, value: String, error: Boolean, supporting: String? = null, onChange: (String) -> Unit) {
+private fun DecimalField(
+    label: String,
+    value: String,
+    error: Boolean,
+    supporting: String? = null,
+    onLeave: () -> Unit = {},
+    onChange: (String) -> Unit,
+) {
     OutlinedTextField(
         value, onChange,
         label = { Text(label) },
         isError = error,
         supportingText = supporting?.let { { Text(it) } },
         singleLine = true,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-        modifier = Modifier.fillMaxWidth(),
+        // Done, what a single line gets by default, named so the action below is the one it runs.
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Done),
+        // Done hides the keyboard but keeps focus, so it counts as leaving the field too.
+        keyboardActions = KeyboardActions(onDone = { onLeave(); defaultKeyboardAction(ImeAction.Done) }),
+        modifier = Modifier.fillMaxWidth().onFocusChanged { if (!it.isFocused) onLeave() },
     )
 }
 
