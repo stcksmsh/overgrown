@@ -32,6 +32,7 @@ import com.kostavukicevic.plants.voicedPlural
 import com.kostavukicevic.plants.voicedResource
 import com.kostavukicevic.plants.data.AlertEvent
 import com.kostavukicevic.plants.data.AwayPeriod
+import com.kostavukicevic.plants.data.BeforeYouGo
 import com.kostavukicevic.plants.data.PlantStatus
 import com.kostavukicevic.plants.ui.theme.Overgrown
 import com.kostavukicevic.plants.ui.theme.Spacing
@@ -41,6 +42,8 @@ import com.kostavukicevic.plants.weather.MetNorway
 import com.kostavukicevic.plants.weather.OpenMeteo
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.plus
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
@@ -75,6 +78,15 @@ fun TodayScreen(
         delay(g.garden.timeUntil(trip.back))
         value = g.garden.away()
     }
+    // Read again on each change, and once more when the day after leaving starts, for a screen left open over midnight.
+    val before by produceState<BeforeYouGo?>(null, tick, statuses, events) {
+        val plan = statuses?.let { s -> events?.let { g.garden.beforeYouGo(s, it) } }.also { value = it } ?: return@produceState
+        delay(g.garden.timeUntil(plan.trip.leave.plus(DatePeriod(days = 1))))
+        value = null
+    }
+    // A tick or untick shows at once, until the reload after storing it.
+    var ticked by remember(before) { mutableStateOf(emptyMap<String, Boolean>()) }
+    var unticked by remember(before) { mutableStateOf(emptySet<String>()) }
     // Any fetch, also the one on opening the app, not only this screen's Refresh.
     val refreshing by g.fetching.collectAsState()
     val failed by g.fetchFailed.collectAsState()
@@ -106,6 +118,20 @@ fun TodayScreen(
         val today = g.garden.today()
         // The reschedule in act moves or restores the prompts and reminders of the days away.
         away?.let { a -> AwayBanner(a.back, today, onBack = { act { g.garden.endAway() } }) }
+        before?.let { plan ->
+            BeforeYouGoCard(
+                plan,
+                today,
+                ticked,
+                unticked,
+                // The tick keeps the event it logged, so unticking deletes that event and the line is to do again.
+                onWatered = { s, t -> ticked += t to false; unticked -= t; act { g.garden.tickBefore(t, waterFromToday(g.garden, s.plant)) } },
+                onMoist = { s, m, t -> ticked += t to true; unticked -= t; act { g.garden.tickBefore(t, g.garden.checkIn(s.plant.id, m.name), checked = true) } },
+                onTick = { t -> ticked += t to false; unticked -= t; act { g.garden.tickBefore(t) } },
+                onUntick = { t -> ticked -= t; unticked += t; act { g.garden.untickBefore(t) } },
+                onOpen = onAlert,
+            )
+        }
         if (list.isNotEmpty() && off.isNotEmpty() && !dismissed && !asking) RemindersOffLine(off, onDismiss = { dismissed = true; Onboarding.dismiss(c) })
         TodayContent(
             list,

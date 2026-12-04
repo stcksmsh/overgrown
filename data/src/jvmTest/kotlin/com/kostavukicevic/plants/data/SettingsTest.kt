@@ -104,6 +104,24 @@ class SettingsTest {
     }
 
     @Test
+    fun ticksStayWithTheirTripAndGoWithIt() = runTest {
+        settings.setAway(AwayPeriod(LocalDate(2026, 12, 4), LocalDate(2026, 12, 7)))
+        settings.tickAway("water-1")
+        settings.tickAway("water-1")
+        settings.tickAway("protect-COLD-2")
+        assertEquals(setOf("water-1", "protect-COLD-2"), settings.awayTicks.first())
+        settings.tickAway(tickedOn("water-3", LocalDate(2026, 12, 3)))
+        settings.untickAway("water-3")
+        settings.untickAway("protect-COLD-2")
+        assertEquals(setOf("water-1"), settings.awayTicks.first())
+        settings.setAway(AwayPeriod(LocalDate(2026, 12, 5), LocalDate(2026, 12, 6)))
+        assertEquals(emptySet(), settings.awayTicks.first())
+        settings.tickAway("water-1")
+        settings.clearAway()
+        assertEquals(emptySet(), settings.awayTicks.first())
+    }
+
+    @Test
     fun anUnreadableTripReadsAsNone() = runTest {
         store.edit {
             it[stringPreferencesKey("away_leave")] = "2026-12-07"

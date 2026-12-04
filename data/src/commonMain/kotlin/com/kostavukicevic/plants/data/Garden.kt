@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import com.kostavukicevic.plants.caredb.CareDb
@@ -356,6 +357,26 @@ class Garden(
     /** "I'm back": the trip ends now. */
     suspend fun endAway() = settings.clearAway()
 
+    /** "Before you go" for the stored trip, from [statuses] and the [visible] alert events; null when there is none to show. */
+    suspend fun beforeYouGo(statuses: List<PlantStatus>, visible: List<AlertEvent>): BeforeYouGo? {
+        val trip = away() ?: return null
+        return beforeYouGo(statuses, visible, trip, today(), settings.awayTicks.first())
+    }
+
+    /**
+     * Ticks a "Before you go" line, [WaterBefore.tick] or [ProtectBefore.tick], today, for the stored trip. [event] is
+     * the watering or soil check the tick logged ([checked] for a check), which unticking deletes.
+     */
+    suspend fun tickBefore(tick: String, event: Long? = null, checked: Boolean = false) =
+        settings.tickAway(tickedOn(tick, today(), event, checked))
+
+    /** Unticks a "Before you go" line, whenever it was ticked, and deletes the event the tick logged, so it is undone. */
+    suspend fun untickBefore(tick: String) {
+        val logged = settings.awayTicks.first().filter { it.startsWith("$tick@") }.mapNotNull(::tickedEvent)
+        settings.untickAway(tick)
+        logged.forEach { deleteEvent(it) }
+    }
+
     // ---- Export, import, calibration CSV ------------------------------------------------
 
     private val json = Json { prettyPrint = true; ignoreUnknownKeys = true; encodeDefaults = true }
@@ -640,6 +661,7 @@ class Settings(private val store: DataStore<Preferences>) : FallbackState {
     private val borisVoiceKey = booleanPreferencesKey("boris_voice")
     private val awayLeaveKey = stringPreferencesKey("away_leave")
     private val awayBackKey = stringPreferencesKey("away_back")
+    private val awayTicksKey = stringSetPreferencesKey("away_ticks")
     private val acksSerializer = ListSerializer(AlertAck.serializer())
 
     override suspend fun useFallback() = store.data.first()[fallbackKey] ?: false
@@ -684,17 +706,36 @@ class Settings(private val store: DataStore<Preferences>) : FallbackState {
         val back = p[awayBackKey]?.let { LocalDate.Formats.ISO.parseOrNull(it) }
         if (leave != null && back != null && back > leave) AwayPeriod(leave, back) else null
     }
+    /** A new trip starts with nothing ticked before it. */
     suspend fun setAway(a: AwayPeriod) {
         store.edit {
             it[awayLeaveKey] = a.leave.toString()
             it[awayBackKey] = a.back.toString()
+            it.remove(awayTicksKey)
         }
     }
     suspend fun clearAway() {
         store.edit {
             it.remove(awayLeaveKey)
             it.remove(awayBackKey)
+            it.remove(awayTicksKey)
         }
+    }
+
+    /** The "Before you go" lines ticked for the stored trip, kept with it on the phone only. */
+    val awayTicks: Flow<Set<String>> get() = store.data.map { it[awayTicksKey] ?: emptySet() }
+    /**
+     * Stores [tick] in place of the line's older ticks, without deleting their events: a line is ticked again only once
+     * its older tick no longer counts, and unticking must then undo only the latest one.
+     */
+    suspend fun tickAway(tick: String) {
+        val line = tick.substringBefore('@')
+        store.edit { p -> p[awayTicksKey] = (p[awayTicksKey] ?: emptySet()).filterNot { it == line || it.startsWith("$line@") }.toSet() + tick }
+    }
+
+    /** Removes [tick], also as stored with the day it was ticked ([tickedOn]). */
+    suspend fun untickAway(tick: String) {
+        store.edit { p -> p[awayTicksKey] = (p[awayTicksKey] ?: emptySet()).filterNot { it == tick || it.startsWith("$tick@") }.toSet() }
     }
 
     /** Done and Dismiss on alert events, as JSON. An unreadable value is treated as none, so alerts show again. */

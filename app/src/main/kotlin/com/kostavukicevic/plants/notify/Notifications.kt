@@ -33,6 +33,7 @@ import com.kostavukicevic.plants.Voice
 import com.kostavukicevic.plants.data.AlertAck
 import com.kostavukicevic.plants.data.AlertEvent
 import com.kostavukicevic.plants.data.AlertKind
+import com.kostavukicevic.plants.data.BeforeYouGo
 import com.kostavukicevic.plants.data.alertEvents
 import com.kostavukicevic.plants.data.alreadyPosted
 import com.kostavukicevic.plants.data.applyAcks
@@ -257,6 +258,34 @@ object Notifier {
 
     const val STALE_ID = 1
 
+    /** The "Before you go" notification is tagged, so its id never meets another's. */
+    const val BEFORE_TAG = "before"
+
+    /**
+     * What is left to do before a trip, "Before you go: water 2 plants, protect 1 plant". Opens Today. True if shown;
+     * false also when nothing is left.
+     */
+    fun postBefore(c: Context, plan: BeforeYouGo): Boolean {
+        if (!allowed(c)) return false
+        val parts = listOfNotNull(
+            plan.waterLeft.takeIf { it > 0 }?.let { c.resources.getQuantityString(R.plurals.before_notify_water, it, it) },
+            plan.protectLeft.takeIf { it > 0 }?.let { c.resources.getQuantityString(R.plurals.before_notify_protect, it, it) },
+        )
+        if (parts.isEmpty()) return false
+        val text = c.getString(R.string.before_notify, parts.reduce { acc, p -> c.getString(R.string.today_day_list, acc, p) })
+        val n = NotificationCompat.Builder(c, CHANNEL_PROMPTS)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(text)
+            .setStyle(NotificationCompat.BigTextStyle().bigText(text))
+            .setContentIntent(openApp(c, null))
+            .setAutoCancel(true)
+            .build()
+        return post(c, 0, n, BEFORE_TAG)
+    }
+
+    /** Takes down the "Before you go" notification, once its trip has ended or been replaced. */
+    fun cancelBefore(c: Context) = NotificationManagerCompat.from(c).cancel(BEFORE_TAG, 0)
+
     /** The person can revoke the permission at any moment; a missed reminder is better than a crash. */
     private fun post(c: Context, id: Int, n: android.app.Notification, tag: String? = null): Boolean {
         if (Build.VERSION.SDK_INT >= 33 &&
@@ -353,6 +382,7 @@ class NotifyWorker(context: Context, params: WorkerParameters) : CoroutineWorker
                 }
             }
             KIND_STALE -> Notifier.postStale(c, g.settings.borisVoice.first())
+            KIND_BEFORE -> g.scheduler.runBefore()
         }
         return Result.success()
     }
@@ -360,7 +390,7 @@ class NotifyWorker(context: Context, params: WorkerParameters) : CoroutineWorker
     companion object {
         const val KIND = "kind"; const val PLANT = "plant"; const val KEY = "key"; const val DAY = "day"
         const val KIND_PROMPT = "prompt"; const val KIND_REMINDER = "reminder"; const val KIND_ALERT = "alert"; const val KIND_STALE = "stale"
-        const val KIND_NIGHT = "night"; const val KIND_MORNING = "morning"
+        const val KIND_NIGHT = "night"; const val KIND_MORNING = "morning"; const val KIND_BEFORE = "before"
     }
 }
 
@@ -432,6 +462,33 @@ class Scheduler(private val context: Context, private val graph: Graph) {
             val staleAt = (lastFetch?.let { Instant.fromEpochMilliseconds(it) } ?: now) + STALE_AFTER
             enqueue("stale", staleAt - now, workDataOf(NotifyWorker.KIND to NotifyWorker.KIND_STALE))
         }
+        scheduleBefore(graph.garden.beforeYouGo(statuses, visible), now, zone)
+    }
+
+    /**
+     * "Before you go", once per trip: at the reminder time the day before leaving, or now when that has passed and the
+     * leave day has not. None when nothing is left to do; checked again when it runs. With no trip to prepare, the one
+     * posted is taken down and the record of other trips forgotten, so a trip saved again posts again.
+     */
+    private suspend fun scheduleBefore(plan: BeforeYouGo?, now: Instant, zone: TimeZone) {
+        val key = plan?.let { beforeKey(it) }
+        val stale = prefs.all.keys.filter { it.startsWith(BEFORE_PREFIX) && it != key }
+        // One posted for an ended or replaced trip comes down with its record.
+        if (stale.isNotEmpty()) prefs.edit { for (k in stale) remove(k) }
+        if (plan == null || stale.isNotEmpty()) Notifier.cancelBefore(context)
+        if (plan == null || key == null || alertPosted(key) || plan.waterLeft + plan.protectLeft == 0) return
+        val at = plan.trip.leave.minus(DatePeriod(days = 1)).atTime(graph.settings.reminderTime.first()).toInstant(zone)
+        enqueue("before", at - now, workDataOf(NotifyWorker.KIND to NotifyWorker.KIND_BEFORE))
+    }
+
+    /** Posts "Before you go" if the trip still has something left to do and it was not posted for this trip. */
+    suspend fun runBefore(): Boolean {
+        val statuses = graph.garden.statuses()
+        val plan = graph.garden.beforeYouGo(statuses, graph.garden.alertEvents(statuses)) ?: return false
+        val key = beforeKey(plan)
+        if (alertPosted(key) || !Notifier.postBefore(context, plan)) return false
+        markAlertPosted(key)
+        return true
     }
 
     /**
@@ -768,6 +825,8 @@ class Scheduler(private val context: Context, private val graph: Graph) {
         private const val MORNING_PREFIX = "cold-morning|"
         fun nightKey(night: LocalDate) = "$NIGHT_PREFIX$night"
         fun morningKey(day: LocalDate) = "$MORNING_PREFIX$day"
+        private const val BEFORE_PREFIX = "before|"
+        fun beforeKey(plan: BeforeYouGo) = "$BEFORE_PREFIX${plan.trip.leave}|${plan.trip.back}"
         val EVENING_FALLBACK = LocalTime(18, 0)
         val MORNING_FALLBACK = LocalTime(9, 0)
         val MORNING_AFTER_SUNRISE = 2.hours

@@ -987,4 +987,32 @@ class GardenTest {
             assertIs<IllegalArgumentException>(runCatching { garden("bad-dates-${bad.hashCode()}").importJson(bad) }.exceptionOrNull())
         }
     }
+
+    // ---- "Before you go": ticking a line again on a later day, then unticking ----
+
+    @Test
+    fun untickingALineTickedAgainLaterDeletesOnlyTheLaterWatering() = runTest {
+        val g = garden("retick-watered")
+        val plantId = g.seed()
+        val tick = waterTick(plantId)
+        val first = g.watered(plantId, ranOutOfBottom = false)
+        g.tickBefore(tick, first)
+        at(today.plus(DatePeriod(days = 1)))
+        g.tickBefore(tick, g.watered(plantId, ranOutOfBottom = false))
+        g.untickBefore(tick)
+        assertEquals(listOf(first), dbs.last().dao().events(plantId).map { it.id })
+    }
+
+    @Test
+    fun untickingAStillMoistLineCheckedAgainLaterKeepsTheEarlierCheckIn() = runTest {
+        val g = garden("retick-moist")
+        val plantId = g.seed()
+        val tick = waterTick(plantId)
+        val first = g.checkIn(plantId, "OK")
+        g.tickBefore(tick, first, checked = true)
+        at(today.plus(DatePeriod(days = 1)))
+        g.tickBefore(tick, g.checkIn(plantId, "OK"), checked = true)
+        g.untickBefore(tick)
+        assertEquals(listOf(first), dbs.last().dao().events(plantId).map { it.id })
+    }
 }
