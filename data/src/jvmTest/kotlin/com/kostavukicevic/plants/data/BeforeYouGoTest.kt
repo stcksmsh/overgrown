@@ -76,6 +76,33 @@ class BeforeYouGoTest {
     }
 
     @Test
+    fun aWateringTickedEarlyStaysTickedForTheRestOfThatDay() {
+        // Watered on Monday for a Wednesday trip: lastWatered is today and the next prompt is still before the return.
+        val watered = status(1, "Boris", prompt = day(4), watered = mon)
+        val ticks = setOf(tickedOn(waterTick(1), mon, event = 7))
+        val same = plan(watered, today = mon, ticks = ticks)!!
+        assertEquals(listOf("Boris"), same.water.map { it.status.plant.name })
+        assertEquals(0, same.waterLeft)
+        // From the next day the old tick no longer counts; still due before the return, the plant is listed again.
+        val next = plan(watered, today = day(1), ticks = ticks)!!
+        assertEquals(1, next.waterLeft)
+    }
+
+    @Test
+    fun aTickKeepsTheEventItLoggedAndWhetherItWasASoilCheck() {
+        val due = status(1, "Boris", prompt = day(1))
+        val watered = tickedOn(waterTick(1), day(1), event = 12)
+        val checked = tickedOn(waterTick(1), day(1), event = 13, checked = true)
+        assertEquals(12L, tickedEvent(watered))
+        assertEquals(13L, tickedEvent(checked))
+        assertEquals(null, tickedEvent(tickedOn(waterTick(1), day(1))))
+        assertEquals(emptySet(), plan(due, today = day(1), ticks = setOf(watered))!!.checked)
+        val p = plan(due, today = day(1), ticks = setOf(checked))!!
+        assertEquals(setOf(waterTick(1)), p.checked)
+        assertEquals(0, p.waterLeft)
+    }
+
+    @Test
     fun aPlantHeldTodayIsNotWateredBeforeTheTrip() {
         val frost = status(1, "Boris", prompt = day(1), action = Action.Hold(HoldReason.FROST))
         val p = plan(frost)!!

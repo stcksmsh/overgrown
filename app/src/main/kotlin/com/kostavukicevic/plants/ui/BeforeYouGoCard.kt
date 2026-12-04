@@ -5,10 +5,14 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
@@ -26,6 +30,7 @@ import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -39,6 +44,7 @@ import com.kostavukicevic.plants.data.AlertEvent
 import com.kostavukicevic.plants.data.BeforeYouGo
 import com.kostavukicevic.plants.data.PlantStatus
 import com.kostavukicevic.plants.data.WaterBefore
+import com.kostavukicevic.plants.engine.Moisture
 import com.kostavukicevic.plants.ui.theme.Overgrown
 import com.kostavukicevic.plants.ui.theme.Radius
 import com.kostavukicevic.plants.ui.theme.Spacing
@@ -48,24 +54,26 @@ import kotlinx.datetime.LocalDate
 /**
  * "Before you go" on Today, from saving a trip to the end of its leave day: the plants to water, the plants to protect
  * from the weather while away, and those fine until the return. Each line is ticked once done, by [onWatered] (which
- * logs a watering) or [onTick], and a ticked line is unticked by tapping it ([onUntick]). [ticked] and [unticked] are
- * the changes not yet stored. A protect line opens its "What to do" page by [onOpen]. All ticked, the card is only
- * "Ready to go".
+ * logs a watering), [onMoist] (a soil check line's "Still moist", which logs that answer) or [onTick], and a ticked
+ * line is unticked by tapping it ([onUntick]). [ticked] and [unticked] are the changes not yet stored; [ticked] maps a
+ * tick to true when it was "Still moist". A protect line opens its "What to do" page by [onOpen]. All ticked, the card
+ * is only "Ready to go".
  */
 @Composable
 internal fun BeforeYouGoCard(
     plan: BeforeYouGo,
     today: LocalDate,
-    ticked: Set<String>,
+    ticked: Map<String, Boolean>,
     unticked: Set<String>,
     onWatered: (PlantStatus, String) -> Unit,
+    onMoist: (PlantStatus, Moisture, String) -> Unit,
     onTick: (String) -> Unit,
     onUntick: (String) -> Unit,
     onOpen: (AlertEvent) -> Unit,
 ) {
     val c = LocalContext.current
     val ink = Overgrown.colors.ink
-    val done = plan.ticks + ticked - unticked
+    val done = plan.ticks + ticked.keys - unticked
     val lines = plan.water.map { it.tick } + plan.protect.map { it.tick }
     Column(
         Modifier.fillMaxWidth().background(Overgrown.colors.surface, RoundedCornerShape(Radius.card)).padding(Spacing.cardPadding),
@@ -82,9 +90,17 @@ internal fun BeforeYouGoCard(
                 ticked = w.tick in done,
                 action = stringResource(R.string.plant_watered),
                 actionLabel = stringResource(R.string.before_watered_label, w.status.plant.name),
-                state = stringResource(R.string.plant_watered),
+                state = stringResource(if (ticked[w.tick] ?: (w.tick in plan.checked)) R.string.before_checked else R.string.plant_watered),
                 onTick = { onWatered(w.status, w.tick) },
                 onUntick = { onUntick(w.tick) },
+                // The soil check card's wettest answer, logged as that card logs it (D82).
+                second = if (w.checkFirst) {
+                    SecondAction(stringResource(R.string.before_moist), stringResource(R.string.before_moist_label, w.status.plant.name)) {
+                        onMoist(w.status, Texts.soilQuestion(w.status).answers.first().second, w.tick)
+                    }
+                } else {
+                    null
+                },
             )
         }
         for (p in plan.protect) {
@@ -116,11 +132,15 @@ internal fun BeforeYouGoCard(
 internal fun waterLine(w: WaterBefore): String =
     stringResource(if (w.checkFirst) R.string.before_check else R.string.before_water, w.status.plant.name, Texts.roundDose(w.doseMl))
 
+/** A line's other answer, shown before its main action. */
+private class SecondAction(val text: String, val label: String, val onClick: () -> Unit)
+
 /**
- * One thing to do. Not done: its sentence and an [action] button. Done: the sentence muted, a check and the past
- * [state], and the whole row unticks. TalkBack reads the line with "Done" or "Not done yet". Large text puts the
- * action under the sentence, so the sentence keeps the width. [onOpen] makes the sentence open the line's page while
- * not done.
+ * One thing to do. Not done: its sentence and an [action] button, after the [second] one if any. Done: the sentence
+ * muted, a check and the past [state], and the whole row unticks. TalkBack reads the line with "Done" or "Not done
+ * yet". Large text, and two actions at any size, put the actions under the sentence, starting where it starts and
+ * wrapping if they do not fit side by side, so the sentence keeps the width. [onOpen] makes the sentence open the
+ * line's page while not done.
  */
 @Composable
 private fun TickLine(
@@ -132,8 +152,9 @@ private fun TickLine(
     onTick: () -> Unit,
     onUntick: () -> Unit,
     onOpen: (() -> Unit)? = null,
+    second: SecondAction? = null,
 ) {
-    val stacked = LocalDensity.current.fontScale > 1.5f
+    val stacked = LocalDensity.current.fontScale > 1.5f || second != null && !ticked
     val doneWord = stringResource(R.string.before_done)
     val toDo = stringResource(R.string.before_to_do)
     val untick = stringResource(R.string.before_untick)
@@ -164,15 +185,24 @@ private fun TickLine(
                 Text(state, style = Type.label, color = Overgrown.colors.muted)
             }
         } else {
-            TextButton(onClick = onTick, modifier = Modifier.heightIn(min = Spacing.minTouchTarget).semantics { contentDescription = actionLabel }) {
-                Text(action, style = Type.label, color = Overgrown.colors.ink)
+            FlowRow {
+                second?.let { b ->
+                    TextButton(onClick = b.onClick, modifier = Modifier.heightIn(min = Spacing.minTouchTarget).semantics { contentDescription = b.label }) {
+                        Text(b.text, style = Type.label, color = Overgrown.colors.ink)
+                    }
+                }
+                TextButton(onClick = onTick, modifier = Modifier.heightIn(min = Spacing.minTouchTarget).semantics { contentDescription = actionLabel }) {
+                    Text(action, style = Type.label, color = Overgrown.colors.ink)
+                }
             }
         }
     }
     if (stacked) {
-        Column(row.fillMaxWidth(), horizontalAlignment = Alignment.End) {
+        // Moved back by the button's inset, so the action's word starts in line with the sentence.
+        val inset = ButtonDefaults.TextButtonContentPadding.calculateStartPadding(LocalLayoutDirection.current)
+        Column(row.fillMaxWidth()) {
             sentence(Modifier.fillMaxWidth())
-            end()
+            Box(Modifier.offset(x = -inset)) { end() }
         }
     } else {
         Row(row, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 2)) {

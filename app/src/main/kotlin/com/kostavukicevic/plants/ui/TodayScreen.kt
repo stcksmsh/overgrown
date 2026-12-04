@@ -85,7 +85,7 @@ fun TodayScreen(
         value = null
     }
     // A tick or untick shows at once, until the reload after storing it.
-    var ticked by remember(before) { mutableStateOf(emptySet<String>()) }
+    var ticked by remember(before) { mutableStateOf(emptyMap<String, Boolean>()) }
     var unticked by remember(before) { mutableStateOf(emptySet<String>()) }
     // Any fetch, also the one on opening the app, not only this screen's Refresh.
     val refreshing by g.fetching.collectAsState()
@@ -124,9 +124,10 @@ fun TodayScreen(
                 today,
                 ticked,
                 unticked,
-                // Ticked first: once watered, the plant would no longer be listed unless ticked.
-                onWatered = { s, t -> ticked += t; unticked -= t; act { g.garden.tickBefore(t); waterFromToday(g.garden, s.plant) } },
-                onTick = { t -> ticked += t; unticked -= t; act { g.garden.tickBefore(t) } },
+                // The tick keeps the event it logged, so unticking deletes that event and the line is to do again.
+                onWatered = { s, t -> ticked += t to false; unticked -= t; act { g.garden.tickBefore(t, waterFromToday(g.garden, s.plant)) } },
+                onMoist = { s, m, t -> ticked += t to true; unticked -= t; act { g.garden.tickBefore(t, g.garden.checkIn(s.plant.id, m.name), checked = true) } },
+                onTick = { t -> ticked += t to false; unticked -= t; act { g.garden.tickBefore(t) } },
                 onUntick = { t -> ticked -= t; unticked += t; act { g.garden.untickBefore(t) } },
                 onOpen = onAlert,
             )

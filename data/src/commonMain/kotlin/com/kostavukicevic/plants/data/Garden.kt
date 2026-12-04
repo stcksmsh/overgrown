@@ -363,11 +363,19 @@ class Garden(
         return beforeYouGo(statuses, visible, trip, today(), settings.awayTicks.first())
     }
 
-    /** Ticks a "Before you go" line, [WaterBefore.tick] or [ProtectBefore.tick], today, for the stored trip. */
-    suspend fun tickBefore(tick: String) = settings.tickAway(tickedOn(tick, today()))
+    /**
+     * Ticks a "Before you go" line, [WaterBefore.tick] or [ProtectBefore.tick], today, for the stored trip. [event] is
+     * the watering or soil check the tick logged ([checked] for a check), which unticking deletes.
+     */
+    suspend fun tickBefore(tick: String, event: Long? = null, checked: Boolean = false) =
+        settings.tickAway(tickedOn(tick, today(), event, checked))
 
-    /** Unticks a "Before you go" line, whenever it was ticked. */
-    suspend fun untickBefore(tick: String) = settings.untickAway(tick)
+    /** Unticks a "Before you go" line, whenever it was ticked, and deletes the event the tick logged, so it is undone. */
+    suspend fun untickBefore(tick: String) {
+        val logged = settings.awayTicks.first().filter { it.startsWith("$tick@") }.mapNotNull(::tickedEvent)
+        settings.untickAway(tick)
+        logged.forEach { deleteEvent(it) }
+    }
 
     // ---- Export, import, calibration CSV ------------------------------------------------
 

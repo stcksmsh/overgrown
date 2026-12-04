@@ -278,8 +278,15 @@ data class ProtectBefore(val event: AlertEvent) {
 /** The tick of [plantId]'s watering before a trip. */
 fun waterTick(plantId: Long) = "water-$plantId"
 
-/** A tick as stored: the line's tick and the day it was ticked on. */
-fun tickedOn(tick: String, day: LocalDate) = "$tick@$day"
+/**
+ * A tick as stored: the line's tick, the day it was ticked on and the event the tick logged, if any, so unticking
+ * removes that event and no other. [checked] when the event is a soil check that found the pot still moist.
+ */
+fun tickedOn(tick: String, day: LocalDate, event: Long? = null, checked: Boolean = false) =
+    "$tick@$day" + (event?.let { "#" + (if (checked) "checked" else "watered") + "=" + it } ?: "")
+
+/** The event a stored [tickedOn] value logged, or null. */
+fun tickedEvent(stored: String): Long? = stored.substringAfter('#', "").substringAfter('=', "").toLongOrNull()
 
 /**
  * What to do before a trip, from the day it is saved to the end of its leave day, and the lines ticked for it.
@@ -292,6 +299,8 @@ data class BeforeYouGo(
     val fine: List<PlantEntity>,
     val forecastEnd: LocalDate?,
     val ticks: Set<String>,
+    /** The ticked water lines answered "still moist" by a soil check rather than watered. */
+    val checked: Set<String> = emptySet(),
 ) {
     /** Plants still to water. */
     val waterLeft: Int get() = water.count { it.tick !in ticks }
@@ -305,17 +314,20 @@ data class BeforeYouGo(
  *
  * A plant is to be watered when the planner's next prompt falls before [AwayPeriod.back], unless it was watered today
  * or today's action holds watering (frost, cold); a ticked one stays listed. A watering ticked before the day before
- * leaving has dried out by then and does not count. Outdoor cold alerts count for the nights away (a cold day is the
+ * leaving has dried out by then and does not count, except on the day it was ticked, so a line does not untick itself
+ * as soon as it is ticked. Outdoor cold alerts count for the nights away (a cold day is the
  * night that ends on it, so the days after [AwayPeriod.leave] up to [AwayPeriod.back]), heat alerts for the days from
  * leave to back. Only events with a "What to do" page among [visible] count, since the line opens it.
  */
 fun beforeYouGo(statuses: List<PlantStatus>, visible: List<AlertEvent>, trip: AwayPeriod, today: LocalDate, stored: Set<String>): BeforeYouGo? {
     if (statuses.isEmpty() || today > trip.leave) return null
     val freshFrom = trip.leave.minus(DatePeriod(days = 1))
-    val ticks = stored.mapNotNull { raw ->
-        val on = LocalDate.Formats.ISO.parseOrNull(raw.substringAfter('@', ""))
-        raw.substringBefore('@').takeIf { !it.startsWith("water-") || on != null && on >= freshFrom }
-    }.toSet()
+    val valid = stored.filter { raw ->
+        val on = LocalDate.Formats.ISO.parseOrNull(raw.substringAfter('@', "").substringBefore('#'))
+        !raw.startsWith("water-") || on != null && (on >= freshFrom || on == today)
+    }
+    val ticks = valid.map { it.substringBefore('@') }.toSet()
+    val checked = valid.filter { it.substringAfter('#', "").startsWith("checked=") }.map { it.substringBefore('@') }.toSet()
     val water = statuses.filter { s ->
         s.today !is Action.Hold &&
             (waterTick(s.plant.id) in ticks || s.lastWatered != today && s.nextPrompt.let { it != null && it.first < trip.back })
@@ -334,5 +346,5 @@ fun beforeYouGo(statuses: List<PlantStatus>, visible: List<AlertEvent>, trip: Aw
     val busy = water.map { it.status.plant.id }.toSet() + protect.flatMap { p -> p.event.plants.map { it.id } }
     val fine = statuses.map { it.plant }.filter { it.id !in busy }.sortedWith(compareBy({ it.name }, { it.id }))
     val end = today.plus(DatePeriod(days = Planner.FORECAST_DAYS - 1))
-    return BeforeYouGo(trip, water, protect, fine, end.takeIf { trip.back > it.plus(DatePeriod(days = 1)) }, ticks)
+    return BeforeYouGo(trip, water, protect, fine, end.takeIf { trip.back > it.plus(DatePeriod(days = 1)) }, ticks, checked)
 }

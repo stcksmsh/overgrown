@@ -58,7 +58,7 @@ class BeforeYouGoScreenshotTest(private val dark: Boolean, private val fontScale
             FontScaled(fontScale) {
                 OvergrownTheme(dark = dark) {
                     Box(Modifier.width(400.dp).background(Overgrown.colors.ground).padding(Spacing.screen)) {
-                        BeforeYouGoCard(plan, TODAY, emptySet(), emptySet(), onWatered = { _, _ -> }, onTick = {}, onUntick = {}, onOpen = {})
+                        BeforeYouGoCard(plan, TODAY, emptyMap(), emptySet(), onWatered = { _, _ -> }, onMoist = { _, _, _ -> }, onTick = {}, onUntick = {}, onOpen = {})
                     }
                 }
             }

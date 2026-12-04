@@ -15,6 +15,9 @@
     <string name="before_check">Check %1$s\'s soil before you go; water if dry, about %2$d\u00A0ml</string>
     <string name="before_watered_label">%1$s watered</string>
     <string name="before_protect_label">%1$s done</string>
+    <string name="before_moist">Still moist</string>
+    <string name="before_moist_label">%1$s\'s soil still moist</string>
+    <string name="before_checked">Checked</string>
     <string name="before_done_it">Done it</string>
     <string name="before_done">Done</string>
     <string name="before_to_do">Not done yet</string>

@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -106,8 +107,18 @@ class BeforeYouGoCardTest {
     private fun line(w: WaterBefore) =
         s(if (w.checkFirst) R.string.before_check else R.string.before_water, w.status.plant.name, Texts.roundDose(w.doseMl))
 
-    private fun waterings(plantId: Long) =
-        runBlocking { withTimeoutOrNull(1_000) { withContext(Dispatchers.IO) { g.garden.events(plantId).first() } } }.orEmpty().count { it.type == "WATERED" }
+    private fun waterings(plantId: Long) = logged(plantId, "WATERED").size
+
+    private fun logged(plantId: Long, type: String) =
+        runBlocking { withTimeoutOrNull(1_000) { withContext(Dispatchers.IO) { g.garden.events(plantId).first() } } }.orEmpty().filter { it.type == type }
+
+    /** Whether [name]'s water line, whatever its dose, says it is done. */
+    private fun waterTicked(name: String) =
+        compose.onAllNodes(hasText(name, substring = true) and SemanticsMatcher.expectValue(SemanticsProperties.StateDescription, s(R.string.before_done)))
+            .fetchSemanticsNodes().isNotEmpty()
+
+    private fun untickWater(name: String) =
+        compose.onNode(hasText(name, substring = true) and clickLabel(s(R.string.before_untick))).performScrollTo().performClick()
 
     @Test
     fun theWaterLineNamesThePlantAndDoseAndWateredLogsAWatering() {
@@ -204,6 +215,67 @@ class BeforeYouGoCardTest {
         compose.waitUntil(10_000) { !ticked(protect) }
         compose.onNodeWithContentDescription(s(R.string.before_protect_label, "Boris")).assertExists()
         assertTrue(plan()!!.protectLeft == 1)
+    }
+
+    @Test
+    fun aWateringTickedDaysBeforeLeavingStaysTickedAndUntickingDeletesIt() {
+        garden()
+        coldBoris()
+        val fern = plant(g, "Fern", place(g, "Hall"))
+        // Leaving in two days: a watering today is older than the day before leaving, yet stays ticked today.
+        trip(day(2), day(5))
+        assertTrue("Fern" in plan()!!.water.map { it.status.plant.name })
+        showToday()
+        waitFor(s(R.string.before_title))
+        compose.onNodeWithContentDescription(s(R.string.before_watered_label, "Fern")).performScrollTo().performClick()
+        compose.waitUntil(10_000) { waterings(fern) == 1 }
+        compose.waitUntil(10_000) { waterTicked("Fern") && plan()!!.ticks.isNotEmpty() }
+        assertTrue(waterTicked("Fern"))
+        compose.onNodeWithText(s(R.string.before_fine, "Fern")).assertDoesNotExist()
+
+        untickWater("Fern")
+        compose.waitUntil(10_000) { waterings(fern) == 0 }
+        compose.waitUntil(10_000) { !waterTicked("Fern") && plan()!!.ticks.isEmpty() }
+        // Back to do, after the reload that follows the delete.
+        compose.waitUntil(10_000) { compose.onAllNodes(hasContentDescription(s(R.string.before_watered_label, "Fern"))).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test
+    fun untickingKeepsAnEarlierWatering() {
+        garden()
+        val fern = plant(g, "Fern", place(g, "Hall"))
+        trip(TODAY, day(3))
+        val earlier = runBlocking { withContext(Dispatchers.IO) { g.garden.watered(fern, ranOutOfBottom = false) } }
+        // Watered today before the card, Fern needs nothing more; a tick of its line logs a second watering.
+        assertTrue(plan()!!.water.isEmpty())
+        runBlocking { withContext(Dispatchers.IO) { g.garden.tickBefore("water-$fern", g.garden.watered(fern, ranOutOfBottom = false)) } }
+        assertEquals(2, waterings(fern))
+        runBlocking { withContext(Dispatchers.IO) { g.garden.untickBefore("water-$fern") } }
+        assertEquals(listOf(earlier), logged(fern, "WATERED").map { it.id })
+    }
+
+    @Test
+    fun stillMoistAnswersTheSoilCheckAndUntickingDeletesTheAnswer() {
+        garden()
+        coldBoris()
+        val fern = plant(g, "Fern", place(g, "Hall"))
+        trip(TODAY, day(3))
+        val w = plan()!!.water.single()
+        assertTrue(w.checkFirst)
+        val moist = Texts.soilQuestion(w.status).answers.first().second
+        showToday()
+        waitFor(line(w))
+        compose.onNodeWithContentDescription(s(R.string.before_moist_label, "Fern")).performScrollTo().performClick()
+        compose.waitUntil(10_000) { logged(fern, "CHECK_IN").size == 1 }
+        assertEquals(moist.name, logged(fern, "CHECK_IN").single().moisture)
+        assertEquals(0, waterings(fern))
+        compose.waitUntil(10_000) { waterTicked("Fern") && plan()!!.checked == setOf(w.tick) }
+
+        untickWater("Fern")
+        compose.waitUntil(10_000) { logged(fern, "CHECK_IN").isEmpty() }
+        compose.waitUntil(10_000) { !waterTicked("Fern") && plan()!!.ticks.isEmpty() }
+        // Back to do, after the reload that follows the delete.
+        compose.waitUntil(10_000) { compose.onAllNodes(hasContentDescription(s(R.string.before_moist_label, "Fern"))).fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test
