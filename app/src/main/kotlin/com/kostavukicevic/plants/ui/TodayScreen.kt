@@ -34,6 +34,7 @@ import com.kostavukicevic.plants.data.AlertEvent
 import com.kostavukicevic.plants.data.AwayPeriod
 import com.kostavukicevic.plants.data.BeforeYouGo
 import com.kostavukicevic.plants.data.PlantStatus
+import com.kostavukicevic.plants.notify.WelcomeBack
 import com.kostavukicevic.plants.ui.theme.Overgrown
 import com.kostavukicevic.plants.ui.theme.Spacing
 import kotlinx.coroutines.CancellationException
@@ -84,6 +85,15 @@ fun TodayScreen(
         delay(g.garden.timeUntil(plan.trip.leave.plus(DatePeriod(days = 1))))
         value = null
     }
+    // The trip that ended today: read again on each change, and gone when the next day starts, for a screen left
+    // open over midnight.
+    val welcome by produceState<WelcomeBack?>(null, tick) {
+        val back = g.homecoming.welcome().also { value = it } ?: return@produceState
+        delay(g.garden.timeUntil(back.trip.back.plus(DatePeriod(days = 1))))
+        value = null
+    }
+    // The close button hides the card at once; the stored answer keeps it hidden after the next read.
+    var closed by remember(welcome) { mutableStateOf(false) }
     // A tick or untick shows at once, until the reload after storing it.
     var ticked by remember(before) { mutableStateOf(emptyMap<String, Boolean>()) }
     var unticked by remember(before) { mutableStateOf(emptySet<String>()) }
@@ -116,8 +126,9 @@ fun TodayScreen(
         val list = statuses ?: return@Page
         val visible = (events ?: return@Page).filterNot { it.key in answered }
         val today = g.garden.today()
+        welcome?.takeUnless { closed }?.let { w -> WelcomeBackCard(w, onPlant = onPlant, onClose = { closed = true; g.homecoming.close(w.trip) }) }
         // The reschedule in act moves or restores the prompts and reminders of the days away.
-        away?.let { a -> AwayBanner(a.back, today, onBack = { act { g.garden.endAway() } }) }
+        away?.let { a -> AwayBanner(a.back, today, onBack = { act { g.homecoming.imBack() } }) }
         before?.let { plan ->
             BeforeYouGoCard(
                 plan,

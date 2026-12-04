@@ -7,7 +7,9 @@ import com.kostavukicevic.plants.caredb.CareDb
 import com.kostavukicevic.plants.data.AndroidStorage
 import com.kostavukicevic.plants.data.DbResponseStore
 import com.kostavukicevic.plants.data.Garden
+import com.kostavukicevic.plants.data.GardenDao
 import com.kostavukicevic.plants.data.Settings
+import com.kostavukicevic.plants.notify.Homecoming
 import com.kostavukicevic.plants.notify.Notifier
 import com.kostavukicevic.plants.notify.Scheduler
 import com.kostavukicevic.plants.weather.FetchResult
@@ -82,6 +84,10 @@ class Graph(context: Context) {
 
     val garden = Garden(db, settings, WeatherService(openMeteo, metNorway, settings), openMeteo, { careDb }, now, zone, AndroidStorage.photos(context))
     val scheduler = Scheduler(context.applicationContext, this)
+    val homecoming = Homecoming(context.applicationContext, this)
+
+    /** For replaying days already past, which [Garden] does not offer. */
+    internal val dao: GardenDao get() = db.dao()
 
     /**
      * Where writes and rescheduling run, so leaving a screen does not cancel them halfway (D76). One at a time, as

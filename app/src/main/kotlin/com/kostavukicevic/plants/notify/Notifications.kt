@@ -33,6 +33,7 @@ import com.kostavukicevic.plants.Voice
 import com.kostavukicevic.plants.data.AlertAck
 import com.kostavukicevic.plants.data.AlertEvent
 import com.kostavukicevic.plants.data.AlertKind
+import com.kostavukicevic.plants.data.AwayPeriod
 import com.kostavukicevic.plants.data.BeforeYouGo
 import com.kostavukicevic.plants.data.alertEvents
 import com.kostavukicevic.plants.data.alreadyPosted
@@ -286,6 +287,22 @@ object Notifier {
     /** Takes down the "Before you go" notification, once its trip has ended or been replaced. */
     fun cancelBefore(c: Context) = NotificationManagerCompat.from(c).cancel(BEFORE_TAG, 0)
 
+    /** The "Welcome back" notification is tagged, so its id never meets another's. */
+    const val BACK_TAG = "back"
+
+    /** On a trip's return morning, in place of the prompts that waited: "Welcome back: 2 plants need you". Opens Today. */
+    fun postBack(c: Context, plants: Int): Boolean {
+        if (!allowed(c)) return false
+        val text = c.resources.getQuantityString(R.plurals.back_notify, plants, plants)
+        val n = NotificationCompat.Builder(c, CHANNEL_PROMPTS)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(text)
+            .setContentIntent(openApp(c, null))
+            .setAutoCancel(true)
+            .build()
+        return post(c, 0, n, BACK_TAG)
+    }
+
     /** The person can revoke the permission at any moment; a missed reminder is better than a crash. */
     private fun post(c: Context, id: Int, n: android.app.Notification, tag: String? = null): Boolean {
         if (Build.VERSION.SDK_INT >= 33 &&
@@ -383,6 +400,7 @@ class NotifyWorker(context: Context, params: WorkerParameters) : CoroutineWorker
             }
             KIND_STALE -> Notifier.postStale(c, g.settings.borisVoice.first())
             KIND_BEFORE -> g.scheduler.runBefore()
+            KIND_BACK -> g.scheduler.runBack()
         }
         return Result.success()
     }
@@ -390,7 +408,7 @@ class NotifyWorker(context: Context, params: WorkerParameters) : CoroutineWorker
     companion object {
         const val KIND = "kind"; const val PLANT = "plant"; const val KEY = "key"; const val DAY = "day"
         const val KIND_PROMPT = "prompt"; const val KIND_REMINDER = "reminder"; const val KIND_ALERT = "alert"; const val KIND_STALE = "stale"
-        const val KIND_NIGHT = "night"; const val KIND_MORNING = "morning"; const val KIND_BEFORE = "before"
+        const val KIND_NIGHT = "night"; const val KIND_MORNING = "morning"; const val KIND_BEFORE = "before"; const val KIND_BACK = "back"
     }
 }
 
@@ -463,6 +481,36 @@ class Scheduler(private val context: Context, private val graph: Graph) {
             enqueue("stale", staleAt - now, workDataOf(NotifyWorker.KIND to NotifyWorker.KIND_STALE))
         }
         scheduleBefore(graph.garden.beforeYouGo(statuses, visible), now, zone)
+        scheduleBack(now, zone)
+    }
+
+    /**
+     * "Welcome back", once per trip: at the reminder time on the return day, or now when that has passed on it.
+     * Whether any plant waited is checked when it runs. The record of other trips is forgotten.
+     */
+    private suspend fun scheduleBack(now: Instant, zone: TimeZone) {
+        val trip = graph.homecoming.trip()
+        val key = trip?.let { backKey(it) }
+        val stale = prefs.all.keys.filter { it.startsWith(BACK_PREFIX) && it != key }
+        if (stale.isNotEmpty()) prefs.edit { for (k in stale) remove(k) }
+        if (trip == null || key == null || alertPosted(key)) return
+        val at = maxOf(trip.back.atTime(graph.settings.reminderTime.first()).toInstant(zone), now)
+        enqueue("back", at - now, workDataOf(NotifyWorker.KIND to NotifyWorker.KIND_BACK))
+    }
+
+    /** Posts "Welcome back" on the return day of a trip that plants waited through, unless it was posted for that trip. */
+    suspend fun runBack(): Boolean {
+        val trip = graph.homecoming.endedToday() ?: return false
+        val key = backKey(trip)
+        if (alertPosted(key)) return false
+        val plants = graph.homecoming.waiting(trip).size
+        if (plants == 0) return false
+        // Checked, posted and recorded as one step: the prompt jobs of that morning call this too.
+        synchronized(POSTED_LOCK) {
+            if (alertPosted(key) || !Notifier.postBack(context, plants)) return false
+            markAlertPosted(key)
+            return true
+        }
     }
 
     /**
@@ -610,12 +658,17 @@ class Scheduler(private val context: Context, private val graph: Graph) {
                 armPrompt(plantId, nextAt(today, graph.settings.reminderTime.first(), TimeZone.currentSystemDefault(), now), now)
                 return
             }
-            if (!Notifier.postPrompt(context, plantId, status.plant.name, status.today, status.reminders, graph.settings.borisVoice.first(), Texts.soilQuestion(status))) {
+            // Waited through a trip that ended today: told in the one "Welcome back" instead of on its own.
+            val waited = graph.homecoming.waitedThrough(plantId)
+            if (waited) {
+                runBack()
+            } else if (!Notifier.postPrompt(context, plantId, status.plant.name, status.today, status.reminders, graph.settings.borisVoice.first(), Texts.soilQuestion(status))) {
                 schedulePrompt(plantId, today.plus(DatePeriod(days = 1)), today)
                 return
             }
             markPromptPosted(plantId, today)
-            if (status.reminders.isNotEmpty()) markAlertPosted(remindersKey(plantId, today))
+            // Not posted with a "Welcome back", so the reminder job still posts them.
+            if (!waited && status.reminders.isNotEmpty()) markAlertPosted(remindersKey(plantId, today))
         }
         schedulePrompt(plantId, today, today)
     }
@@ -827,6 +880,8 @@ class Scheduler(private val context: Context, private val graph: Graph) {
         fun morningKey(day: LocalDate) = "$MORNING_PREFIX$day"
         private const val BEFORE_PREFIX = "before|"
         fun beforeKey(plan: BeforeYouGo) = "$BEFORE_PREFIX${plan.trip.leave}|${plan.trip.back}"
+        private const val BACK_PREFIX = "back|"
+        fun backKey(trip: AwayPeriod) = "$BACK_PREFIX${Homecoming.key(trip)}"
         val EVENING_FALLBACK = LocalTime(18, 0)
         val MORNING_FALLBACK = LocalTime(9, 0)
         val MORNING_AFTER_SUNRISE = 2.hours

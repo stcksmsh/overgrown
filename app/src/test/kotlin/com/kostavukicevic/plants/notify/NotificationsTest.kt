@@ -1043,4 +1043,140 @@ class NotificationsTest {
         val time = runBlocking { g.settings.reminderTime.first() }
         assertAbout(day(6).atTime(time).toInstant(zone), jobAt("before"), "the new trip's")
     }
+
+    // ---- Welcome back ------------------------------------------------------------------
+
+    private fun back(): Notification? = nm.getNotification(Notifier.BACK_TAG, 0)
+
+    private fun backText(plants: Int) = app.resources.getQuantityString(R.plurals.back_notify, plants, plants)
+
+    /** A plant in [placeId] that was in the app for the whole trip, never watered since January. */
+    private fun oldPlant(name: String, placeId: Long) = runBlocking {
+        g.dao.upsertPlant(PlantEntity(name = name, placeId = placeId, canopyWidthCm = 20.0, potVolumeL = 2.0, acquiredOn = "2026-01-01", addedOn = day(-30).toString()))
+    }
+
+    /** Back today from three nights away: the trip is saved the day before leaving, as it would be, with the reminder time an hour ago. */
+    private fun backFromThreeNights() {
+        val home = runBlocking { g.garden.today() }
+        passDays(-4)
+        runBlocking {
+            g.garden.setAway(AwayPeriod(home.minus(DatePeriod(days = 3)), home))
+            g.scheduler.reschedule()
+        }
+        passDays(0)
+        runBlocking {
+            g.settings.setReminderTime(hoursAgo(1))
+            g.scheduler.reschedule()
+        }
+    }
+
+    @Test
+    fun theReturnMorningPostsOneWelcomeBackInPlaceOfThePromptsThatWaited() {
+        allow()
+        runBlocking { g.settings.clearAway() }
+        val hall = place(g, "Hall")
+        val fern = oldPlant("Fern", hall)
+        val ivy = oldPlant("Ivy", hall)
+        backFromThreeNights()
+        assertAbout(Clock.System.now() + 1.minutes, jobAt("back"), "welcome back")
+
+        // The waited plants' own prompt jobs that morning, and the welcome back job.
+        runBlocking {
+            g.scheduler.runPrompt(fern)
+            g.scheduler.runPrompt(ivy)
+            g.scheduler.runBack()
+        }
+        assertEquals(1, nm.allNotifications.size)
+        val n = back()!!
+        assertEquals("Welcome back: 2 plants need you", backText(2))
+        assertEquals(backText(2), n.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
+        assertEquals(Notifier.CHANNEL_PROMPTS, n.channelId)
+        assertTrue(n.actions.isNullOrEmpty())
+        val open = shadowOf(n.contentIntent).savedIntent
+        assertEquals(MainActivity::class.java.name, open.component?.className)
+        assertEquals(-1L, open.getLongExtra(MainActivity.EXTRA_PLANT, 0L))
+        val today = runBlocking { g.garden.today() }
+        assertTrue(g.scheduler.promptPosted(fern, today) && g.scheduler.promptPosted(ivy, today))
+    }
+
+    @Test
+    fun aPromptThatDidNotWaitStillPostsOnTheReturnDay() {
+        allow()
+        runBlocking { g.settings.clearAway() }
+        val hall = place(g, "Hall")
+        val fern = oldPlant("Fern", hall)
+        backFromThreeNights()
+        // Added today, so its prompt never fell on a day away.
+        val basil = plant(g, "Basil", hall)
+        assertTrue(runBlocking { g.garden.status(basil) }!!.today.isPrompt())
+        runBlocking {
+            g.scheduler.runPrompt(fern)
+            g.scheduler.runPrompt(basil)
+        }
+        assertEquals(backText(1), back()!!.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
+        assertTrue(nm.getNotification(Notifier.promptId(basil)) != null)
+        assertEquals(2, nm.allNotifications.size)
+    }
+
+    @Test
+    fun aWaitedPlantsFeedOrRepotReminderIsLeftForItsOwnJob() {
+        allow()
+        runBlocking { g.settings.clearAway() }
+        val shipped: () -> com.kostavukicevic.plants.caredb.CareDb? = { g.careDb }
+        Garden::class.java.getDeclaredField("careDb").apply { isAccessible = true }.set(g.garden, shipped)
+        // Acquired long ago, so the orchid archetype's repot is due, and never watered.
+        val orchid = runBlocking {
+            g.dao.upsertPlant(
+                PlantEntity(name = "Orchid", placeId = place(g, "Hall"), archetypeId = "indoor-epiphytic-orchid", canopyWidthCm = 20.0, potVolumeL = 1.0, acquiredOn = "2020-01-01", addedOn = day(-30).toString()),
+            )
+        }
+        backFromThreeNights()
+        val s = runBlocking { g.garden.status(orchid) }!!
+        assertTrue(s.today.isPrompt() && s.reminders.isNotEmpty())
+        runBlocking { g.scheduler.runPrompt(orchid) }
+        assertEquals(backText(1), back()!!.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
+        assertFalse(g.scheduler.alertPosted(Scheduler.remindersKey(orchid, runBlocking { g.garden.today() })))
+    }
+
+    @Test
+    fun welcomeBackIsNotPostedWhenNothingWaited() {
+        allow()
+        runBlocking { g.settings.clearAway() }
+        // No plants.
+        backFromThreeNights()
+        assertFalse(runBlocking { g.scheduler.runBack() })
+
+        // A plant watered on the return day before the job ran no longer needs anyone.
+        val fern = oldPlant("Fern", place(g, "Hall"))
+        runBlocking { g.garden.watered(fern, ranOutOfBottom = true) }
+        assertFalse(runBlocking { g.scheduler.runBack() })
+        assertTrue(nm.allNotifications.isEmpty())
+
+        // A trip ended by "I'm back" on its leave day had no nights: nothing is armed.
+        runBlocking {
+            g.garden.setAway(AwayPeriod(day(0), day(3)))
+            g.scheduler.reschedule()
+            g.homecoming.imBack()
+            g.scheduler.reschedule()
+        }
+        assertNull(jobAt("back"))
+        assertFalse(runBlocking { g.scheduler.runBack() })
+        assertTrue(nm.allNotifications.isEmpty())
+    }
+
+    @Test
+    fun welcomeBackIsPostedOncePerTrip() {
+        allow()
+        runBlocking { g.settings.clearAway() }
+        oldPlant("Fern", place(g, "Hall"))
+        backFromThreeNights()
+        assertTrue(runBlocking { g.scheduler.runBack() })
+        back()!!
+        app.getSystemService(NotificationManager::class.java).cancelAll()
+        // Posted for this trip: rescheduling arms nothing more, and a job left over posts nothing.
+        runBlocking { g.scheduler.reschedule() }
+        assertNull(jobAt("back"))
+        assertFalse(runBlocking { g.scheduler.runBack() })
+        assertTrue(nm.allNotifications.isEmpty())
+    }
 }
