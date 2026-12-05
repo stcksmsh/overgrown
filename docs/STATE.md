@@ -4,8 +4,8 @@ Handover for the next coordinator. Read this, then run `nonslop status` in BOTH 
 
 ## Repositories and process
 
-- `stcksmsh/overgrown` (public, GPL-3.0-only): app, engine, weather, storage. Local `/secondary/Programming/Github/Overgrown` (main checkout is a stale detached HEAD: read `git show origin/main:docs/STATE.md`; build in worktrees from origin/main). Submodule `overgrown-data` pinned at `888236f` (PR #121).
-- `stcksmsh/overgrown-data` (private, AGPL-3.0-only): 12 reviewed archetypes; 15 reviewed species (basil, boxwood, lemon tree, impatiens, Lawson cypress, snake plant, tomato, pepper, rosemary, English lavender, geranium/Pelargonium, petunia, parsley, mint/Mentha, monstera); monstera toxicity (humans toxic, two publishers) is still draft for the owner's review and compiles to "unknown". 286 name files. Skills `.claude/skills/next-entry` and `.claude/skills/data-review`. The owner merges data PRs in the browser ("Create a merge commit").
+- `stcksmsh/overgrown` (public, GPL-3.0-only): app, engine, weather, storage. Local `/secondary/Programming/Github/Overgrown` (main checkout is a stale detached HEAD: read `git show origin/main:docs/STATE.md`; build in worktrees from origin/main). Submodule `overgrown-data` pinned at `a671f8b` (PR #139).
+- `stcksmsh/overgrown-data` (private, AGPL-3.0-only): 12 reviewed archetypes; 15 reviewed species (basil, boxwood, lemon tree, impatiens, Lawson cypress, snake plant, tomato, pepper, rosemary, English lavender, geranium/Pelargonium, petunia, parsley, mint/Mentha, monstera); monstera toxicity reviewed by the owner (D103: humans toxic, other categories unknown). 286 name files. Skills `.claude/skills/next-entry` and `.claude/skills/data-review`. The owner merges data PRs in the browser ("Create a merge commit").
 - CI runs on pushes to main, `v*` tags and manual dispatch only (D50). PRs have no CI: the local full test command is the PR gate (`allow_no_ci = true`).
 - Merging app PRs: the coordinator merges after `nonslop slice verify` passes at the head, a fresh review (clean/minor) is recorded at that head, the branch contains main, and the coordinator's OWN full run with `--rerun-tasks` at the head is green.
 - Builders put decision text in the PR body; the coordinator appends it to DECISIONS after merge.
@@ -14,33 +14,35 @@ Handover for the next coordinator. Read this, then run `nonslop status` in BOTH 
 
 ## Done (this round)
 
-App #120 away mode (D95, variant A chips; reminders on away days move to the return morning; weather alerts not paused); #121 pin 888236f (D97); #123 K_MIN 0.3 -> 0.1 (D96); #125 plant picture (D98, round photo instead of glyph through one PlantIcon, merged at e27dee9). Data #33 five species (data D22). #130 Before you go card, away mode part 2 (D100, merged at 67b21a0). Closed unmerged: #122 (capping the depletion after an OK answer fights D82, where "Top 2-3 cm dry" is meant to lead to watering, and made learning run the wrong way). #128 app-scope work ends before Robolectric teardown (D99). #133 pot height follows the shape until typed (D101, option A clearing). #136 Welcome back card + one return-morning notification, away mode part 3 (D102, merged at 60eef70; review minors in the polish backlog). #138 main CI green again: PictureScreenshotTest pins UTC like TodayScreenshotTest (fetch time is formatted in the JVM zone; main was red from e27dee9 to 60eef70). Last APK sent: 60eef70.
+Data #34 monstera toxicity reviewed by the owner. App #139 pin a671f8b (D103, merged at 72b17d3). #140 Welcome back fixes (D104): alerts from every day away, so mid-trip waterlogging shows; climatology in the replay cache key; cache tests (merged, head 3e00897). Last APK sent: 72b17d3.
 
 ## In flight
 
-Nothing.
+- claude/clock-flake: builder fixing the wall-clock NotificationsTest failure (brief `.claude/tmp/c26/briefs/clock-flake.md`). On its report: `nonslop status`, verify, review, own full run, merge; then D105 from the PR body if it changes behaviour.
 
 ## Next, in order
 
-1. Indoor calibration, waiting on more field weighings: the indoor model over-predicts a 1.5 L HIGH-light pot about 7x (241 vs 33 ml/day); a fern fits (28 vs 27). A fit needs the BRIEF section 11 indoor fixture (73 ml/day at the reference, UF/IFAS pothos) moved to about 31 ml, a flatter canopy term and a flatter light term above the reference: an owner decision on real data. Brief draft `.claude/tmp/c25/briefs/indoor-calibration.md`. Weighings are an internal calibration tool only: the engine never reads weights.
+1. Indoor calibration, waits for the owner's pachira check on Monday 7 Dec (light class) and more weighings: the indoor model over-predicts a 1.5 L HIGH-light pot about 7x (241 vs 33 ml/day); a fern fits (28 vs 27). A fit needs the BRIEF section 11 indoor fixture (73 ml/day at the reference, UF/IFAS pothos) moved to about 31 ml, a flatter canopy term and a flatter light term above the reference: an owner decision on real data. Brief draft `.claude/tmp/c25/briefs/indoor-calibration.md`. Weighings are an internal calibration tool only: the engine never reads weights.
 2. Data docs: D20 rosemary -3.8 stays (reason in the old STATE); D17/PIPELINE WFO-synonym tie, P171 genus names.
 3. outdoor-hardy-flowering-shrub min_temp_c still null. Pelargonium archetype question: 55 F move-indoors line is generic (data D22).
-4. Polish backlog `.claude/tmp/fffc12d9/polish-backlog.md` (check against main first); also split app WizardTest.kt (over 1500 lines).
+4. Polish backlog, checked against main 2026-12-04: open items in `.claude/tmp/c26/backlog-open.md` (the older `.claude/tmp/fffc12d9/polish-backlog.md` is mostly done). App first: wall-clock NotificationsTest flake, root-freeze "Frost" title, potWidthCm export round trip, WizardTest split (1507 lines, groups listed in the file), PR #140 rollover-test minor.
+5. Owner report 4 (2026-11-29) still open: a coordinator walk-through of add-plant and the daily check-in with captures.
 
 ## Waiting on the owner
 
-- Test the APK at 60eef70: Welcome back (card: start a trip with a plant due during it, tap "I'm back" a day or more later; check the lines, X hides it for the day, and judge the spacing at 1.0x. Notification: a one-night trip left to end on its own posts "Welcome back" at the reminder time on the return morning). Earlier checks from cae77a2: pot step, pick Tall with width 20 (height shows 30), type a height (shape deselects), clear the height and type a new one; plus the earlier "Before you go" card (trip leaving tomorrow, tick Watered then untick, "Still moist", evening-before notification) and plant picture checks (add a photo, Yes on 'Use as <plant>'s picture?', round picture on Today and plant screen, 'Use as picture' in history, 'Show glyph instead').
-- Review monstera toxicity (data repo). Confirm the pachira's light class (HIGH vs MEDIUM).
+- Test the APK at 72b17d3: a monstera's plant screen shows humans toxic. The checks for 60eef70 still apply: Welcome back card and its return-morning notification, pot step heights, "Before you go", plant picture.
+- Pachira light class (HIGH vs MEDIUM): the owner checks on Monday 7 Dec when home.
 - Pachira: yellow dots and crumbly leaves; photo of a leaf underside to tell spider mites from cold glass.
 - Optional CI changes (PR #63 body snippet; archetypeReport in the report step).
 - Before release: trademark, lawyer, developer verification, signing key, contact address, privacy policy, Open-Meteo letter, repo visibility, Boris art. Re-enable PR CI before the first beta to others.
 
 ## Decisions (do not re-argue)
 
-Earlier: D31-D45 owner answers; advisor answers (D18 interval likelihood, engine constants as PRIORs with citations, Open-Meteo default, winter floor "dry", Chamaecyparis 50 %). Pre-release, behaviour changes are fine: prefer the right fix over cautious patches. Weighings never become a customer feature. Answer bands follow D82; do not cap OK answers. Notifications allow three action buttons, so quick answers stay three. Large font sizes: fine as long as nothing is egregious; no app-wide revamp. Plant picture: round, everywhere a plant's glyph shows, one shared icon composable; no strip look. Before you go: a new tick of a line replaces its older stored tick, so untick deletes only the latest action (D100, option A). Pot height field: while focused and empty it stays empty; only on leaving it empty does the nearest shape refit (option A, PR #133).
+Earlier: D31-D45 owner answers; advisor answers (D18 interval likelihood, engine constants as PRIORs with citations, Open-Meteo default, winter floor "dry", Chamaecyparis 50 %). Pre-release, behaviour changes are fine: prefer the right fix over cautious patches. Weighings never become a customer feature. Answer bands follow D82; do not cap OK answers. Notifications allow three action buttons, so quick answers stay three. Large font sizes: fine as long as nothing is egregious; no app-wide revamp. Plant picture: round, everywhere a plant's glyph shows, one shared icon composable; no strip look. Before you go: a new tick of a line replaces its older stored tick, so untick deletes only the latest action (D100, option A). Pot height field: while focused and empty it stays empty; only on leaving it empty does the nearest shape refit (option A, PR #133). Monstera toxicity approved as drafted (D103).
 
 ## Hard-won facts
 
+- `NotificationsTest.theReturnMorningPostsOneWelcomeBackInPlaceOfThePromptsThatWaited` fails between about 23:10 and 23:30 UTC (wall clock); re-run after midnight before blaming a PR.
 - PRs have no CI, so main can go red unseen: after each merge, watch the main run to the end (`gh run watch <id> --exit-status`).
 - Run `gh pr merge` with `-R stcksmsh/overgrown` from the app checkout, as a single command; `gh pr ready` separately.
 - Worktrees need `git submodule update --init`, `ANDROID_HOME=~/Android/Sdk` and local.properties.

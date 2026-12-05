@@ -838,3 +838,11 @@ On a trip's return day, Today opens with "Back from N nights away".
 - The notification is posted at most once per trip, keyed `back|leave|back`, and never when nothing waited.
 - The replay of a trip is computed once and kept while the plants, their events before the return, their places and the weather are unchanged, so Today's refreshes and the morning's jobs do not repeat it.
 - The ended trip is kept in app-private SharedPreferences (`away_back`) until the day after its return. The data module's stored trip is cleared on its return morning, and the data module is out of scope. These preferences are not part of the JSON export.
+
+## D103. Monstera toxicity reviewed (PR #139)
+
+The owner reviewed the monstera (*Monstera deliciosa*) toxicity draft and approved it as written (data PR #34). Only the human category is known: toxic, from calcium oxalate crystals, as NC State Extension and Clemson both say. Cats, dogs and horses stay unknown, because only NC State names them, and they are shown as unknown, never as safe. The pin moves to data a671f8b so the compiled asset carries the reviewed block. Toxicity is read from the asset by species, so plants added earlier show it too.
+
+## D104. Welcome back reads every day away (PR #140)
+
+The Welcome back card now takes weather alerts from the replay of every day of the trip, not only from the leave day and each forecast window after it (this replaces that part of D102). Waterlogging is raised only for the day being replayed, so a waterlogged day partway through a trip used to be missed. The replays already ran for every day to find the waiting plants, so this adds no planner runs. A plant added during the trip gets alert lines from the day it was added (before, it got none). Cold still counts from the day after leaving through the return day, and every other kind from the leave day to the day before the return. The replay cache key now includes each place's climatology, so a climatology filled in after the card was first read is picked up.
