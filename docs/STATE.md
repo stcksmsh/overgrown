@@ -18,7 +18,7 @@ Data #34 monstera toxicity reviewed by the owner. App #139 pin a671f8b (D103, me
 
 ## In flight
 
-Nothing.
+- claude/clock-flake: builder fixing the wall-clock NotificationsTest failure (brief `.claude/tmp/c26/briefs/clock-flake.md`). On its report: `nonslop status`, verify, review, own full run, merge; then D105 from the PR body if it changes behaviour.
 
 ## Next, in order
 
