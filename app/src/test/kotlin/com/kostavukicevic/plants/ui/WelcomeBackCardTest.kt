@@ -17,6 +17,7 @@ import com.kostavukicevic.plants.R
 import com.kostavukicevic.plants.Texts
 import com.kostavukicevic.plants.data.AlertKind
 import com.kostavukicevic.plants.data.AwayPeriod
+import com.kostavukicevic.plants.data.ClimatologyEntity
 import com.kostavukicevic.plants.data.GardenDb
 import com.kostavukicevic.plants.data.PlantEntity
 import com.kostavukicevic.plants.data.WeatherDayEntity
@@ -227,6 +228,70 @@ class WelcomeBackCardTest {
         val (fern, _) = backFromThreeNights()
         runBlocking { g.garden.deletePlant(fern) }
         assertEquals(listOf("Ivy"), welcome()!!.waited.map { it.plant.name })
+    }
+
+    @Test
+    fun aPlantDeletedAfterTheCardWasReadIsGoneFromTheNextRead() {
+        val (fern, _) = backFromThreeNights()
+        assertEquals(listOf("Fern", "Ivy"), welcome()!!.waited.map { it.plant.name })
+        runBlocking { g.garden.deletePlant(fern) }
+        assertEquals(listOf("Ivy"), welcome()!!.waited.map { it.plant.name })
+    }
+
+    @Test
+    fun theDayRollingOverToTheNextReturnReplaysThatTrip() {
+        val (fern, _) = backFromThreeNights()
+        assertTrue(runBlocking { g.homecoming.waitedThrough(fern) })
+        // Away again from today for one night: tomorrow the fern has waited since today, not since Saturday.
+        trip(TODAY, day(1))
+        now = PLANT_TEST_NOW + 1.days
+        val w = welcome()!!
+        assertEquals(AwayPeriod(TODAY, day(1)), w.trip)
+        assertEquals(listOf("Fern" to TODAY, "Ivy" to TODAY), w.waited.map { it.plant.name to it.since })
+    }
+
+    @Test
+    fun climatologyFilledAfterTheCardWasReadIsReplayed() {
+        garden()
+        val balcony = runBlocking { g.garden.savePlace(BALCONY.copy(id = 0)) }
+        plant("Boris", balcony, LocalDate(2026, 11, 1), archetype = "hardy-potted-conifer")
+        trip(day(-3), TODAY)
+        // No weather stored and no climatology yet: nothing to replay the nights from.
+        assertEquals(emptyList<Any>(), welcome()!!.weather)
+        // The climatology arrives, with -8 °C nights.
+        runBlocking { db.dao().upsertClimatology((1..12).map { ClimatologyEntity(balcony, it, -8.0, 4.0, 0.0) }) }
+        val e = welcome()!!.weather.single()
+        assertEquals(AlertKind.COLD, e.kind)
+        assertEquals(day(-2) to TODAY, e.start to e.end)
+    }
+
+    @Test
+    fun waterloggingOnADayAwayBetweenForecastsGetsALine() {
+        garden()
+        val balcony = runBlocking { g.garden.savePlace(BALCONY.copy(id = 0)) }
+        // Fourteen nights away with four wet days, the 13th to the 16th: the open, undrained basil is waterlogged on
+        // the 16th and 17th, neither of them the leave day or ten days on, and the second basil, added on the 17th,
+        // on the 17th. Mild and calm otherwise.
+        runBlocking {
+            db.dao().upsertWeather((-20..5).map { n ->
+                WeatherDayEntity(balcony, day(n).toString(), 15.0, 22.0, if (n in -11..-8) 6.0 else 0.0, provider = "OPEN_METEO", fetchedAtEpochMs = PLANT_TEST_NOW.toEpochMilliseconds())
+            })
+        }
+        fun basil(name: String, added: LocalDate) = runBlocking {
+            db.dao().upsertPlant(
+                PlantEntity(
+                    name = name, placeId = balcony, speciesSlug = "ocimum-basilicum", archetypeId = "outdoor-leafy-herb", drainageHoles = false,
+                    canopyWidthCm = 20.0, potVolumeL = 2.0, acquiredOn = "2026-01-01", addedOn = added.toString(),
+                ),
+            )
+        }
+        val basil = basil("Basil", LocalDate(2026, 11, 1))
+        val sweet = basil("Sweet basil", day(-7))
+        trip(day(-14), TODAY)
+        val e = welcome()!!.weather.single()
+        assertEquals(AlertKind.WATERLOGGING, e.kind)
+        assertEquals(day(-8) to day(-7), e.start to e.end)
+        assertEquals(listOf(basil, sweet), e.plants.map { it.id })
     }
 
     @Test

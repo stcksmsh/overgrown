@@ -13,6 +13,7 @@ import com.kostavukicevic.plants.data.Planner
 import com.kostavukicevic.plants.data.alertEvents
 import com.kostavukicevic.plants.data.isPrompt
 import com.kostavukicevic.plants.data.kind
+import com.kostavukicevic.plants.engine.Alert
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.Mutex
@@ -103,8 +104,9 @@ class Homecoming(private val context: Context, private val graph: Graph) {
 
     /**
      * [trip]'s days replayed, once for as long as what they were replayed from stays as it was: the plants, their
-     * events before the return, their places and those places' weather. Today's screen reads it on every change and
-     * each prompt job of the return morning asks too, and a replay runs the planner for every plant on every day.
+     * events before the return, their places and those places' weather and climatology. Today's screen reads it on
+     * every change and each prompt job of the return morning asks too, and a replay runs the planner for every plant
+     * on every day.
      */
     private suspend fun replayed(trip: AwayPeriod): Replayed = lock.withLock {
         val dao = graph.dao
@@ -117,56 +119,53 @@ class Homecoming(private val context: Context, private val graph: Graph) {
             plants.map { p -> dao.events(p.id).filter { LocalDate.parse(it.date) < trip.back } },
             placeIds.map { dao.place(it) },
             placeIds.map { dao.weather(it) },
+            placeIds.map { dao.climatology(it) },
         )
         cached?.takeIf { it.first == from }?.let { return@withLock it.second }
         val r = withContext(Dispatchers.Default) {
-            Replayed(plants.mapNotNull { p -> waitedSince(p, trip)?.let { p to it } }.toMap(), weather(plants, trip))
+            val days = plants.map { p -> p to days(p, trip) }
+            Replayed(
+                days.mapNotNull { (p, d) -> d.since?.let { p to it } }.toMap(),
+                alertEvents(days.mapNotNull { it.second.outdoors }, trip.leave).sortedWith(compareBy({ it.start }, { it.kind })),
+            )
         }
         cached = from to r
         r
     }
 
-    /**
-     * The first of the last unbroken run of days away on which the planner prompted for [plant], replayed as it
-     * stood on each of them; null when the day before the return was not one. Days before the plant was added
-     * count as not prompting.
-     */
-    private suspend fun waitedSince(plant: PlantEntity, trip: AwayPeriod): LocalDate? {
-        val added = added(plant)
-        var since: LocalDate? = null
-        var d = trip.leave
-        while (d < trip.back) {
-            val prompting = (added == null || d >= added) && replay(plant, d)?.today?.isPrompt() == true
-            since = if (prompting) since ?: d else null
-            d = d.plus(DatePeriod(days = 1))
-        }
-        return since
-    }
+    /** What one plant's days away came to: the day it waited [since], if it did, and outdoors its status with their alerts. */
+    private class Days(val since: LocalDate?, val outdoors: PlantStatus?)
 
     /**
-     * The alert events of the outdoor plants on [trip]'s days, grouped as on Today and read from the weather stored
-     * for them: a cold day is the night ending on it, so cold counts from the day after leaving to the return day,
-     * and every other kind from the leave day to the day before the return. The planner reads alerts a forecast
-     * ahead, so a trip longer than that is replayed from each forecast's first day in turn.
+     * [plant] replayed as it stood on each day of [trip] it was in the app, from the leave day, or the day it was
+     * added, to the day before the return.
+     *
+     * It waited since the first of the last unbroken run of those days on which the planner prompted for it; not at
+     * all when the day before the return was not one.
+     *
+     * Its alerts, outdoors, are those of every replayed day, so an alert the planner raises only for the day it is
+     * replayed on, as waterlogging, is not missed. A cold day is the night ending on it, so cold counts from the day
+     * after the first replayed day to the return day, and every other kind from the first replayed day to the day
+     * before the return.
      */
-    private suspend fun weather(plants: List<PlantEntity>, trip: AwayPeriod): List<AlertEvent> {
-        val statuses = plants.mapNotNull { p ->
-            val added = added(p)
-            if (added != null && added > trip.leave) return@mapNotNull null
-            val first = replay(p, trip.leave)?.takeIf { it.place.outdoor } ?: return@mapNotNull null
-            val alerts = buildList {
-                addAll(first.alerts)
-                var d = trip.leave.plus(DatePeriod(days = Planner.FORECAST_DAYS))
-                while (d <= trip.back) {
-                    replay(p, d)?.let { addAll(it.alerts) }
-                    d = d.plus(DatePeriod(days = Planner.FORECAST_DAYS))
-                }
+    private suspend fun days(plant: PlantEntity, trip: AwayPeriod): Days {
+        val start = maxOf(trip.leave, added(plant) ?: trip.leave)
+        var since: LocalDate? = null
+        var outdoors: PlantStatus? = null
+        val alerts = ArrayList<Alert>()
+        var d = trip.leave
+        while (d < trip.back) {
+            val s = if (d >= start) replay(plant, d) else null
+            since = if (s?.today?.isPrompt() == true) since ?: d else null
+            if (s != null && s.place.outdoor) {
+                if (outdoors == null) outdoors = s
+                alerts += s.alerts
             }
-            first.copy(alerts = alerts.distinctBy { it.type to it.date }.filter { a ->
-                if (a.type.kind() == AlertKind.COLD) a.date > trip.leave && a.date <= trip.back else a.date >= trip.leave && a.date < trip.back
-            })
+            d = d.plus(DatePeriod(days = 1))
         }
-        return alertEvents(statuses, trip.leave).sortedWith(compareBy({ it.start }, { it.kind }))
+        return Days(since, outdoors?.copy(alerts = alerts.distinctBy { it.type to it.date }.filter { a ->
+            if (a.type.kind() == AlertKind.COLD) a.date > start && a.date <= trip.back else a.date >= start && a.date < trip.back
+        }))
     }
 
     private fun added(plant: PlantEntity) = plant.addedOn?.let { LocalDate.Formats.ISO.parseOrNull(it) }
