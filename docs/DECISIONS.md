@@ -846,3 +846,7 @@ The owner reviewed the monstera (*Monstera deliciosa*) toxicity draft and approv
 ## D104. Welcome back reads every day away (PR #140)
 
 The Welcome back card now takes weather alerts from the replay of every day of the trip, not only from the leave day and each forecast window after it (this replaces that part of D102). Waterlogging is raised only for the day being replayed, so a waterlogged day partway through a trip used to be missed. The replays already ran for every day to find the waiting plants, so this adds no planner runs. A plant added during the trip gets alert lines from the day it was added (before, it got none). Cold still counts from the day after leaving through the return day, and every other kind from the leave day to the day before the return. The replay cache key now includes each place's climatology, so a climatology filled in after the card was first read is picked up.
+
+## D105. UI precepts (PR #142)
+
+`docs/PRECEPTS.md` holds the UI's invariants (never traded), ranked priorities, anti-goals and worked conflicts, each with its source. UI slice briefs cite the IDs that a slice touches, and the reviewer names the ID that each UI finding breaks. The owner settled the three points the sources left open: P1 to P3 follow DESIGN section 1 order, and P4 to P6 rank below them in the order shown; DESIGN wins over the mockups by default, and D41 is a one-off; 360 dp is the narrowest width the UI must support (with 2.0x font scale, D62).
