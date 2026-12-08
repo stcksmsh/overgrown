@@ -360,6 +360,25 @@ class GardenTest {
     }
 
     @Test
+    fun aPotWidthAndAMissingOneBothSurviveJsonAndZip() = runTest {
+        val a = garden("pw-two-a")
+        val widePlant = a.seed()
+        a.savePlant(a.plant(widePlant)!!.copy(potWidthCm = 14.0))
+        val barePlant = a.savePlant(a.plant(widePlant)!!.copy(id = 0, name = "Bare", potWidthCm = null))
+
+        val viaJson = garden("pw-two-b")
+        viaJson.importJson(a.exportJson("x"))
+        assertEquals(14.0, viaJson.plant(widePlant)?.potWidthCm)
+        assertNull(viaJson.plant(barePlant)?.potWidthCm)
+        assertEquals("Bare", viaJson.plant(barePlant)?.name)
+
+        val viaZip = garden("pw-two-c")
+        assertEquals(0, viaZip.import(ByteArrayInputStream(a.zip())))
+        assertEquals(14.0, viaZip.plant(widePlant)?.potWidthCm)
+        assertNull(viaZip.plant(barePlant)?.potWidthCm)
+    }
+
+    @Test
     fun aPlaceForecastIsReadWithoutPlantsThere() = runTest {
         val g = garden("forecast")
         val dao = dbs.last().dao()
