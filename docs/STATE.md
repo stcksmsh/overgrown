@@ -14,18 +14,18 @@ Handover for the next coordinator. Read this, then run `nonslop status` in BOTH 
 
 ## Done (this round)
 
-Data #34 monstera toxicity reviewed by the owner. App #139 pin a671f8b (D103, merged at 72b17d3). #140 Welcome back fixes (D104): alerts from every day away, so mid-trip waterlogging shows; climatology in the replay cache key; cache tests (merged, head 3e00897). Last APK sent: 72b17d3.
+App #143 D105 UI precepts recorded. #144 wall-clock NotificationsTest flake: the test helper `hoursAgo` gave yesterday evening's time just after local midnight; test-only fix plus a 00:xx variant (merged 359af37). #145 test that potWidthCm (14.0 and null) survives JSON and zip export/import (merged 6f99600). Main CI green after each. Last APK sent: 72b17d3.
 
 ## In flight
 
-- claude/clock-flake: builder fixing the wall-clock NotificationsTest failure (brief `.claude/tmp/c26/briefs/clock-flake.md`). On its report: `nonslop status`, verify, review, own full run, merge; then D105 from the PR body if it changes behaviour.
+- claude/replay-key-today: builder deciding whether `today` belongs in the Welcome back replay cache key (PR #140 minor; brief `.claude/tmp/c27/briefs/replay-key-today.md`). On its report: verify, review, own full run, merge; D106 from the PR body if production changes.
 
 ## Next, in order
 
 1. Indoor calibration, waits for the owner's pachira check on Monday 7 Dec (light class) and more weighings: the indoor model over-predicts a 1.5 L HIGH-light pot about 7x (241 vs 33 ml/day); a fern fits (28 vs 27). A fit needs the BRIEF section 11 indoor fixture (73 ml/day at the reference, UF/IFAS pothos) moved to about 31 ml, a flatter canopy term and a flatter light term above the reference: an owner decision on real data. Brief draft `.claude/tmp/c25/briefs/indoor-calibration.md`. Weighings are an internal calibration tool only: the engine never reads weights.
 2. Data docs: D20 rosemary -3.8 stays (reason in the old STATE); D17/PIPELINE WFO-synonym tie, P171 genus names.
 3. outdoor-hardy-flowering-shrub min_temp_c still null. Pelargonium archetype question: 55 F move-indoors line is generic (data D22).
-4. Polish backlog, checked against main 2026-12-04: open items in `.claude/tmp/c26/backlog-open.md` (the older `.claude/tmp/fffc12d9/polish-backlog.md` is mostly done). App first: wall-clock NotificationsTest flake, root-freeze "Frost" title, potWidthCm export round trip, WizardTest split (1507 lines, groups listed in the file), PR #140 rollover-test minor.
+4. Polish backlog, checked against main 2026-12-04: open items in `.claude/tmp/c26/backlog-open.md` (the older `.claude/tmp/fffc12d9/polish-backlog.md` is mostly done). App: WizardTest split (1507 lines, groups listed in the file). Root-freeze "Frost" notification title: asked the owner 2026-12-08 whether to change it (wording, his call).
 5. Owner report 4 (2026-11-29) still open: a coordinator walk-through of add-plant and the daily check-in with captures.
 
 ## Waiting on the owner
@@ -33,6 +33,7 @@ Data #34 monstera toxicity reviewed by the owner. App #139 pin a671f8b (D103, me
 - Test the APK at 72b17d3: a monstera's plant screen shows humans toxic. The checks for 60eef70 still apply: Welcome back card and its return-morning notification, pot step heights, "Before you go", plant picture.
 - Pachira light class (HIGH vs MEDIUM): the owner checks on Monday 7 Dec when home.
 - Pachira: yellow dots and crumbly leaves; photo of a leaf underside to tell spider mites from cold glass.
+- Root-freeze notification title "Frost Mon-Wed: Boris": keep, or word it for roots (variants as captures if he wants a change).
 - Optional CI changes (PR #63 body snippet; archetypeReport in the report step).
 - Before release: trademark, lawyer, developer verification, signing key, contact address, privacy policy, Open-Meteo letter, repo visibility, Boris art. Re-enable PR CI before the first beta to others.
 
@@ -42,7 +43,6 @@ Earlier: D31-D45 owner answers; advisor answers (D18 interval likelihood, engine
 
 ## Hard-won facts
 
-- `NotificationsTest.theReturnMorningPostsOneWelcomeBackInPlaceOfThePromptsThatWaited` fails between about 23:10 and 23:30 UTC (wall clock); re-run after midnight before blaming a PR.
 - PRs have no CI, so main can go red unseen: after each merge, watch the main run to the end (`gh run watch <id> --exit-status`).
 - Run `gh pr merge` with `-R stcksmsh/overgrown` from the app checkout, as a single command; `gh pr ready` separately.
 - Worktrees need `git submodule update --init`, `ANDROID_HOME=~/Android/Sdk` and local.properties.
@@ -53,3 +53,4 @@ Earlier: D31-D45 owner answers; advisor answers (D18 interval likelihood, engine
 - The archetype report records the data commit and species table: every data pin changes it.
 - Data worktrees of names-batch-5/6 hold staged name rows never pushed (acer-palmatum, hatiora, abutilon, amelanchier, lonicera, plectranthus, citrus-aurantiifolia, edits to a few others): check whether they were dropped on purpose before removing.
 - Name rows inherit archetype cold fields: a frost-tender plant must not map to a hardy archetype.
+- A resuming builder whose branch is still checked out in a dead builder's worktree works on `<branch>-2` and pushes `HEAD:<branch>`; its done-check then says "no pull request": a false positive, verify the remote branch instead.
