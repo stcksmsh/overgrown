@@ -850,3 +850,7 @@ The Welcome back card now takes weather alerts from the replay of every day of t
 ## D105. UI precepts (PR #142)
 
 `docs/PRECEPTS.md` holds the UI's invariants (never traded), ranked priorities, anti-goals and worked conflicts, each with its source. UI slice briefs cite the IDs that a slice touches, and the reviewer names the ID that each UI finding breaks. The owner settled the three points the sources left open: P1 to P3 follow DESIGN section 1 order, and P4 to P6 rank below them in the order shown; DESIGN wins over the mockups by default, and D41 is a one-off; 360 dp is the narrowest width the UI must support (with 2.0x font scale, D62).
+
+## D106. Welcome back replay cache not keyed on today (PR #147)
+
+The Welcome back replay cache is keyed on the trip and the stored inputs, but not on today. The replay reads only the trip's own days, from the leave day to the day before the return, so the current date never changes its result. Keying on it only made a read after midnight replay the whole trip again. The card and the notifications show the same as before.
