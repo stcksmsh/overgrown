@@ -32,6 +32,7 @@ import kotlinx.datetime.daysUntil
 import kotlinx.datetime.plus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -39,6 +40,8 @@ import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 /** "Welcome back" on the real Today screen, on the return day of a trip and after it. */
@@ -248,6 +251,21 @@ class WelcomeBackCardTest {
         val w = welcome()!!
         assertEquals(AwayPeriod(TODAY, day(1)), w.trip)
         assertEquals(listOf("Fern" to TODAY, "Ivy" to TODAY), w.waited.map { it.plant.name to it.since })
+    }
+
+    @Test
+    fun theSameTripReadJustAfterMidnightIsNotReplayedAgain() {
+        backFromThreeNights()
+        val trip = AwayPeriod(day(-3), TODAY)
+        now = PLANT_TEST_NOW + 13.hours + 59.minutes
+        val before = runBlocking { g.homecoming.waiting(trip) }
+        assertEquals(listOf("Fern", "Ivy"), before.map { it.name }.sorted())
+        // Nothing stored changed and the replay reads only the trip's own days, so the next day it is the same
+        // replay: the very plants it was made from.
+        now = PLANT_TEST_NOW + 14.hours + 1.minutes
+        val after = runBlocking { g.homecoming.waiting(trip) }
+        assertEquals(before, after)
+        before.zip(after).forEach { (b, a) -> assertSame(b, a) }
     }
 
     @Test

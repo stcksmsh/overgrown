@@ -114,7 +114,6 @@ class Homecoming(private val context: Context, private val graph: Graph) {
         val placeIds = plants.map { it.placeId }.distinct()
         val from = listOf(
             trip,
-            graph.garden.today(),
             plants,
             plants.map { p -> dao.events(p.id).filter { LocalDate.parse(it.date) < trip.back } },
             placeIds.map { dao.place(it) },
