@@ -458,10 +458,15 @@ class NotificationsTest {
         assertTrue("today's prompt waits $wait ms", wait <= 2 * 60_000)
     }
 
-    /** The local time [hours] ago, to the minute: a chosen time the job is not late for, day or night. */
+    /**
+     * The local time [hours] ago, to the minute: a chosen time the job is not late for, day or night. Never before
+     * today's midnight: soon after it, [hours] ago is a time of yesterday, which today has still to come.
+     */
     private fun hoursAgo(hours: Int): LocalTime {
-        val t = (Clock.System.now() - hours.hours).toLocalDateTime(TimeZone.currentSystemDefault())
-        return LocalTime(t.hour, t.minute)
+        val now = Clock.System.now()
+        val zone = TimeZone.currentSystemDefault()
+        val t = (now - hours.hours).toLocalDateTime(zone)
+        return if (t.date < now.toLocalDateTime(zone).date) LocalTime(0, 0) else LocalTime(t.hour, t.minute)
     }
 
     @Test
@@ -573,14 +578,17 @@ class NotificationsTest {
     }
 
     /** Runs [block] in a zone where it is now between 02:00 and 03:00, whatever the clock says. */
-    private fun atNight(block: () -> Unit) {
+    private fun atNight(block: () -> Unit) = atHour(2, block)
+
+    /** Runs [block] in a zone where it is now between [hour]:00 and [hour]:59, whatever the clock says. */
+    private fun atHour(hour: Int, block: () -> Unit) {
         val saved = java.util.TimeZone.getDefault()
         try {
             val utc = Clock.System.now().toLocalDateTime(TimeZone.UTC)
-            val offset = ((2 - utc.hour) % 24 + 24) % 24
+            val offset = ((hour - utc.hour) % 24 + 24) % 24
             val hours = if (offset > 14) offset - 24 else offset
             java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("GMT" + (if (hours < 0) "-" else "+") + "%02d:00".format(kotlin.math.abs(hours))))
-            assertEquals(2, Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).hour)
+            assertEquals(hour, Clock.System.now().toLocalDateTime(TimeZone.currentSystemDefault()).hour)
             block()
         } finally {
             java.util.TimeZone.setDefault(saved)
@@ -1071,7 +1079,13 @@ class NotificationsTest {
     }
 
     @Test
-    fun theReturnMorningPostsOneWelcomeBackInPlaceOfThePromptsThatWaited() {
+    fun theReturnMorningPostsOneWelcomeBackInPlaceOfThePromptsThatWaited() = returnMorning()
+
+    /** The local hour Belgrade has at 23:20 UTC in winter, when an hour ago was yesterday evening. */
+    @Test
+    fun theReturnMorningJustAfterMidnightPostsTheWelcomeBackAtOnce() = atHour(0) { returnMorning() }
+
+    private fun returnMorning() {
         allow()
         runBlocking { g.settings.clearAway() }
         val hall = place(g, "Hall")
