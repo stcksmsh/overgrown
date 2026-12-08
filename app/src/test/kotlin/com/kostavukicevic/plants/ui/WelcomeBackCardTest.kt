@@ -15,12 +15,14 @@ import androidx.compose.ui.test.performScrollTo
 import com.kostavukicevic.plants.Graph
 import com.kostavukicevic.plants.R
 import com.kostavukicevic.plants.Texts
+import com.kostavukicevic.plants.data.AlertEvent
 import com.kostavukicevic.plants.data.AlertKind
 import com.kostavukicevic.plants.data.AwayPeriod
 import com.kostavukicevic.plants.data.ClimatologyEntity
 import com.kostavukicevic.plants.data.GardenDb
 import com.kostavukicevic.plants.data.PlantEntity
 import com.kostavukicevic.plants.data.WeatherDayEntity
+import com.kostavukicevic.plants.notify.Homecoming
 import com.kostavukicevic.plants.notify.WelcomeBack
 import com.kostavukicevic.plants.ui.theme.OvergrownTheme
 import kotlinx.coroutines.Dispatchers
@@ -32,6 +34,7 @@ import kotlinx.datetime.daysUntil
 import kotlinx.datetime.plus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -39,6 +42,8 @@ import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
 /** "Welcome back" on the real Today screen, on the return day of a trip and after it. */
@@ -248,6 +253,53 @@ class WelcomeBackCardTest {
         val w = welcome()!!
         assertEquals(AwayPeriod(TODAY, day(1)), w.trip)
         assertEquals(listOf("Fern" to TODAY, "Ivy" to TODAY), w.waited.map { it.plant.name to it.since })
+    }
+
+    @Test
+    fun theSameTripReadJustAfterMidnightIsNotReplayedAgain() {
+        backFromThreeNights()
+        val trip = AwayPeriod(day(-3), TODAY)
+        now = PLANT_TEST_NOW + 13.hours + 59.minutes
+        val before = runBlocking { g.homecoming.waiting(trip) }
+        assertEquals(listOf("Fern", "Ivy"), before.map { it.name }.sorted())
+        // Nothing stored changed and the replay reads only the trip's own days, so the next day it is the same
+        // replay: the very plants it was made from.
+        now = PLANT_TEST_NOW + 14.hours + 1.minutes
+        val after = runBlocking { g.homecoming.waiting(trip) }
+        assertEquals(before, after)
+        before.zip(after).forEach { (b, a) -> assertSame(b, a) }
+    }
+
+    /** What [h]'s last replay came to, by value: each plant that waited, with the day it waited from, and the weather. */
+    private fun lastReplay(h: Homecoming): Pair<Map<*, *>, List<*>> {
+        val r = (Homecoming::class.java.getDeclaredField("cached").apply { isAccessible = true }.get(h) as Pair<*, *>).second!!
+        fun field(name: String) = r.javaClass.getDeclaredField(name).apply { isAccessible = true }.get(r)
+        return field("waited") as Map<*, *> to field("weather") as List<*>
+    }
+
+    @Test
+    fun aFreshReplayJustAfterMidnightComesToTheSameAsTheOneBefore() {
+        val (fern, _) = backFromThreeNights()
+        // Watered on the return day: still a plant that waited through the trip, read on any later day.
+        runBlocking { g.garden.watered(fern, ranOutOfBottom = true) }
+        val balcony = runBlocking { g.garden.savePlace(BALCONY.copy(id = 0)) }
+        runBlocking {
+            db.dao().upsertWeather((-20..5).map { n ->
+                WeatherDayEntity(balcony, day(n).toString(), if (n == -2) -8.0 else 5.0, 12.0, 0.0, provider = "OPEN_METEO", fetchedAtEpochMs = PLANT_TEST_NOW.toEpochMilliseconds())
+            })
+        }
+        plant("Boris", balcony, LocalDate(2026, 11, 1), archetype = "hardy-potted-conifer")
+        val trip = AwayPeriod(day(-3), TODAY)
+        now = PLANT_TEST_NOW + 13.hours + 59.minutes
+        runBlocking { g.homecoming.waiting(trip) }
+        val before = lastReplay(g.homecoming)
+        assertEquals(mapOf("Fern" to day(-3), "Ivy" to day(-1)), before.first.entries.associate { (p, d) -> (p as PlantEntity).name to d }.filterKeys { it != "Boris" })
+        assertEquals(listOf(AlertKind.COLD), before.second.map { (it as AlertEvent).kind })
+        // Replayed again from nothing cached the next day, it comes to the same plants, days and weather.
+        now = PLANT_TEST_NOW + 14.hours + 1.minutes
+        val fresh = Homecoming(compose.activity, g)
+        runBlocking { fresh.waiting(trip) }
+        assertEquals(before, lastReplay(fresh))
     }
 
     @Test
