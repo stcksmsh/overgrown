@@ -14,11 +14,11 @@ Handover for the next coordinator. Read this, then run `nonslop status` in BOTH 
 
 ## Done (this round)
 
-App #143 D105 UI precepts recorded. #144 wall-clock NotificationsTest flake: the test helper `hoursAgo` gave yesterday evening's time just after local midnight; test-only fix plus a 00:xx variant (merged 359af37). #145 test that potWidthCm (14.0 and null) survives JSON and zip export/import (merged 6f99600). Main CI green after each. Last APK sent: 72b17d3.
+App #143 D105 UI precepts recorded. #144 wall-clock NotificationsTest flake: the test helper `hoursAgo` gave yesterday evening's time just after local midnight; test-only fix plus a 00:xx variant (merged 359af37). #145 test that potWidthCm (14.0 and null) survives JSON and zip export/import (merged 6f99600). #147 replay cache key drops today (D106). Main CI green after each. Last APK sent: 72b17d3.
 
 ## In flight
 
-- claude/replay-key-today: builder deciding whether `today` belongs in the Welcome back replay cache key (PR #140 minor; brief `.claude/tmp/c27/briefs/replay-key-today.md`). On its report: verify, review, own full run, merge; D106 from the PR body if production changes.
+Nothing. PARKED by the owner on 2026-12-08: dispatch no development until he says to resume. The list below is the order to resume in.
 
 ## Next, in order
 
