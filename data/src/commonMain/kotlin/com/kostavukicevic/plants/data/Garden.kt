@@ -63,6 +63,9 @@ import java.util.zip.ZipOutputStream
 import kotlin.time.Duration
 import kotlin.time.Instant
 
+/** The most a pot weighing can be: no pot a person weighs is heavier, so more is a typo. */
+const val MAX_GRAMS = 100_000.0
+
 class EventDateFuture(date: LocalDate) : IllegalArgumentException("date is in the future: $date")
 class EventDateBeforeAcquired(date: LocalDate, val acquiredOn: LocalDate) :
     IllegalArgumentException("date $date is before the plant was acquired on $acquiredOn")
@@ -305,6 +308,14 @@ class Garden(
         require(grams > 0 && grams.isFinite()) { "mass must be a positive number of grams" }
         dao.insertCalibration(CalibrationEntity(plantId = plantId, atEpochMs = now().toEpochMilliseconds(), grams = grams, note = note))
     }
+
+    /** Changes a weighing's grams and note; its time stays. Positive and at most [MAX_GRAMS], as the screen allows. */
+    suspend fun updateMass(id: Long, grams: Double, note: String) {
+        require(grams > 0 && grams <= MAX_GRAMS) { "mass must be between 0 and $MAX_GRAMS g" }
+        dao.updateCalibration(id, grams, note)
+    }
+
+    suspend fun deleteMass(id: Long) = dao.deleteCalibration(id)
 
     private val refreshing = Mutex()
 

@@ -194,6 +194,8 @@ interface GardenDao {
     @Insert suspend fun insertCalibration(c: CalibrationEntity): Long
     @Query("SELECT * FROM calibration WHERE plantId = :plantId ORDER BY atEpochMs") fun calibrationFlow(plantId: Long): Flow<List<CalibrationEntity>>
     @Query("SELECT * FROM calibration ORDER BY plantId, atEpochMs") suspend fun allCalibration(): List<CalibrationEntity>
+    @Query("UPDATE calibration SET grams = :grams, note = :note WHERE id = :id") suspend fun updateCalibration(id: Long, grams: Double, note: String)
+    @Query("DELETE FROM calibration WHERE id = :id") suspend fun deleteCalibration(id: Long)
 
     @Insert suspend fun insertPhoto(p: PhotoEntity): Long
     @Query("SELECT * FROM photo WHERE plantId = :plantId ORDER BY date DESC, id DESC") fun photosFlow(plantId: Long): Flow<List<PhotoEntity>>

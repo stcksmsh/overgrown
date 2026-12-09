@@ -178,7 +178,7 @@
     <string name="calibration_note">Note (rain, moved…)</string>
     <string name="calibration_log">Log</string>
     <string name="calibration_entry">%1$s: %2$s g %3$s</string>
-    <string name="calibration_invalid">Enter a mass in grams.</string>
+    <string name="calibration_invalid">Enter a mass above 0 and up to 100000 g.</string>
 
     <!-- Plant fields -->
     <string name="field_name">Name</string>
