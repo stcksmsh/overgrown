@@ -51,6 +51,8 @@ data class TruthPlant(
     val indoorUseMultiplier: Double,
     /** Share of the reservoir a watering restores; below 1 only for indoor plants left to dry. */
     val rewettingShare: Double,
+    /** Share of the study's indoor use; below 1 only for indoor plants left to dry. */
+    val indoorDryUseShare: Double,
 ) {
     val capacityMl: Double get() = plant.pot.substrateVolumeL * 1000 * availableWaterFraction * rewettingShare
 
@@ -64,6 +66,7 @@ data class TruthPlant(
                 RainExposure.COVERED -> rng.uniform(0.0, 0.1)
                 null -> 0.0
             }
+            val dries = WaterBalance.dryingShare(plant) < 1.0
             val lux = if (place is Place.Indoor) (place.lux ?: WaterBalance.typicalLux(place.lightClass)) * rng.uniform(0.5, 2.0) else 0.0
             return TruthPlant(
                 plant = plant,
@@ -77,7 +80,14 @@ data class TruthPlant(
                 indoorUseMultiplier = exp(rng.gaussian() * 0.4),
                 // Drawn last and only where it applies, so the other plants keep their draws. Wider than
                 // and centred above the engine's INDOOR_DRYING_SHARE, so the engine is not graded against itself.
-                rewettingShare = if (WaterBalance.dryingShare(plant) < 1.0) rng.uniform(0.4, 1.0) else 1.0,
+                rewettingShare = if (dries) rng.uniform(0.4, 1.0) else 1.0,
+                // Sim assumption, not a FACT (D113). Indoor pots left to dry used about a third of what the 73 ml
+                // study level predicts: field pots P (31 g/day wet against 96 predicted) and S (4.5 against 14),
+                // D107. This truth gives P a median of about 110 ml/day at 73 ml, so the share is centred on 0.28
+                // and its median for P lands on the weighing. The range is wide, and with the use multiplier the
+                // spread reaches well above and below the engine's INDOOR_REFERENCE_USE_ML x INDOOR_DRYING_SHARE,
+                // so the engine is not graded against its own prior. Drawn last, so every other draw keeps its value.
+                indoorDryUseShare = if (dries) rng.uniform(0.14, 0.42) else 1.0,
             )
         }
     }
@@ -134,7 +144,7 @@ object Truth {
                 val dli = WaterBalance.dailyLightIntegral(tp.trueLux, dayLength)
                 val ref = WaterBalance.dailyLightIntegral(2150.0, 12.0)
                 73.0 * (canopy / 0.07) * max(0.1, (dli / ref).pow(tp.lightExponent)) *
-                    tp.materialFactor * tp.indoorUseMultiplier * (if (place.dryAir) 1.15 else 1.0)
+                    tp.materialFactor * tp.indoorUseMultiplier * tp.indoorDryUseShare * (if (place.dryAir) 1.15 else 1.0)
             }
         }
 
