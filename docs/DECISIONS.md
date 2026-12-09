@@ -854,3 +854,38 @@ The Welcome back card now takes weather alerts from the replay of every day of t
 ## D106. Welcome back replay cache not keyed on today (PR #147)
 
 The Welcome back replay cache is keyed on the trip and the stored inputs, but not on today. The replay reads only the trip's own days, from the leave day to the day before the return, so the current date never changes its result. Keying on it only made a read after midnight replay the whole trip again. The card and the notifications show the same as before.
+
+## D107. Indoor reference use 73 -> 40 ml/day from field weighings (PR #149)
+
+The engine over-predicted indoor use. Three indoor pots weighed in winter (plastic, with drainage holes, peat mix, MEDIUM light, heated flat; mass loss taken as water use) were replayed at K = 1 on synthetic early-December indoor days:
+
+| pot | use pred before | use pred after | measured (wet) | ratio before -> after |
+|---|---|---|---|---|
+| P (1.495 l, canopy 37 cm, dry top part) | 96.2 | 52.7 | 31.2 | 3.08 -> 1.69 |
+| S (0.94 l, canopy 14 cm, succulent) | 13.8 | 7.5 | 4.5 | 3.06 -> 1.68 |
+| F (0.725 l, canopy 20 cm, evenly moist) | 28.1 | 15.4 | 25.6 | 1.10 -> 0.60 |
+
+The problem was general, not one plant: two of three pots were over-predicted about 3x. The pachira's earlier 7.8x was partly its wrong light class (HIGH instead of MEDIUM, about 2.5x). Temperature, humidity and material terms are all neutral here. Why the level and not another term:
+
+- The light term cannot carry the fix: halving it needs MEDIUM's typical lux below the class floor.
+- No canopy exponent fits: P vs F wants sublinear scaling, S vs F wants superlinear.
+- 40 is the minimax level in log space.
+
+The available-water fraction is unchanged. The like-for-like figure, the refill from the engine's dry fraction (the person watered when it felt dry), is within 2x: P 291 vs 169 g held, F 102 vs 174. Doses are therefore unchanged.
+
+Known and not fixed: P's full-bucket capacity is 484 ml against 169 g held (the dry peat probably did not fully re-wet), and the linear bucket had no stress term, which D108 adds. Outdoor paths are untouched. The sim's true plant stays centred on the study's 73 ml (engine-sim Truth.kt unchanged), so the sim does not grade the engine against its own new prior; its stress days rise for that reason. BRIEF 5.5 `reference_use` and the section 11 indoor fixture now say 40, with the UF/IFAS study kept as the original anchor.
+
+## D108. Water stress slows use as the pot dries, FAO-56 eq. 84 (PR #150)
+
+- **Form (FACT).** FAO-56 chapter 8, https://www.fao.org/4/x0490e/x0490e0e.htm, says: "Ks is a dimensionless transpiration reduction factor dependent on available soil water [0 - 1]"; "When the root zone depletion is smaller than RAW, Ks = 1"; "For Dr > RAW, Ks is given by" Ks = (TAW - Dr) / ((1 - p) TAW), with RAW = p TAW. In the bucket's terms, Ks = 1 for d <= p and (1 - d) / (1 - p) above it.
+- **Threshold p (PRIOR).** p is the plant's dry fraction, the strategy default or the care data's value. That is the depletion the plant is meant to reach before it needs water. With this choice stress starts where the engine prompts, so the prompt day and the wet-end calibration from D107 do not change.
+  - FAO-56 gives no p for container plants. It says "A value of 0.50 for p is commonly used for many crops", and the dry fractions (0.3 to 0.95) bracket that value.
+  - Every plant has a dry fraction, because each strategy has a default, so no FAO 0.5 fallback is needed in code.
+- **Within the day.** The day is integrated exactly: linear up to p, then exponential decay of the water above it, so a large day cannot jump past p and d never passes 1.
+- **Anchors, before -> after.**
+  - P days 1-2: 52.7 -> 52.7 ml/day against 31 measured (unchanged by design).
+  - P days 4-8 average: 52.7 -> 45.5 ml/day against 14 measured, which moves the error from 3.8x to 3.25x.
+  - Outdoor control B is not tuned for.
+  - The remaining gap at the dry end is bucket size, not the stress form. P's peat did not re-wet: it held 0.11 of its volume, against 0.22-0.24 for the other pots. That calibration belongs to a separate AWF slice: at 283 ml the same form gives a days 4-8 average of about 22 ml/day (x1.6).
+- **Prompt timing per archetype.** Use below p is unchanged, so every archetype reaches its dry-fraction prompt on the same day as before. Only a pot left past its prompt dries more slowly. ocimum-basilicum's extra stress days from its archetype go from 1.7 to 1.0, at the 1.0 limit, so it now passes (14/15 -> 15/15); this verdict sits on the pass line.
+- BRIEF 5.3 now describes the stress term. `predictedUseMl` still returns the unstressed use; the repot rule still uses a full pot's use; engine-sim Truth.kt keeps its own stress term.

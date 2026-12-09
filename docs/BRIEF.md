@@ -112,7 +112,7 @@ Each pot is a bucket of plant-available water. Each day the plant and the weathe
 ### 5.3 The bucket
 
 - `capacity_ml = substrate_volume_l x 1000 x available_water_fraction`.
-- State is depletion `d` from 0 (full) to 1 (empty). Each day: `d += use_ml / capacity_ml`, then subtract rain refill, clamp to 0..1.
+- State is depletion `d` from 0 (full) to 1 (empty). Each day the pot draws `use_ml / capacity_ml` of its capacity while depletion is at or below the plant's dry fraction p. Above p, use is scaled by the FAO-56 water stress coefficient Ks = (1 - d) / (1 - p) (FAO-56 eq. 84), integrated over the day, so depletion approaches but never reaches 1. Rain refill and watering are unchanged.
 - Prompt when `d` reaches the plant's `dry_fraction` (from the care data, by water strategy).
 - **Dose** when prompting: `d x capacity_ml`, plus about 15 % if the pot has drainage holes (so some runs through), reduced by about 20 % if it has none. PRIOR.
 - **Drainage is not a multiplier on use.** A pot without holes gets a smaller dose and an overwatering-risk flag that makes "too wet" feedback act faster.
@@ -135,7 +135,7 @@ Each pot is a bucket of plant-available water. Each day the plant and the weathe
 `use_ml_per_day = reference_use x (canopy_area / reference_canopy_area) x light_term x temp_term x humidity_term x pot_material_factor x K`
 
 - `light_term = max(floor, (DLI / DLI_ref) ^ 0.8)`, where DLI (daily light integral) is derived from the light class or lux reading and day length.
-- The only quantitative anchor found: a pothos in a 15 cm pot used about 73 ml per day at about 2150 lux, and the days between waterings rose from 6-8 at about 2150 lux to 16-22 at about 540 lux ([UF/IFAS](https://mrec.ifas.ufl.edu/foliage/resrpts/rh_93_15.htm)). Use it as the reference point: `reference_use` = 73 ml per day at a DLI corresponding to 2150 lux for 12 hours, for a plant with `reference_canopy_area` = 0.07 m2 (about 30 cm wide; the study does not give canopy size, so this figure is a PRIOR). It is one study; everything here is a PRIOR that the learning loop corrects.
+- The only quantitative anchor found: a pothos in a 15 cm pot used about 73 ml per day at about 2150 lux, and the days between waterings rose from 6-8 at about 2150 lux to 16-22 at about 540 lux ([UF/IFAS](https://mrec.ifas.ufl.edu/foliage/resrpts/rh_93_15.htm)). It is the original anchor; field weighings of indoor pots moved the reference (D107): `reference_use` = 40 ml per day at a DLI corresponding to 2150 lux for 12 hours, for a plant with `reference_canopy_area` = 0.07 m2 (about 30 cm wide; the study does not give canopy size, so this figure is a PRIOR). It is one study; everything here is a PRIOR that the learning loop corrects.
 - Do **not** add a separate season factor for indoor plants; day length and temperature already carry the season.
 - Do **not** drive demand continuously from the phone's light sensor. FACT: one study measured about 39 % error uncalibrated, worse in dim light ([Gutierrez-Martinez et al. 2017](https://mdpi.com/2076-3417/7/6/616)). Use the sensor only to pick a light class.
 
@@ -368,7 +368,7 @@ Belgrade extremes for alert tests: record low -18.2 degC, record high 43.6 degC.
 
 **Summer fixture.** July `ET0` 5.19 mm on a canopy 40 cm wide (0.126 m2) with coefficient 1 is about 0.65 litres a day. A 2 litre pot holds about 0.6 litres of available water. The engine must answer "repot, or expect to water daily".
 
-**Indoor fixture.** The reference plant (canopy 0.07 m2, 2150 lux for 12 hours, K = 1, plastic pot, neutral temperature and humidity) must use 73 ml per day, and with 1.5 to 2 litres of substrate its full bucket must empty in 6 to 8 days. At 540 lux the same plant must take roughly two to three times as long.
+**Indoor fixture.** The reference plant (canopy 0.07 m2, 2150 lux for 12 hours, K = 1, plastic pot, neutral temperature and humidity) must use 40 ml per day, and with 1.5 to 2 litres of substrate its full bucket must empty in about 11 to 15 days. At 540 lux the same plant must take roughly two to three times as long.
 
 **Property tests.**
 
