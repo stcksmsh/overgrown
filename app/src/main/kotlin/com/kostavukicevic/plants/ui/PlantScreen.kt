@@ -560,7 +560,7 @@ internal fun CalibrationEntries(
         val change = changes[e.id] ?: continue
         val spoken = massChangeSpoken(c, change)
         // Read in words, not "minus 3 g".
-        Text(massChangeText(c, change), Modifier.semantics { contentDescription = spoken }, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
+        Text(massChangeText(c, change), Modifier.semantics { contentDescription = spoken }, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = Overgrown.colors.ink)
     }
 }
 
@@ -570,7 +570,7 @@ internal fun WeighingEditor(e: CalibrationEntity, onSave: (Double, String) -> Un
     var grams by remember(e.id) { mutableStateOf(e.grams.toString()) }
     var note by remember(e.id) { mutableStateOf(e.note) }
     val v = weighingGrams(grams)
-    Text(Texts.dateTime(Instant.fromEpochMilliseconds(e.atEpochMs)), style = MaterialTheme.typography.bodySmall)
+    Text(Texts.dateTime(Instant.fromEpochMilliseconds(e.atEpochMs)), style = MaterialTheme.typography.bodySmall, color = Overgrown.colors.ink)
     OutlinedTextField(
         grams, { grams = it }, label = { Text(stringResource(R.string.calibration_grams)) }, isError = v == null,
         supportingText = if (v == null) ({ Text(stringResource(R.string.calibration_invalid)) }) else null,

@@ -6,7 +6,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -223,8 +227,8 @@ class WeighingHelpScreenshotTest(private val dark: Boolean) {
 }
 
 /** An Undo holder the calibration card can delete into; nothing shows its snackbar. */
-@androidx.compose.runtime.Composable
+@Composable
 internal fun testUndo(): UndoDelete {
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
-    return androidx.compose.runtime.remember { UndoDelete(androidx.compose.material3.SnackbarHostState(), scope) }
+    val scope = rememberCoroutineScope()
+    return remember { UndoDelete(SnackbarHostState(), scope) }
 }

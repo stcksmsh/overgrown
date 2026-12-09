@@ -136,6 +136,15 @@ class WeighingEditTest {
     }
 
     @Test
+    fun aCommaIsADecimalMark() {
+        val (first, _) = stored()
+        compose.onNodeWithContentDescription(s(R.string.edit_named, line(first))).performScrollTo().performClick()
+        editorGrams().performTextReplacement("12,5")
+        save().performScrollTo().performClick()
+        compose.waitUntil(15_000) { stored().first().grams == 12.5 }
+    }
+
+    @Test
     fun deletingTheOnlyWeighingLeavesTheEmptyCard() {
         val (first, second) = stored()
         runBlocking { g.garden.deleteMass(first.id) }

@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.kostavukicevic.plants.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Surface
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.dropbox.differ.SimpleImageComparator
@@ -53,8 +53,8 @@ class WeighingEditScreenshotTest(private val dark: Boolean, private val fontScal
         captureRoboImage("src/test/snapshots/${name}_$suffix.png", roborazziOptions = exact) {
             FontScaled(fontScale) {
                 OvergrownTheme(dark = dark) {
-                    Box(Modifier.width(400.dp).background(Overgrown.colors.ground).padding(Spacing.screen)) {
-                        SurfaceCard { Column { CalibrationEntries(entries, editing, onEdit = {}, onSave = { _, _, _ -> }, onDelete = { _, _ -> }) } }
+                    Surface(Modifier.width(400.dp), color = Overgrown.colors.ground) { Box(Modifier.padding(Spacing.screen)) {
+                        SurfaceCard { Column { CalibrationEntries(entries, editing, onEdit = {}, onSave = { _, _, _ -> }, onDelete = { _, _ -> }) } } }
                     }
                 }
             }
