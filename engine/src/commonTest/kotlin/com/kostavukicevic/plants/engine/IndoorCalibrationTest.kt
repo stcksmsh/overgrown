@@ -55,6 +55,35 @@ class IndoorCalibrationTest {
         return (kotlin.math.round(x * p) / p).toString()
     }
 
+    private fun assertWithinFactorTwo(predicted: Double, measured: Double, what: String) {
+        val ratio = predicted / measured
+        assertTrue(ratio in 0.5..2.0, "$what: predicted $predicted, measured $measured, ratio $ratio")
+    }
+
+    @Test
+    fun useAtKOneIsWithinFactorTwoOfWeighings() {
+        for (a in anchors) assertWithinFactorTwo(replayedUseMl(a.plant), a.measuredUseG, "${a.name} use")
+    }
+
+    /** The person watered when the pot felt dry, so the like-for-like figure is the refill from the engine's dry fraction. */
+    @Test
+    fun refillAtDryFractionIsWithinFactorTwoOfWaterHeld() {
+        for (a in anchors) {
+            val held = a.measuredHeldG ?: continue
+            val refill = WaterBalance.dryFraction(a.plant.profile) * WaterBalance.capacityMl(a.plant.pot)
+            assertWithinFactorTwo(refill, held, "${a.name} refill")
+        }
+    }
+
+    @Test
+    fun moreLightOrCanopyNeverMeansLessUse() {
+        val base = anchors.first().plant
+        val byClass = LightClass.entries.map { replayedUseMl(base.copy(place = Place.Indoor(latitude, it))) }
+        assertTrue(byClass.zipWithNext().all { (a, b) -> a < b }, "use by light class $byClass")
+        val byCanopy = (5..100 step 5).map { replayedUseMl(base.copy(canopyWidthCm = it.toDouble())) }
+        assertTrue(byCanopy.zipWithNext().all { (a, b) -> a < b }, "use by canopy $byCanopy")
+    }
+
     @Test
     fun diagnosisTable() {
         val header = "anchor | ref ml | canopy ratio | light term | temp | humidity | material | K | use pred | use meas | pred/meas | AWF | capacity | refill at dry fraction | held meas"

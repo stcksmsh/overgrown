@@ -62,14 +62,14 @@ class FixtureTest {
     private fun referencePlace(lux: Double) = Place.Indoor(latitudeDeg = 0.0, lightClass = WaterBalance.lightClassOf(lux), lux = lux)
 
     @Test
-    fun indoorReferencePlantUses73MlPerDay() {
+    fun indoorReferencePlantUses40MlPerDay() {
         val use = WaterBalance.indoorUseMl(referencePlace(2150.0), 0.07, PotMaterial.PLASTIC, k = 1.0, photoperiodHours = 12.0)
-        assertEquals(73.0, use, 0.01)
+        assertEquals(40.0, use, 0.01)
 
-        // 1.5 to 2 litres of substrate: the full bucket empties in about 6 to 8 days.
+        // 1.5 to 2 litres of substrate: the full bucket empties in about 11 to 15 days.
         for (litres in listOf(1.5, 2.0)) {
             val days = WaterBalance.capacityMl(Pot(litres)) / use
-            assertTrue(days in 6.0..8.3, "$litres l empties in $days days")
+            assertTrue(days in 11.0..15.1, "$litres l empties in $days days")
         }
     }
 

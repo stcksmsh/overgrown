@@ -94,9 +94,12 @@ object Coefficients {
     /**
      * FACT: a pothos in a 15 cm pot used about 73 ml a day at about 2150 lux, and days between
      * waterings rose from 6-8 at about 2150 lux to 16-22 at about 540 lux (UF/IFAS,
-     * https://mrec.ifas.ufl.edu/foliage/resrpts/rh_93_15.htm). One study.
+     * https://mrec.ifas.ufl.edu/foliage/resrpts/rh_93_15.htm). One study. The lux and photoperiod
+     * below are that anchor's.
+     * PRIOR: field weighings, indoor winter, 3 pots, see D107. At 73 the engine predicted about 3x the
+     * measured use for two of the three pots and 1.1x for the third; 40 puts all three within 1.7x.
      */
-    const val INDOOR_REFERENCE_USE_ML = 73.0
+    const val INDOOR_REFERENCE_USE_ML = 40.0
     const val INDOOR_REFERENCE_LUX = 2150.0
     const val INDOOR_REFERENCE_PHOTOPERIOD_H = 12.0
 
