@@ -216,22 +216,27 @@ class Garden(
 
     /**
      * The plants inside since a cold event named them, from [statuses], each with the moment it may go back out: the
-     * morning ([morningAt]) after its last cold night, or of today once no cold night is ahead. A stay that ended, or
-     * was replaced by a later move, is forgotten.
+     * morning ([morningAt]) after its last cold night, or of today once the forecast shows no cold night ahead. With no
+     * forecast for the coming night, nothing says the cold has passed: the stay is kept but has no moment yet. A stay
+     * that ended, or was replaced by a later move, is forgotten.
      */
     suspend fun coldStays(statuses: List<PlantStatus>, morningAt: (PlaceEntity, LocalDate) -> Instant): List<ColdStay> {
         val stored = settings.coldStays.first()
         if (stored.isEmpty()) return emptyList()
         val today = today()
         val out = ArrayList<ColdStay>()
+        val kept = HashSet<Long>()
         for (s in statuses) {
             val inside = s.inside ?: continue
             val event = dao.events(s.plant.id).lastOrNull { it.type == "BROUGHT_IN" }?.id ?: continue
             if (event !in stored) continue
-            val night = maxOf(lastColdNight(s.plant) ?: today, today)
-            out += ColdStay(s.plant, s.place, inside, event, morningAt(s.place, night))
+            kept += event
+            val night = lastColdNight(s.plant)
+                ?: today.takeIf { dao.weather(s.place.id).any { LocalDate.parse(it.date) > today } }
+                ?: continue
+            out += ColdStay(s.plant, s.place, inside, event, morningAt(s.place, maxOf(night, today)))
         }
-        settings.keepColdStays(out.map { it.event }.toSet())
+        settings.keepColdStays(kept)
         return out
     }
 

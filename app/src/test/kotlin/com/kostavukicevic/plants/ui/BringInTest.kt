@@ -90,8 +90,8 @@ class BringInTest {
         compose.setContent { OvergrownTheme { App(null, openAlert = Screen.AlertHelp(e.kind, e.start)) } }
         waitFor(s(R.string.bring_in_title, "Boris", BALCONY.name))
         compose.onNodeWithText(s(R.string.bring_in_where)).assertExists()
-        // The sourced step is on the page twice: in its own list, and with a tick under Boris.
-        compose.onAllNodesWithText(s(R.string.help_step_night_in)).assertCountEquals(2)
+        // The sourced step is on the page once: with a tick under Boris, and no longer in the list below.
+        compose.onAllNodesWithText(s(R.string.help_step_night_in)).assertCountEquals(1)
 
         // A tick is kept for the event, and stores nothing.
         compose.onNode(hasContentDescription(s(R.string.bring_in_step_label, 1))).performScrollTo().performClick()

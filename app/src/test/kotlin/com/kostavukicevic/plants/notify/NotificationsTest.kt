@@ -58,6 +58,7 @@ import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -1247,6 +1248,19 @@ class NotificationsTest {
         // Nothing of the event is left outside, so it is gone and its notification with it.
         assertTrue(runBlocking { g.garden.alertEvents() }.isEmpty())
         waitUntil("the notification is taken down") { nm.allNotifications.isEmpty() }
+    }
+
+    @Test
+    fun broughtInToAPlaceNoLongerIndoorsLeavesTheNotificationUp() {
+        allow()
+        val e = coldSpell()
+        val hall = place(g, "Hall")
+        val n = coldNotification(e)
+        // The hall was made an outdoor place after the notification was posted.
+        runBlocking { g.garden.savePlace(g.garden.place(hall)!!.copy(outdoor = true)) }
+        tap(n.actions[0])
+        assertNull(runBlocking { g.garden.status(boris()) }!!.inside)
+        assertNotNull(nm.getNotification(Notifier.ALERT_TAG, Notifier.alertId(AlertAck.of(e))))
     }
 
     @Test

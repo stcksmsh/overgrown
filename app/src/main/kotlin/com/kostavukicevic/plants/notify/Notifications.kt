@@ -398,9 +398,9 @@ class ActionReceiver : BroadcastReceiver() {
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
                 if (action == ACTION_BROUGHT_IN && plantId != null && placeId != null && posted != null) {
-                    // A plant or place changed since the notification was posted stores nothing (Scheduler.broughtIn).
-                    g.scheduler.broughtIn(plantId, placeId)
-                    Notifier.cancelAlert(context, posted)
+                    // A plant or place changed since the notification was posted stores nothing (Scheduler.broughtIn);
+                    // the notification then stays up, so the cold is not left unanswered.
+                    if (g.scheduler.broughtIn(plantId, placeId)) Notifier.cancelAlert(context, posted)
                 } else if (action == ACTION_TAKEN_OUT && plantId != null) {
                     g.scheduler.takenOut(plantId)
                 } else if (plantId != null) {

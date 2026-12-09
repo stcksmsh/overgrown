@@ -117,7 +117,9 @@ internal fun AlertHelpContent(
 
         WeekHeading(stringResource(R.string.help_steps))
         SurfaceCard {
-            helpSteps(e.severity).forEachIndexed { i, step ->
+            // The bring-in steps are in the tick card above when it is shown, so no line is on the page twice.
+            val ticked = if (bringIns.isEmpty()) emptyList() else bringInSteps(e.severity)
+            (helpSteps(e.severity) - ticked.toSet()).forEachIndexed { i, step ->
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 3)) {
                     // A fixed column, so the steps line up whatever the width of their number.
                     Text("${i + 1}.", Modifier.width(Spacing.grid * 5), style = Type.label, color = ink)

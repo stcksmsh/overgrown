@@ -356,6 +356,21 @@ class InsideTest {
     }
 
     @Test
+    fun withNoForecastForTheComingNightThereIsNoTakeOutUntilOneShowsTheColdHasPassed() = runTest {
+        val g = garden("no-forecast", tender)
+        val (plantId, inPlace) = g.coldSeed(3)
+        g.broughtInside(plantId, inPlace)
+        val out = g.status(plantId)!!.place.id
+        // The forecast is gone (a failed fetch, a cleared cache): nothing says the cold has passed.
+        dbs.last().dao().deleteWeatherAt(out)
+        assertTrue(g.stays().isEmpty())
+        assertTrue(g.takeOuts(g.statuses(), morning).isEmpty())
+        // A new forecast with no cold night ahead: the stay was kept and may end this morning.
+        dbs.last().dao().upsertWeather(weather.map { it.copy(placeId = out, tMinC = 8.0, tMaxC = 14.0) })
+        assertEquals(listOf(plantId to Instant.parse("${day(3)}T09:00:00Z")), g.stays().map { it.plant.id to it.outAt })
+    }
+
+    @Test
     fun broughtInWithNoColdEventAheadItGetsNoTakeOutPrompt() = runTest {
         val g = garden("no-cold", tender)
         val (plantId, inPlace) = g.coldSeed()
