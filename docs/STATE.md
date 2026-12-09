@@ -29,7 +29,7 @@ Nothing.
 
 ## Waiting on the owner
 
-- Test the APK at 70b84fb: a monstera's plant screen shows humans toxic. The checks for 60eef70 still apply: Welcome back card and its return-morning notification, pot step heights, "Before you go", plant picture.
+- Test the APK at 0d8bc64: Bring inside / Taken out on Boris (D109), the bring-in and take-out prompts (D110), edit/delete/undo weighings (D111).
 - Pick bring-in look A (What to do page checklist) or B (compact Today card).
 - Pachira: yellow dots and crumbly leaves; photo of a leaf underside to tell spider mites from cold glass.
 - Root-freeze notification title "Frost Mon-Wed: Boris": keep, or word it for roots (variants as captures if he wants a change).
