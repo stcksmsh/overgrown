@@ -17,11 +17,14 @@ import com.github.takahirom.roborazzi.captureRoboImage
 import com.kostavukicevic.plants.data.AlertAck
 import com.kostavukicevic.plants.data.AlertEvent
 import com.kostavukicevic.plants.data.AlertKind
+import com.kostavukicevic.plants.data.ColdStay
+import com.kostavukicevic.plants.data.PlaceEntity
 import com.kostavukicevic.plants.data.PlantEntity
 import com.kostavukicevic.plants.engine.Action
 import com.kostavukicevic.plants.engine.AlertType
 import com.kostavukicevic.plants.engine.PromptReason
 import kotlinx.datetime.LocalDate
+import kotlin.time.Instant
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -113,4 +116,14 @@ class NotificationScreenshotTest {
 
     @Test
     fun wateringPromptBoris() = rendered(boris = true).captureRoboImage("src/test/snapshots/notification_water_boris.png", roborazziOptions = exact)
+
+    /** Once Boris's cold nights are over: back out to the balcony, with "Taken out" (D110). */
+    @Test
+    fun takeOut() {
+        val balcony = PlaceEntity(id = 1, name = "Balcony", outdoor = true, latitude = 44.8, longitude = 20.5)
+        val hall = PlaceEntity(id = 2, name = "Hall", outdoor = false, latitude = 44.8, longitude = 20.5)
+        assertTrue(Notifier.postTakeOut(app, ColdStay(coldSpell.plants.single(), balcony, hall, 1, Instant.parse("2026-12-05T08:00:00Z"))))
+        shown(shadowOf(app.getSystemService(NotificationManager::class.java)).getNotification(Notifier.TAKE_OUT_TAG, 1))
+            .captureRoboImage("src/test/snapshots/notification_take_out.png", roborazziOptions = exact)
+    }
 }

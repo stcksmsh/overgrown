@@ -12,6 +12,7 @@ import com.kostavukicevic.plants.data.Settings
 import com.kostavukicevic.plants.notify.Homecoming
 import com.kostavukicevic.plants.notify.Notifier
 import com.kostavukicevic.plants.notify.Scheduler
+import com.kostavukicevic.plants.ui.StepTicks
 import com.kostavukicevic.plants.weather.FetchResult
 import com.kostavukicevic.plants.weather.HttpResponse
 import com.kostavukicevic.plants.weather.HttpTransport
@@ -131,6 +132,9 @@ class Graph(context: Context) {
     val changes = kotlinx.coroutines.flow.MutableStateFlow(0)
     // Called from the app scope's thread, the main thread and workers; value++ could lose a bump.
     fun changed() { changes.update { it + 1 } }
+
+    /** The bring-in steps ticked per plant (D110). In memory only: not stored and not in the export. */
+    val bringInTicks = MutableStateFlow(emptyMap<Long, StepTicks>())
 
     private val fetchCount = MutableStateFlow(0)
     private val lastFetchFailed = MutableStateFlow(false)

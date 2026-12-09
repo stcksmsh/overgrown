@@ -13,6 +13,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
@@ -37,6 +38,7 @@ import com.kostavukicevic.plants.ui.theme.Radius
 import com.kostavukicevic.plants.ui.theme.Spacing
 import com.kostavukicevic.plants.ui.theme.StateBlock
 import com.kostavukicevic.plants.ui.theme.Type
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 
@@ -45,30 +47,50 @@ import kotlinx.datetime.LocalDate
  * that day has no page: it goes back, to Today when it was opened from a notification.
  */
 @Composable
-fun AlertHelpScreen(kind: AlertKind, start: LocalDate, onBack: () -> Unit) {
+fun AlertHelpScreen(kind: AlertKind, start: LocalDate, onBack: () -> Unit, onAddPlace: () -> Unit = {}) {
     val g = rememberGraph()
     val tick = changeTick()
     // Null until loaded; then the event, or null in first place when there is none.
-    val loaded by produceState<Pair<AlertEvent?, List<EventNight>>?>(null, tick) {
+    val loaded by produceState<Triple<AlertEvent?, List<EventNight>, List<BringIn>>?>(null, tick) {
         val statuses = g.garden.statuses()
         val e = eventFor(g.garden.alertEvents(statuses), kind, start, g.garden.today())
-        value = e to (e?.let { eventNights(it, statuses) } ?: emptyList())
+        value = Triple(e, e?.let { eventNights(it, statuses) } ?: emptyList(), e?.let { bringIns(it, statuses) } ?: emptyList())
     }
-    val (e, nights) = loaded ?: (null to emptyList())
+    val (e, nights, bringIns) = loaded ?: Triple(null, emptyList(), emptyList())
+    val places by g.garden.places.collectAsState(null)
+    val ticks by g.bringInTicks.collectAsState()
     LaunchedEffect(loaded) { if (loaded != null && e == null) onBack() }
     if (e == null) {
         Page(stringResource(R.string.help_title), onBack = onBack) {}
         return
     }
-    AlertHelpContent(e, nights, g.garden.today(), onBack) {
+    val actions = BringInActions(
+        indoor = places?.filter { !it.outdoor },
+        ticks = ticks,
+        onTick = { b, step, on -> g.bringInTicks.update { it.toggled(b, step, on) } },
+        // The page reloads after it; with no plant of the event left outside, the event is gone and the page goes back.
+        onBroughtIn = { b, place -> g.scope.launch { g.scheduler.broughtIn(b.plant.id, place.id); g.scheduler.reschedule(); g.changed() } },
+        onAddPlace = onAddPlace,
+    )
+    val shown = if (LocalBringInLook.current == BringInLook.WhatToDoPage) bringIns else emptyList()
+    AlertHelpContent(e, nights, g.garden.today(), onBack, shown, actions) {
         // As Done on the card: in the app's scope, so leaving the page does not cut it short.
         g.scope.launch { g.garden.done(e); g.scheduler.cancelEvent(e); g.scheduler.reschedule(); g.changed() }
         onBack()
     }
 }
 
+/** [bringIns] are look A's prompts (D110), one per plant still outside, under the event. */
 @Composable
-internal fun AlertHelpContent(e: AlertEvent, nights: List<EventNight>, today: LocalDate, onBack: () -> Unit, onDone: () -> Unit) {
+internal fun AlertHelpContent(
+    e: AlertEvent,
+    nights: List<EventNight>,
+    today: LocalDate,
+    onBack: () -> Unit,
+    bringIns: List<BringIn> = emptyList(),
+    actions: BringInActions = BringInActions(emptyList(), emptyMap(), { _, _, _ -> }, { _, _ -> }, {}),
+    onDone: () -> Unit,
+) {
     val c = LocalContext.current
     val ink = Overgrown.colors.ink
     Page(stringResource(R.string.help_title), onBack = onBack) {
@@ -80,6 +102,7 @@ internal fun AlertHelpContent(e: AlertEvent, nights: List<EventNight>, today: Lo
             Text(Texts.eventWhat(c, e, today), style = Type.cardTitle, color = block.text)
             Text(stringResource(R.string.help_plants, Texts.eventPlants(c, e)), style = Type.body, color = block.text)
         }
+        for (b in bringIns) BringInSection(b, actions)
 
         WeekHeading(
             stringResource(
@@ -94,7 +117,9 @@ internal fun AlertHelpContent(e: AlertEvent, nights: List<EventNight>, today: Lo
 
         WeekHeading(stringResource(R.string.help_steps))
         SurfaceCard {
-            helpSteps(e.severity).forEachIndexed { i, step ->
+            // The bring-in steps are in the tick card above when it is shown, so no line is on the page twice.
+            val ticked = if (bringIns.isEmpty()) emptyList() else bringInSteps(e.severity)
+            (helpSteps(e.severity) - ticked.toSet()).forEachIndexed { i, step ->
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 3)) {
                     // A fixed column, so the steps line up whatever the width of their number.
                     Text("${i + 1}.", Modifier.width(Spacing.grid * 5), style = Type.label, color = ink)

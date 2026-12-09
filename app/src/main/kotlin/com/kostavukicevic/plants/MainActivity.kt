@@ -326,6 +326,7 @@ internal fun App(
                         onPlaces = { go(screen, Screen.Places) },
                         onSettings = { go(screen, Screen.Settings) },
                         onAlert = { go(screen, Screen.AlertHelp(it.kind, it.start)) },
+                        onAddPlace = { go(screen, Screen.EditPlace(null)) },
                     )
                     Screen.Plants -> PlantsScreen(
                         undo,
@@ -353,7 +354,7 @@ internal fun App(
                     Screen.Settings -> SettingsScreen(onBack = { back(screen) }, onRemindersHelp = { go(screen, Screen.RemindersHelp) })
                     Screen.RemindersHelp -> RemindersHelpScreen(onBack = { back(screen) })
                     Screen.WeighingHelp -> WeighingHelpScreen(onBack = { back(screen) })
-                    is Screen.AlertHelp -> AlertHelpScreen(screen.kind, screen.start, onBack = { back(screen) })
+                    is Screen.AlertHelp -> AlertHelpScreen(screen.kind, screen.start, onBack = { back(screen) }, onAddPlace = { go(screen, Screen.EditPlace(null)) })
                 }
             }
             if (screen.isTab) {
