@@ -920,3 +920,26 @@ Weighings can be edited (grams and note only, never the time), deleted, and a de
 - An empty note is stored as "" (the column is non-null; making it nullable would be a Room schema and export format change). It reads as no note everywhere.
 - Mass-change lines are computed from the visible entries, so they follow an edit or delete. Deleting the only weighing leaves the card's title and log form.
 - No schema change, export format unchanged; the engine still never reads weighings.
+
+## D112. Indoor plants left to dry: half bucket, half use (PR #156)
+
+- **Evidence:** field weighings, indoor, 4 pots (gram scale, plastic nursery pots with holes, 1 h drain).
+  - Indoor pots of plants left to dry kept only 0.085-0.12 of their volume after a drained watering from the state the person judged dry. The engine assumed about 0.33.
+  - Their use was about 1.7x below prediction. Prompt timing matched only because the two errors cancelled, so the dose was 2-3x what the pot took.
+  - A pot kept evenly moist kept 0.24 of its volume, and an outdoor pot 0.22. Both are near Bilderback's 25-35 % reservoir.
+- **Mechanism (a hypothesis, no citation claimed):** dried nursery mix re-wets only in part from one pour, which runs through and out. The evidence is that more water poured meant more kept: 169 against 127 g.
+- **Decision:** PRIOR `INDOOR_DRYING_SHARE = 0.5` on both capacity and use for indoor dry-out-fully and dry-top-part plants. Prompt timing is unchanged and the dose matches the pot.
+  - `AVAILABLE_WATER_FRACTION` stays FACT, as the saturated reservoir.
+  - Evenly-moist, wet-feet, epiphyte and outdoor pots are unchanged: no anchor supports moving them, and the outdoor control fits as is.
+  - The sim truth draws a re-wetting share of 0.4-1.0 for the same plants.
+  - `WaterBalance.capacityMl(plant)` and `doseMl(depletion, plant)` are the plant-level forms; `capacityMl(pot)` returns the saturated reservoir. The pot overload of `doseMl` is removed: the before-you-go list now uses the plant dose.
+- **Checks:** predicted vs measured uptake P 145 vs 127 g (1.14x), S 161 vs 114 (1.41x), F 102 vs 174 (0.59x); on main P was 291 (2.29x) and S 321 (2.82x). Dose P 167 ml vs 146 (1.14x), S 176 vs 131 (1.34x); on main 334 and 351 ml. Days from full to prompt at K = 1: P 6, S 41, F 7, unchanged.
+- **Sim effect:** indoor truth use is still centred on 73 ml a day, the UF/IFAS pothos figure, but the field weighings show indoor use far lower. The truth bucket now shrinks to 0.4-1.0 of the reservoir while its use stays on 73 ml, so the truth dries faster than the engine expects, and indoor sim stress and error rose:
+  - Belgrade indoor, engine: stress days 47.7 -> 72.5, dry-out error 11 % -> 25 %, never accurate 10 % -> 17 %, use error 29 % -> 40 %.
+  - Belgrade indoor, baseline: stress days 163.1 -> 226.2.
+  - Archetypes: monstera 26.8 -> 77.1 stress days, dracaena 61.9 -> 106.8.
+  - Every sim gate and archetype verdict still passes.
+  - Follow-up: recentre the indoor truth use on the field data.
+- **Citrus and salvia:** these outdoor species (10.7 -> 23.3 and 11.1 -> 23.6 stress days, both passing) moved only as a random-sequence artifact. The new truth draw shifts the shared random sequence for the plants after it, and their engine is unchanged.
+- **Known open item:** the evenly-moist anchor F is under-predicted about 3x on wet use (15 against 47 g/day). One pot does not justify a shared change, so it is not fixed here.
+- Goldens re-recorded: the pothos dose "about 900 ml" -> "about 450 ml" on the Plant screen (6 variants), and the before-you-go lines for fern and pachira "about 700 ml" -> "about 350 ml".

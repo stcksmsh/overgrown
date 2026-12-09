@@ -118,6 +118,7 @@ Each pot is a bucket of plant-available water. Each day the plant and the weathe
 - **Drainage is not a multiplier on use.** A pot without holes gets a smaller dose and an overwatering-risk flag that makes "too wet" feedback act faster.
 - A "watered" event sets `d` to 0 only if the person confirms water ran out of the bottom; otherwise to a partial level (PRIOR: 0.2).
 - If daily use exceeds capacity (a large plant in a small pot in summer), output "repot, or expect to water daily" instead of a schedule.
+- For an indoor plant whose care lets the substrate dry (dry out fully, dry top part), both the bucket and the daily use are halved (PRIOR, D112): one pour re-wets dried mix only in part, so the dose matches what the pot takes while prompt timing is unchanged.
 
 ### 5.4 Outdoor demand
 
