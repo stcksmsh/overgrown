@@ -88,6 +88,8 @@ internal fun TodayContent(
     onWatered: (PlantStatus) -> Unit,
     onAnswer: (PlantStatus, Moisture) -> Unit,
     events: List<AlertEvent> = alertEvents(list, today),
+    /** An outdoor plant that was brought inside is back out. */
+    onTakenOut: (PlantStatus) -> Unit = {},
     onDone: (AlertEvent) -> Unit = {},
     onDismiss: (AlertEvent) -> Unit = {},
     /** A cold card was tapped: open its "What to do" page. */
@@ -110,11 +112,11 @@ internal fun TodayContent(
                 color = Overgrown.colors.ink,
             )
         }
-        for (s in groups.doNow) ActionCard(s, onOpen = { onPlant(s.plant.id) }, onWatered = { onWatered(s) }, onAnswer = { onAnswer(s, it) })
+        for (s in groups.doNow) ActionCard(s, onOpen = { onPlant(s.plant.id) }, onWatered = { onWatered(s) }, onAnswer = { onAnswer(s, it) }, onTakenOut = { onTakenOut(s) })
         for (row in groups.fine.chunked(2)) {
             // Tiles in a row share the taller one's height.
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Spacing.cardGap)) {
-                for (s in row) RestingTile(s, today, Modifier.weight(1f).fillMaxHeight(), onOpen = { onPlant(s.plant.id) })
+                for (s in row) RestingTile(s, today, Modifier.weight(1f).fillMaxHeight(), onOpen = { onPlant(s.plant.id) }, onTakenOut = { onTakenOut(s) })
                 if (row.size == 1) Spacer(Modifier.weight(1f))
             }
         }
@@ -173,7 +175,7 @@ private val AlertKind.icon get() = when (this) {
 
 /** A "Do now" card: sky when the plant needs water, marigold when the app has a question. */
 @Composable
-internal fun ActionCard(s: PlantStatus, onOpen: () -> Unit, onWatered: () -> Unit, onAnswer: (Moisture) -> Unit) {
+internal fun ActionCard(s: PlantStatus, onOpen: () -> Unit, onWatered: () -> Unit, onAnswer: (Moisture) -> Unit, onTakenOut: () -> Unit = {}) {
     val c = LocalContext.current
     val action = s.today
     val block = if (action is Action.WaterNow) StateBlock.Sky else StateBlock.Marigold
@@ -193,6 +195,7 @@ internal fun ActionCard(s: PlantStatus, onOpen: () -> Unit, onWatered: () -> Uni
                 Text(body, style = Type.body, color = block.text)
                 if (action is Action.CheckSoil) Texts.soilQuestion(s).hint?.let { Text(stringResource(it), style = Type.secondary, color = block.text) }
                 for (r in s.reminders) Text(Texts.reminder(c, r), style = Type.secondary, color = block.text)
+                s.inside?.let { Text(stringResource(R.string.inside_at, it.name), style = Type.secondary, color = block.text) }
             }
             PlantIcon(s.plant, block.text, Spacing.grid * 16)
         }
@@ -225,12 +228,13 @@ internal fun ActionCard(s: PlantStatus, onOpen: () -> Unit, onWatered: () -> Uni
             }
             else -> Unit
         }
+        if (s.inside != null) OnBlockButton(stringResource(R.string.inside_taken_out), onTakenOut)
     }
 }
 
 /** An "All fine" tile: always surface, half width. */
 @Composable
-internal fun RestingTile(s: PlantStatus, today: LocalDate, modifier: Modifier = Modifier, onOpen: () -> Unit) {
+internal fun RestingTile(s: PlantStatus, today: LocalDate, modifier: Modifier = Modifier, onTakenOut: () -> Unit = {}, onOpen: () -> Unit) {
     val c = LocalContext.current
     val colors = Overgrown.colors
     val line = when {
@@ -251,6 +255,13 @@ internal fun RestingTile(s: PlantStatus, today: LocalDate, modifier: Modifier = 
         // No line limit: a long name wraps and the tile grows, so it is never cut.
         Text(s.plant.name, Modifier.sharedPlant("name", "plant:${s.plant.id}"), style = Type.cardTitle, color = colors.ink, autoSize = WholeWords(Type.cardTitle.fontSize))
         Text(line, style = Type.secondary, color = colors.ink)
+        s.inside?.let {
+            Text(stringResource(R.string.inside_at, it.name), style = Type.secondary, color = colors.ink)
+            // Quiet on a resting tile, still a 48 dp target.
+            TextButton(onClick = onTakenOut, Modifier.heightIn(min = Spacing.minTouchTarget)) {
+                Text(stringResource(R.string.inside_taken_out), style = Type.label, color = colors.ink)
+            }
+        }
     }
 }
 

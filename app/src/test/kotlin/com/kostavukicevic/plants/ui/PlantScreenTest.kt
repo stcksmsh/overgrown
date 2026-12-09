@@ -100,8 +100,8 @@ class PlantScreenTest {
     private fun s(id: Int, vararg args: Any) = compose.activity.getString(id, *args)
 
     /** Shows the screen and waits for the strip, which comes from its own query and moves everything below it. */
-    private fun start() {
-        compose.setContent { OvergrownTheme { PlantScreen(plantId, onBack = { backed = true }, onEdit = {}) } }
+    private fun start(onAddPlace: () -> Unit = {}) {
+        compose.setContent { OvergrownTheme { PlantScreen(plantId, onBack = { backed = true }, onEdit = {}, onAddPlace = onAddPlace) } }
         compose.waitUntil(15_000) {
             compose.onAllNodes(hasContentDescription(s(R.string.plant_next_days), substring = true)).fetchSemanticsNodes().isNotEmpty()
         }
@@ -370,6 +370,45 @@ class PlantScreenTest {
         waitFor(s(R.string.calibration_title))
         runBlocking { g.settings.setWeighing(false) }
         compose.waitUntil(15_000) { compose.onAllNodes(hasText(s(R.string.calibration_title))).fetchSemanticsNodes().isEmpty() }
+    }
+
+    @Test
+    fun anOutdoorPlantIsBroughtInsideWithOneTapOnAPlaceAndTakenOutWithOne() {
+        moveOutdoors("OPEN_METEO")
+        start()
+        compose.onNodeWithText(s(R.string.inside_bring)).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        // The indoor place the plant was in before, offered as a chip.
+        waitFor("Hall")
+        compose.onNodeWithText("Hall").performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        waitFor(s(R.string.inside_at, "Hall"))
+        assertEquals(listOf("BROUGHT_IN"), stored().map { it.type })
+        compose.onNodeWithText(s(R.string.inside_bring)).assertDoesNotExist()
+        waitFor(s(R.string.edit_named, s(R.string.history_brought_inside, "24 Nov", "Hall")), description = true)
+
+        compose.onNodeWithText(s(R.string.inside_taken_out)).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        waitFor(s(R.string.inside_bring))
+        assertEquals(listOf("TAKEN_OUT", "BROUGHT_IN"), stored().map { it.type })
+        compose.onNodeWithText(s(R.string.inside_at, "Hall")).assertDoesNotExist()
+    }
+
+    @Test
+    fun withNoIndoorPlaceBringingInsideOffersToAddOne() {
+        moveOutdoors("OPEN_METEO")
+        runBlocking { g.garden.deletePlace(g.garden.places.first().single { !it.outdoor }.id) }
+        var adding = false
+        start(onAddPlace = { adding = true })
+        compose.onNodeWithText(s(R.string.inside_bring)).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        waitFor(s(R.string.inside_add_place))
+        compose.onNodeWithText(s(R.string.inside_add_place)).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitUntil(15_000) { adding }
+        assertTrue(stored().isEmpty())
+    }
+
+    @Test
+    fun anIndoorPlantHasNoBringInside() {
+        start()
+        waitFor(s(R.string.plant_history_empty))
+        compose.onNodeWithText(s(R.string.inside_bring)).assertDoesNotExist()
     }
 
     companion object {

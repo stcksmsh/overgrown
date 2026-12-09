@@ -346,6 +346,7 @@ internal fun App(
                         onBack = { back(screen) },
                         onEdit = { go(screen, Screen.EditPlant(screen.id)) },
                         onWeighingHelp = { go(screen, Screen.WeighingHelp) },
+                        onAddPlace = { go(screen, Screen.EditPlace(null)) },
                     )
                     is Screen.EditPlant -> AddPlantWizard(screen.id, onDone = { back(screen) })
                     is Screen.EditPlace -> EditPlaceScreen(screen.id, onDone = { back(screen) })

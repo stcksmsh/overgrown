@@ -63,6 +63,7 @@ import com.kostavukicevic.plants.R
 import com.kostavukicevic.plants.Texts
 import com.kostavukicevic.plants.data.EventEntity
 import com.kostavukicevic.plants.data.OutlookDay
+import com.kostavukicevic.plants.data.PlaceEntity
 import com.kostavukicevic.plants.data.PlantEntity
 import com.kostavukicevic.plants.engine.Moisture
 import com.kostavukicevic.plants.engine.WaterStrategy
@@ -95,7 +96,8 @@ private const val STRIP_MARK_DP = 14
 /** The words for an answer, in the words of the plant's [strategy] (Texts.soilWords). */
 fun answerLabel(c: Context, m: Moisture, strategy: WaterStrategy): String = c.getString(Texts.soilWords(strategy, m))
 
-fun historyLine(c: Context, e: EventEntity, strategy: WaterStrategy): String {
+/** [places] names the indoor place a plant was brought into; one since deleted is left unnamed. */
+fun historyLine(c: Context, e: EventEntity, strategy: WaterStrategy, places: List<PlaceEntity> = emptyList()): String {
     val d = Texts.date(LocalDate.parse(e.date))
     return when (e.type) {
         "WATERED" -> c.getString(if (e.ranOutOfBottom == true) R.string.history_watered_ran_out else R.string.history_watered, d)
@@ -103,6 +105,9 @@ fun historyLine(c: Context, e: EventEntity, strategy: WaterStrategy): String {
         "MOVED" -> c.getString(R.string.history_moved, d)
         "REPOTTED" -> c.getString(R.string.history_repotted, d)
         "FED" -> c.getString(R.string.history_fed, d)
+        "BROUGHT_IN" -> places.firstOrNull { it.id == e.placeId }?.let { c.getString(R.string.history_brought_inside, d, it.name) }
+            ?: c.getString(R.string.history_brought_inside_gone, d)
+        "TAKEN_OUT" -> c.getString(R.string.history_taken_out, d)
         else -> c.getString(R.string.history_snoozed, d)
     }
 }

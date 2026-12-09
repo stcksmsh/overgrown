@@ -314,7 +314,7 @@ object Texts {
             is Action.CheckSoil -> reasonFor(c, a.reason)
             else -> null
         } ?: return null
-        val spell = s.state.daysSinceRain.takeIf { s.place.outdoor && it >= 3 }?.let { c.resources.getQuantityString(R.plurals.reason_dry_spell, it, it) }
+        val spell = s.state.daysSinceRain.takeIf { s.place.outdoor && s.inside == null && it >= 3 }?.let { c.resources.getQuantityString(R.plurals.reason_dry_spell, it, it) }
         return listOfNotNull(base, spell).joinToString(" ")
     }
 

@@ -6,7 +6,9 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import com.dropbox.differ.SimpleImageComparator
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
@@ -124,6 +126,32 @@ class PlantScreenshotTest(private val dark: Boolean, private val fontScale: Floa
         waitForStrip(s(R.string.plant_strip_frost))
         waitFor(s(R.string.plant_week_last))
         capture("full")
+    }
+
+    private fun livingRoom() = runBlocking { g.garden.savePlace(PlaceEntity(name = "Living room", outdoor = false, latitude = 44.8, longitude = 20.5, lightClass = "HIGH")) }
+
+    /** "Bring inside" tapped: one chip per indoor place. */
+    @Test
+    fun insideChoice() {
+        val id = outdoorPlant()
+        livingRoom()
+        start(id)
+        waitForStrip(s(R.string.plant_strip_frost))
+        compose.onNodeWithText(s(R.string.inside_bring)).performScrollTo().performClick()
+        waitFor("Living room")
+        compose.onNodeWithText("Living room").performScrollTo()
+        capture("inside_choice")
+    }
+
+    /** Brought inside: where it is and "Taken out", no frost on the strip and no alerts. */
+    @Test
+    fun inside() {
+        val id = outdoorPlant()
+        runBlocking { g.garden.broughtInside(id, livingRoom()) }
+        start(id)
+        waitFor(s(R.string.inside_at, "Living room"))
+        waitForStrip()
+        capture("inside")
     }
 
     @Test

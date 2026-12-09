@@ -152,6 +152,7 @@ fun TodayScreen(
             onWatered = { s -> act { waterFromToday(g.garden, s.plant) } },
             onAnswer = { s, m -> act { g.garden.checkIn(s.plant.id, m.name) } },
             events = visible,
+            onTakenOut = { s -> act { g.garden.takenOut(s.plant.id) } },
             onDone = { e -> answered += e.key; act { g.garden.done(e); g.scheduler.cancelEvent(e) } },
             onDismiss = { e -> answered += e.key; act { g.garden.dismiss(e); g.scheduler.cancelEvent(e) } },
             onOpen = onAlert,
