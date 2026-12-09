@@ -61,6 +61,8 @@ data class PlantStatus(
     val forecast: List<WeatherDay> = emptyList(),
     /** The last day a watering was logged, if any. */
     val lastWatered: LocalDate? = null,
+    /** The indoor place an outdoor plant was brought into and is in today; null when it is at its own place. */
+    val inside: PlaceEntity? = null,
 )
 
 enum class CareSource { SPECIES, ARCHETYPE, GENERIC }
@@ -180,11 +182,20 @@ object Planner {
         val out = ArrayList<WeatherDay>()
         var d = from
         while (d <= to) {
-            out += WeatherDay(d, Coefficients.INDOOR_TEMP_REFERENCE_C, Coefficients.INDOOR_TEMP_REFERENCE_C, 0.0)
+            out += indoorDay(d)
             d = d.plus(DatePeriod(days = 1))
         }
         return out
     }
+
+    private fun indoorDay(d: LocalDate) = WeatherDay(d, Coefficients.INDOOR_TEMP_REFERENCE_C, Coefficients.INDOOR_TEMP_REFERENCE_C, 0.0)
+
+    /**
+     * An outdoor plant brought into [inside] for a while: the same plant and care, drying as an indoor plant there.
+     * The plant's own light is for its outdoor spot, so the place's light is used, else the engine's indoor default.
+     */
+    fun insidePlant(outdoor: Plant, inside: PlaceEntity): Plant =
+        outdoor.copy(place = Place.Indoor(inside.latitude, inside.lightClass?.let(LightClass::valueOf) ?: LightClass.MEDIUM, null, inside.dryAir))
 
     fun status(
         plant: PlantEntity,
@@ -194,6 +205,8 @@ object Planner {
         climatology: List<ClimatologyEntity>,
         db: CareDb?,
         today: LocalDate,
+        /** Every place, to find where a plant brought inside is; a place that is gone or not indoors counts as outside. */
+        places: List<PlaceEntity> = emptyList(),
     ): PlantStatus {
         val (profile, source) = profile(plant, place, db)
         val season = season(plant, place, db)
@@ -217,23 +230,37 @@ object Planner {
         // plant was added (the acquisition date may be earlier) and on the day the pot was last
         // edited, as a Repotted event re-arms it.
         val rearmOn = setOfNotNull(plant.addedOn, plant.potChangedOn).map(LocalDate::parse)
+        // Only an outdoor plant is brought inside. A day's events come before its drying, so a move counts from its own
+        // day, and "Taken out" on the day it came in leaves that day outside.
+        val indoorPlaces = if (place.outdoor) places.filter { !it.outdoor }.associateBy { it.id } else emptyMap()
+        var inside: PlaceEntity? = null
+        fun current() = inside?.let { insidePlant(enginePlant, it) } ?: enginePlant
         var state = Engine.initial(enginePlant)
+        fun applyEvents(day: LocalDate) = eventsByDate[day]?.forEach { e ->
+            when (e.type) {
+                "BROUGHT_IN" -> inside = e.placeId?.let(indoorPlaces::get)
+                "TAKEN_OUT" -> inside = null
+            }
+            event(e)?.let { state = Engine.apply(current(), state, it) }
+        }
         var d = start
         while (d < today) {
             if (d in rearmOn) state = state.copy(repotAdvisedFor = null)
-            eventsByDate[d]?.forEach { e -> event(e)?.let { state = Engine.apply(enginePlant, state, it) } }
-            byDate[d]?.let { state = Engine.advance(enginePlant, state, it) }
+            applyEvents(d)
+            (if (inside != null) indoorDay(d) else byDate[d])?.let { state = Engine.advance(current(), state, it) }
             d = d.plus(DatePeriod(days = 1))
         }
         if (today in rearmOn) state = state.copy(repotAdvisedFor = null)
-        eventsByDate[today]?.forEach { e -> event(e)?.let { state = Engine.apply(enginePlant, state, it) } }
+        applyEvents(today)
 
-        val upcoming: List<WeatherDay> = series.filter { it.date >= today }
+        // Inside, rain does not reach it and its outdoor alerts are not raised: it is an indoor plant until taken out.
+        val todayPlant = current()
+        val upcoming: List<WeatherDay> = if (inside != null) indoorDays(today, end) else series.filter { it.date >= today }
         // A snooze holds prompts until the day it names (the day they return); a later watering ends it.
         val lastSnooze = events.lastOrNull { it.type == "SNOOZED" }
         val wateredSince = lastSnooze != null && events.any { it.type == "WATERED" && it.id > lastSnooze.id }
         val snoozedUntil = lastSnooze?.takeIf { !wateredSince }?.snoozedUntil?.let(LocalDate::parse)?.takeIf { it > today }
-        val rec = if (upcoming.isNotEmpty()) Engine.recommend(enginePlant, state, upcoming) else null
+        val rec = if (upcoming.isNotEmpty()) Engine.recommend(todayPlant, state, upcoming) else null
         val todayAction = when {
             rec == null -> Action.None
             snoozedUntil != null && rec.action.isPrompt() -> Action.None
@@ -244,13 +271,13 @@ object Planner {
         var s = state
         for (i in upcoming.indices) {
             val day = upcoming[i]
-            val a = Engine.recommend(enginePlant, s, upcoming.drop(i)).action
+            val a = Engine.recommend(todayPlant, s, upcoming.drop(i)).action
             if (a.isPrompt() && (snoozedUntil == null || day.date >= snoozedUntil)) { next = day.date to a; break }
-            s = Engine.advance(enginePlant, s, day)
+            s = Engine.advance(todayPlant, s, day)
         }
 
         return PlantStatus(
-            plant = plant, place = place, engine = enginePlant, state = state,
+            plant = plant, place = place, engine = todayPlant, state = state,
             today = todayAction, alerts = rec?.alerts ?: emptyList(), nextPrompt = next, snoozedUntil = snoozedUntil,
             gapDays = series.count { it.date < today && it.quality == WeatherQuality.CLIMATOLOGY_FILL },
             careSource = source,
@@ -258,6 +285,7 @@ object Planner {
             nextReminder = reminderDates(plant, place, events, season, today.plus(DatePeriod(days = 1))).values.minOrNull(),
             forecast = upcoming,
             lastWatered = events.filter { it.type == "WATERED" }.maxOfOrNull { LocalDate.parse(it.date) },
+            inside = inside,
         )
     }
 }

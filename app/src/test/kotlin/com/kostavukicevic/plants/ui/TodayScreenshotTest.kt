@@ -21,6 +21,8 @@ import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.kostavukicevic.plants.LocalBoris
 import com.kostavukicevic.plants.data.CareSource
+import com.kostavukicevic.plants.data.PlaceEntity
+import com.kostavukicevic.plants.data.PlantStatus
 import com.kostavukicevic.plants.engine.Action
 import com.kostavukicevic.plants.engine.CareProfile
 import com.kostavukicevic.plants.engine.PromptReason
@@ -108,6 +110,22 @@ class TodayScreenshotTest(private val dark: Boolean, private val fontScale: Floa
     @Test
     fun soilCardEvenlyMoist() = capture("soil_card_evenly_moist") {
         ActionCard(strategyCard("Asparagus fern", WaterStrategy.EVENLY_MOIST), onOpen = {}, onWatered = {}, onAnswer = {})
+    }
+
+    // An outdoor plant brought inside: where it is, and "Taken out" on its card and on its tile.
+    private fun inside(s: PlantStatus) = s.copy(inside = PlaceEntity(id = 9, name = "Living room", outdoor = false, latitude = 44.8, longitude = 20.5))
+
+    @Test
+    fun insideCard() = capture("inside_card") {
+        ActionCard(inside(fixture("Boris", Action.CheckSoil(PromptReason.UNCERTAIN), depletion = 0.6, archetype = "hardy-potted-conifer")), onOpen = {}, onWatered = {}, onAnswer = {})
+    }
+
+    @Test
+    fun insideTile() = capture("inside_tile") {
+        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Spacing.cardGap)) {
+            RestingTile(inside(fixture("Boris", next = LocalDate(2026, 11, 26), depletion = 0.3, archetype = "hardy-potted-conifer")), TODAY, Modifier.weight(1f).fillMaxHeight()) {}
+            RestingTile(fixture("Aloe", next = LocalDate(2026, 12, 6), depletion = 0.55, archetype = "indoor-succulent"), TODAY, Modifier.weight(1f).fillMaxHeight()) {}
+        }
     }
 
     @Test

@@ -107,7 +107,14 @@ class Garden(
             Planner.pot(stored) != Planner.pot(p) -> p.copy(potChangedOn = day)
             else -> p
         }
-        return dao.upsertPlant(saved).let { if (p.id != 0L) p.id else it }
+        val id = dao.upsertPlant(saved).let { if (p.id != 0L) p.id else it }
+        // A plant given another place is no longer where it was brought in to. Without "Taken out", the open move would
+        // keep it inside at a new outdoor place, or put it inside again once it is moved back outdoors.
+        if (stored != null && stored.placeId != p.placeId) {
+            val last = dao.events(id).lastOrNull { it.type == "BROUGHT_IN" || it.type == "TAKEN_OUT" }
+            if (last?.type == "BROUGHT_IN") takenOut(id)
+        }
+        return id
     }
     suspend fun deletePlant(id: Long) {
         val photos = dao.photosOf(id)
@@ -164,6 +171,20 @@ class Garden(
         dao.insertEvent(EventEntity(plantId = plantId, date = today().toString(), type = "SNOOZED", snoozedUntil = today().plus(DatePeriod(days = days)).toString()))
 
     suspend fun moved(plantId: Long) = dao.insertEvent(EventEntity(plantId = plantId, date = today().toString(), type = "MOVED"))
+
+    /**
+     * An outdoor plant brought into the indoor place [placeId] for a while; a later one replaces the place. Only an
+     * outdoor plant, and only into an indoor place: anything else throws IllegalArgumentException.
+     */
+    suspend fun broughtInside(plantId: Long, placeId: Long): Long {
+        val plant = requireNotNull(dao.plant(plantId)) { "no plant $plantId" }
+        require(dao.place(plant.placeId)?.outdoor == true) { "plant $plantId is not outdoors" }
+        require(dao.place(placeId)?.outdoor == false) { "place $placeId is not an indoor place" }
+        return dao.insertEvent(EventEntity(plantId = plantId, date = today().toString(), type = "BROUGHT_IN", placeId = placeId))
+    }
+
+    /** The plant is back at its own place from today. */
+    suspend fun takenOut(plantId: Long) = dao.insertEvent(EventEntity(plantId = plantId, date = today().toString(), type = "TAKEN_OUT"))
 
     suspend fun fed(plantId: Long) = dao.insertEvent(EventEntity(plantId = plantId, date = today().toString(), type = "FED"))
 
@@ -268,7 +289,9 @@ class Garden(
     suspend fun status(plantId: Long): PlantStatus? {
         val plant = dao.plant(plantId) ?: return null
         val place = dao.place(plant.placeId) ?: return null
-        return Planner.status(plant, place, dao.events(plantId), dao.weather(place.id), dao.climatology(place.id), careDb(), today())
+        val events = dao.events(plantId)
+        val places = if (events.any { it.type == "BROUGHT_IN" }) dao.allPlaces() else emptyList()
+        return Planner.status(plant, place, events, dao.weather(place.id), dao.climatology(place.id), careDb(), today(), places)
     }
 
     suspend fun statuses(): List<PlantStatus> = dao.allPlants().mapNotNull { status(it.id) }
@@ -276,16 +299,17 @@ class Garden(
     /**
      * The next [Planner.FORECAST_DAYS] days from today if nothing more is logged: water left at the
      * start of each day, and frost, rain and heat marks from a fetched forecast only, so none
-     * indoors or on days filled from climatology.
+     * indoors, for a plant brought inside, or on days filled from climatology.
      */
     suspend fun outlook(status: PlantStatus): List<OutlookDay> {
         val today = today()
         val end = today.plus(DatePeriod(days = Planner.FORECAST_DAYS - 1))
         val place = status.place
-        val days = if (place.outdoor) outdoorDays(place.id, today, end) else Planner.indoorDays(today, end)
+        val outside = place.outdoor && status.inside == null
+        val days = if (outside) outdoorDays(place.id, today, end) else Planner.indoorDays(today, end)
         var state = status.state
         return days.map { day ->
-            val forecast = place.outdoor && day.quality == WeatherQuality.FORECAST
+            val forecast = outside && day.quality == WeatherQuality.FORECAST
             OutlookDay(
                 date = day.date,
                 waterLeft = 1 - state.depletion,
@@ -471,8 +495,20 @@ class Garden(
             val byId = e.places.associateBy { it.id }
             e.copy(plants = e.plants.map { p -> byId[p.placeId]?.let { p.copy(lightClass = it.lightClass, lux = it.lux) } ?: p })
         }
-        validate(upgraded) // before anything is replaced: a bad file changes nothing
-        return upgraded
+        // Only an outdoor plant goes inside, and only into an indoor place. A move into a place that is not in the file,
+        // or that is not indoors, or of a plant that is not outdoors, counts as outside. The app writes such moves
+        // itself when a place is deleted or a place or plant changes kind later, so they are kept as history, not
+        // refused; their place id is cleared so no later edit or reused id can take the plant in again.
+        val places = upgraded.places.associateBy { it.id }
+        val plantOutdoor = upgraded.plants.associate { it.id to (places[it.placeId]?.outdoor == true) }
+        val placed = upgraded.copy(
+            events = upgraded.events.map { ev ->
+                val into = ev.placeId?.let(places::get)
+                if (ev.placeId != null && (into?.outdoor != false || plantOutdoor[ev.plantId] != true)) ev.copy(placeId = null) else ev
+            },
+        )
+        validate(placed) // before anything is replaced: a bad file changes nothing
+        return placed
     }
 
     /**
@@ -555,7 +591,10 @@ class Garden(
         for (ev in e.events) {
             require(ev.plantId in plantIds) { "event ${ev.id} refers to a missing plant" }
             date(ev.date, "event ${ev.id}")
-            require(ev.type in setOf("WATERED", "CHECK_IN", "MOVED", "REPOTTED", "SNOOZED", "FED")) { "unknown event type ${ev.type}" }
+            val types = setOf("WATERED", "CHECK_IN", "MOVED", "REPOTTED", "SNOOZED", "FED") +
+                if (e.version >= 4) setOf("BROUGHT_IN", "TAKEN_OUT") else emptySet()
+            require(ev.type in types) { "unknown event type ${ev.type}" }
+            require(ev.placeId == null || ev.type == "BROUGHT_IN") { "event ${ev.id} names a place" }
             if (ev.type == "CHECK_IN") require(ev.moisture != null) { "check-in ${ev.id} has no answer" }
             ev.moisture?.let { require(runCatching { Moisture.valueOf(it) }.isSuccess) { "bad answer in event ${ev.id}" } }
             ev.snoozedUntil?.let { date(it, "event ${ev.id}") }
@@ -599,8 +638,8 @@ data class Export(
 ) {
     companion object {
         const val FORMAT = "overgrown-export"
-        /** 2 added photos. 3 moved the light from the place to the plant. */
-        const val VERSION = 3
+        /** 2 added photos. 3 moved the light from the place to the plant. 4 added bringing a plant inside and taking it out. */
+        const val VERSION = 4
         /** Zip layout: the JSON at the root, photo files in a folder beside it. */
         const val ZIP_JSON = "garden.json"
         const val ZIP_PHOTOS = "photos/"

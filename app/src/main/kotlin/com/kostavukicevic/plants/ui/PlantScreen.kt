@@ -87,6 +87,8 @@ fun PlantScreen(
     onEdit: () -> Unit,
     careDb: CareDb? = rememberGraph().careDb,
     onWeighingHelp: () -> Unit = {},
+    /** Opens the new place form, when there is no indoor place to bring the plant into. */
+    onAddPlace: () -> Unit = {},
 ) {
     val g = rememberGraph()
     val c = LocalContext.current
@@ -100,6 +102,9 @@ fun PlantScreen(
         value = status?.place?.let { if (it.outdoor) g.garden.providers(listOf(it.id)) else emptyList() }
     }
     val events by g.garden.events(plantId).collectAsState(null)
+    val places by g.garden.places.collectAsState(null)
+    // "Bring inside" was tapped: the indoor places are offered, one tap each.
+    var choosingInside by remember { mutableStateOf(false) }
     val weighing by g.settings.weighing.collectAsState(false)
     val scope = rememberCoroutineScope()
     val snackbar = remember { SnackbarHostState() }
@@ -201,6 +206,12 @@ fun PlantScreen(
                 )
             }
 
+            s.inside?.let { inside ->
+                BesideOrUnder(main = { Text(stringResource(R.string.inside_at, inside.name), style = Type.body, color = colors.ink) }) {
+                    SecondaryButton(stringResource(R.string.inside_taken_out), onClick = { act { g.garden.takenOut(plantId) } })
+                }
+            }
+
             if (outlook.isNotEmpty()) DayStrip(outlook, next = s.nextPrompt?.first)
             providers?.forEach { WeatherCredit(it) }
 
@@ -220,10 +231,34 @@ fun PlantScreen(
             }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 2), verticalArrangement = Arrangement.spacedBy(Spacing.grid * 2)) {
                 SecondaryButton(stringResource(R.string.plant_moved), onClick = { act { g.garden.moved(plantId) } })
+                // Only an outdoor plant comes inside for a while; an indoor one that moves for good is "Moved".
+                if (s.place.outdoor && s.inside == null) SecondaryButton(stringResource(R.string.inside_bring), onClick = { choosingInside = !choosingInside })
                 SecondaryButton(stringResource(R.string.plant_repotted), onClick = { act { g.garden.repotted(plantId) } })
                 SecondaryButton(stringResource(R.string.plant_fed), onClick = { act { g.garden.fed(plantId) } })
                 SecondaryButton(stringResource(R.string.photo_add), onClick = { askPhotoSource = true })
                 if (s.plant.pictureId != null) SecondaryButton(stringResource(R.string.photo_show_glyph), onClick = { usePicture(null) })
+            }
+            if (choosingInside && s.place.outdoor && s.inside == null) {
+                // Null until the places have loaded: "Add an indoor place" only once it is known there is none.
+                val indoor = places?.filter { !it.outdoor }
+                Text(stringResource(R.string.inside_where), style = Type.label, color = colors.ink)
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 2), verticalArrangement = Arrangement.spacedBy(Spacing.grid * 2)) {
+                    if (indoor?.isEmpty() == true) SecondaryButton(stringResource(R.string.inside_add_place), onClick = { choosingInside = false; onAddPlace() })
+                    // A tap stores it, like the Away sheet's return days: nothing is selected first.
+                    for (place in indoor.orEmpty()) {
+                        SecondaryButton(place.name, onClick = {
+                            choosingInside = false
+                            act {
+                                try {
+                                    g.garden.broughtInside(plantId, place.id)
+                                } catch (_: IllegalArgumentException) {
+                                    // The plant or the place changed kind, or went, since the screen was drawn: nothing
+                                    // is stored, and the refresh after this shows what is true now.
+                                }
+                            }
+                        })
+                    }
+                }
             }
             photoMessage?.let { Text(it, style = Type.secondary, color = colors.errorText) }
 
@@ -239,7 +274,7 @@ fun PlantScreen(
                     WeekHeading(weekHeading(c, monday, today))
                     for ((_, item) in items) when (item) {
                         is EventEntity -> {
-                            val line = historyLine(c, item, Texts.strategy(s))
+                            val line = historyLine(c, item, Texts.strategy(s), places.orEmpty())
                             HistoryRow(
                                 line,
                                 onEdit = { editError = null; editing = item },

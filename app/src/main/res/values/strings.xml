@@ -119,6 +119,24 @@
     <string name="history_snoozed">%1$s: snoozed</string>
     <string name="history_photo">%1$s: photo</string>
 
+    <!-- Bringing an outdoor plant inside for a while, e.g. for a cold spell, and taking it back out. -->
+    <!-- Button on an outdoor plant's screen; a tap shows one button per indoor place. -->
+    <string name="inside_bring">Bring inside</string>
+    <!-- Above the indoor place buttons: one tap on a place stores that the plant is there from today. -->
+    <string name="inside_where">Where to?</string>
+    <!-- Shown instead of place buttons when the person has no indoor place yet; opens the new place form. -->
+    <string name="inside_add_place">Add an indoor place</string>
+    <!-- On the plant screen and its Today card while the plant is inside. %1$s is the indoor place's name, e.g. "Living room". -->
+    <string name="inside_at">Inside: %1$s</string>
+    <!-- Button while the plant is inside: one tap stores that it is back at its outdoor place from today. -->
+    <string name="inside_taken_out">Taken out</string>
+    <!-- History line. %1$s is the date, %2$s the indoor place's name. -->
+    <string name="history_brought_inside">%1$s: brought inside to %2$s</string>
+    <!-- History line when the indoor place has since been deleted. %1$s is the date. -->
+    <string name="history_brought_inside_gone">%1$s: brought inside</string>
+    <!-- History line. %1$s is the date. -->
+    <string name="history_taken_out">%1$s: taken out</string>
+
     <!-- Photos -->
     <string name="photo_add">Add photo</string>
     <string name="photo_add_title">Add a photo</string>

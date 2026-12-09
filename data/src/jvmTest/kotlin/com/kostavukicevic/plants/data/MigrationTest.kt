@@ -173,4 +173,39 @@ class MigrationTest {
             db.close()
         }
     }
+
+    @Test
+    fun versionSixMigratesWithPlantsAndEventsKeptAndNoPlantInside() = runTest {
+        val path = Files.createTempDirectory("migration-test").resolve(GardenDb.FILE_NAME).toString()
+        oldDatabase(
+            path, 6,
+            listOf(
+                "UPDATE plant SET lightClass = 'HIGH', pictureId = 4 WHERE id = 7",
+                "INSERT INTO photo (id, plantId, date, file) VALUES (4, 7, '2026-11-21', 'a.jpg')",
+                "INSERT INTO event (id, plantId, date, type, moisture) VALUES (5, 7, '2026-11-22', 'CHECK_IN', 'DRY')",
+            ),
+        )
+
+        val db = Room.databaseBuilder<GardenDb>(path)
+            .setDriver(BundledSQLiteDriver())
+            .setQueryCoroutineContext(Dispatchers.Default)
+            .build()
+        try {
+            val dao = db.dao()
+            val plant = dao.allPlants().single()
+            assertEquals(7L to "Boris", plant.id to plant.name)
+            assertEquals("HIGH" to 4L, plant.lightClass to plant.pictureId)
+            assertEquals(
+                listOf(
+                    EventEntity(id = 3, plantId = 7, date = "2026-11-20", type = "WATERED", ranOutOfBottom = true),
+                    EventEntity(id = 5, plantId = 7, date = "2026-11-22", type = "CHECK_IN", moisture = "DRY"),
+                ),
+                dao.allEvents(),
+            )
+            dao.insertEvent(EventEntity(plantId = 7, date = "2026-11-23", type = "BROUGHT_IN", placeId = 1))
+            assertEquals(1L, dao.allEvents().last().placeId)
+        } finally {
+            db.close()
+        }
+    }
 }

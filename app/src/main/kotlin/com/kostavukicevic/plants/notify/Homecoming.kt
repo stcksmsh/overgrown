@@ -174,7 +174,7 @@ class Homecoming(private val context: Context, private val graph: Graph) {
         val dao = graph.dao
         val place = dao.place(plant.placeId) ?: return null
         val events = dao.events(plant.id).filter { LocalDate.parse(it.date) <= day }
-        return Planner.status(plant, place, events, dao.weather(place.id), dao.climatology(place.id), graph.careDb, day)
+        return Planner.status(plant, place, events, dao.weather(place.id), dao.climatology(place.id), graph.careDb, day, dao.allPlaces())
     }
 
     private fun kept(): AwayPeriod? {

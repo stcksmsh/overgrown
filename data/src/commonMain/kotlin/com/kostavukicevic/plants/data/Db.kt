@@ -82,11 +82,13 @@ data class EventEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val plantId: Long,
     val date: String,
-    /** WATERED, CHECK_IN, MOVED, REPOTTED, SNOOZED, FED */
+    /** WATERED, CHECK_IN, MOVED, REPOTTED, SNOOZED, FED, BROUGHT_IN, TAKEN_OUT */
     val type: String,
     val ranOutOfBottom: Boolean? = null,
     val moisture: String? = null,
     val snoozedUntil: String? = null,
+    /** BROUGHT_IN only: the indoor place an outdoor plant was brought into for a while. */
+    val placeId: Long? = null,
 )
 
 @Serializable
@@ -255,13 +257,15 @@ interface GardenDao {
         PlaceEntity::class, PlantEntity::class, EventEntity::class, WeatherDayEntity::class,
         ClimatologyEntity::class, ResponseEntity::class, CalibrationEntity::class, PhotoEntity::class,
     ],
-    version = 6,
+    version = 7,
     // 2 adds the photo table and changes nothing else. 3 adds plant.addedOn and plant.potChangedOn, null on existing rows.
     // 4 adds plant.potWidthCm, null on existing rows. 5 adds plant.lightClass and plant.lux, copied from the plant's place.
-    // 6 adds plant.pictureId, null on existing rows, so every plant keeps its glyph.
+    // 6 adds plant.pictureId, null on existing rows, so every plant keeps its glyph. 7 adds event.placeId, null on
+    // existing rows, so no plant is inside.
     autoMigrations = [
         AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4),
         AutoMigration(from = 4, to = 5, spec = LightToPlant::class), AutoMigration(from = 5, to = 6),
+        AutoMigration(from = 6, to = 7),
     ],
 )
 @ConstructedBy(GardenDbConstructor::class)
