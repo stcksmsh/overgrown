@@ -14,25 +14,23 @@ Handover for the next coordinator. Read this, then run `nonslop status` in BOTH 
 
 ## Done (this round)
 
-App #149 indoor reference 73 -> 40 ml/day (D107, merged 3abc48d). #150 water-stress term p = dry fraction (D108, merged 70b84fb). Main CI green after each. Last APK sent: 70b84fb.
+App #149 indoor reference 73 -> 40 ml/day (D107, merged 3abc48d). #150 water-stress term p = dry fraction (D108, merged 70b84fb). #151 docs. #152 inside tracking (D109, b831f58). #153 bring-in / take-out prompts (D110, 84e0a0d). #154 weighing edit/delete/undo (D111, 0d8bc64). Main CI green after each. Last APK sent: 0d8bc64.
 
 ## In flight
 
-Nothing. The owner resumed on 2026-12-09 with limited usage: one slice at a time.
+Nothing.
 
 ## Next, in order
 
-1. Inside/outside tracking: mark an outdoor plant "brought in" to a chosen indoor place, the engine dries it there, "taken out" ends it.
-2. Bring-in / take-out prompts from cold alerts with a done-tick checklist and the spot pick; look chosen from captures.
-3. Pot capacity (available-water fraction): waits for the owner's two-pass pachira watering data (weight before and 1 h after). Fern and Boris are consistent with the current ~0.3; only the pachira (held 0.11 of volume from a doubtful as-bought baseline) disagrees.
-4. Data docs: D20 rosemary -3.8 stays (reason in the old STATE); D17/PIPELINE WFO-synonym tie, P171 genus names.
-5. outdoor-hardy-flowering-shrub min_temp_c still null. Pelargonium archetype question: 55 F move-indoors line is generic (data D22).
-6. Polish backlog, checked against main 2026-12-04: open items in `.claude/tmp/c26/backlog-open.md` (the older `.claude/tmp/fffc12d9/polish-backlog.md` is mostly done). App: WizardTest split (1507 lines, groups listed in the file). Root-freeze "Frost" notification title: asked the owner 2026-12-08 whether to change it (wording, his call).
-7. Owner report 4 (2026-11-29) still open: a coordinator walk-through of add-plant and the daily check-in with captures.
+1. Joint calibration of indoor daily use and pot capacity, diagnosis first: new owner data shows two pots holding ~0.09-0.12 of volume above their dry-feel state while the engine assumes ~0.32-0.34, and wet use still ~1.7x high; the two errors cancel for timing but doses are 2-3x too big; fix both together.
+2. Remove the unchosen bring-in look once the owner picks A or B (BRING_IN_LOOK switch, PR #153).
+3. Heated/unheated indoor places (indoor model assumes 21 C; a cold room dries slower).
+4. The old items. Data docs: D20 rosemary -3.8 stays (reason in the old STATE); D17/PIPELINE WFO-synonym tie, P171 genus names. outdoor-hardy-flowering-shrub min_temp_c still null. Pelargonium archetype question: 55 F move-indoors line is generic (data D22). Polish backlog, checked against main 2026-12-04: open items in `.claude/tmp/c26/backlog-open.md` (the older `.claude/tmp/fffc12d9/polish-backlog.md` is mostly done). App: WizardTest split (1507 lines, groups listed in the file). Root-freeze "Frost" notification title: asked the owner 2026-12-08 whether to change it (wording, his call). Owner report 4 (2026-11-29) still open: a coordinator walk-through of add-plant and the daily check-in with captures.
 
 ## Waiting on the owner
 
 - Test the APK at 70b84fb: a monstera's plant screen shows humans toxic. The checks for 60eef70 still apply: Welcome back card and its return-morning notification, pot step heights, "Before you go", plant picture.
+- Pick bring-in look A (What to do page checklist) or B (compact Today card).
 - Pachira: yellow dots and crumbly leaves; photo of a leaf underside to tell spider mites from cold glass.
 - Root-freeze notification title "Frost Mon-Wed: Boris": keep, or word it for roots (variants as captures if he wants a change).
 - Optional CI changes (PR #63 body snippet; archetypeReport in the report step).
@@ -56,4 +54,5 @@ Earlier: D31-D45 owner answers; advisor answers (D18 interval likelihood, engine
 - Name rows inherit archetype cold fields: a frost-tender plant must not map to a hardy archetype.
 - A resuming builder whose branch is still checked out in a dead builder's worktree works on `<branch>-2` and pushes `HEAD:<branch>`; its done-check then says "no pull request": a false positive, verify the remote branch instead.
 - App tests depend on fixture plants being due on a given day: an engine change can fail them; change test inputs, never assertions, and re-record only the goldens whose numbers changed.
+- Screenshot harnesses must wrap content in Surface(color = ground) or text without an explicit colour renders black (PR #154).
 - engine-sim Truth.kt still centres indoor truth on 73 ml on purpose (the sim must not grade the engine against its own prior).
