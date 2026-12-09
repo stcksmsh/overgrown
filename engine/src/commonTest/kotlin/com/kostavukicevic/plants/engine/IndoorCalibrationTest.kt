@@ -75,6 +75,30 @@ class IndoorCalibrationTest {
         }
     }
 
+    /**
+     * P after a drained watering lost about 31 g/day over days 1-2 and about 14 g/day over days 4-8.
+     * The bucket alone keeps drawing the wet rate. Water stress must slow the dry end; the rest of the
+     * gap at the dry end is the bucket's size (P held far less than its capacity), not the stress form.
+     */
+    @Test
+    fun replayOfPSlowsAsThePotDries() {
+        val p = anchors.first { it.name == "P" }
+        val capacity = WaterBalance.capacityMl(p.plant.pot)
+        var s = Engine.apply(p.plant, Engine.initial(p.plant), Event.Watered(earlyDecember, ranOutOfBottom = true))
+        val useByDay = (1..8).map {
+            val before = s.depletion
+            s = Engine.advance(p.plant, s, indoorDay)
+            (s.depletion - before) * capacity
+        }
+        println("P replay, ml/day by day: ${useByDay.map { f(it, 1) }}")
+        val wet = useByDay.take(2)
+        for ((i, use) in wet.withIndex()) assertWithinFactorTwo(use, p.measuredUseG, "P use day ${i + 1}")
+        val dryAverage = useByDay.subList(3, 8).average()
+        val measuredDry = 14.0
+        assertTrue(dryAverage / measuredDry in 1 / 3.5..3.5, "P days 4-8: predicted $dryAverage, measured $measuredDry")
+        assertTrue(dryAverage < wet.average(), "P days 4-8 $dryAverage should be below days 1-2 ${wet.average()}")
+    }
+
     @Test
     fun moreLightOrCanopyNeverMeansLessUse() {
         val base = anchors.first().plant

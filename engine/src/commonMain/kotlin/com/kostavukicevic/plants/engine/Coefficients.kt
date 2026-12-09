@@ -141,7 +141,7 @@ object Coefficients {
 
     // ---- Dry fraction by water strategy ---------------------------------------------------
 
-    /** PRIOR. */
+    /** PRIOR. Also the water-stress threshold p (FAO-56 eq. 84), see WaterBalance.stepDepletion. */
     const val DRY_FRACTION_DRY_OUT_FULLY = 0.95
     const val DRY_FRACTION_DRY_TOP_PART = 0.6
     const val DRY_FRACTION_EVENLY_MOIST = 0.4

@@ -84,7 +84,8 @@ class PropertyTest {
     @Test
     fun waterIsConservedInTheBucket() { runBlocking {
         checkAll(dbl(0.0, 1.0), dbl(0.0, 2000.0), dbl(0.0, 2000.0), dbl(100.0, 6000.0)) { d, use, refill, capacity ->
-            val after = WaterBalance.stepDepletion(d, use, refill, capacity)
+            // A threshold of 1 never stresses, so this checks the bucket alone; the stress term has its own tests.
+            val after = WaterBalance.stepDepletion(d, use, refill, capacity, 1.0)
             // Water in the pot after = before - use (limited to what was there) + refill (limited to the room left).
             val usedMl = min(use, (1 - d) * capacity)
             val afterUse = d * capacity + usedMl
@@ -101,6 +102,7 @@ class PropertyTest {
             val next = Engine.advance(plant, state, day)
             val expected = WaterBalance.stepDepletion(
                 d, WaterBalance.dailyUseMl(plant, day, 1.0), WaterBalance.rainRefillMl(plant, day), WaterBalance.capacityMl(plant.pot),
+                WaterBalance.dryFraction(plant.profile),
             )
             assertEquals(expected, next.depletion, 1e-12)
         }

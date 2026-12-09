@@ -46,7 +46,7 @@ object Engine : WateringModel<EngineState> {
         val use = WaterBalance.dailyUseMl(plant, day, state.belief.k)
         val refill = WaterBalance.rainRefillMl(plant, day)
         val capacity = WaterBalance.capacityMl(plant.pot)
-        val depletion = WaterBalance.stepDepletion(state.depletion, use, refill, capacity)
+        val depletion = WaterBalance.stepDepletion(state.depletion, use, refill, capacity, WaterBalance.dryFraction(plant.profile))
 
         var belief = Learning.addVariance(state.belief, C.PROCESS_VARIANCE_PER_DAY)
         val gap = if (day.quality == WeatherQuality.CLIMATOLOGY_FILL) state.gapStreak + 1 else 0
