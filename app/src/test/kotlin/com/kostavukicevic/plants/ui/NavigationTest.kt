@@ -548,4 +548,4 @@ internal fun place(g: Graph, name: String): Long =
     runBlocking { g.garden.savePlace(PlaceEntity(name = name, outdoor = false, latitude = 44.8, longitude = 20.5)) }
 
 internal fun plant(g: Graph, name: String, placeId: Long): Long =
-    runBlocking { g.garden.savePlant(PlantEntity(name = name, placeId = placeId, canopyWidthCm = 20.0, potVolumeL = 2.0, acquiredOn = "2026-01-01")) }
+    runBlocking { g.garden.savePlant(PlantEntity(name = name, placeId = placeId, canopyWidthCm = 27.0, potVolumeL = 2.0, acquiredOn = "2026-01-01")) }

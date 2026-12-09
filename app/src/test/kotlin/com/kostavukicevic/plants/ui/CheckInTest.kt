@@ -60,7 +60,7 @@ class CheckInTest {
     private fun plant(name: String, archetype: String?, daysAgo: Int): Long = runBlocking {
         val hall = g.garden.savePlace(PlaceEntity(name = "Hall", outdoor = false, latitude = 44.8, longitude = 20.5))
         val acquired = LocalDate.fromEpochDays(g.garden.today().toEpochDays() - daysAgo)
-        g.garden.savePlant(PlantEntity(name = name, placeId = hall, archetypeId = archetype, canopyWidthCm = 20.0, potVolumeL = 2.0, acquiredOn = acquired.toString()))
+        g.garden.savePlant(PlantEntity(name = name, placeId = hall, archetypeId = archetype, canopyWidthCm = 27.0, potVolumeL = 2.0, acquiredOn = acquired.toString()))
     }
 
     private fun status(id: Long) = runBlocking { g.garden.status(id)!! }
