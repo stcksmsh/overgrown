@@ -233,6 +233,62 @@ class InsideTest {
     }
 
     @Test
+    fun givenAnotherPlaceItIsTakenOutAndStaysOut() = runTest {
+        val g = garden("replaced")
+        val (plantId, inPlace) = g.seed()
+        val balconyId = g.plant(plantId)!!.placeId
+        g.broughtInside(plantId, inPlace)
+        val terrace = g.savePlace(balcony.copy(id = 0, name = "Terrace"))
+        g.savePlant(g.plant(plantId)!!.copy(placeId = terrace))
+        assertNull(g.status(plantId)?.inside)
+        // Back to the balcony: still outside.
+        g.savePlant(g.plant(plantId)!!.copy(placeId = balconyId))
+        assertNull(g.status(plantId)?.inside)
+        assertEquals(listOf("BROUGHT_IN", "TAKEN_OUT"), dbs.last().dao().events(plantId).map { it.type })
+        // An edit that keeps the place stores nothing.
+        g.broughtInside(plantId, inPlace)
+        g.savePlant(g.plant(plantId)!!.copy(name = "Renamed"))
+        assertEquals("Living room", g.status(plantId)?.inside?.name)
+    }
+
+    /** An export of one outdoor plant brought into the indoor place, with [edit] applied to its JSON. */
+    private suspend fun insideExport(name: String, edit: (String) -> String): Pair<Long, String> {
+        val a = garden(name)
+        val (plantId, inPlace) = a.seed()
+        a.broughtInside(plantId, inPlace)
+        return plantId to edit(a.exportJson("0.1.0"))
+    }
+
+    @Test
+    fun anImportedMoveIntoAnOutdoorPlaceCountsAsOutside() = runTest {
+        // The living room marked outdoor in the file.
+        val (plantId, json) = insideExport("into-outdoor") { it.replace("\"name\": \"Living room\",\n            \"outdoor\": false", "\"name\": \"Living room\",\n            \"outdoor\": true") }
+        assertTrue("\"name\": \"Living room\",\n            \"outdoor\": true" in json)
+        val b = garden("into-outdoor-b")
+        b.importJson(json)
+        assertEquals(listOf("BROUGHT_IN" to null), dbs.last().dao().events(plantId).map { it.type to it.placeId })
+        assertNull(b.status(plantId)?.inside)
+    }
+
+    @Test
+    fun anImportedMoveOfAnIndoorPlantCountsAsOutside() = runTest {
+        // The balcony marked indoor in the file, so the plant is an indoor one.
+        val (plantId, json) = insideExport("indoor-plant") { it.replace("\"name\": \"Balcony\",\n            \"outdoor\": true", "\"name\": \"Balcony\",\n            \"outdoor\": false") }
+        assertTrue("\"name\": \"Balcony\",\n            \"outdoor\": false" in json)
+        val b = garden("indoor-plant-b")
+        b.importJson(json)
+        assertEquals(listOf("BROUGHT_IN" to null), dbs.last().dao().events(plantId).map { it.type to it.placeId })
+        assertNull(b.status(plantId)?.inside)
+    }
+
+    @Test
+    fun anImportedPlaceOnAnotherEventIsRefused() = runTest {
+        val (_, json) = insideExport("taken-out-place") { it.replace("\"type\": \"BROUGHT_IN\"", "\"type\": \"TAKEN_OUT\"") }
+        assertTrue("\"type\": \"TAKEN_OUT\"" in json)
+        assertFailsWith<IllegalArgumentException> { garden("taken-out-place-b").importJson(json) }
+    }
+
+    @Test
     fun anImportedMoveIntoAPlaceNotInTheFileCountsAsOutside() = runTest {
         val a = garden("gone-a")
         val (plantId, inPlace) = a.seed()

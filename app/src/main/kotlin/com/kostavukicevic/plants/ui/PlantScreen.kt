@@ -19,7 +19,6 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -103,7 +102,7 @@ fun PlantScreen(
         value = status?.place?.let { if (it.outdoor) g.garden.providers(listOf(it.id)) else emptyList() }
     }
     val events by g.garden.events(plantId).collectAsState(null)
-    val places by g.garden.places.collectAsState(emptyList())
+    val places by g.garden.places.collectAsState(null)
     // "Bring inside" was tapped: the indoor places are offered, one tap each.
     var choosingInside by remember { mutableStateOf(false) }
     val weighing by g.settings.weighing.collectAsState(false)
@@ -240,17 +239,24 @@ fun PlantScreen(
                 if (s.plant.pictureId != null) SecondaryButton(stringResource(R.string.photo_show_glyph), onClick = { usePicture(null) })
             }
             if (choosingInside && s.place.outdoor && s.inside == null) {
-                val indoor = places.filter { !it.outdoor }
+                // Null until the places have loaded: "Add an indoor place" only once it is known there is none.
+                val indoor = places?.filter { !it.outdoor }
                 Text(stringResource(R.string.inside_where), style = Type.label, color = colors.ink)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 2), verticalArrangement = Arrangement.spacedBy(Spacing.grid * 2)) {
-                    if (indoor.isEmpty()) SecondaryButton(stringResource(R.string.inside_add_place), onClick = { choosingInside = false; onAddPlace() })
+                    if (indoor?.isEmpty() == true) SecondaryButton(stringResource(R.string.inside_add_place), onClick = { choosingInside = false; onAddPlace() })
                     // A tap stores it, like the Away sheet's return days: nothing is selected first.
-                    for (place in indoor) {
-                        FilterChip(
-                            selected = false,
-                            onClick = { choosingInside = false; act { g.garden.broughtInside(plantId, place.id) } },
-                            label = { Text(place.name, Modifier.padding(vertical = Spacing.grid * 2), style = Type.label) },
-                        )
+                    for (place in indoor.orEmpty()) {
+                        SecondaryButton(place.name, onClick = {
+                            choosingInside = false
+                            act {
+                                try {
+                                    g.garden.broughtInside(plantId, place.id)
+                                } catch (_: IllegalArgumentException) {
+                                    // The plant or the place changed kind, or went, since the screen was drawn: nothing
+                                    // is stored, and the refresh after this shows what is true now.
+                                }
+                            }
+                        })
                     }
                 }
             }
@@ -268,7 +274,7 @@ fun PlantScreen(
                     WeekHeading(weekHeading(c, monday, today))
                     for ((_, item) in items) when (item) {
                         is EventEntity -> {
-                            val line = historyLine(c, item, Texts.strategy(s), places)
+                            val line = historyLine(c, item, Texts.strategy(s), places.orEmpty())
                             HistoryRow(
                                 line,
                                 onEdit = { editError = null; editing = item },

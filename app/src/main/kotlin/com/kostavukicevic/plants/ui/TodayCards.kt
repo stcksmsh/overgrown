@@ -257,10 +257,13 @@ internal fun RestingTile(s: PlantStatus, today: LocalDate, modifier: Modifier = 
         Text(line, style = Type.secondary, color = colors.ink)
         s.inside?.let {
             Text(stringResource(R.string.inside_at, it.name), style = Type.secondary, color = colors.ink)
-            // Quiet on a resting tile, still a 48 dp target.
-            TextButton(onClick = onTakenOut, Modifier.heightIn(min = Spacing.minTouchTarget)) {
-                Text(stringResource(R.string.inside_taken_out), style = Type.label, color = colors.ink)
-            }
+            // A secondary button turned inside out: ground fill on the surface tile, as the surface fill is on ground.
+            Button(
+                onClick = onTakenOut,
+                modifier = Modifier.heightIn(min = Spacing.buttonHeight),
+                shape = RoundedCornerShape(Radius.button),
+                colors = ButtonDefaults.buttonColors(containerColor = colors.ground, contentColor = colors.ink),
+            ) { Text(stringResource(R.string.inside_taken_out), style = Type.label) }
         }
     }
 }

@@ -107,7 +107,14 @@ class Garden(
             Planner.pot(stored) != Planner.pot(p) -> p.copy(potChangedOn = day)
             else -> p
         }
-        return dao.upsertPlant(saved).let { if (p.id != 0L) p.id else it }
+        val id = dao.upsertPlant(saved).let { if (p.id != 0L) p.id else it }
+        // A plant given another place is no longer where it was brought in to. Without "Taken out", the open move would
+        // keep it inside at a new outdoor place, or put it inside again once it is moved back outdoors.
+        if (stored != null && stored.placeId != p.placeId) {
+            val last = dao.events(id).lastOrNull { it.type == "BROUGHT_IN" || it.type == "TAKEN_OUT" }
+            if (last?.type == "BROUGHT_IN") takenOut(id)
+        }
+        return id
     }
     suspend fun deletePlant(id: Long) {
         val photos = dao.photosOf(id)
@@ -488,10 +495,18 @@ class Garden(
             val byId = e.places.associateBy { it.id }
             e.copy(plants = e.plants.map { p -> byId[p.placeId]?.let { p.copy(lightClass = it.lightClass, lux = it.lux) } ?: p })
         }
-        // A plant brought into a place that was later deleted counts as outside; with no place id, a place imported
-        // later under that id cannot take it in.
-        val placeIds = upgraded.places.map { it.id }.toSet()
-        val placed = upgraded.copy(events = upgraded.events.map { if (it.placeId != null && it.placeId !in placeIds) it.copy(placeId = null) else it })
+        // Only an outdoor plant goes inside, and only into an indoor place. A move into a place that is not in the file,
+        // or that is not indoors, or of a plant that is not outdoors, counts as outside. The app writes such moves
+        // itself when a place is deleted or a place or plant changes kind later, so they are kept as history, not
+        // refused; their place id is cleared so no later edit or reused id can take the plant in again.
+        val places = upgraded.places.associateBy { it.id }
+        val plantOutdoor = upgraded.plants.associate { it.id to (places[it.placeId]?.outdoor == true) }
+        val placed = upgraded.copy(
+            events = upgraded.events.map { ev ->
+                val into = ev.placeId?.let(places::get)
+                if (ev.placeId != null && (into?.outdoor != false || plantOutdoor[ev.plantId] != true)) ev.copy(placeId = null) else ev
+            },
+        )
         validate(placed) // before anything is replaced: a bad file changes nothing
         return placed
     }
