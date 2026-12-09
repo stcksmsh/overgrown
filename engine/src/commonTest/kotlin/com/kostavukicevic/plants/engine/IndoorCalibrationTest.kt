@@ -142,4 +142,71 @@ class IndoorCalibrationTest {
             println("B canopy ${f(canopyCm, 0)} cm | use pred ${f(low, 1)}-${f(high, 1)} | meas 5-13 | capacity ${f(WaterBalance.capacityMl(potB), 0)} | held meas 108")
         }
     }
+
+    /**
+     * Field anchors of the second round, derived numbers only. Uptake is the water a drained watering
+     * put back into the pot from the state the person described; the engine's like-for-like figure is
+     * that state's depletion times capacity. Dose is what the app would ask for at its prompt.
+     */
+    private class FieldAnchor(
+        val name: String,
+        val plant: Plant,
+        /** g/day soon after a full watering, or null if not weighed. */
+        val wetUseG: Double?,
+        /** g/day near the dry end. */
+        val dryUseG: Double,
+        /** Replay days (1-based, inclusive) the dry-end figure covers. */
+        val dryDays: IntRange,
+        /** g taken up by a drained watering from the described state. */
+        val uptakeG: Double,
+        /** The engine depletion of the described start state. */
+        val startDepletion: Double,
+    )
+
+    private val fieldAnchors = listOf(
+        // Top feels dry at 876 g; 200 ml poured, 1 h drain, kept 127 g (169 g with a short drain).
+        // 33, 28, 20 g/day on days 1-3 after watering, then about 14 g/day on days 4-10.
+        indoor(WaterStrategy.DRY_TOP_PART, 1.495, 12.6, 37.0).let { FieldAnchor("P", it, (33.0 + 28.0) / 2, 14.0, 4..10, 127.0, WaterBalance.dryFraction(it.profile)) },
+        // Bone dry, 150 ml poured, 1 h drain, kept 114 g. Dry pot used about 4.5 falling to 3 g/day.
+        indoor(WaterStrategy.DRY_OUT_FULLY, 0.94, 10.8, 14.0).let { FieldAnchor("S", it, null, 3.75, 0..0, 114.0, 1.0) },
+        // Part-dry, drained overnight, kept 174 g; then about 51 g/day (404 -> 357 g in 22 h).
+        indoor(WaterStrategy.EVENLY_MOIST, 0.725, 9.9, 20.0).let { FieldAnchor("F", it, 51.0, 27.0, 0..0, 174.0, WaterBalance.dryFraction(it.profile)) },
+    )
+
+    /** Use by day from a full pot at K = 1, ml, and the first day the engine would prompt. */
+    private fun replayFromFull(plant: Plant, days: Int): Pair<List<Double>, Int?> {
+        val capacity = WaterBalance.capacityMl(plant.pot)
+        val dry = WaterBalance.dryFraction(plant.profile)
+        var s = Engine.apply(plant, Engine.initial(plant), Event.Watered(earlyDecember, ranOutOfBottom = true))
+        var prompt: Int? = null
+        val use = (1..days).map { day ->
+            val before = s.depletion
+            s = Engine.advance(plant, s, indoorDay)
+            if (prompt == null && s.depletion >= dry) prompt = day
+            (s.depletion - before) * capacity
+        }
+        return use to prompt
+    }
+
+    @Test
+    fun fieldAnchorTable() {
+        val header = "anchor | AWF | capacity | dry fraction | wet use pred | wet use meas | dry use pred | dry use meas | " +
+            "uptake pred | uptake meas | dose | meas uptake x drain | days full to prompt"
+        val rows = fieldAnchors.map { a ->
+            val capacity = WaterBalance.capacityMl(a.plant.pot)
+            val dry = WaterBalance.dryFraction(a.plant.profile)
+            val (use, prompt) = replayFromFull(a.plant, 120)
+            // Dry end: the weighed window, or for a pot weighed only when dry, the 4 days after the prompt.
+            val dryWindow = if (a.dryDays.first > 0) a.dryDays else (prompt!! + 1)..(prompt + 4)
+            val dryPred = use.subList(dryWindow.first - 1, dryWindow.last).average()
+            listOf(
+                a.name, f(WaterBalance.availableWaterFraction(a.plant.pot), 3), f(capacity, 0), f(dry),
+                f(use.take(2).average(), 1), a.wetUseG?.let { f(it, 1) } ?: "-", f(dryPred, 1) + " (days $dryWindow)", f(a.dryUseG, 1),
+                f(a.startDepletion * capacity, 0) + " (d=${f(a.startDepletion)})", f(a.uptakeG, 0),
+                f(WaterBalance.doseMl(dry, a.plant.pot), 0), f(a.uptakeG * (1 + Coefficients.DOSE_DRAINED_EXTRA), 0),
+                prompt.toString(),
+            ).joinToString(" | ")
+        }
+        println((listOf(header) + rows).joinToString("\n"))
+    }
 }
