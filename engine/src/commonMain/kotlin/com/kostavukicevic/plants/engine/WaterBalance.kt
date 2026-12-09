@@ -22,7 +22,17 @@ object WaterBalance {
             .coerceIn(C.AVAILABLE_WATER_FRACTION_MIN, C.AVAILABLE_WATER_FRACTION_MAX)
     }
 
+    /** The saturated reservoir of the pot alone, before what a watering restores for this plant. */
     fun capacityMl(pot: Pot): Double = pot.substrateVolumeL * 1000 * availableWaterFraction(pot)
+
+    /** Share of the reservoir and of use for this plant: [Coefficients.INDOOR_DRYING_SHARE] or 1. */
+    fun dryingShare(plant: Plant): Double {
+        val drying = plant.profile.waterStrategy == WaterStrategy.DRY_OUT_FULLY || plant.profile.waterStrategy == WaterStrategy.DRY_TOP_PART
+        return if (plant.place is Place.Indoor && drying) C.INDOOR_DRYING_SHARE else 1.0
+    }
+
+    /** The bucket the engine draws on for this plant, ml. */
+    fun capacityMl(plant: Plant): Double = capacityMl(plant.pot) * dryingShare(plant)
 
     /** Top area of the pot, treating it as a cylinder of its substrate volume and height. */
     fun potTopAreaM2(pot: Pot): Double = pot.substrateVolumeL * 1000 / potHeightCm(pot) / 10_000
@@ -113,7 +123,7 @@ object WaterBalance {
                 Solar.dayLengthHours(place.latitudeDeg, day.date.dayOfYear),
             )
         }
-        return base * plant.profile.waterUseFactor
+        return base * plant.profile.waterUseFactor * dryingShare(plant)
     }
 
     fun rainExposureFactor(exposure: RainExposure): Double = when (exposure) {
@@ -167,8 +177,8 @@ object WaterBalance {
     }
 
     /** Dose to bring the pot back to full: more if it drains so some runs through, less if it has no holes. */
-    fun doseMl(depletion: Double, pot: Pot): Double {
-        val deficit = depletion * capacityMl(pot)
-        return if (pot.drainageHoles) deficit * (1 + C.DOSE_DRAINED_EXTRA) else deficit * (1 - C.DOSE_UNDRAINED_REDUCTION)
+    fun doseMl(depletion: Double, plant: Plant): Double {
+        val deficit = depletion * capacityMl(plant)
+        return if (plant.pot.drainageHoles) deficit * (1 + C.DOSE_DRAINED_EXTRA) else deficit * (1 - C.DOSE_UNDRAINED_REDUCTION)
     }
 }

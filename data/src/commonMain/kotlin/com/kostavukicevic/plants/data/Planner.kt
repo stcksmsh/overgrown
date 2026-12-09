@@ -360,7 +360,7 @@ fun beforeYouGo(statuses: List<PlantStatus>, visible: List<AlertEvent>, trip: Aw
         s.today !is Action.Hold &&
             (waterTick(s.plant.id) in ticks || s.lastWatered != today && s.nextPrompt.let { it != null && it.first < trip.back })
     }.sortedWith(compareBy({ it.plant.name }, { it.plant.id }))
-        .map { WaterBefore(it, WaterBalance.doseMl(it.state.depletion, it.engine.pot).roundToInt(), it.nextPrompt?.second is Action.CheckSoil) }
+        .map { WaterBefore(it, WaterBalance.doseMl(it.state.depletion, it.engine).roundToInt(), it.nextPrompt?.second is Action.CheckSoil) }
     val away = statuses.filter { it.place.outdoor }.map { s ->
         s.copy(alerts = s.alerts.filter { a ->
             when (a.type.kind()) {

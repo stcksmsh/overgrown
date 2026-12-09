@@ -37,14 +37,14 @@ class RulesTest {
         val state = EngineState(depletion = 0.6, belief = KBelief(logKVariance = 0.01))
         val action = Engine.recommend(plant, state, listOf(day(june1, 15.0, 27.0), day(june1.plus(DatePeriod(days = 1)), 15.0, 27.0))).action
         assertIs<Action.WaterNow>(action)
-        val expected = 0.6 * WaterBalance.capacityMl(plant.pot) * 1.15
+        val expected = 0.6 * WaterBalance.capacityMl(plant) * 1.15
         assertEquals(expected, action.doseMl.toDouble(), 1.0)
     }
 
     @Test
     fun undrainedPotGetsSmallerDose() {
-        val drained = WaterBalance.doseMl(0.5, Pot(2.0))
-        val undrained = WaterBalance.doseMl(0.5, Pot(2.0, drainageHoles = false))
+        val drained = WaterBalance.doseMl(0.5, balconyPlant(Pot(2.0)))
+        val undrained = WaterBalance.doseMl(0.5, balconyPlant(Pot(2.0, drainageHoles = false)))
         assertEquals(300.0 * 1.15, drained, 1e-9)
         assertEquals(300.0 * 0.8, undrained, 1e-9)
     }
@@ -80,7 +80,7 @@ class RulesTest {
     fun aDryAnswerTodaySaysWaterWithItsDose() {
         val dry = Engine.apply(indoorFern, EngineState(depletion = 0.3), Event.CheckIn(june1, Moisture.DRY_OR_BONE_DRY))
         val action = Engine.recommend(indoorFern, dry, listOf(day(june1, 22.0, 22.0))).action
-        assertEquals(Action.WaterNow(WaterBalance.doseMl(dry.depletion, indoorFern.pot).roundToInt(), PromptReason.DRY_BY_MODEL), action)
+        assertEquals(Action.WaterNow(WaterBalance.doseMl(dry.depletion, indoorFern).roundToInt(), PromptReason.DRY_BY_MODEL), action)
     }
 
     @Test

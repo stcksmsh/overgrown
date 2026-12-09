@@ -49,8 +49,10 @@ data class TruthPlant(
     val trueLux: Double,
     val lightExponent: Double,
     val indoorUseMultiplier: Double,
+    /** Share of the reservoir a watering restores; below 1 only for indoor plants left to dry. */
+    val rewettingShare: Double,
 ) {
-    val capacityMl: Double get() = plant.pot.substrateVolumeL * 1000 * availableWaterFraction
+    val capacityMl: Double get() = plant.pot.substrateVolumeL * 1000 * availableWaterFraction * rewettingShare
 
     companion object {
         fun draw(plant: Plant, rng: Random): TruthPlant {
@@ -73,6 +75,9 @@ data class TruthPlant(
                 trueLux = lux,
                 lightExponent = rng.uniform(0.75, 0.95),
                 indoorUseMultiplier = exp(rng.gaussian() * 0.4),
+                // Drawn last and only where it applies, so the other plants keep their draws. Wider than
+                // and centred above the engine's INDOOR_DRYING_SHARE, so the engine is not graded against itself.
+                rewettingShare = if (WaterBalance.dryingShare(plant) < 1.0) rng.uniform(0.4, 1.0) else 1.0,
             )
         }
     }

@@ -5,6 +5,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.Month
 import kotlin.math.abs
 import kotlin.test.Test
+import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
 
 /**
@@ -46,7 +47,7 @@ class IndoorCalibrationTest {
     /** One day of the engine from a full pot: the ml it draws, at K = 1. */
     private fun replayedUseMl(plant: Plant): Double {
         val watered = Engine.apply(plant, Engine.initial(plant), Event.Watered(earlyDecember, ranOutOfBottom = true))
-        return Engine.advance(plant, watered, indoorDay).depletion * WaterBalance.capacityMl(plant.pot)
+        return Engine.advance(plant, watered, indoorDay).depletion * WaterBalance.capacityMl(plant)
     }
 
     private fun f(x: Double, digits: Int = 2): String {
@@ -70,7 +71,7 @@ class IndoorCalibrationTest {
     fun refillAtDryFractionIsWithinFactorTwoOfWaterHeld() {
         for (a in anchors) {
             val held = a.measuredHeldG ?: continue
-            val refill = WaterBalance.dryFraction(a.plant.profile) * WaterBalance.capacityMl(a.plant.pot)
+            val refill = WaterBalance.dryFraction(a.plant.profile) * WaterBalance.capacityMl(a.plant)
             assertWithinFactorTwo(refill, held, "${a.name} refill")
         }
     }
@@ -83,7 +84,7 @@ class IndoorCalibrationTest {
     @Test
     fun replayOfPSlowsAsThePotDries() {
         val p = anchors.first { it.name == "P" }
-        val capacity = WaterBalance.capacityMl(p.plant.pot)
+        val capacity = WaterBalance.capacityMl(p.plant)
         var s = Engine.apply(p.plant, Engine.initial(p.plant), Event.Watered(earlyDecember, ranOutOfBottom = true))
         val useByDay = (1..8).map {
             val before = s.depletion
@@ -110,7 +111,7 @@ class IndoorCalibrationTest {
 
     @Test
     fun diagnosisTable() {
-        val header = "anchor | ref ml | canopy ratio | light term | temp | humidity | material | K | use pred | use meas | pred/meas | AWF | capacity | refill at dry fraction | held meas"
+        val header = "anchor | ref ml | canopy ratio | light term | temp | humidity | material | drying share | K | use pred | use meas | pred/meas | AWF | capacity | refill at dry fraction | held meas"
         val rows = anchors.map { a ->
             val place = a.plant.place as Place.Indoor
             val photoperiod = Solar.dayLengthHours(latitude, earlyDecember.dayOfYear)
@@ -119,13 +120,13 @@ class IndoorCalibrationTest {
             val temp = WaterBalance.indoorTempTerm(place.roomTempC)
             val humidity = WaterBalance.indoorHumidityTerm(place.dryAir)
             val material = WaterBalance.materialFactor(a.plant.pot.material)
-            val product = Coefficients.INDOOR_REFERENCE_USE_ML * canopy * light * temp * humidity * material
+            val product = Coefficients.INDOOR_REFERENCE_USE_ML * canopy * light * temp * humidity * material * WaterBalance.dryingShare(a.plant)
             val replayed = replayedUseMl(a.plant)
             assertTrue(abs(product - replayed) < 1e-6, "${a.name}: terms $product, replay $replayed")
-            val capacity = WaterBalance.capacityMl(a.plant.pot)
+            val capacity = WaterBalance.capacityMl(a.plant)
             val refill = WaterBalance.dryFraction(a.plant.profile) * capacity
             listOf(
-                a.name, f(Coefficients.INDOOR_REFERENCE_USE_ML, 0), f(canopy, 3), f(light, 3), f(temp), f(humidity), f(material), "1",
+                a.name, f(Coefficients.INDOOR_REFERENCE_USE_ML, 0), f(canopy, 3), f(light, 3), f(temp), f(humidity), f(material), f(WaterBalance.dryingShare(a.plant)), "1",
                 f(replayed, 1), f(a.measuredUseG, 1), f(replayed / a.measuredUseG),
                 f(WaterBalance.availableWaterFraction(a.plant.pot), 3), f(capacity, 0), f(refill, 0), a.measuredHeldG?.let { f(it, 0) } ?: "-",
             ).joinToString(" | ")
@@ -141,5 +142,118 @@ class IndoorCalibrationTest {
             val high = WaterBalance.outdoorUseMl(0.8, area, PotMaterial.PLASTIC, 1.0)
             println("B canopy ${f(canopyCm, 0)} cm | use pred ${f(low, 1)}-${f(high, 1)} | meas 5-13 | capacity ${f(WaterBalance.capacityMl(potB), 0)} | held meas 108")
         }
+    }
+
+    /**
+     * Field anchors of the second round, derived numbers only. Uptake is the water a drained watering
+     * put back into the pot from the state the person described; the engine's like-for-like figure is
+     * that state's depletion times capacity. Dose is what the app would ask for at its prompt.
+     */
+    private class FieldAnchor(
+        val name: String,
+        val plant: Plant,
+        /** g/day while wet: days 1-2 after a full watering, or the day of the prompt if [wetAtPrompt]. */
+        val wetUseG: Double,
+        val wetAtPrompt: Boolean,
+        /** g/day near the dry end, over replay days [dryDays] (1-based), or null if not weighed. */
+        val dryUseG: Double?,
+        val dryDays: IntRange?,
+        /** g taken up by a drained watering from the described state. */
+        val uptakeG: Double,
+        /** The engine depletion of the described start state. */
+        val startDepletion: Double,
+        /** Days from a full pot to the prompt at K = 1 before D112, for the timing check. */
+        val daysToPromptBefore: Int,
+    )
+
+    private val fieldAnchors = listOf(
+        // Top feels dry at 876 g; 200 ml poured, 1 h drain, kept 127 g (169 g with a short drain).
+        // 33, 28, 20 g/day on days 1-3 after watering, then about 14 g/day on days 4-10.
+        indoor(WaterStrategy.DRY_TOP_PART, 1.495, 12.6, 37.0).let {
+            FieldAnchor("P", it, (33.0 + 28.0) / 2, false, 14.0, 4..10, 127.0, WaterBalance.dryFraction(it.profile), 6)
+        },
+        // Bone dry, 150 ml poured, 1 h drain, kept 114 g. Not weighed wet; the dry pot used about 4.5
+        // falling to 3 g/day, so its first figure is held against the engine's use on the day of the prompt.
+        indoor(WaterStrategy.DRY_OUT_FULLY, 0.94, 10.8, 14.0).let { FieldAnchor("S", it, 4.5, true, 3.75, null, 114.0, 1.0, 41) },
+        // Part-dry, drained overnight, kept 174 g; then 47 g/day over a full day (404 -> 357 g in 22 h).
+        indoor(WaterStrategy.EVENLY_MOIST, 0.725, 9.9, 20.0).let {
+            FieldAnchor("F", it, 47.0, false, null, null, 174.0, WaterBalance.dryFraction(it.profile), 7)
+        },
+    )
+
+    private class Replay(val capacity: Double, val wetUse: Double, val dryUse: Double, val dryDays: IntRange, val daysToPrompt: Int)
+
+    /** The engine from a full pot at K = 1: wet and dry-end use, ml/day, and the first day it would prompt. */
+    private fun replay(a: FieldAnchor): Replay {
+        val capacity = WaterBalance.capacityMl(a.plant)
+        val dry = WaterBalance.dryFraction(a.plant.profile)
+        var s = Engine.apply(a.plant, Engine.initial(a.plant), Event.Watered(earlyDecember, ranOutOfBottom = true))
+        var prompt: Int? = null
+        val use = (1..120).map { day ->
+            val before = s.depletion
+            s = Engine.advance(a.plant, s, indoorDay)
+            if (prompt == null && s.depletion >= dry) prompt = day
+            (s.depletion - before) * capacity
+        }
+        val p = assertNotNull(prompt, "${a.name} never prompts")
+        val wet = if (a.wetAtPrompt) use[p - 1] else use.take(2).average()
+        // Without a weighed window, the dry end is the 4 days after the prompt.
+        val dryDays = a.dryDays ?: (p + 1)..(p + 4)
+        return Replay(capacity, wet, use.subList(dryDays.first - 1, dryDays.last).average(), dryDays, p)
+    }
+
+    private fun uptakePredicted(a: FieldAnchor) = a.startDepletion * WaterBalance.capacityMl(a.plant)
+
+    private fun measuredDose(a: FieldAnchor) = a.uptakeG * (1 + Coefficients.DOSE_DRAINED_EXTRA)
+
+    private fun appDose(a: FieldAnchor) = WaterBalance.doseMl(WaterBalance.dryFraction(a.plant.profile), a.plant)
+
+    @Test
+    fun uptakeFromTheDescribedStateIsWithinFactorTwo() {
+        for (a in fieldAnchors) assertWithinFactorTwo(uptakePredicted(a), a.uptakeG, "${a.name} uptake")
+    }
+
+    /** F, kept evenly moist, uses about 3x the prediction: a known open item (D112), printed in the table, not asserted. */
+    @Test
+    fun wetUseIsWithinFactorTwoForPAndSAndDryEndIsLower() {
+        for (a in fieldAnchors) {
+            val r = replay(a)
+            if (a.name != "F") assertWithinFactorTwo(r.wetUse, a.wetUseG, "${a.name} wet use")
+            assertTrue(r.dryUse < r.wetUse, "${a.name} dry-end use ${r.dryUse} should be below wet use ${r.wetUse}")
+        }
+    }
+
+    @Test
+    fun doseForPAndSIsWithinOneAndAHalfOfWhatThePotTook() {
+        for (a in fieldAnchors.filter { it.name != "F" }) {
+            val ratio = appDose(a) / measuredDose(a)
+            assertTrue(ratio in 1 / 1.5..1.5, "${a.name} dose ${appDose(a)}, measured uptake with drainage ${measuredDose(a)}")
+        }
+    }
+
+    @Test
+    fun daysFromFullToPromptMoveNoMoreThanThirtyPercent() {
+        for (a in fieldAnchors) {
+            val days = replay(a).daysToPrompt
+            assertTrue(abs(days.toDouble() / a.daysToPromptBefore - 1) <= 0.3, "${a.name}: $days days, before ${a.daysToPromptBefore}")
+        }
+    }
+
+    @Test
+    fun fieldAnchorTable() {
+        val header = "anchor | AWF | drying share | capacity | dry fraction | wet use pred | wet use meas | dry use pred | dry use meas | " +
+            "uptake pred | uptake meas | dose | meas uptake x drain | days full to prompt | before"
+        val rows = fieldAnchors.map { a ->
+            val r = replay(a)
+            listOf(
+                a.name, f(WaterBalance.availableWaterFraction(a.plant.pot), 3), f(WaterBalance.dryingShare(a.plant)), f(r.capacity, 0),
+                f(WaterBalance.dryFraction(a.plant.profile)),
+                f(r.wetUse, 1) + if (a.wetAtPrompt) " (prompt day)" else "", f(a.wetUseG, 1),
+                f(r.dryUse, 1) + " (days ${r.dryDays})", a.dryUseG?.let { f(it, 1) } ?: "-",
+                f(uptakePredicted(a), 0) + " (d=${f(a.startDepletion)})", f(a.uptakeG, 0),
+                f(appDose(a), 0), f(measuredDose(a), 0), r.daysToPrompt.toString(), a.daysToPromptBefore.toString(),
+            ).joinToString(" | ")
+        }
+        println((listOf(header) + rows).joinToString("\n"))
     }
 }

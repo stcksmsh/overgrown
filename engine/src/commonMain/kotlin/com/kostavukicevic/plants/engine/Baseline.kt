@@ -75,7 +75,7 @@ class Baseline(private val summerIntervalDays: (Plant) -> Double) : WateringMode
 
     /** The interval implies an even draw-down: the dry fraction of the bucket over the interval. */
     override fun predictedUseMl(plant: Plant, state: BaselineState, day: WeatherDay) =
-        WaterBalance.dryFraction(plant.profile) * WaterBalance.capacityMl(plant.pot) / intervalDays(plant, state, day.date)
+        WaterBalance.dryFraction(plant.profile) * WaterBalance.capacityMl(plant) / intervalDays(plant, state, day.date)
 
     private fun opensToSky(plant: Plant) =
         (plant.place as? Place.Outdoor)?.rainExposure == RainExposure.OPEN
@@ -121,7 +121,7 @@ class Baseline(private val summerIntervalDays: (Plant) -> Double) : WateringMode
                 return Recommendation(Action.Hold(HoldReason.RAIN_EXPECTED))
             }
         }
-        val dose = WaterBalance.doseMl(WaterBalance.dryFraction(plant.profile), plant.pot)
+        val dose = WaterBalance.doseMl(WaterBalance.dryFraction(plant.profile), plant)
         return Recommendation(Action.WaterNow(dose.roundToInt(), PromptReason.DRY_BY_MODEL))
     }
 
@@ -133,7 +133,7 @@ class Baseline(private val summerIntervalDays: (Plant) -> Double) : WateringMode
          */
         fun summerIntervalFromEngine(plant: Plant, midsummerDay: WeatherDay): Double {
             val use = WaterBalance.dailyUseMl(plant, midsummerDay, 1.0)
-            return max(1.0, WaterBalance.dryFraction(plant.profile) * WaterBalance.capacityMl(plant.pot) / use)
+            return max(1.0, WaterBalance.dryFraction(plant.profile) * WaterBalance.capacityMl(plant) / use)
         }
     }
 }

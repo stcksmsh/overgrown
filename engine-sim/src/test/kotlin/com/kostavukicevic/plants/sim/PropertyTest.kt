@@ -101,7 +101,7 @@ class PropertyTest {
             val state = EngineState(depletion = d)
             val next = Engine.advance(plant, state, day)
             val expected = WaterBalance.stepDepletion(
-                d, WaterBalance.dailyUseMl(plant, day, 1.0), WaterBalance.rainRefillMl(plant, day), WaterBalance.capacityMl(plant.pot),
+                d, WaterBalance.dailyUseMl(plant, day, 1.0), WaterBalance.rainRefillMl(plant, day), WaterBalance.capacityMl(plant),
                 WaterBalance.dryFraction(plant.profile),
             )
             assertEquals(expected, next.depletion, 1e-12)
@@ -198,9 +198,9 @@ class PropertyTest {
         val indoorPlants = arbPlant
             .map { it.copy(place = Place.Indoor(44.82, LightClass.MEDIUM), profile = it.profile.copy(winterRules = false)) }
             // A daily prompt cannot protect a pot that loses more than 15 % of its water a day.
-            .filter { WaterBalance.dailyUseMl(it, day, 2.0) / WaterBalance.capacityMl(it.pot) <= 0.15 }
+            .filter { WaterBalance.dailyUseMl(it, day, 2.0) / WaterBalance.capacityMl(it) <= 0.15 }
         checkAll(indoorPlants, Arb.element(2.0, 0.5), Arb.boolean()) { plant, trueK, quick ->
-            val capacity = WaterBalance.capacityMl(plant.pot)
+            val capacity = WaterBalance.capacityMl(plant)
             val intended = bandOf(WaterBalance.dryFraction(plant.profile))
             var s = Engine.initial(plant)
             var truth = 0.0
