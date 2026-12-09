@@ -94,6 +94,8 @@ internal fun TodayContent(
     onDismiss: (AlertEvent) -> Unit = {},
     /** A cold card was tapped: open its "What to do" page. */
     onOpen: (AlertEvent) -> Unit = {},
+    /** The bring-in and take-out cards (D110), under the alert cards. */
+    prompts: @Composable () -> Unit = {},
     weather: @Composable () -> Unit,
 ) {
     if (list.isEmpty()) {
@@ -104,6 +106,7 @@ internal fun TodayContent(
     val groups = TodayGroups(list)
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.cardGap)) {
         for (e in events) AlertCard(e, today, onDone = { onDone(e) }, onDismiss = { onDismiss(e) }, onOpen = { onOpen(e) })
+        prompts()
         if (groups.doNow.isEmpty()) {
             Text(
                 if (events.isEmpty()) voicedResource(R.string.today_all_fine)

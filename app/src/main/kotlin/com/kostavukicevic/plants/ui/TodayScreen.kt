@@ -33,6 +33,7 @@ import com.kostavukicevic.plants.voicedResource
 import com.kostavukicevic.plants.data.AlertEvent
 import com.kostavukicevic.plants.data.AwayPeriod
 import com.kostavukicevic.plants.data.BeforeYouGo
+import com.kostavukicevic.plants.data.ColdStay
 import com.kostavukicevic.plants.data.PlantStatus
 import com.kostavukicevic.plants.notify.WelcomeBack
 import com.kostavukicevic.plants.ui.theme.Overgrown
@@ -42,8 +43,10 @@ import com.kostavukicevic.plants.ui.theme.Type
 import com.kostavukicevic.plants.weather.MetNorway
 import com.kostavukicevic.plants.weather.OpenMeteo
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.TimeZone
 import kotlinx.datetime.plus
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
@@ -56,6 +59,7 @@ fun TodayScreen(
     onPlaces: () -> Unit,
     onSettings: () -> Unit,
     onAlert: (AlertEvent) -> Unit = {},
+    onAddPlace: () -> Unit = {},
 ) {
     val g = rememberGraph()
     val c = LocalContext.current
@@ -66,6 +70,16 @@ fun TodayScreen(
     val events by produceState<List<AlertEvent>?>(null, tick, statuses) { value = statuses?.let { g.garden.alertEvents(it) } }
     // Done and Dismiss hide the card at once, until the reload that follows them stores and shows the answer.
     var answered by remember(events) { mutableStateOf(emptySet<String>()) }
+    // The plants inside since a cold event whose last cold night is over (D110). The take-out notification's job
+    // signals a change when it posts, so a screen left open shows the card then too.
+    val takeOuts by produceState(emptyList<ColdStay>(), tick, statuses) {
+        val zone = TimeZone.currentSystemDefault()
+        value = statuses?.let { s -> g.garden.takeOuts(s) { p, d -> g.scheduler.morningAt(p, d, zone) } } ?: emptyList()
+    }
+    // "Taken out" and a place for "Bring in" hide the card at once, until the reload after storing it.
+    var moved by remember(statuses) { mutableStateOf(emptySet<Long>()) }
+    val places by g.garden.places.collectAsState(null)
+    val ticks by g.bringInTicks.collectAsState()
     // Keyed on the statuses too: a fetch that ends before they first load must still show.
     // Credits every provider of the places shown: fallback is per place, so one place's fetch says nothing of another's.
     val lastFetch by produceState<Pair<Long, List<String>>?>(null, tick, statuses) {
@@ -156,6 +170,20 @@ fun TodayScreen(
             onDone = { e -> answered += e.key; act { g.garden.done(e); g.scheduler.cancelEvent(e) } },
             onDismiss = { e -> answered += e.key; act { g.garden.dismiss(e); g.scheduler.cancelEvent(e) } },
             onOpen = onAlert,
+            prompts = {
+                if (LocalBringInLook.current == BringInLook.TodayCard) {
+                    // A plant in two cold events is brought in once, for the first.
+                    val actions = BringInActions(
+                        indoor = places?.filter { !it.outdoor },
+                        ticks = ticks,
+                        onTick = { b, step, on -> g.bringInTicks.update { it.toggled(b, step, on) } },
+                        onBroughtIn = { b, place -> moved += b.plant.id; act { g.scheduler.broughtIn(b.plant.id, place.id) } },
+                        onAddPlace = onAddPlace,
+                    )
+                    for (b in visible.flatMap { bringIns(it, list) }.distinctBy { it.plant.id }) if (b.plant.id !in moved) BringInCard(b, actions)
+                }
+                for (t in takeOuts) if (t.plant.id !in moved) TakeOutCard(t) { moved += t.plant.id; act { g.scheduler.takenOut(t.plant.id) } }
+            },
         ) {
             // Indoor places use no weather, so a garden of only indoor plants shows none of this.
             if (list.any { it.place.outdoor }) WeatherStatus(lastFetch, Clock.System.now(), refreshing, failed) {

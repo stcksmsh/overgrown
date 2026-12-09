@@ -155,7 +155,7 @@ class InsideTest {
 
     @AfterTest fun close() { dbs.forEach { it.close() } }
 
-    private fun garden(name: String): Garden {
+    private fun garden(name: String, care: CareDb? = null): Garden {
         val db = Room.inMemoryDatabaseBuilder<GardenDb>()
             .setDriver(BundledSQLiteDriver())
             .setQueryCoroutineContext(Dispatchers.Default)
@@ -164,7 +164,7 @@ class InsideTest {
         val http = HttpTransport { _, _ -> HttpResponse(503, emptyMap(), "") }
         val om = OpenMeteo(http, InMemoryResponseStore(), { clock })
         val met = MetNorway(http, InMemoryResponseStore(), { clock }, "test", TimeZone.UTC)
-        return Garden(db, settings, WeatherService(om, met, settings), om, { null }, { clock }, { TimeZone.UTC }, dir.resolve("$name-photos").toFile())
+        return Garden(db, settings, WeatherService(om, met, settings), om, { care }, { clock }, { TimeZone.UTC }, dir.resolve("$name-photos").toFile())
     }
 
     /** An outdoor plant, and the indoor place's id. */
@@ -301,5 +301,84 @@ class InsideTest {
         b.importJson(a.exportJson("0.1.0"))
         assertEquals(listOf("BROUGHT_IN" to null), dbs.last().dao().events(plantId).map { it.type to it.placeId })
         assertNull(b.status(plantId)?.inside)
+    }
+
+    // Cold stays: a plant brought in while a cold event names it, and when it may go back out (D110).
+
+    /** A plant that takes no less than 5 degC, as in the alert test above. */
+    private val tender = CareDb(
+        schemaVersion = CareDb.SUPPORTED_SCHEMA, dataVersion = 1, sourceCommit = "test",
+        archetypes = mapOf("tender" to Archetype("Tender", CareGroups(temperature = Temperature(minTempC = 5.0)))),
+    )
+
+    /** The garden's own morning: 09:00 UTC on the day. */
+    private val morning: (PlaceEntity, LocalDate) -> Instant = { _, d -> Instant.parse("${d}T09:00:00Z") }
+
+    /** A tender plant on the balcony with cold nights ending on [cold] (days from day0), and the indoor place's id. */
+    private suspend fun Garden.coldSeed(vararg cold: Int): Pair<Long, Long> {
+        val out = savePlace(balcony.copy(id = 0))
+        val inPlace = savePlace(livingRoom.copy(id = 0))
+        dbs.last().dao().upsertWeather(weather.mapIndexed { n, w -> w.copy(placeId = out, tMinC = if (n in cold) 0.0 else 8.0, tMaxC = 14.0) })
+        return savePlant(plant(0, placeId = out).copy(archetypeId = "tender")) to inPlace
+    }
+
+    private suspend fun Garden.stays() = coldStays(statuses(), morning)
+
+    @Test
+    fun broughtInForAColdNightItMayGoOutTheMorningAfterIt() = runTest {
+        // Today is day 3; the cold nights end on days 4 and 5.
+        val g = garden("stay", tender)
+        val (plantId, inPlace) = g.coldSeed(4, 5)
+        val event = g.broughtInside(plantId, inPlace)
+        assertEquals(listOf(plantId to Instant.parse("${day(5)}T09:00:00Z")), g.stays().map { it.plant.id to it.outAt })
+        assertEquals(event, g.stays().single().event)
+        assertEquals("Living room", g.stays().single().inside.name)
+        assertEquals("Balcony", g.stays().single().place.name)
+        assertTrue(g.takeOuts(g.statuses(), morning).isEmpty())
+
+        // Taken out: the stay is over and forgotten.
+        g.takenOut(plantId)
+        assertTrue(g.stays().isEmpty())
+        g.broughtInside(plantId, inPlace).also { g.takenOut(plantId) }
+        assertTrue(g.stays().isEmpty())
+    }
+
+    @Test
+    fun withTheLastColdNightEndingThisMorningItMayGoOutFromThisMorning() = runTest {
+        val g = garden("stay-today", tender)
+        val (plantId, inPlace) = g.coldSeed(3)
+        g.broughtInside(plantId, inPlace)
+        // 08:00 is before the 09:00 morning: not yet.
+        assertEquals(Instant.parse("${day(3)}T09:00:00Z"), g.stays().single().outAt)
+        assertTrue(g.takeOuts(g.statuses(), morning).isEmpty())
+        val early: (PlaceEntity, LocalDate) -> Instant = { _, d -> Instant.parse("${d}T07:00:00Z") }
+        assertEquals(listOf(plantId), g.takeOuts(g.statuses(), early).map { it.plant.id })
+    }
+
+    @Test
+    fun broughtInWithNoColdEventAheadItGetsNoTakeOutPrompt() = runTest {
+        val g = garden("no-cold", tender)
+        val (plantId, inPlace) = g.coldSeed()
+        g.broughtInside(plantId, inPlace)
+        assertEquals("Living room", g.status(plantId)?.inside?.name)
+        assertTrue(g.stays().isEmpty())
+    }
+
+    @Test
+    fun oneTapGoesToTheLastIndoorPlaceOrTheOnlyOne() = runTest {
+        val g = garden("last-place")
+        val (plantId, inPlace) = g.seed()
+        // One indoor place: that one.
+        assertEquals(inPlace, g.lastIndoorPlace(plantId)?.id)
+        // Two, and the plant never went in: unknown.
+        val kitchen = g.savePlace(livingRoom.copy(id = 0, name = "Kitchen"))
+        assertNull(g.lastIndoorPlace(plantId))
+        // The one it went to last.
+        g.broughtInside(plantId, kitchen)
+        g.takenOut(plantId)
+        assertEquals(kitchen, g.lastIndoorPlace(plantId)?.id)
+        // That place deleted: the only one left.
+        assertTrue(g.deletePlace(kitchen))
+        assertEquals(inPlace, g.lastIndoorPlace(plantId)?.id)
     }
 }

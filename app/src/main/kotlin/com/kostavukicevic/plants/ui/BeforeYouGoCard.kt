@@ -133,7 +133,7 @@ internal fun waterLine(w: WaterBefore): String =
     stringResource(if (w.checkFirst) R.string.before_check else R.string.before_water, w.status.plant.name, Texts.roundDose(w.doseMl))
 
 /** A line's other answer, shown before its main action. */
-private class SecondAction(val text: String, val label: String, val onClick: () -> Unit)
+internal class SecondAction(val text: String, val label: String, val onClick: () -> Unit)
 
 /**
  * One thing to do. Not done: its sentence and an [action] button, after the [second] one if any. Done: the sentence
@@ -143,7 +143,7 @@ private class SecondAction(val text: String, val label: String, val onClick: () 
  * line's page while not done.
  */
 @Composable
-private fun TickLine(
+internal fun TickLine(
     text: String,
     ticked: Boolean,
     action: String,

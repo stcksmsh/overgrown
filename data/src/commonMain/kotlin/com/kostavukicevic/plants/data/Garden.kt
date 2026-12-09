@@ -70,6 +70,12 @@ class EventDateBeforeAcquired(date: LocalDate, val acquiredOn: LocalDate) :
 /** One day of the plant screen's strip; [waterLeft] is 0..1 at the start of the day. */
 data class OutlookDay(val date: LocalDate, val waterLeft: Double, val frost: Boolean, val rain: Boolean, val heat: Boolean)
 
+/**
+ * An outdoor plant brought into [inside] while a cold event named it, by the BROUGHT_IN [event]. It may go back to
+ * [place] from [outAt], once its last cold night is over (D110).
+ */
+data class ColdStay(val plant: PlantEntity, val place: PlaceEntity, val inside: PlaceEntity, val event: Long, val outAt: Instant)
+
 /** The app's single entry to stored data, weather and the engine. */
 class Garden(
     private val db: GardenDb,
@@ -180,8 +186,58 @@ class Garden(
         val plant = requireNotNull(dao.plant(plantId)) { "no plant $plantId" }
         require(dao.place(plant.placeId)?.outdoor == true) { "plant $plantId is not outdoors" }
         require(dao.place(placeId)?.outdoor == false) { "place $placeId is not an indoor place" }
-        return dao.insertEvent(EventEntity(plantId = plantId, date = today().toString(), type = "BROUGHT_IN", placeId = placeId))
+        val cold = lastColdNight(plant) != null
+        val id = dao.insertEvent(EventEntity(plantId = plantId, date = today().toString(), type = "BROUGHT_IN", placeId = placeId))
+        // Only a stay begun while a cold event names the plant earns a "Take it back out" prompt (D110).
+        if (cold) settings.addColdStay(id)
+        return id
     }
+
+    /**
+     * The last cold night from today that [plant] would have outside, inside or not: the date of its latest cold,
+     * frost or root-freeze alert, the night ending on that morning (D92). Null when none is ahead.
+     */
+    private suspend fun lastColdNight(plant: PlantEntity): LocalDate? {
+        val place = dao.place(plant.placeId)?.takeIf { it.outdoor } ?: return null
+        // Without the places, no BROUGHT_IN resolves, so this is the plant as if it had stayed out.
+        val outside = Planner.status(plant, place, dao.events(plant.id), dao.weather(place.id), dao.climatology(place.id), careDb(), today())
+        return outside.alerts.filter { it.type.kind() == AlertKind.COLD && it.date >= today() }.maxOfOrNull { it.date }
+    }
+
+    /**
+     * Where [plantId] goes when it is brought inside in one tap: the indoor place it last went to, if that is still an
+     * indoor place, else the only indoor place there is. Null when neither is known.
+     */
+    suspend fun lastIndoorPlace(plantId: Long): PlaceEntity? {
+        val indoor = dao.allPlaces().filter { !it.outdoor }
+        val last = dao.events(plantId).lastOrNull { it.type == "BROUGHT_IN" }?.placeId
+        return indoor.find { it.id == last } ?: indoor.singleOrNull()
+    }
+
+    /**
+     * The plants inside since a cold event named them, from [statuses], each with the moment it may go back out: the
+     * morning ([morningAt]) after its last cold night, or of today once no cold night is ahead. A stay that ended, or
+     * was replaced by a later move, is forgotten.
+     */
+    suspend fun coldStays(statuses: List<PlantStatus>, morningAt: (PlaceEntity, LocalDate) -> Instant): List<ColdStay> {
+        val stored = settings.coldStays.first()
+        if (stored.isEmpty()) return emptyList()
+        val today = today()
+        val out = ArrayList<ColdStay>()
+        for (s in statuses) {
+            val inside = s.inside ?: continue
+            val event = dao.events(s.plant.id).lastOrNull { it.type == "BROUGHT_IN" }?.id ?: continue
+            if (event !in stored) continue
+            val night = maxOf(lastColdNight(s.plant) ?: today, today)
+            out += ColdStay(s.plant, s.place, inside, event, morningAt(s.place, night))
+        }
+        settings.keepColdStays(out.map { it.event }.toSet())
+        return out
+    }
+
+    /** [ColdStay]s whose take-out time has come. */
+    suspend fun takeOuts(statuses: List<PlantStatus>, morningAt: (PlaceEntity, LocalDate) -> Instant): List<ColdStay> =
+        coldStays(statuses, morningAt).filter { it.outAt <= now() }
 
     /** The plant is back at its own place from today. */
     suspend fun takenOut(plantId: Long) = dao.insertEvent(EventEntity(plantId = plantId, date = today().toString(), type = "TAKEN_OUT"))
@@ -701,6 +757,7 @@ class Settings(private val store: DataStore<Preferences>) : FallbackState {
     private val awayLeaveKey = stringPreferencesKey("away_leave")
     private val awayBackKey = stringPreferencesKey("away_back")
     private val awayTicksKey = stringSetPreferencesKey("away_ticks")
+    private val coldStaysKey = stringSetPreferencesKey("cold_stays")
     private val acksSerializer = ListSerializer(AlertAck.serializer())
 
     override suspend fun useFallback() = store.data.first()[fallbackKey] ?: false
@@ -775,6 +832,17 @@ class Settings(private val store: DataStore<Preferences>) : FallbackState {
     /** Removes [tick], also as stored with the day it was ticked ([tickedOn]). */
     suspend fun untickAway(tick: String) {
         store.edit { p -> p[awayTicksKey] = (p[awayTicksKey] ?: emptySet()).filterNot { it == tick || it.startsWith("$tick@") }.toSet() }
+    }
+
+    /** The BROUGHT_IN event ids of stays begun for a cold event, kept on the phone only: not in the export. */
+    val coldStays: Flow<Set<Long>> get() = store.data.map { p -> p[coldStaysKey].orEmpty().mapNotNull { it.toLongOrNull() }.toSet() }
+    suspend fun addColdStay(event: Long) { store.edit { it[coldStaysKey] = it[coldStaysKey].orEmpty() + event.toString() } }
+    /** Forgets every stay not in [events]. */
+    suspend fun keepColdStays(events: Set<Long>) {
+        store.edit { p ->
+            val kept = p[coldStaysKey].orEmpty().filter { it.toLongOrNull() in events }.toSet()
+            if (kept != p[coldStaysKey].orEmpty()) p[coldStaysKey] = kept
+        }
     }
 
     /** Done and Dismiss on alert events, as JSON. An unreadable value is treated as none, so alerts show again. */

@@ -35,6 +35,7 @@ import com.kostavukicevic.plants.data.AlertEvent
 import com.kostavukicevic.plants.data.AlertKind
 import com.kostavukicevic.plants.data.AwayPeriod
 import com.kostavukicevic.plants.data.BeforeYouGo
+import com.kostavukicevic.plants.data.ColdStay
 import com.kostavukicevic.plants.data.alertEvents
 import com.kostavukicevic.plants.data.alreadyPosted
 import com.kostavukicevic.plants.data.applyAcks
@@ -54,11 +55,14 @@ import com.kostavukicevic.plants.engine.Moisture
 import com.kostavukicevic.plants.engine.Solar
 import com.kostavukicevic.plants.engine.WaterStrategy
 import com.kostavukicevic.plants.graph
+import com.kostavukicevic.plants.ui.BRING_IN_LOOK
+import com.kostavukicevic.plants.ui.BringInLook
 import com.kostavukicevic.plants.weather.RefreshSchedule
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
@@ -186,16 +190,18 @@ object Notifier {
      * One notification per weather event, naming all its plants: "Frost Mon-Wed: Boris". True if it was shown.
      * [boris] voices the body after the plain instruction; the title is plain in both voices.
      */
-    fun postAlert(c: Context, e: AlertEvent, today: LocalDate, boris: Boolean): Boolean {
+    fun postAlert(c: Context, e: AlertEvent, today: LocalDate, boris: Boolean, into: PlaceEntity? = null): Boolean {
         if (!allowed(c)) return false
         val text = Texts.eventAdvice(c, e, boris)
-        val n = NotificationCompat.Builder(c, CHANNEL_ALERTS)
+        val b = NotificationCompat.Builder(c, CHANNEL_ALERTS)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(Texts.eventTitle(c, e, today))
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setContentIntent(openAlert(c, AlertAck.of(e)))
             .setAutoCancel(true)
+        broughtIn(c, b, AlertAck.of(e), e, into)
+        val n = b
             .addAction(0, c.getString(R.string.alert_done), eventAction(c, ActionReceiver.ACTION_DONE, AlertAck.of(e)))
             .addAction(0, c.getString(R.string.alert_dismiss), eventAction(c, ActionReceiver.ACTION_DISMISS, AlertAck.of(e)))
             .build()
@@ -203,20 +209,46 @@ object Notifier {
     }
 
     /**
+     * A cold event's first action, "Brought in" (D110), which keeps the three actions a notification has room for:
+     * Brought in, Done, Dismiss. For one plant whose indoor place is known ([into], Garden.lastIndoorPlace) it stores
+     * that the plant went there; for several plants, or no known place, it opens the prompt to pick one: the "What to
+     * do" page in look A, Today in look B. No other kind of event has it.
+     */
+    private fun broughtIn(c: Context, b: NotificationCompat.Builder, posted: AlertAck, e: AlertEvent, into: PlaceEntity?) {
+        if (e.kind != AlertKind.COLD) return
+        val plant = e.plants.singleOrNull()
+        val intent = if (plant != null && into != null) {
+            val record = encodeAckList(listOf(posted))
+            actionIntent(c, 31 * alertId(posted) + ActionReceiver.ACTION_BROUGHT_IN.hashCode(), ActionReceiver.ACTION_BROUGHT_IN, "plant/${plant.id}/in/${into.id}") {
+                putExtra(ActionReceiver.EXTRA_PLANT, plant.id)
+                putExtra(ActionReceiver.EXTRA_PLACE, into.id)
+                putExtra(ActionReceiver.EXTRA_EVENT, record)
+            }
+        } else if (BRING_IN_LOOK == BringInLook.WhatToDoPage) {
+            openAlert(c, posted)
+        } else {
+            openApp(c, null)
+        }
+        b.addAction(0, c.getString(R.string.notif_action_brought_in), intent)
+    }
+
+    /**
      * The evening notification before one more night of a cold event already posted as [posted]: "Tonight about −5 °C:
      * Boris", then what to do. It takes the event's notification slot; Done or Dismiss here answers this night only.
      * [minC] is that night's forecast low, null where there is none. True if it was shown.
      */
-    fun postNight(c: Context, posted: AlertAck, e: AlertEvent, minC: Double?, boris: Boolean): Boolean {
+    fun postNight(c: Context, posted: AlertAck, e: AlertEvent, minC: Double?, boris: Boolean, into: PlaceEntity? = null): Boolean {
         if (!allowed(c)) return false
         val text = Texts.eventAdvice(c, e, boris)
-        val n = NotificationCompat.Builder(c, CHANNEL_ALERTS)
+        val b = NotificationCompat.Builder(c, CHANNEL_ALERTS)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(Texts.nightTitle(c, e, minC))
             .setContentText(text)
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setContentIntent(openAlert(c, posted))
             .setAutoCancel(true)
+        broughtIn(c, b, posted, e, into)
+        val n = b
             .addAction(0, c.getString(R.string.alert_done), eventAction(c, ActionReceiver.ACTION_DONE, posted))
             .addAction(0, c.getString(R.string.alert_dismiss), eventAction(c, ActionReceiver.ACTION_DISMISS, posted))
             .build()
@@ -243,6 +275,29 @@ object Notifier {
 
     /** Takes down the notification posted for [posted]. */
     fun cancelAlert(c: Context, posted: AlertAck) = NotificationManagerCompat.from(c).cancel(ALERT_TAG, alertId(posted))
+
+    /** A plant's take-out notification is tagged, so its id, the plant's, never meets another's. */
+    const val TAKE_OUT_TAG = "takeout"
+
+    /**
+     * Once a plant's cold nights are over: "Take Boris back out to Balcony", where it is now, and "Taken out" (D110).
+     * Opens the plant. True if it was shown.
+     */
+    fun postTakeOut(c: Context, stay: ColdStay): Boolean {
+        if (!allowed(c)) return false
+        val text = c.getString(R.string.inside_at, stay.inside.name)
+        val n = NotificationCompat.Builder(c, CHANNEL_PROMPTS)
+            .setSmallIcon(R.drawable.ic_notification)
+            .setContentTitle(c.getString(R.string.take_out_title, stay.plant.name, stay.place.name))
+            .setContentText(text)
+            .setContentIntent(openApp(c, stay.plant.id))
+            .setAutoCancel(true)
+            .addAction(0, c.getString(R.string.inside_taken_out), plantAction(c, ActionReceiver.ACTION_TAKEN_OUT, stay.plant.id, 7))
+            .build()
+        return post(c, stay.plant.id.toInt(), n, TAKE_OUT_TAG)
+    }
+
+    fun cancelTakeOut(c: Context, plantId: Long) = NotificationManagerCompat.from(c).cancel(TAKE_OUT_TAG, plantId.toInt())
 
     /** Asks for a foreground visit to refresh the forecast. [boris] voices the body; the title is plain in both voices. */
     fun postStale(c: Context, boris: Boolean) {
@@ -329,10 +384,12 @@ class ActionReceiver : BroadcastReceiver() {
         val posted = decodeAckList(intent.getStringExtra(EXTRA_EVENT)).singleOrNull()
         // Only a band the engine knows (each strategy offers its own, Learning.soilAnswers); anything else is ignored.
         val moisture = intent.getStringExtra(EXTRA_MOISTURE)?.let { m -> Moisture.entries.find { it.name == m } }
+        val placeId = intent.getLongExtra(EXTRA_PLACE, -1).takeIf { it > 0 }
         val valid = when (action) {
-            ACTION_WATERED, ACTION_SNOOZE -> plantId != null
+            ACTION_WATERED, ACTION_SNOOZE, ACTION_TAKEN_OUT -> plantId != null
             ACTION_ANSWER -> plantId != null && moisture != null
             ACTION_DONE, ACTION_DISMISS -> posted != null
+            ACTION_BROUGHT_IN -> plantId != null && placeId != null && posted != null
             else -> false
         }
         if (!valid) return
@@ -340,7 +397,13 @@ class ActionReceiver : BroadcastReceiver() {
         val g = context.graph
         CoroutineScope(SupervisorJob() + Dispatchers.IO).launch {
             try {
-                if (plantId != null) {
+                if (action == ACTION_BROUGHT_IN && plantId != null && placeId != null && posted != null) {
+                    // A plant or place changed since the notification was posted stores nothing (Scheduler.broughtIn).
+                    g.scheduler.broughtIn(plantId, placeId)
+                    Notifier.cancelAlert(context, posted)
+                } else if (action == ACTION_TAKEN_OUT && plantId != null) {
+                    g.scheduler.takenOut(plantId)
+                } else if (plantId != null) {
                     // A plant deleted since the notification was posted takes no answer.
                     val plant = g.garden.plant(plantId)
                     if (plant != null) when (action) {
@@ -375,7 +438,10 @@ class ActionReceiver : BroadcastReceiver() {
         const val ACTION_ANSWER = "com.kostavukicevic.plants.ANSWER"
         const val ACTION_DONE = "com.kostavukicevic.plants.DONE"
         const val ACTION_DISMISS = "com.kostavukicevic.plants.DISMISS"
+        const val ACTION_BROUGHT_IN = "com.kostavukicevic.plants.BROUGHT_IN"
+        const val ACTION_TAKEN_OUT = "com.kostavukicevic.plants.TAKEN_OUT"
         const val EXTRA_PLANT = "plant"
+        const val EXTRA_PLACE = "place"
         const val EXTRA_MOISTURE = "moisture"
         const val EXTRA_EVENT = "event"
     }
@@ -401,6 +467,7 @@ class NotifyWorker(context: Context, params: WorkerParameters) : CoroutineWorker
             KIND_STALE -> Notifier.postStale(c, g.settings.borisVoice.first())
             KIND_BEFORE -> g.scheduler.runBefore()
             KIND_BACK -> g.scheduler.runBack()
+            KIND_TAKE_OUT -> g.scheduler.runTakeOut(inputData.getLong(PLANT, -1))
         }
         return Result.success()
     }
@@ -409,6 +476,7 @@ class NotifyWorker(context: Context, params: WorkerParameters) : CoroutineWorker
         const val KIND = "kind"; const val PLANT = "plant"; const val KEY = "key"; const val DAY = "day"
         const val KIND_PROMPT = "prompt"; const val KIND_REMINDER = "reminder"; const val KIND_ALERT = "alert"; const val KIND_STALE = "stale"
         const val KIND_NIGHT = "night"; const val KIND_MORNING = "morning"; const val KIND_BEFORE = "before"; const val KIND_BACK = "back"
+        const val KIND_TAKE_OUT = "takeout"
     }
 }
 
@@ -482,6 +550,68 @@ class Scheduler(private val context: Context, private val graph: Graph) {
         }
         scheduleBefore(graph.garden.beforeYouGo(statuses, visible), now, zone)
         scheduleBack(now, zone)
+        scheduleTakeOuts(statuses, now, zone)
+    }
+
+    /**
+     * Stores that [plantId] went into [placeId], from the bring-in prompt or its notification action, and forgets its
+     * ticked steps. A cold event with no plant left outside is gone, so its notification comes down. False when nothing
+     * was stored: the plant or the place changed kind, or went, since the prompt was shown.
+     */
+    suspend fun broughtIn(plantId: Long, placeId: Long): Boolean {
+        val before = graph.garden.alertEvents().filter { e -> e.kind == AlertKind.COLD && e.plants.any { it.id == plantId } }
+        try {
+            graph.garden.broughtInside(plantId, placeId)
+        } catch (_: IllegalArgumentException) {
+            return false
+        }
+        graph.bringInTicks.update { it - plantId }
+        val after = graph.garden.alertEvents()
+        for (e in before) if (after.none { AlertAck.of(e).overlaps(it) }) cancelEvent(e)
+        return true
+    }
+
+    /** "Taken out" from the take-out prompt or its notification: stored only while the plant is still inside. */
+    suspend fun takenOut(plantId: Long) {
+        if (graph.garden.status(plantId)?.inside != null) graph.garden.takenOut(plantId)
+        Notifier.cancelTakeOut(context, plantId)
+    }
+
+    /**
+     * Each plant inside since a cold event gets its take-out notification once, at the morning after its last cold
+     * night (D110). One already due is posted now, but never at night: then it waits for the morning. The record of
+     * stays that ended is forgotten.
+     */
+    private suspend fun scheduleTakeOuts(statuses: List<PlantStatus>, now: Instant, zone: TimeZone) {
+        val stays = graph.garden.coldStays(statuses) { p, d -> morningAt(p, d, zone) }
+        val keys = stays.map { takeOutKey(it.event) }.toSet()
+        val stale = prefs.all.keys.filter { it.startsWith(TAKE_OUT_PREFIX) && it !in keys }
+        if (stale.isNotEmpty()) prefs.edit { for (k in stale) remove(k) }
+        for (s in stays) {
+            if (alertPosted(takeOutKey(s.event))) continue
+            val local = now.toLocalDateTime(zone)
+            val at = when {
+                s.outAt > now -> s.outAt
+                local.time >= NIGHT_START -> morningAt(s.place, local.date.plus(DatePeriod(days = 1)), zone)
+                local.time < NIGHT_END -> morningAt(s.place, local.date, zone)
+                else -> now
+            }
+            enqueue("takeout-${s.plant.id}", at - now, workDataOf(NotifyWorker.KIND to NotifyWorker.KIND_TAKE_OUT, NotifyWorker.PLANT to s.plant.id))
+        }
+    }
+
+    /** Posts [plantId]'s take-out notification if its cold nights are over and it was not posted for this stay. */
+    suspend fun runTakeOut(plantId: Long): Boolean {
+        val zone = TimeZone.currentSystemDefault()
+        val stay = graph.garden.takeOuts(graph.garden.statuses()) { p, d -> morningAt(p, d, zone) }.find { it.plant.id == plantId } ?: return false
+        val key = takeOutKey(stay.event)
+        synchronized(POSTED_LOCK) {
+            if (alertPosted(key) || !Notifier.postTakeOut(context, stay)) return false
+            markAlertPosted(key)
+        }
+        // Today shows the take-out card from now too.
+        graph.changed()
+        return true
     }
 
     /**
@@ -587,12 +717,17 @@ class Scheduler(private val context: Context, private val graph: Graph) {
         }
         val minC = eventNights(e, statuses).find { it.date == night }?.value
         val boris = graph.settings.borisVoice.first()
+        val into = broughtInPlace(e)
         synchronized(POSTED_LOCK) {
             if (alertPosted(key)) return
             val posted = postedEvents(today).firstOrNull { it.overlaps(e) } ?: return
-            if (Notifier.postNight(context, posted, e, minC, boris)) markAlertPosted(key)
+            if (Notifier.postNight(context, posted, e, minC, boris, into)) markAlertPosted(key)
         }
     }
+
+    /** Where "Brought in" on a cold event's notification puts its one plant; null for several plants or none known. */
+    private suspend fun broughtInPlace(e: AlertEvent): PlaceEntity? =
+        if (e.kind == AlertKind.COLD) e.plants.singleOrNull()?.let { graph.garden.lastIndoorPlace(it.id) } else null
 
     /**
      * The morning job on a cold-event [day]: the plants can go back out, once, if the day's forecast high is still
@@ -792,13 +927,14 @@ class Scheduler(private val context: Context, private val graph: Graph) {
         val today = graph.garden.today()
         val e = graph.garden.alertEvents().find { scheduled.overlaps(it) } ?: return false
         val boris = graph.settings.borisVoice.first()
+        val into = broughtInPlace(e)
         // Checked, posted and recorded as one step: two workers at once would otherwise both post it.
         synchronized(POSTED_LOCK) {
             if (eventPosted(e, today)) return false
             // A milder notification of the same event is replaced, not left beside the new one.
             val earlier = postedEvents(today).filter { it.overlaps(e) }
             for (a in earlier) Notifier.cancelAlert(context, a)
-            if (!Notifier.postAlert(context, e, today, boris)) return false
+            if (!Notifier.postAlert(context, e, today, boris, into)) return false
             savePosted(postedEvents(today) + AlertAck.of(e))
             return true
         }
@@ -882,6 +1018,9 @@ class Scheduler(private val context: Context, private val graph: Graph) {
         fun beforeKey(plan: BeforeYouGo) = "$BEFORE_PREFIX${plan.trip.leave}|${plan.trip.back}"
         private const val BACK_PREFIX = "back|"
         fun backKey(trip: AwayPeriod) = "$BACK_PREFIX${Homecoming.key(trip)}"
+        private const val TAKE_OUT_PREFIX = "takeout|"
+        /** One take-out notification per stay, named by its BROUGHT_IN event. */
+        fun takeOutKey(event: Long) = "$TAKE_OUT_PREFIX$event"
         val EVENING_FALLBACK = LocalTime(18, 0)
         val MORNING_FALLBACK = LocalTime(9, 0)
         val MORNING_AFTER_SUNRISE = 2.hours
