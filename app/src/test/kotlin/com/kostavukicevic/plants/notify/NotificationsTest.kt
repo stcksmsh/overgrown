@@ -192,7 +192,7 @@ class NotificationsTest {
         g = fixedClockGraph({ Clock.System.now() }).first
         val acquired = g.garden.today().minus(DatePeriod(days = 7)).toString()
         val fern = runBlocking {
-            g.garden.savePlant(PlantEntity(name = "Fern", placeId = place(g, "Hall"), archetypeId = "indoor-moisture-loving", canopyWidthCm = 20.0, potVolumeL = 2.0, acquiredOn = acquired))
+            g.garden.savePlant(PlantEntity(name = "Fern", placeId = place(g, "Hall"), archetypeId = "indoor-moisture-loving", canopyWidthCm = 27.0, potVolumeL = 2.0, acquiredOn = acquired))
         }
         assertTrue(runBlocking { g.garden.status(fern)!! }.today is Action.CheckSoil)
         runBlocking {

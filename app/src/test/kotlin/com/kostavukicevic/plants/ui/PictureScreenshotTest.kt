@@ -97,7 +97,7 @@ class PictureScreenshotTest(private val dark: Boolean) {
     /** A plant in a new indoor place, with a stored photo as its picture when [picture] is set. */
     private fun plant(name: String, archetype: String, picture: Boolean): PlantEntity = runBlocking {
         val place = g.garden.savePlace(PlaceEntity(name = "Living room", outdoor = false, latitude = 44.8, longitude = 20.5))
-        val id = g.garden.savePlant(PlantEntity(name = name, placeId = place, archetypeId = archetype, canopyWidthCm = 20.0, potVolumeL = 2.0, acquiredOn = "2026-11-01"))
+        val id = g.garden.savePlant(PlantEntity(name = name, placeId = place, archetypeId = archetype, canopyWidthCm = 27.0, potVolumeL = 2.0, acquiredOn = "2026-11-01"))
         if (picture) g.garden.setPicture(id, g.garden.addPhoto(id, testPhoto()))
         g.garden.plant(id)!!
     }

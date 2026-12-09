@@ -26,7 +26,7 @@ class KMinTest {
         place = Place.Indoor(44.8, LightClass.HIGH),
     )
 
-    /** The pot uses about 0.06 of itself a day; answers given from that keep pulling K down, past the old floor of 0.3. */
+    /** The pot uses about 0.03 of itself a day; answers given from that keep pulling K down, past the old floor of 0.3. */
     @Test
     fun repeatedAnswersOnASlowPotKeepLoweringK() {
         val timeline = days(nov30, 8)
@@ -34,7 +34,7 @@ class KMinTest {
         state = Engine.advance(pachira, state, timeline[0])
         val ks = mutableListOf(state.belief.k)
         for (day in timeline.drop(1)) {
-            val trueDepletion = 0.06 * nov30.daysUntil(day.date)
+            val trueDepletion = 0.03 * nov30.daysUntil(day.date)
             val answer = listOf(Moisture.TOO_WET, Moisture.OK).first { trueDepletion in Learning.band(it) }
             state = Engine.apply(pachira, state, Event.CheckIn(day.date, answer))
             ks += state.belief.k
