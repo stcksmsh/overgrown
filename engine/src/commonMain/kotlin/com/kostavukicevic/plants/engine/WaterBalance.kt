@@ -3,6 +3,7 @@ package com.kostavukicevic.plants.engine
 
 import com.kostavukicevic.plants.engine.Coefficients as C
 import kotlin.math.PI
+import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.pow
 
@@ -128,10 +129,41 @@ object WaterBalance {
         return day.precipitationMm * potTopAreaM2(plant.pot) * 1000 * rainExposureFactor(place.rainExposure)
     }
 
-    /** One day of the bucket: draw down by use, then refill by rain up to the deficit. */
-    fun stepDepletion(depletion: Double, useMl: Double, refillMl: Double, capacityMl: Double): Double {
-        val afterUse = (depletion + useMl / capacityMl).coerceIn(0.0, 1.0)
+    /**
+     * One day of the bucket: draw down by use, slowed by water stress once depletion passes
+     * [stressThreshold], then refill by rain up to the deficit. [useMl] is the unstressed use.
+     */
+    fun stepDepletion(depletion: Double, useMl: Double, refillMl: Double, capacityMl: Double, stressThreshold: Double): Double {
+        val afterUse = drawDown(depletion.coerceIn(0.0, 1.0), useMl / capacityMl, stressThreshold)
         return (afterUse - refillMl / capacityMl).coerceIn(0.0, 1.0)
+    }
+
+    /**
+     * Depletion after one day of drawing [rate] (share of capacity per day, unstressed) from [d].
+     *
+     * FACT, the form: FAO-56 chapter 8, equation 84, https://www.fao.org/4/x0490e/x0490e0e.htm :
+     * "Ks is a dimensionless transpiration reduction factor dependent on available soil water [0 - 1]";
+     * "When the root zone depletion is smaller than RAW, Ks = 1"; "For Dr > RAW, Ks is given by"
+     * Ks = (TAW - Dr) / ((1 - p) TAW), with RAW = p TAW and "p fraction of TAW that a crop can extract
+     * from the root zone without suffering water stress". With d = Dr / TAW: Ks = 1 for d <= p,
+     * else (1 - d) / (1 - p).
+     *
+     * PRIOR, the threshold p: the plant's dry fraction, the depletion its care data says it takes
+     * before it needs water, so stress starts where the engine prompts and the wet end is unchanged.
+     * FAO-56 gives no p for container plants ("A value of 0.50 for p is commonly used for many
+     * crops", same page); the dry fractions, 0.3 to 0.95, bracket it.
+     *
+     * Within the day the rate is integrated exactly rather than applied at the day's start, so a
+     * large day's use cannot carry the pot far past the threshold: linear up to p, then
+     * dd/dt = rate (1 - d) / (1 - p), whose solution is 1 - d = (1 - d_p) exp(-rate t / (1 - p)).
+     * Depletion approaches 1 but never passes it.
+     */
+    private fun drawDown(d: Double, rate: Double, p: Double): Double {
+        val linear = d + rate
+        if (linear <= p || p >= 1.0) return linear.coerceAtMost(1.0)
+        val start = max(d, p)
+        val daysAbove = if (d >= p) 1.0 else 1.0 - (p - d) / rate
+        return 1 - (1 - start) * exp(-rate * daysAbove / (1 - p))
     }
 
     /** Dose to bring the pot back to full: more if it drains so some runs through, less if it has no holes. */
