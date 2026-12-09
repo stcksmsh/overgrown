@@ -177,13 +177,8 @@ object WaterBalance {
     }
 
     /** Dose to bring the pot back to full: more if it drains so some runs through, less if it has no holes. */
-    fun doseMl(depletion: Double, plant: Plant): Double = doseMl(depletion, plant.pot, capacityMl(plant))
-
-    /** Dose against the pot's saturated reservoir; for a plant, use the overload that takes it. */
-    fun doseMl(depletion: Double, pot: Pot): Double = doseMl(depletion, pot, capacityMl(pot))
-
-    private fun doseMl(depletion: Double, pot: Pot, capacity: Double): Double {
-        val deficit = depletion * capacity
-        return if (pot.drainageHoles) deficit * (1 + C.DOSE_DRAINED_EXTRA) else deficit * (1 - C.DOSE_UNDRAINED_REDUCTION)
+    fun doseMl(depletion: Double, plant: Plant): Double {
+        val deficit = depletion * capacityMl(plant)
+        return if (plant.pot.drainageHoles) deficit * (1 + C.DOSE_DRAINED_EXTRA) else deficit * (1 - C.DOSE_UNDRAINED_REDUCTION)
     }
 }

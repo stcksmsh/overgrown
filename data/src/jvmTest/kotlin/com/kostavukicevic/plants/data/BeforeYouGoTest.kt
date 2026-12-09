@@ -57,6 +57,19 @@ class BeforeYouGoTest {
     }
 
     @Test
+    fun theDoseForAnIndoorPlantLeftToDryIsTheOneTodayShows() {
+        // No care data gives dry-top-part; indoors, the engine waters it against half the reservoir (D112).
+        // Soil checked dry today, so today's action is a watering with its dose.
+        val fern = Planner.status(
+            PlantEntity(id = 2, name = "Fern", placeId = 2, canopyWidthCm = 30.0, potVolumeL = 2.0, acquiredOn = day(-30).toString()),
+            indoors, listOf(EventEntity(id = 1, plantId = 2, date = mon.toString(), type = "CHECK_IN", moisture = "DRY")),
+            emptyList(), emptyList(), null, mon,
+        )
+        val today = fern.today as Action.WaterNow
+        assertEquals(today.doseMl, plan(fern)!!.water.single().doseMl)
+    }
+
+    @Test
     fun aPlantWateredTodayIsNotListedUnlessItWasTickedHere() {
         val watered = status(1, "Boris", prompt = day(1), watered = day(1))
         assertTrue(plan(watered, today = day(1))!!.water.isEmpty())
