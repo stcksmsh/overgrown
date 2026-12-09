@@ -6,7 +6,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
@@ -136,7 +140,7 @@ class WeighingHelpTest {
         val (g, db) = fixedClockGraph()
         val id = plant(g, "Boris", place(g, "Balcony"))
         runBlocking { calibrationFixture(id).forEach { db.dao().insertCalibration(it) } }
-        compose.setContent { OvergrownTheme { SurfaceCard { Calibration(id, onHelp = {}) } } }
+        compose.setContent { OvergrownTheme { SurfaceCard { Calibration(id, onHelp = {}, undo = testUndo()) } } }
         waitFor("+180 g")
         compose.onNodeWithText("−3 g, −1.5 g/day").assertExists()
         compose.onNode(hasContentDescription("180 grams more")).assertExists()
@@ -207,7 +211,7 @@ class WeighingHelpScreenshotTest(private val dark: Boolean) {
             OvergrownTheme(dark = dark) {
                 // On the ground's Surface, which gives the card's text its colour as the plant screen's Scaffold does.
                 Surface(Modifier.width(400.dp), color = Overgrown.colors.ground) {
-                    Box(Modifier.padding(Spacing.screen)) { SurfaceCard { Calibration(id, onHelp = {}) } }
+                    Box(Modifier.padding(Spacing.screen)) { SurfaceCard { Calibration(id, onHelp = {}, undo = testUndo()) } }
                 }
             }
         }
@@ -220,4 +224,11 @@ class WeighingHelpScreenshotTest(private val dark: Boolean) {
         @ParameterizedRobolectricTestRunner.Parameters(name = "dark={0}")
         fun params() = listOf(arrayOf<Any>(false), arrayOf<Any>(true))
     }
+}
+
+/** An Undo holder the calibration card can delete into; nothing shows its snackbar. */
+@Composable
+internal fun testUndo(): UndoDelete {
+    val scope = rememberCoroutineScope()
+    return remember { UndoDelete(SnackbarHostState(), scope) }
 }

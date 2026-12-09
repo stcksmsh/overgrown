@@ -57,10 +57,12 @@ import com.kostavukicevic.plants.caredb.CareDb
 import com.kostavukicevic.plants.caredb.Context as CareContext
 import com.kostavukicevic.plants.caredb.Toxicity
 import com.kostavukicevic.plants.caredb.ToxicityLevel
+import com.kostavukicevic.plants.data.CalibrationEntity
 import com.kostavukicevic.plants.data.CareSource
 import com.kostavukicevic.plants.data.EventDateBeforeAcquired
 import com.kostavukicevic.plants.data.EventDateFuture
 import com.kostavukicevic.plants.data.EventEntity
+import com.kostavukicevic.plants.data.MAX_GRAMS
 import com.kostavukicevic.plants.data.OutlookDay
 import com.kostavukicevic.plants.data.PhotoEntity
 import com.kostavukicevic.plants.data.PlantStatus
@@ -300,7 +302,7 @@ fun PlantScreen(
 
             SurfaceCard { CareInfo(s, careDb, onReport = { openLink(c, reportUrl(s)) }) }
 
-            if (weighing) SurfaceCard { Calibration(plantId, onWeighingHelp) }
+            if (weighing) SurfaceCard { Calibration(plantId, onWeighingHelp, undo) }
 
             DeleteButton(onClick = { askDelete = true })
             if (askDelete) {
@@ -504,39 +506,85 @@ internal fun ToxicityInfo(t: Toxicity) {
 }
 
 @Composable
-internal fun Calibration(plantId: Long, onHelp: () -> Unit) {
+internal fun Calibration(plantId: Long, onHelp: () -> Unit, undo: UndoDelete) {
     val g = rememberGraph()
-    val c = LocalContext.current
+    val res = LocalContext.current.resources
     val entries by g.garden.calibration(plantId).collectAsState(emptyList())
     var grams by remember { mutableStateOf("") }
     var note by remember { mutableStateOf("") }
     var error by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf<Long?>(null) }
     Text(stringResource(R.string.calibration_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
     Text(stringResource(R.string.calibration_hint), style = MaterialTheme.typography.bodySmall)
     TextButton(onClick = onHelp, Modifier.heightIn(min = Spacing.minTouchTarget)) { Text(stringResource(R.string.weigh_link)) }
     OutlinedTextField(grams, { grams = it; error = false }, label = { Text(stringResource(R.string.calibration_grams)) }, isError = error, modifier = Modifier.fillMaxWidth())
     OutlinedTextField(note, { note = it }, label = { Text(stringResource(R.string.calibration_note)) }, modifier = Modifier.fillMaxWidth())
     Button(onClick = {
-        val v = positive(grams)
+        val v = weighingGrams(grams)
         if (v == null) error = true else g.scope.launch { g.garden.logMass(plantId, v, note.trim()); grams = ""; note = "" }
     }) { Text(stringResource(R.string.calibration_log)) }
     if (error) Text(stringResource(R.string.calibration_invalid), color = MaterialTheme.colorScheme.error)
+    // A delete waiting out its Undo is already gone from the list, and the changes between the others follow.
+    val shown = entries.filter { "weighing:${it.id}" !in undo.hidden }
+    CalibrationEntries(
+        shown, editing,
+        onEdit = { editing = it },
+        onSave = { e, v, n -> g.scope.launch { g.garden.updateMass(e.id, v, n); editing = null } },
+        onDelete = { e, line ->
+            editing = null
+            undo.delete("weighing:${e.id}", res.getString(R.string.deleted, line), res.getString(R.string.undo), res.getString(R.string.delete_failed, line)) {
+                g.garden.deleteMass(e.id)
+            }
+        },
+    )
+}
+
+/** The logged weighings, newest first, each with Edit and Delete; the one being edited shows its fields instead. */
+@Composable
+internal fun CalibrationEntries(
+    entries: List<CalibrationEntity>,
+    editing: Long?,
+    onEdit: (Long?) -> Unit,
+    onSave: (CalibrationEntity, Double, String) -> Unit,
+    onDelete: (CalibrationEntity, String) -> Unit,
+) {
+    val c = LocalContext.current
     val changes = remember(entries) { massChanges(entries, TimeZone.currentSystemDefault()) }
     for (e in entries.asReversed().take(30)) {
         val line = stringResource(R.string.calibration_entry, Texts.dateTime(Instant.fromEpochMilliseconds(e.atEpochMs)), e.grams.toString(), e.note)
-        val change = changes[e.id]
-        if (change == null) {
-            Text(line, style = MaterialTheme.typography.bodySmall)
-        } else {
-            val spoken = massChangeSpoken(c, change)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 2)) {
-                Text(line, Modifier.weight(1f), style = MaterialTheme.typography.bodySmall)
-                // Read in words, not "minus 3 g".
-                Text(massChangeText(c, change), Modifier.semantics { contentDescription = spoken }, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold)
-            }
+        if (e.id == editing) {
+            WeighingEditor(e, onSave = { v, n -> onSave(e, v, n) }, onCancel = { onEdit(null) })
+            continue
         }
+        HistoryRow(line, onEdit = { onEdit(e.id) }, onDelete = { onDelete(e, line) })
+        val change = changes[e.id] ?: continue
+        val spoken = massChangeSpoken(c, change)
+        // Read in words, not "minus 3 g".
+        Text(massChangeText(c, change), Modifier.semantics { contentDescription = spoken }, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = Overgrown.colors.ink)
     }
 }
+
+/** Grams and note of one weighing; its time cannot change. Save stays off, with the reason shown, until the grams are valid. */
+@Composable
+internal fun WeighingEditor(e: CalibrationEntity, onSave: (Double, String) -> Unit, onCancel: () -> Unit) {
+    var grams by remember(e.id) { mutableStateOf(e.grams.toString()) }
+    var note by remember(e.id) { mutableStateOf(e.note) }
+    val v = weighingGrams(grams)
+    Text(Texts.dateTime(Instant.fromEpochMilliseconds(e.atEpochMs)), style = MaterialTheme.typography.bodySmall, color = Overgrown.colors.ink)
+    OutlinedTextField(
+        grams, { grams = it }, label = { Text(stringResource(R.string.calibration_grams)) }, isError = v == null,
+        supportingText = if (v == null) ({ Text(stringResource(R.string.calibration_invalid)) }) else null,
+        modifier = Modifier.fillMaxWidth(),
+    )
+    OutlinedTextField(note, { note = it }, label = { Text(stringResource(R.string.calibration_note)) }, modifier = Modifier.fillMaxWidth())
+    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 2)) {
+        Button(onClick = { if (v != null) onSave(v, note.trim()) }, enabled = v != null) { Text(stringResource(R.string.save)) }
+        TextButton(onClick = onCancel, Modifier.heightIn(min = Spacing.minTouchTarget)) { Text(stringResource(R.string.cancel)) }
+    }
+}
+
+/** Grams for a weighing: a positive number up to [MAX_GRAMS], a comma accepted as the decimal mark. */
+internal fun weighingGrams(s: String): Double? = positive(s)?.takeIf { it <= MAX_GRAMS }
 
 /** A prefilled issue in the data repository. */
 private fun reportUrl(s: PlantStatus): String {

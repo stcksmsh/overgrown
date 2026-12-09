@@ -429,6 +429,34 @@ class GardenTest {
     }
 
     @Test
+    fun exportHasEditedWeighingAndNotDeletedOne() = runTest {
+        val g = garden("w")
+        val plantId = g.seed()
+        g.logMass(plantId, 2000.0, note = "~100 ml")
+        g.logMass(plantId, 1900.0, note = "oops")
+        val (kept, gone) = dbs.last().dao().allCalibration()
+        g.updateMass(kept.id, 2050.5, "150 ml")
+        g.deleteMass(gone.id)
+        val exported = g.exportJson("0.1.0")
+        assertTrue("\"grams\": 2050.5" in exported && "\"note\": \"150 ml\"" in exported, exported)
+        assertTrue("\"grams\": 2000.0" !in exported && "oops" !in exported && "\"grams\": 1900.0" !in exported, exported)
+        val left = dbs.last().dao().allCalibration().single()
+        assertEquals(kept.copy(grams = 2050.5, note = "150 ml"), left)
+    }
+
+    @Test
+    fun updateMassRefusesBadGrams() = runTest {
+        val g = garden("w2")
+        val plantId = g.seed()
+        g.logMass(plantId, 2000.0)
+        val id = dbs.last().dao().allCalibration().single().id
+        for (bad in listOf(0.0, -5.0, Double.NaN, MAX_GRAMS + 1)) {
+            assertTrue(runCatching { g.updateMass(id, bad, "") }.isFailure, "$bad")
+        }
+        assertEquals(2000.0, dbs.last().dao().allCalibration().single().grams)
+    }
+
+    @Test
     fun weatherCacheRoundTrips() = runTest {
         val g = garden("g")
         val store = DbResponseStore(dbs.last().dao())
