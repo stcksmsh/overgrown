@@ -33,7 +33,7 @@ object Coefficients {
     /**
      * FACT range 25-35 % of substrate volume (Bilderback et al. 2005,
      * https://www.ars.usda.gov/ARSUserFiles/11847/bilderback_etal_2005_Hort%20Tech%2015(4)%20pp%20747-751.pdf).
-     * This is the saturated reservoir: substrate fully wetted and drained, down to the wilting point.
+     * Used here as the reservoir of a fully wetted, drained pot.
      * PRIOR: 0.30 for a pot 15 cm tall or taller.
      */
     const val AVAILABLE_WATER_FRACTION = 0.30
