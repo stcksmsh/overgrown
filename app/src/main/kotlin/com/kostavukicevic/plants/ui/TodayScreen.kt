@@ -78,7 +78,6 @@ fun TodayScreen(
     }
     // "Taken out" and a place for "Bring in" hide the card at once, until the reload after storing it.
     var moved by remember(statuses) { mutableStateOf(emptySet<Long>()) }
-    val places by g.garden.places.collectAsState(null)
     val ticks by g.bringInTicks.collectAsState()
     // Keyed on the statuses too: a fetch that ends before they first load must still show.
     // Credits every provider of the places shown: fallback is per place, so one place's fetch says nothing of another's.
@@ -172,6 +171,8 @@ fun TodayScreen(
             onOpen = onAlert,
             prompts = {
                 if (LocalBringInLook.current == BringInLook.TodayCard) {
+                    // Collected only for look B, so look A leaves Today's queries as they were.
+                    val places by g.garden.places.collectAsState(null)
                     // A plant in two cold events is brought in once, for the first.
                     val actions = BringInActions(
                         indoor = places?.filter { !it.outdoor },
