@@ -45,7 +45,7 @@ object Engine : WateringModel<EngineState> {
     override fun advance(plant: Plant, state: EngineState, day: WeatherDay): EngineState {
         val use = WaterBalance.dailyUseMl(plant, day, state.belief.k)
         val refill = WaterBalance.rainRefillMl(plant, day)
-        val capacity = WaterBalance.capacityMl(plant.pot)
+        val capacity = WaterBalance.capacityMl(plant)
         val depletion = WaterBalance.stepDepletion(state.depletion, use, refill, capacity, WaterBalance.dryFraction(plant.profile))
 
         var belief = Learning.addVariance(state.belief, C.PROCESS_VARIANCE_PER_DAY)
@@ -107,7 +107,7 @@ object Engine : WateringModel<EngineState> {
 
     private fun action(plant: Plant, state: EngineState, upcoming: List<WeatherDay>): Action {
         val today = upcoming.first()
-        val capacity = WaterBalance.capacityMl(plant.pot)
+        val capacity = WaterBalance.capacityMl(plant)
         if (state.repotAdvisedFor != plant.pot && WaterBalance.dailyUseMl(plant, today, state.belief.k) > capacity) {
             return Action.RepotOrWaterDaily
         }
@@ -126,13 +126,13 @@ object Engine : WateringModel<EngineState> {
             // The person answered today, so the depletion is the one their answer set: water if that is due,
             // and never ask the same question again the same day.
             state.lastSoilCheck == today.date ->
-                if (due) Action.WaterNow(WaterBalance.doseMl(d, plant.pot).roundToInt(), PromptReason.DRY_BY_MODEL) else Action.None
+                if (due) Action.WaterNow(WaterBalance.doseMl(d, plant).roundToInt(), PromptReason.DRY_BY_MODEL) else Action.None
             winter && possiblyDue -> Action.CheckSoil(PromptReason.DRY_BY_MODEL)
             winter && state.daysSinceRain >= C.WINTER_FLOOR_DAYS &&
                 (state.lastSoilCheck?.daysUntil(today.date) ?: Int.MAX_VALUE) >= C.WINTER_FLOOR_DAYS ->
                 Action.CheckSoil(PromptReason.WINTER_FLOOR)
             winter -> Action.None
-            due && confident -> Action.WaterNow(WaterBalance.doseMl(d, plant.pot).roundToInt(), PromptReason.DRY_BY_MODEL)
+            due && confident -> Action.WaterNow(WaterBalance.doseMl(d, plant).roundToInt(), PromptReason.DRY_BY_MODEL)
             possiblyDue && !confident -> Action.CheckSoil(PromptReason.UNCERTAIN)
             else -> Action.None
         }

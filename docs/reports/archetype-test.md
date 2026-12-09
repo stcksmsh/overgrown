@@ -31,17 +31,17 @@ A species passes when the archetype-only run adds at most 1.0 stress day per pla
 | buxus-sempervirens | outdoor-hardy-flowering-shrub | none (identical by construction) | 37.9 | 37.9 | 0.0 | 1.0 d (31 %), 1 with no dry-out prediction | 1.0 d (31 %), 1 with no dry-out prediction | pass |
 | capsicum-annuum | outdoor-fruiting-vegetable | none (identical by construction) | 37.0 | 37.0 | 0.0 | 1.0 d (32 %), 1 with no dry-out prediction | 1.0 d (32 %), 1 with no dry-out prediction | pass |
 | chamaecyparis-lawsoniana | hardy-potted-conifer | none (identical by construction) | 13.7 | 13.7 | 0.0 | 1.0 d (17 %), 1 with no dry-out prediction | 1.0 d (17 %), 1 with no dry-out prediction | pass |
-| citrus-limon | outdoor-tender-evergreen | none (identical by construction) | 10.7 | 10.7 | 0.0 | 1.0 d (14 %), 2 with no dry-out prediction | 1.0 d (14 %), 2 with no dry-out prediction | pass |
-| dracaena-trifasciata | indoor-succulent | none (identical by construction) | 61.9 | 61.9 | 0.0 | 4.0 d (17 %), 2 with no dry-out prediction | 4.0 d (17 %), 2 with no dry-out prediction | pass |
+| citrus-limon | outdoor-tender-evergreen | none (identical by construction) | 23.3 | 23.3 | 0.0 | 1.0 d (17 %), 1 with no dry-out prediction | 1.0 d (17 %), 1 with no dry-out prediction | pass |
+| dracaena-trifasciata | indoor-succulent | none (identical by construction) | 106.8 | 106.8 | 0.0 | 3.0 d (41 %), 2 with no dry-out prediction | 3.0 d (41 %), 2 with no dry-out prediction | pass |
 | impatiens-walleriana | outdoor-annual-bedding | none (identical by construction) | 37.0 | 37.0 | 0.0 | 1.0 d (32 %), 1 with no dry-out prediction | 1.0 d (32 %), 1 with no dry-out prediction | pass |
 | lavandula-angustifolia | outdoor-mediterranean-shrub | none (identical by construction) | 5.8 | 5.8 | 0.0 | 1.0 d (13 %), 1 with no dry-out prediction | 1.0 d (13 %), 1 with no dry-out prediction | pass |
 | mentha | outdoor-leafy-herb | none (identical by construction) | 37.9 | 37.9 | 0.0 | 1.0 d (31 %), 1 with no dry-out prediction | 1.0 d (31 %), 1 with no dry-out prediction | pass |
-| monstera-deliciosa | indoor-tropical-foliage | none (identical by construction) | 26.8 | 26.8 | 0.0 | 1.0 d (17 %), 1 with no dry-out prediction | 1.0 d (17 %), 1 with no dry-out prediction | pass |
+| monstera-deliciosa | indoor-tropical-foliage | none (identical by construction) | 77.1 | 77.1 | 0.0 | 2.0 d (39 %) | 2.0 d (39 %) | pass |
 | ocimum-basilicum | outdoor-leafy-herb | winter rules | 37.0 | 37.9 | 1.0 | 1.0 d (32 %), 1 with no dry-out prediction | 1.0 d (31 %), 1 with no dry-out prediction | pass |
 | pelargonium | outdoor-tender-perennial | none (identical by construction) | 5.3 | 5.3 | 0.0 | 1.0 d (14 %), 1 with no dry-out prediction | 1.0 d (14 %), 1 with no dry-out prediction | pass |
 | petroselinum-crispum | outdoor-leafy-herb | none (identical by construction) | 37.9 | 37.9 | 0.0 | 1.0 d (31 %), 1 with no dry-out prediction | 1.0 d (31 %), 1 with no dry-out prediction | pass |
 | petunia | outdoor-annual-bedding | none (identical by construction) | 37.0 | 37.0 | 0.0 | 1.0 d (32 %), 1 with no dry-out prediction | 1.0 d (32 %), 1 with no dry-out prediction | pass |
-| salvia-rosmarinus | outdoor-mediterranean-shrub | none (identical by construction) | 11.1 | 11.1 | 0.0 | 1.0 d (14 %), 2 with no dry-out prediction | 1.0 d (14 %), 2 with no dry-out prediction | pass |
+| salvia-rosmarinus | outdoor-mediterranean-shrub | none (identical by construction) | 23.6 | 23.6 | 0.0 | 1.0 d (17 %), 1 with no dry-out prediction | 1.0 d (17 %), 1 with no dry-out prediction | pass |
 | solanum-lycopersicum | outdoor-fruiting-vegetable | none (identical by construction) | 37.0 | 37.0 | 0.0 | 1.0 d (32 %), 1 with no dry-out prediction | 1.0 d (32 %), 1 with no dry-out prediction | pass |
 
 Scenarios per species:

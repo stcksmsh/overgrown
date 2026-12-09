@@ -15,7 +15,7 @@ The share of prompts (water now, or check the soil) the person answered "too wet
 | Scenario | Engine, still wet | Baseline, still wet |
 |---|---:|---:|
 | belgrade, outdoor | 29 % | 12 % |
-| belgrade, indoor | 18 % | 6 % |
+| belgrade, indoor | 14 % | 3 % |
 | seville, outdoor | 31 % | 15 % |
 | edinburgh, outdoor | 37 % | 13 % |
 
@@ -36,8 +36,8 @@ Per plant per year unless stated, averaged over plants.
 | belgrade, outdoor | engine, provider ET0 | 17.7 | 0.1 | 0.5 | 64.2 | 29 % | 1.0 | 16 % | 9.0 | 0 % | 30 % | 0.0 | 0 |
 | belgrade, outdoor | engine, Hargreaves only | 22.8 | 0.1 | 0.7 | 64.6 | 31 % | 1.0 | 18 % | 9.0 | 0 % | 37 % | 0.0 | 0 |
 | belgrade, outdoor | baseline | 54.4 | 5.8 | 7.0 | 51.9 | 12 % | 3.0 | 57 % | 6.0 | 13 % | 66 % | 0.0 | 0 |
-| belgrade, indoor | engine, provider ET0 | 47.7 | 0.6 | 0.3 | 82.6 | 18 % | 1.0 | 11 % | 8.0 | 10 % | 29 % | 0.0 | 1 |
-| belgrade, indoor | baseline | 163.1 | 1.3 | 1.3 | 62.0 | 6 % | 4.0 | 62 % | 8.5 | 33 % | 39 % | 0.0 | 2 |
+| belgrade, indoor | engine, provider ET0 | 72.5 | 0.6 | 0.3 | 94.4 | 14 % | 1.5 | 25 % | 10.0 | 17 % | 40 % | 0.0 | 0 |
+| belgrade, indoor | baseline | 226.2 | 1.3 | 1.3 | 64.5 | 3 % | 6.0 | 233 % | 10.0 | 57 % | 38 % | 0.0 | 2 |
 | seville, outdoor | engine, provider ET0 | 23.5 | 0.1 | 0.4 | 82.1 | 31 % | 1.0 | 18 % | 11.0 | 0 % | 28 % | 0.0 | 0 |
 | seville, outdoor | engine, Hargreaves only | 25.2 | 0.2 | 0.6 | 82.0 | 31 % | 1.0 | 20 % | 12.5 | 0 % | 31 % | 0.0 | 0 |
 | seville, outdoor | baseline | 39.7 | 5.1 | 10.6 | 78.6 | 15 % | 1.0 | 34 % | 5.0 | 0 % | 45 % | 0.0 | 0 |

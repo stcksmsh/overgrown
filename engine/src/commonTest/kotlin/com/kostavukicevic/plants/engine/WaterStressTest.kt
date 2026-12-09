@@ -86,7 +86,7 @@ class WaterStressTest {
         for (profile in profiles) for (place in places()) {
             val plant = Plant(profile, canopyWidthCm = 30.0, pot = Pot(2.0), place = place)
             val p = WaterBalance.dryFraction(profile)
-            val cap = WaterBalance.capacityMl(plant.pot)
+            val cap = WaterBalance.capacityMl(plant)
             var s = Engine.initial(plant)
             var truth = 0.0
             var day = 0

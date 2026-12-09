@@ -33,11 +33,23 @@ object Coefficients {
     /**
      * FACT range 25-35 % of substrate volume (Bilderback et al. 2005,
      * https://www.ars.usda.gov/ARSUserFiles/11847/bilderback_etal_2005_Hort%20Tech%2015(4)%20pp%20747-751.pdf).
+     * This is the saturated reservoir: substrate fully wetted and drained, down to the wilting point.
      * PRIOR: 0.30 for a pot 15 cm tall or taller.
      */
     const val AVAILABLE_WATER_FRACTION = 0.30
     const val AVAILABLE_WATER_FRACTION_MIN = 0.20
     const val AVAILABLE_WATER_FRACTION_MAX = 0.35
+
+    /**
+     * PRIOR: field weighings, indoor, 4 pots, see D112. Indoor pots of plants left to dry
+     * (dry-out-fully, dry-top-part) kept only 0.085-0.12 of their volume after a drained watering
+     * from the state the person judged dry, while a pot kept moist (0.24) and an outdoor pot (0.22)
+     * were near the reservoir above. Hypothesis, not a cited fact: dried nursery mix re-wets only in
+     * part from one pour, which runs through and out; more poured was more kept (169 against 127 g).
+     * The same pots' use was about half the reference prediction, so the share scales both the bucket
+     * and the use of those plants: prompt timing is unchanged and the dose matches what the pot takes.
+     */
+    const val INDOOR_DRYING_SHARE = 0.5
 
     /**
      * FACT: taller pots hold less water per litre, about 1.5 to 2.5 percentage points of
