@@ -25,7 +25,7 @@ Nothing.
 The owner's order (D114).
 
 1. Warmth 4: four warmth picks per indoor spot feeding the engine's temperature term (D114, PR claude/warmth-4).
-2. Bring-in flow layers (D114): "Brought in"/"Details" notification, Today card look B with a one-line reason and a one-time explainer, "Brought in" always opens a spot chooser (saved spots / Change / New spot), a Details page why -> bring-in steps -> "If it stays outside", no "Done" ticks, remove BRING_IN_LOOK, per-context K for plants that move.
+2. Per-context K (next slice, D114): a plant that moves between outside and an indoor spot keeps a learned K per context.
 3. Surface-evaporation term (planner item 4, D114): FAO-56 dual coefficient top layer; revisit D112's halving afterwards.
 4. Data, toxicity first (planner item 5, D114): hardy herbaceous perennial archetype and 11 species.
 5. Wizard name matching and outdoor pick-by-look tiles (planner item 6, D114).
@@ -38,7 +38,6 @@ The owner's order (D114).
 ## Waiting on the owner
 
 - Test the APK at d9582c0: Bring inside / Taken out on Boris (D109), the bring-in and take-out prompts (D110), edit/delete/undo weighings (D111), indoor dose and bucket (D112).
-- Confirm the release plan in D114: closed beta late December, open beta February, 1.0 May-June.
 - Pachira: yellow dots and crumbly leaves; photo of a leaf underside to tell spider mites from cold glass.
 - Root-freeze notification title "Frost Mon-Wed: Boris": keep, or word it for roots (variants as captures if he wants a change).
 - Optional CI changes (PR #63 body snippet; archetypeReport in the report step).

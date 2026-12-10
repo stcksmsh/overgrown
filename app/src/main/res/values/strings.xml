@@ -133,15 +133,35 @@
     <string name="inside_taken_out">Taken out</string>
     <!-- The prompt for a cold night ahead. %1$s is the plant's name, %2$s its outdoor place's, e.g. "Bring Boris in from Balcony". -->
     <string name="bring_in_title">Bring %1$s in from %2$s</string>
-    <!-- Above the indoor place buttons of that prompt: one tap on a place stores that the plant went there. -->
-    <string name="bring_in_where">Where did it go?</string>
-    <!-- On the Today card of that prompt: shows or hides the steps. -->
-    <string name="bring_in_how">How?</string>
-    <!-- TalkBack label of a step's done button. %1$d is the step's number. -->
-    <string name="bring_in_step_label">Mark step %1$d done</string>
+    <!-- The card's reason in one line. %1$s is the coldest forecast low, e.g. "−5.2 °C"; %2$s that night, e.g. "Mon 1 Dec". -->
+    <string name="bring_in_reason">Nights down to %1$s, the coldest on %2$s.</string>
+    <!-- Shown once ever, on the first bring-in card. Iowa State Extension: "Bringing plants indoors is the easiest way to protect them from frost or freeze damage." https://yardandgarden.extension.iastate.edu/how-to/how-protect-plants-frost-and-freeze ; Illinois Extension: "the amount of media is small and will get much colder than soil in a landscape." https://extension.illinois.edu/blogs/good-growing/2020-11-18-overwintering-potted-plants -->
+    <string name="bring_in_explainer">Bringing it in is the easiest way to keep it safe: the soil in a pot gets much colder than soil in the ground.</string>
+    <!-- On the card and the cold notification: opens the page with the why and the steps. -->
+    <string name="bring_in_details">Details</string>
+    <!-- Title of the spot chooser. %1$s is the plant's name, e.g. "Where did Boris go?". -->
+    <string name="bring_in_where_named">Where did %1$s go?</string>
+    <!-- Beside a saved indoor spot: opens its editor. -->
+    <string name="spot_change">Change</string>
+    <!-- Button and heading: a new indoor spot, asked by taps. -->
+    <string name="spot_new">New spot</string>
+    <!-- Label of the optional name field of a new spot; left empty, the placeholder name is used. -->
+    <string name="spot_name_optional">Name (optional)</string>
+    <!-- Stores the new spot and that the plant is in it. -->
+    <string name="spot_put_here">Brought in here</string>
+    <!-- The default name of a first new indoor spot. -->
+    <string name="new_spot_name">Indoors</string>
+    <!-- The default name of a later one. %1$d is a number from 2, e.g. "Indoors 2". -->
+    <string name="new_spot_name_n">Indoors %1$d</string>
+    <!-- A saved spot's warmth and light in words. %1$s is a warmth name, e.g. "Cool spot"; %2$s a light, e.g. "medium light". -->
+    <string name="spot_words">%1$s, %2$s</string>
+    <string name="spot_light_low">low light</string>
+    <string name="spot_light_medium">medium light</string>
+    <string name="spot_light_high">bright light</string>
+    <string name="spot_light_direct">direct sun</string>
     <!-- Once the cold nights are over. %1$s is the plant's name, %2$s its outdoor place's, e.g. "Take Boris back out to Balcony". -->
     <string name="take_out_title">Take %1$s back out to %2$s</string>
-    <!-- Notification action on a cold alert for one plant: stores that it went to its usual indoor place. -->
+    <!-- On the bring-in card, the Details page and the cold notification: asks where each plant went. -->
     <string name="notif_action_brought_in">Brought in</string>
     <!-- History line. %1$s is the date, %2$s the indoor place's name. -->
     <string name="history_brought_inside">%1$s: brought inside to %2$s</string>
