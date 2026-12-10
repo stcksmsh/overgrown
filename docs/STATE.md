@@ -22,17 +22,23 @@ Nothing.
 
 ## Next, in order
 
-1. Unheated indoor places (indoor model assumes 21 C; a cold room dries slower), waiting on the owner's choice: A Heated/Unheated switch per indoor place using the engine temperature term (recommended), B typed temperature, C leave.
-2. Remove the unchosen bring-in look once the owner picks A or B (BRING_IN_LOOK, PR #153).
-3. Evenly-moist indoor use: a fern-type pot is under-predicted about 3x when wet; wait for more weighings.
-4. Small cleanups from the #158 review: stale rewettingShare comment in engine-sim Truth.kt (~line 81), a debug println in IndoorTruthTest.
-5. The old items. Data docs: D20 rosemary -3.8 stays (reason in the old STATE); D17/PIPELINE WFO-synonym tie, P171 genus names. outdoor-hardy-flowering-shrub min_temp_c still null. Pelargonium archetype question: 55 F move-indoors line is generic (data D22). Polish backlog, checked against main 2026-12-04: open items in `.claude/tmp/c26/backlog-open.md` (the older `.claude/tmp/fffc12d9/polish-backlog.md` is mostly done). App: WizardTest split (1507 lines, groups listed in the file). Root-freeze "Frost" notification title: asked the owner 2026-12-08 whether to change it (wording, his call). Owner report 4 (2026-11-29) still open: a coordinator walk-through of add-plant and the daily check-in with captures.
+The owner's order (D114).
+
+1. Warmth 4: four warmth picks per indoor spot feeding the engine's temperature term (D114, PR claude/warmth-4).
+2. Bring-in flow layers (D114): "Brought in"/"Details" notification, Today card look B with a one-line reason and a one-time explainer, "Brought in" always opens a spot chooser (saved spots / Change / New spot), a Details page why -> bring-in steps -> "If it stays outside", no "Done" ticks, remove BRING_IN_LOOK, per-context K for plants that move.
+3. Surface-evaporation term (planner item 4, D114): FAO-56 dual coefficient top layer; revisit D112's halving afterwards.
+4. Data, toxicity first (planner item 5, D114): hardy herbaceous perennial archetype and 11 species.
+5. Wizard name matching and outdoor pick-by-look tiles (planner item 6, D114).
+6. Boris: quiet Today header and "Why?" sheets (planner item 7, D114).
+7. Launch: Play closed test, then Play and F-Droid production (planner item 8, D114).
+8. Evenly-moist indoor use: a fern-type pot is under-predicted about 3x when wet; wait for more weighings.
+9. Small cleanups from the #158 review: stale rewettingShare comment in engine-sim Truth.kt (~line 81), a debug println in IndoorTruthTest.
+10. The old items. Data docs: D20 rosemary -3.8 stays (reason in the old STATE); D17/PIPELINE WFO-synonym tie, P171 genus names. outdoor-hardy-flowering-shrub min_temp_c still null. Pelargonium archetype question: 55 F move-indoors line is generic (data D22). Polish backlog, checked against main 2026-12-04: open items in `.claude/tmp/c26/backlog-open.md` (the older `.claude/tmp/fffc12d9/polish-backlog.md` is mostly done). App: WizardTest split (1507 lines, groups listed in the file). Root-freeze "Frost" notification title: asked the owner 2026-12-08 whether to change it (wording, his call). Owner report 4 (2026-11-29) still open: a coordinator walk-through of add-plant and the daily check-in with captures.
 
 ## Waiting on the owner
 
 - Test the APK at d9582c0: Bring inside / Taken out on Boris (D109), the bring-in and take-out prompts (D110), edit/delete/undo weighings (D111), indoor dose and bucket (D112).
-- Pick bring-in look A (What to do page checklist) or B (compact Today card).
-- Pick the cold-room option: A Heated/Unheated switch per indoor place (recommended), B typed temperature, C leave.
+- Confirm the release plan in D114: closed beta late December, open beta February, 1.0 May-June.
 - Pachira: yellow dots and crumbly leaves; photo of a leaf underside to tell spider mites from cold glass.
 - Root-freeze notification title "Frost Mon-Wed: Boris": keep, or word it for roots (variants as captures if he wants a change).
 - Optional CI changes (PR #63 body snippet; archetypeReport in the report step).

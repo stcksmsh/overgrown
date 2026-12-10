@@ -208,4 +208,25 @@ class MigrationTest {
             db.close()
         }
     }
+
+    @Test
+    fun versionSevenMigratesWithEveryPlaceWarm() = runTest {
+        val path = Files.createTempDirectory("migration-test").resolve(GardenDb.FILE_NAME).toString()
+        oldDatabase(
+            path, 7,
+            listOf("INSERT INTO place (id, name, outdoor, latitude, longitude, rainExposure, windExposure, dryAir) VALUES (2, 'Shelf', 0, 44.8, 20.5, 'OPEN', 'NORMAL', 1)"),
+        )
+
+        val db = Room.databaseBuilder<GardenDb>(path)
+            .setDriver(BundledSQLiteDriver())
+            .setQueryCoroutineContext(Dispatchers.Default)
+            .build()
+        try {
+            val places = db.dao().allPlaces()
+            assertEquals(listOf(1L to "WARM", 2L to "WARM"), places.map { it.id to it.warmth })
+            assertTrue(places.single { it.id == 2L }.dryAir)
+        } finally {
+            db.close()
+        }
+    }
 }

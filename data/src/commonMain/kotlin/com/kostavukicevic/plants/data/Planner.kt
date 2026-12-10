@@ -70,6 +70,19 @@ enum class CareSource { SPECIES, ARCHETYPE, GENERIC }
 enum class Reminder { FEED, REPOT }
 
 /**
+ * How warm an indoor spot is, picked by the person instead of a typed temperature. PRIOR: each is a typical
+ * temperature for such a spot (owner decision D114); WARM is the engine's indoor reference, so it changes nothing.
+ */
+enum class Warmth(val roomTempC: Double) {
+    WARM(21.0), COOL_SPOT(17.0), COLD_ROOM(14.0), BY_HEATER(25.0);
+
+    companion object {
+        /** A stored or imported name; anything unknown reads as [WARM]. */
+        fun of(name: String?): Warmth = entries.firstOrNull { it.name == name } ?: WARM
+    }
+}
+
+/**
  * Turns stored facts into the engine's view of a plant. Nothing derived is stored: the engine
  * replays from the plant's first day over the stored weather and events, so a change to the
  * engine or an import gives consistent results. The engine is deterministic, so replay is exact.
@@ -78,11 +91,11 @@ object Planner {
 
     const val FORECAST_DAYS = 10
 
-    /** Indoors the light is the plant's own spot; the place gives latitude, dry air and, outdoors, the exposure. */
+    /** Indoors the light is the plant's own spot; the place gives latitude, dry air, warmth and, outdoors, the exposure. */
     fun enginePlace(p: PlaceEntity, plant: PlantEntity): Place = if (p.outdoor) {
         Place.Outdoor(p.latitude, RainExposure.valueOf(p.rainExposure), WindExposure.valueOf(p.windExposure))
     } else {
-        Place.Indoor(p.latitude, plant.lightClass?.let(LightClass::valueOf) ?: LightClass.MEDIUM, plant.lux, p.dryAir)
+        Place.Indoor(p.latitude, plant.lightClass?.let(LightClass::valueOf) ?: LightClass.MEDIUM, plant.lux, p.dryAir, Warmth.of(p.warmth).roomTempC)
     }
 
     /** Species data for the plant's context, else its archetype's defaults, else engine defaults. */
@@ -193,9 +206,14 @@ object Planner {
     /**
      * An outdoor plant brought into [inside] for a while: the same plant and care, drying as an indoor plant there.
      * The plant's own light is for its outdoor spot, so the place's light is used, else the engine's indoor default.
+     * The warmth is the place's, as for any plant there.
      */
-    fun insidePlant(outdoor: Plant, inside: PlaceEntity): Plant =
-        outdoor.copy(place = Place.Indoor(inside.latitude, inside.lightClass?.let(LightClass::valueOf) ?: LightClass.MEDIUM, null, inside.dryAir))
+    fun insidePlant(outdoor: Plant, inside: PlaceEntity): Plant = outdoor.copy(
+        place = Place.Indoor(
+            inside.latitude, inside.lightClass?.let(LightClass::valueOf) ?: LightClass.MEDIUM, null, inside.dryAir,
+            Warmth.of(inside.warmth).roomTempC,
+        ),
+    )
 
     fun status(
         plant: PlantEntity,

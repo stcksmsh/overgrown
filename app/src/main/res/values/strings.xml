@@ -227,6 +227,15 @@
     <string name="light_check_result">Suggested: %1$s. Selected above; change it if it looks wrong.</string>
     <string name="light_check_none">No reading; try again.</string>
     <string name="field_dry_air">Dry air (heating on)</string>
+    <string name="field_warmth">How warm is this spot?</string>
+    <string name="warmth_warm">Warm</string>
+    <string name="warmth_warm_hint">A normal heated room</string>
+    <string name="warmth_cool_spot">Cool spot</string>
+    <string name="warmth_cool_spot_hint">By a window or behind a curtain</string>
+    <string name="warmth_cold_room">Cold room</string>
+    <string name="warmth_cold_room_hint">A room with no heating</string>
+    <string name="warmth_by_heater">By a heater</string>
+    <string name="warmth_by_heater_hint">Next to a radiator or heater</string>
     <string name="invalid_coordinates">Pick a city or enter valid coordinates.</string>
 
     <!-- Settings and about -->

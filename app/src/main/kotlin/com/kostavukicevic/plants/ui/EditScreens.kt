@@ -31,6 +31,7 @@ import androidx.compose.ui.unit.dp
 import com.kostavukicevic.plants.R
 import com.kostavukicevic.plants.data.PlaceEntity
 import com.kostavukicevic.plants.data.PlantEntity
+import com.kostavukicevic.plants.data.Warmth
 import com.kostavukicevic.plants.engine.LightClass
 import com.kostavukicevic.plants.engine.WaterBalance
 import com.kostavukicevic.plants.weather.PlaceMatch
@@ -53,12 +54,13 @@ fun EditPlaceScreen(placeId: Long?, onDone: () -> Unit) {
     var wind by remember { mutableStateOf("NORMAL") }
     var outdoor by remember { mutableStateOf(true) }
     var dryAir by remember { mutableStateOf(false) }
+    var warmth by remember { mutableStateOf(Warmth.WARM) }
     var showErrors by remember { mutableStateOf(false) }
 
     LaunchedEffect(placeId) {
         val p = placeId?.let { g.garden.place(it) } ?: return@LaunchedEffect
         loaded = p; name = p.name; lat = p.latitude.toString(); lon = p.longitude.toString(); rain = p.rainExposure; wind = p.windExposure
-        outdoor = p.outdoor; dryAir = p.dryAir
+        outdoor = p.outdoor; dryAir = p.dryAir; warmth = Warmth.of(p.warmth)
     }
 
     Page(stringResource(R.string.edit_place_title), onBack = onDone) {
@@ -89,6 +91,9 @@ fun EditPlaceScreen(placeId: Long?, onDone: () -> Unit) {
             Choice(stringResource(R.string.field_rain), listOf("OPEN" to stringResource(R.string.rain_open), "PARTIAL" to stringResource(R.string.rain_partial), "COVERED" to stringResource(R.string.rain_covered)), rain) { rain = it }
             Choice(stringResource(R.string.field_wind), listOf("SHELTERED" to stringResource(R.string.wind_sheltered), "NORMAL" to stringResource(R.string.wind_normal), "EXPOSED" to stringResource(R.string.wind_exposed)), wind) { wind = it }
         } else {
+            val names = Warmth.entries.associateWith { stringResource(warmthName(it)) }
+            val hints = Warmth.entries.associateWith { stringResource(warmthHint(it)) }
+            Choice(stringResource(R.string.field_warmth), Warmth.entries.map { it to names.getValue(it) }, warmth, hint = hints::get) { warmth = it }
             SwitchRow(stringResource(R.string.field_dry_air), dryAir) { dryAir = it }
         }
 
@@ -101,6 +106,7 @@ fun EditPlaceScreen(placeId: Long?, onDone: () -> Unit) {
                 .copy(
                     name = name.trim(), outdoor = outdoor, latitude = la, longitude = lo, rainExposure = rain, windExposure = wind,
                     dryAir = if (outdoor) loaded?.dryAir ?: false else dryAir,
+                    warmth = if (outdoor) loaded?.warmth ?: Warmth.WARM.name else warmth.name,
                 )
             scope.launch {
                 // The save outlives the screen; only going back waits on it here.
@@ -113,6 +119,20 @@ fun EditPlaceScreen(placeId: Long?, onDone: () -> Unit) {
             }
         }) { Text(stringResource(R.string.save)) }
     }
+}
+
+private fun warmthName(w: Warmth) = when (w) {
+    Warmth.WARM -> R.string.warmth_warm
+    Warmth.COOL_SPOT -> R.string.warmth_cool_spot
+    Warmth.COLD_ROOM -> R.string.warmth_cold_room
+    Warmth.BY_HEATER -> R.string.warmth_by_heater
+}
+
+private fun warmthHint(w: Warmth) = when (w) {
+    Warmth.WARM -> R.string.warmth_warm_hint
+    Warmth.COOL_SPOT -> R.string.warmth_cool_spot_hint
+    Warmth.COLD_ROOM -> R.string.warmth_cold_room_hint
+    Warmth.BY_HEATER -> R.string.warmth_by_heater_hint
 }
 
 /**
