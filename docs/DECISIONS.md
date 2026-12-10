@@ -958,3 +958,33 @@ Weighings can be edited (grams and note only, never the time), deleted, and a de
 - **Archetypes, stress days before -> after:** monstera-deliciosa 77.1 -> 8.6, dracaena-trifasciata 106.8 -> 24.8, citrus-limon 23.3 -> 6.1, salvia-rosmarinus 23.6 -> 6.5. Every verdict still passes; species tested only outdoors are unchanged.
 - **Correction to D112:** D112 put the citrus and salvia moves down to the shared random sequence. That is wrong: both species have an indoor block, so their archetype run includes the "belgrade, indoor" scenario, and that scenario is what moved. Each truth plant draws from its own `Random`, so there is no shared sequence.
 - **Test:** `IndoorTruthTest.truthForPStraddlesTheEngineAndCentresOnTheWeighing` (p10 13.1 < engine 26.4 < p90 62.2, median 30.0 within 15 % of the measured 31.2) fails with the share at 1.0 (median 110); `onlyIndoorPlantsLeftToDryGetTheLowerUse` checks that evenly-moist and outdoor plants keep 1.0.
+
+## D114. Owner decisions: Warmth 4, the bring-in flow, the release plan, the planner work order
+
+Owner decisions not recorded before. Warmth 4 is built in this PR; the rest is the order of work that follows.
+
+- **Warmth 4:** indoor places become "spots". Each indoor spot has one of four warmth picks, a single row of taps on the place edit screen, each with one hint line in the user's words:
+  - Warm (default; a normal heated room): 21 °C.
+  - Cool spot (by a window or behind a curtain, a cold sill): 17 °C.
+  - Cold room (unheated): 14 °C.
+  - By a heater: 25 °C.
+  - The pick is passed to the engine's existing indoor temperature term as `roomTempC` (`WaterBalance.indoorTempTerm`, 0.03 per °C from 21 °C, bounded ±20 %), both for a plant in the spot and for an outdoor plant brought into it. Outdoor places pass nothing. Light stays a per-plant pick.
+  - Stored as the enum name in `place.warmth` (database version 8, WARM on every existing row, so no plan changes on upgrade). An export without the field, or with a name this app does not know, imports as Warm. The export format version stays 4: the field has a default, so older and newer files both read.
+  - The four temperatures sit in the data module's `Warmth` enum, labelled PRIOR, because this slice was fenced off the engine. Warm equals the engine's indoor reference, so it changes nothing. Move them to `Coefficients.kt` when the engine is next touched.
+  - The add-plant wizard creates a new indoor spot as Warm; the pick is on the place edit screen. Changing a spot's warmth affects predictions from then on (the replay uses the current spot), and no logged entry is rewritten.
+  - A cold-glass warning (leaves touching a cold window) comes later.
+- **Bring-in flow layers:**
+  - Notification actions "Brought in" and "Details".
+  - Today card in look B, plus a one-line reason, and a one-time explainer.
+  - "Brought in" always opens a spot chooser: saved spots, Change, and New spot, all by taps.
+  - A Details page ordered: why -> bring-in steps -> "If it stays outside".
+  - Drop the "Done" ticks. Remove `BRING_IN_LOOK` (look A goes).
+  - Per-context K for plants that move between outside and a spot.
+- **Release plan (pending owner confirmation):** closed beta late December, open beta February, 1.0 May-June.
+- **Planner work order, items 4-8:**
+  4. Surface-evaporation term (FAO-56 dual coefficient, ch. 7 eq. 69): top 2 cm layer store, full after watering; stage-1 indoor rate PRIOR 2 mm/day (1-4) x unshaded pot-top area, falling as it dries; outdoor Ke per FAO-56; no new learned number; sim truth gets the same mechanism with a wide range. Revisit D112's halving afterwards. Sources: FAO-56 ch. 7; Kerschen 2016 HortTechnology 26(6); Gubb 2018 AQAH 11; VT Extension SPES-750.
+  5. Data, toxicity first: hardy herbaceous perennial archetype; 11 species (peace lily, aloe, kalanchoe, dieffenbachia, oleander, then ZZ, poinsettia, cyclamen, hydrangea, heather, olive); toxicity references NC State Plant Toolbox plus UC ANR; name rows to the planner's row 64; Serbian common names as search aliases; cultivar/trade names map to species; "not supported yet" for air plant, lucky bamboo in water, Venus flytrap.
+  6. Wizard: ambiguous names show every match with one distinguishing line; matching ignores diacritics, allows edit distance 1-2, accepts plurals; outdoor pick-by-look tiles.
+  7. Boris: a quiet Today header (44-48 dp, placeholder glyph, one summary line, tap opens a "This week" sheet) and a "Why?" sheet on the soil-check and bring-in cards; no floating bubble; voice rules D52.
+  8. Launch: Play closed test with 12+ testers for 14 days, then Play and F-Droid production; opt-in "Send feedback"; watch one-week retention.
+- **Test:** `WarmthTest` (temperatures per pick, in a spot and brought inside; cold room < cool spot < warm < by a heater in predicted daily use; outdoor places unaffected; imports without the field or with an unknown value read Warm), `MigrationTest.versionSevenMigratesWithEveryPlaceWarm`, `PlaceEditorTest.anIndoorSpotKeepsTheWarmthPickedAndAnOutdoorPlaceHasNone`. Goldens: `place_editor_indoor_light_1.0x` re-recorded with the warmth row; new `place_editor_indoor_light_{1.0,2.0}x_full`.

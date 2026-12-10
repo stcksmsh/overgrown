@@ -76,7 +76,7 @@ class InsideTest {
         // Inside, days 3 to 6: the same as an indoor plant in the living room, rain on day 4 or not.
         val inside = status(plant(1), moved, 7 - 1)
         assertEquals("Living room", inside.inside?.name)
-        assertEquals(Place.Indoor(44.8167, LightClass.HIGH), inside.engine.place)
+        assertEquals(Place.Indoor(44.8167, LightClass.HIGH, roomTempC = 21.0), inside.engine.place)
         val k = inside.state.belief.k
         val today = inside.forecast.first()
         assertEquals(WaterBalance.dailyUseMl(status(indoor, indoorEvents, 6).engine, today, k), WaterBalance.dailyUseMl(inside.engine, today, k))

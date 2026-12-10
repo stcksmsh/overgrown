@@ -188,7 +188,7 @@ fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
 }
 
 @Composable
-fun <T> Choice(label: String, options: List<Pair<T, String>>, selected: T, onSelect: (T) -> Unit) {
+fun <T> Choice(label: String, options: List<Pair<T, String>>, selected: T, hint: (T) -> String? = { null }, onSelect: (T) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.grid)) {
         Text(label, style = MaterialTheme.typography.labelLarge)
         // A long label at a large font size takes two lines: the chip grows around it and the rows keep a gap.
@@ -198,7 +198,12 @@ fun <T> Choice(label: String, options: List<Pair<T, String>>, selected: T, onSel
                 FilterChip(
                     selected = value == selected,
                     onClick = { onSelect(value) },
-                    label = { Text(text, Modifier.padding(vertical = Spacing.grid * 2)) },
+                    label = {
+                        Column(Modifier.padding(vertical = Spacing.grid * 2)) {
+                            Text(text)
+                            hint(value)?.let { Text(it, style = Type.secondary) }
+                        }
+                    },
                     modifier = Modifier.semantics { role = Role.RadioButton },
                 )
             }

@@ -2,6 +2,7 @@
 package com.kostavukicevic.plants.data
 
 import androidx.room.AutoMigration
+import androidx.room.ColumnInfo
 import androidx.room.ConstructedBy
 import androidx.room.Dao
 import androidx.room.Database
@@ -41,6 +42,8 @@ data class PlaceEntity(
     /** Not read since version 5, as [lightClass]. */
     val lux: Double? = null,
     val dryAir: Boolean = false,
+    /** Indoors, how warm the spot is: a [Warmth] name. Unused outdoors. */
+    @ColumnInfo(defaultValue = "WARM") val warmth: String = "WARM",
 )
 
 @Serializable
@@ -259,15 +262,16 @@ interface GardenDao {
         PlaceEntity::class, PlantEntity::class, EventEntity::class, WeatherDayEntity::class,
         ClimatologyEntity::class, ResponseEntity::class, CalibrationEntity::class, PhotoEntity::class,
     ],
-    version = 7,
+    version = 8,
     // 2 adds the photo table and changes nothing else. 3 adds plant.addedOn and plant.potChangedOn, null on existing rows.
     // 4 adds plant.potWidthCm, null on existing rows. 5 adds plant.lightClass and plant.lux, copied from the plant's place.
     // 6 adds plant.pictureId, null on existing rows, so every plant keeps its glyph. 7 adds event.placeId, null on
-    // existing rows, so no plant is inside.
+    // existing rows, so no plant is inside. 8 adds place.warmth, WARM on existing rows, the temperature the engine
+    // assumed before, so no plan changes on upgrade.
     autoMigrations = [
         AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4),
         AutoMigration(from = 4, to = 5, spec = LightToPlant::class), AutoMigration(from = 5, to = 6),
-        AutoMigration(from = 6, to = 7),
+        AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8),
     ],
 )
 @ConstructedBy(GardenDbConstructor::class)

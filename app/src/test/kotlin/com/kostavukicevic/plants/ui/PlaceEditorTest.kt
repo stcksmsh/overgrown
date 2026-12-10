@@ -4,6 +4,11 @@ package com.kostavukicevic.plants.ui
 import android.hardware.Sensor
 import android.hardware.SensorManager
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -83,5 +88,43 @@ class PlaceEditorTest {
         // Not read any more, and not rewritten either.
         assertEquals("HIGH", p.lightClass)
         assertEquals(6200.0, p.lux!!, 0.0)
+    }
+
+    @Test
+    fun anIndoorSpotKeepsTheWarmthPickedAndAnOutdoorPlaceHasNone() {
+        val (indoor, outdoor) = runBlocking {
+            g.garden.savePlace(PlaceEntity(name = "Shelf", outdoor = false, latitude = 44.8, longitude = 20.5)) to
+                g.garden.savePlace(PlaceEntity(name = "Balcony", outdoor = true, latitude = 44.8, longitude = 20.5))
+        }
+        // Null between two places, so each opening starts a new editor, as navigation does.
+        var open by mutableStateOf<Long?>(indoor)
+        compose.setContent { OvergrownTheme { open?.let { id -> EditPlaceScreen(id, onDone = { done = true }) } } }
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText("Shelf")).fetchSemanticsNodes().isNotEmpty() }
+
+        val chip = { w: Int -> compose.onNodeWithText(s(w)) }
+        chip(R.string.warmth_warm).assertIsSelected()
+        for (hint in listOf(R.string.warmth_warm_hint, R.string.warmth_cool_spot_hint, R.string.warmth_cold_room_hint, R.string.warmth_by_heater_hint)) {
+            compose.onNodeWithText(s(hint)).assertExists()
+        }
+        chip(R.string.warmth_cool_spot).performScrollTo().performClick()
+        compose.onNodeWithText(s(R.string.save)).performScrollTo().performClick()
+        compose.waitUntil(5_000) { done }
+        assertEquals("COOL_SPOT", runBlocking { g.garden.place(indoor) }!!.warmth)
+
+        // Opened again: the saved pick is the one selected.
+        compose.runOnIdle { open = null }
+        compose.runOnIdle { open = indoor }
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText("Shelf")).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5_000) { runCatching { chip(R.string.warmth_cool_spot).assertIsSelected() }.isSuccess }
+        chip(R.string.warmth_cool_spot).assertIsSelected()
+        chip(R.string.warmth_warm).assertIsNotSelected()
+
+        compose.runOnIdle { open = null }
+        compose.runOnIdle { open = outdoor }
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText("Balcony")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(s(R.string.field_warmth)).assertDoesNotExist()
+        for (w in listOf(R.string.warmth_warm, R.string.warmth_cool_spot, R.string.warmth_cold_room, R.string.warmth_by_heater)) {
+            compose.onNodeWithText(s(w)).assertDoesNotExist()
+        }
     }
 }

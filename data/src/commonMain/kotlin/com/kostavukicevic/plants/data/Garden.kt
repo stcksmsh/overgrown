@@ -574,6 +574,8 @@ class Garden(
         val places = upgraded.places.associateBy { it.id }
         val plantOutdoor = upgraded.plants.associate { it.id to (places[it.placeId]?.outdoor == true) }
         val placed = upgraded.copy(
+            // A warmth this app does not know, from a later or edited file, reads as the default rather than refusing the file.
+            places = upgraded.places.map { if (Warmth.of(it.warmth).name != it.warmth) it.copy(warmth = Warmth.WARM.name) else it },
             events = upgraded.events.map { ev ->
                 val into = ev.placeId?.let(places::get)
                 if (ev.placeId != null && (into?.outdoor != false || plantOutdoor[ev.plantId] != true)) ev.copy(placeId = null) else ev
