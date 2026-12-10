@@ -85,14 +85,15 @@ class WeighingEditTest {
     @Test
     fun editingGramsAndNoteUpdatesTheEntryAndTheChangeToTheNext() {
         val (first, second) = stored()
-        compose.onNodeWithContentDescription(s(R.string.edit_named, line(first))).performScrollTo().performClick()
+        compose.openEntryMenu(line(first))
+        compose.onNodeWithContentDescription(s(R.string.edit_named, line(first))).performClick()
         editorGrams().performTextReplacement("2100")
         editorNote().performTextReplacement("150 ml")
         save().performScrollTo().performClick()
 
         val edited = first.copy(grams = 2100.0, note = "150 ml")
         compose.waitUntil(15_000) { stored() == listOf(edited, second) }
-        compose.waitUntil(15_000) { compose.onAllNodes(hasContentDescription(s(R.string.edit_named, line(edited)))).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(15_000) { compose.onAllNodes(hasContentDescription(s(R.string.entry_menu_named, line(edited)))).fetchSemanticsNodes().isNotEmpty() }
         val change = massChanges(stored(), TimeZone.currentSystemDefault()).getValue(second.id)
         assertEquals(-200.0, change.grams, 0.0)
         compose.onNodeWithText(massChangeText(compose.activity, change)).assertExists()
@@ -101,12 +102,13 @@ class WeighingEditTest {
     @Test
     fun deleteHidesAndUndoRestoresTheSameEntry() {
         val (first, second) = stored()
-        compose.onNodeWithContentDescription(s(R.string.delete_named, line(second))).performScrollTo().performClick()
-        compose.onNodeWithContentDescription(s(R.string.delete_named, line(second))).assertDoesNotExist()
+        compose.openEntryMenu(line(second))
+        compose.onNodeWithContentDescription(s(R.string.delete_named, line(second))).performClick()
+        compose.onNodeWithContentDescription(s(R.string.entry_menu_named, line(second))).assertDoesNotExist()
         // The one before it has nothing left to be compared with.
         compose.onNodeWithText(massChangeText(compose.activity, massChanges(listOf(first, second), TimeZone.currentSystemDefault()).getValue(second.id))).assertDoesNotExist()
         compose.onNodeWithText(s(R.string.undo)).performClick()
-        compose.onNodeWithContentDescription(s(R.string.delete_named, line(second))).assertExists()
+        compose.onNodeWithContentDescription(s(R.string.entry_menu_named, line(second))).assertExists()
         compose.mainClock.advanceTimeBy(SNACKBAR_GONE)
         compose.waitForIdle()
         assertEquals(listOf(first, second), stored())
@@ -115,7 +117,8 @@ class WeighingEditTest {
     @Test
     fun aDeleteWithoutUndoIsFinal() {
         val (first, second) = stored()
-        compose.onNodeWithContentDescription(s(R.string.delete_named, line(second))).performScrollTo().performClick()
+        compose.openEntryMenu(line(second))
+        compose.onNodeWithContentDescription(s(R.string.delete_named, line(second))).performClick()
         compose.mainClock.advanceTimeBy(SNACKBAR_GONE)
         compose.waitUntil(15_000) { stored() == listOf(first) }
     }
@@ -123,7 +126,8 @@ class WeighingEditTest {
     @Test
     fun badGramsCannotBeSaved() {
         val (first, _) = stored()
-        compose.onNodeWithContentDescription(s(R.string.edit_named, line(first))).performScrollTo().performClick()
+        compose.openEntryMenu(line(first))
+        compose.onNodeWithContentDescription(s(R.string.edit_named, line(first))).performClick()
         for (bad in listOf("0", "-5", "abc", "", "100001")) {
             editorGrams().performTextReplacement(bad)
             save().assertIsNotEnabled()
@@ -138,7 +142,8 @@ class WeighingEditTest {
     @Test
     fun aCommaIsADecimalMark() {
         val (first, _) = stored()
-        compose.onNodeWithContentDescription(s(R.string.edit_named, line(first))).performScrollTo().performClick()
+        compose.openEntryMenu(line(first))
+        compose.onNodeWithContentDescription(s(R.string.edit_named, line(first))).performClick()
         editorGrams().performTextReplacement("12,5")
         save().performScrollTo().performClick()
         compose.waitUntil(15_000) { stored().first().grams == 12.5 }
@@ -149,7 +154,8 @@ class WeighingEditTest {
         val (first, second) = stored()
         runBlocking { g.garden.deleteMass(first.id) }
         compose.waitUntil(15_000) { stored() == listOf(second) }
-        compose.onNodeWithContentDescription(s(R.string.delete_named, line(second))).performScrollTo().performClick()
+        compose.openEntryMenu(line(second))
+        compose.onNodeWithContentDescription(s(R.string.delete_named, line(second))).performClick()
         compose.onAllNodesWithText(line(second)).assertCountEquals(0)
         compose.onNodeWithText(s(R.string.calibration_title)).assertExists()
     }

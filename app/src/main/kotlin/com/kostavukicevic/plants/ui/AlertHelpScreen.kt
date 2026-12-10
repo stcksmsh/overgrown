@@ -20,10 +20,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import com.kostavukicevic.plants.R
 import com.kostavukicevic.plants.Texts
 import com.kostavukicevic.plants.data.AlertEvent
@@ -119,10 +121,13 @@ internal fun AlertHelpContent(
         SurfaceCard {
             // The bring-in steps are in the tick card above when it is shown, so no line is on the page twice.
             val ticked = if (bringIns.isEmpty()) emptyList() else bringInSteps(e.severity)
+            // A fixed column as wide as "10." at the current font scale, so the steps line up whatever the width of
+            // their number and no number breaks over two lines.
+            val measurer = rememberTextMeasurer()
+            val numberWidth = with(LocalDensity.current) { measurer.measure("10.", Type.label).size.width.toDp() }
             (helpSteps(e.severity) - ticked.toSet()).forEachIndexed { i, step ->
                 Row(horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 3)) {
-                    // A fixed column, so the steps line up whatever the width of their number.
-                    Text("${i + 1}.", Modifier.width(Spacing.grid * 5), style = Type.label, color = ink)
+                    Text("${i + 1}.", Modifier.width(numberWidth), style = Type.label, color = ink, maxLines = 1)
                     Text(stringResource(step), Modifier.weight(1f), style = Type.body, color = ink)
                 }
             }

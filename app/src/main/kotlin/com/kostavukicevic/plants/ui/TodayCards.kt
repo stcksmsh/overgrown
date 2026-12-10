@@ -223,10 +223,9 @@ internal fun ActionCard(s: PlantStatus, onOpen: () -> Unit, onWatered: () -> Uni
                 ) { Text(stringResource(R.string.plant_watered), style = Type.label) }
             }
             is Action.CheckSoil -> {
-                val question = Texts.soilQuestion(s)
                 AnswerRows {
                     // The answers run to four words and may wrap at a large font, so their lines are centred.
-                    for ((label, moisture) in question.answers) OnBlockButton(stringResource(label), { onAnswer(moisture) }, textAlign = TextAlign.Center)
+                    for ((label, moisture) in Texts.todaySoilAnswers(s)) OnBlockButton(stringResource(label), { onAnswer(moisture) }, textAlign = TextAlign.Center)
                 }
             }
             else -> Unit

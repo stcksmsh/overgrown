@@ -8,6 +8,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.SemanticsNodeInteractionsProvider
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
@@ -226,9 +227,10 @@ class PlantScreenTest {
         log("2026-11-24", "CHECK_IN", "OK")
         start()
         val line = s(R.string.plant_history_check_in, "24 Nov", s(R.string.answer_top_dry))
-        waitFor(s(R.string.edit_named, line), description = true)
+        waitFor(s(R.string.entry_menu_named, line), description = true)
 
-        compose.onNodeWithContentDescription(s(R.string.edit_named, line)).performScrollTo().performClick()
+        compose.openEntryMenu(line)
+        compose.onNodeWithContentDescription(s(R.string.edit_named, line)).performClick()
         compose.onNodeWithText(s(R.string.plant_day_before)).performClick()
         compose.onNodeWithText("23 Nov").assertExists()
         // The dialog's Bone dry, not the screen's button behind it.
@@ -245,9 +247,10 @@ class PlantScreenTest {
         log("2026-11-24", "CHECK_IN", "OK")
         start()
         val line = s(R.string.plant_history_check_in, "24 Nov", s(R.string.answer_top_dry))
-        waitFor(s(R.string.edit_named, line), description = true)
+        waitFor(s(R.string.entry_menu_named, line), description = true)
 
-        compose.onNodeWithContentDescription(s(R.string.edit_named, line)).performScrollTo().performClick()
+        compose.openEntryMenu(line)
+        compose.onNodeWithContentDescription(s(R.string.edit_named, line)).performClick()
         compose.onNodeWithText(s(R.string.plant_day_after)).performClick()
         compose.onNodeWithText(s(R.string.save)).performClick()
 
@@ -260,10 +263,10 @@ class PlantScreenTest {
     fun aDateBeforeThePlantWasAcquiredIsRefused() {
         log("2026-11-01", "FED")
         start()
-        val edit = s(R.string.edit_named, "1 Nov: fed")
-        waitFor(edit, description = true)
+        waitFor(s(R.string.entry_menu_named, "1 Nov: fed"), description = true)
 
-        compose.onNodeWithContentDescription(edit).performScrollTo().performClick()
+        compose.openEntryMenu("1 Nov: fed")
+        compose.onNodeWithContentDescription(s(R.string.edit_named, "1 Nov: fed")).performClick()
         compose.onNodeWithText(s(R.string.plant_day_before)).performClick()
         compose.onNodeWithText(s(R.string.save)).performClick()
 
@@ -275,7 +278,7 @@ class PlantScreenTest {
     fun historyDatesHaveNoLeadingZero() {
         log("2026-11-04", "FED")
         start()
-        waitFor(s(R.string.edit_named, "4 Nov: fed"), description = true)
+        waitFor(s(R.string.entry_menu_named, "4 Nov: fed"), description = true)
         compose.onNodeWithText("04 Nov: fed").assertDoesNotExist()
     }
 
@@ -311,7 +314,8 @@ class PlantScreenTest {
         waitFor(s(R.string.plant_still_learning, "Fern", 1))
 
         val line = s(R.string.plant_history_check_in, "24 Nov", s(R.string.answer_top_dry))
-        compose.onNodeWithContentDescription(s(R.string.delete_named, line)).performScrollTo().performClick()
+        compose.openEntryMenu(line)
+        compose.onNodeWithContentDescription(s(R.string.delete_named, line)).performClick()
         waitFor(s(R.string.plant_still_learning, "Fern", 0))
         compose.onNodeWithText(s(R.string.undo)).performClick()
         waitFor(s(R.string.plant_still_learning, "Fern", 1))
@@ -321,23 +325,29 @@ class PlantScreenTest {
     fun deleteHidesUndoRestoresAndExpiryDeletes() {
         log("2026-11-24", "WATERED")
         start()
-        val delete = s(R.string.delete_named, "24 Nov: watered")
-        waitFor(delete, description = true)
-
-        compose.onNodeWithContentDescription(delete).performScrollTo().performClick()
+        val row = "24 Nov: watered"
+        val menu = s(R.string.entry_menu_named, row)
+        val delete = s(R.string.delete_named, row)
+        waitFor(menu, description = true)
+        // Delete is in the row's overflow, not a red button on the row.
         compose.onNodeWithContentDescription(delete).assertDoesNotExist()
+
+        compose.openEntryMenu(row)
+        compose.onNodeWithContentDescription(delete).performClick()
+        compose.onNodeWithContentDescription(menu).assertDoesNotExist()
         compose.onNodeWithText(s(R.string.plant_history_empty)).assertExists()
         compose.onNodeWithText(s(R.string.undo)).performClick()
-        waitFor(delete, description = true)
+        waitFor(menu, description = true)
         compose.mainClock.advanceTimeBy(SNACKBAR_GONE)
         compose.waitForIdle()
         assertEquals(1, stored().size)
 
+        compose.openEntryMenu(row)
         compose.onNodeWithContentDescription(delete).performSemanticsAction(SemanticsActions.OnClick)
         assertEquals("deleted before the snackbar went", 1, stored().size)
         compose.mainClock.advanceTimeBy(SNACKBAR_GONE)
         compose.waitUntil(15_000) { stored().isEmpty() }
-        compose.onNodeWithContentDescription(delete).assertDoesNotExist()
+        compose.onNodeWithContentDescription(menu).assertDoesNotExist()
     }
 
     @Test
@@ -383,7 +393,7 @@ class PlantScreenTest {
         waitFor(s(R.string.inside_at, "Hall"))
         assertEquals(listOf("BROUGHT_IN"), stored().map { it.type })
         compose.onNodeWithText(s(R.string.inside_bring)).assertDoesNotExist()
-        waitFor(s(R.string.edit_named, s(R.string.history_brought_inside, "24 Nov", "Hall")), description = true)
+        waitFor(s(R.string.entry_menu_named, s(R.string.history_brought_inside, "24 Nov", "Hall")), description = true)
 
         compose.onNodeWithText(s(R.string.inside_taken_out)).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         waitFor(s(R.string.inside_bring))
@@ -414,6 +424,12 @@ class PlantScreenTest {
     companion object {
         const val SNACKBAR_GONE = 15_000L
     }
+}
+
+/** Opens the overflow of the history row reading [line], where its Edit and Delete are. */
+internal fun SemanticsNodeInteractionsProvider.openEntryMenu(line: String) {
+    val label = ApplicationProvider.getApplicationContext<Application>().getString(R.string.entry_menu_named, line)
+    onNodeWithContentDescription(label).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
 }
 
 /** Tuesday 24 Nov 2026, 10:00 UTC: every date on the plant screen is fixed. */

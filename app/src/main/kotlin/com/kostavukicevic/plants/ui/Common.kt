@@ -208,9 +208,15 @@ fun <T> Choice(label: String, options: List<Pair<T, String>>, selected: T, onSel
 
 /** The top-bar icon on the two tabs: a small menu with Places and Settings. */
 @Composable
-fun TopMenu(onPlaces: () -> Unit, onSettings: () -> Unit) {
+fun TopMenu(onPlaces: () -> Unit, onSettings: () -> Unit) = OverflowMenu(stringResource(R.string.top_menu)) { close ->
+    DropdownMenuItem(text = { Text(stringResource(R.string.places_title)) }, onClick = { close(); onPlaces() })
+    DropdownMenuItem(text = { Text(stringResource(R.string.settings)) }, onClick = { close(); onSettings() })
+}
+
+/** Three dots, named [label] for TalkBack, that open a small menu; [items] get a call that closes it. */
+@Composable
+fun OverflowMenu(label: String, items: @Composable (close: () -> Unit) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    val label = stringResource(R.string.top_menu)
     Box {
         IconButton(onClick = { open = true }, modifier = Modifier.semantics { contentDescription = label }) {
             val dot = LocalContentColor.current
@@ -219,10 +225,7 @@ fun TopMenu(onPlaces: () -> Unit, onSettings: () -> Unit) {
                 for (i in -1..1) drawCircle(dot, radius = (Spacing.grid / 2).toPx(), center = center + Offset(0f, i * step))
             }
         }
-        DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
-            DropdownMenuItem(text = { Text(stringResource(R.string.places_title)) }, onClick = { open = false; onPlaces() })
-            DropdownMenuItem(text = { Text(stringResource(R.string.settings)) }, onClick = { open = false; onSettings() })
-        }
+        DropdownMenu(expanded = open, onDismissRequest = { open = false }) { items { open = false } }
     }
 }
 
