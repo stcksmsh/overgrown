@@ -1259,16 +1259,24 @@ class NotificationsTest {
     }
 
     @Test
-    fun storingTheLastPlantInsideTakesTheNotificationDownAndASecondStoreAddsNoStay() {
+    fun storingTheLastPlantInsideTakesTheNotificationDown() {
         allow()
         val e = coldSpell()
         val hall = place(g, "Hall")
-        val kitchen = place(g, "Kitchen")
         coldNotification(e)
         assertTrue(runBlocking { g.scheduler.broughtIn(boris(), hall) })
         // Nothing of the event is left outside, so it is gone and its notification with it.
         assertTrue(runBlocking { g.garden.alertEvents() }.isEmpty())
         assertTrue(nm.allNotifications.isEmpty())
+    }
+
+    @Test
+    fun aSecondStoreForAPlantAlreadyInsideAddsNoStay() {
+        allow()
+        coldSpell()
+        val hall = place(g, "Hall")
+        val kitchen = place(g, "Kitchen")
+        assertTrue(runBlocking { g.scheduler.broughtIn(boris(), hall) })
         // A double tap, or a tap for a plant already inside, stores nothing more.
         assertFalse(runBlocking { g.scheduler.broughtIn(boris(), hall) })
         assertFalse(runBlocking { g.scheduler.broughtIn(boris(), kitchen) })
