@@ -34,7 +34,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 
-/** The Settings screen: import asks first, weighing without developer mode, theme, voice, reminder time and About. */
+/** The Settings screen: import asks first, weighing only under developer options, theme, voice, reminder time and About. */
 @RunWith(RobolectricTestRunner::class)
 class SettingsTest {
 
@@ -95,11 +95,26 @@ class SettingsTest {
     }
 
     @Test
-    fun weighingIsOnTheScreenWithDeveloperModeOff() {
+    fun weighingIsOnlyUnderDeveloperOptions() {
+        val weighing = isToggleable() and hasContentDescription(s(R.string.settings_weighing))
         assertFalse(stored { g.settings.developerMode.first() })
-        compose.onNode(isToggleable() and hasContentDescription(s(R.string.settings_weighing))).performScrollTo().performClick()
-        stored { g.settings.weighing.first { it } }
-        assertFalse(stored { g.settings.developerMode.first() })
+        compose.onNodeWithText(s(R.string.developer_mode)).performScrollTo()
+        compose.waitForIdle()
+        compose.onNode(weighing).assertDoesNotExist()
+        compose.onNodeWithText(s(R.string.settings_weighing_hint)).assertDoesNotExist()
+
+        compose.onNode(isToggleable() and hasContentDescription(s(R.string.developer_mode))).performScrollTo().performClick()
+        stored { g.settings.developerMode.first { it } }
+        compose.waitUntil(5_000) { compose.onAllNodes(weighing).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(s(R.string.settings_weighing_hint)).assertExists()
+        // Settings outlive a test in this process, so the switch flips whatever it was left at.
+        val was = stored { g.settings.weighing.first() }
+        compose.onNode(weighing).performScrollTo().performClick()
+        stored { g.settings.weighing.first { it != was } }
+
+        compose.onNode(isToggleable() and hasContentDescription(s(R.string.developer_mode))).performScrollTo().performClick()
+        stored { g.settings.developerMode.first { !it } }
+        compose.waitUntil(5_000) { compose.onAllNodes(weighing).fetchSemanticsNodes().isEmpty() }
     }
 
     @Test

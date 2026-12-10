@@ -224,11 +224,15 @@ class TalkBackTest {
         }
         compose.setContent { OvergrownTheme { PlantScreen(plantId, onBack = {}, onEdit = {}) } }
         waitFor(hasContentDescription(s(R.string.plant_next_days), substring = true))
-        val editEntry = s(R.string.edit_named, historyLine(compose.activity, checkIn, WaterStrategy.DRY_TOP_PART))
-        waitFor(hasContentDescription(editEntry))
+        val line = historyLine(compose.activity, checkIn, WaterStrategy.DRY_TOP_PART)
+        val editEntry = s(R.string.edit_named, line)
+        waitFor(hasContentDescription(s(R.string.entry_menu_named, line)))
         assertEveryClickableNamed("Plant")
 
-        compose.onNodeWithContentDescription(editEntry).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        compose.openEntryMenu(line)
+        waitFor(hasContentDescription(editEntry))
+        assertEveryClickableNamed("History entry menu")
+        compose.onNodeWithContentDescription(editEntry).performSemanticsAction(SemanticsActions.OnClick)
         waitForText(s(R.string.plant_edit_entry))
         assertEveryClickableNamed("Edit entry dialog")
         cancel()

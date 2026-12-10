@@ -28,6 +28,7 @@ import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -363,18 +364,28 @@ fun WeekHeading(text: String) {
     Text(text, style = Type.label, color = Overgrown.colors.ink, modifier = Modifier.padding(top = Spacing.grid * 2).semantics { heading() })
 }
 
-/** One logged event with Edit and Delete, both naming the entry for TalkBack. */
+/**
+ * One logged event with a quiet overflow holding Edit and Delete: a red Delete on every row would make the
+ * history loud. The overflow and both items name the entry for TalkBack.
+ */
 @Composable
 fun HistoryRow(line: String, onEdit: () -> Unit, onDelete: () -> Unit) {
     val colors = Overgrown.colors
     val editLabel = stringResource(R.string.edit_named, line)
     val deleteLabel = stringResource(R.string.delete_named, line)
-    BesideOrUnder(Modifier.fillMaxWidth().heightIn(min = Spacing.minTouchTarget), main = { Text(line, style = Type.secondary, color = colors.ink) }) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onClick = onEdit, modifier = Modifier.semantics { contentDescription = editLabel }) {
-                Text(stringResource(R.string.edit), style = Type.label, color = colors.ink)
-            }
-            DeleteButton(onDelete, Modifier.semantics { contentDescription = deleteLabel })
+    Row(Modifier.fillMaxWidth().heightIn(min = Spacing.minTouchTarget), verticalAlignment = Alignment.CenterVertically) {
+        Text(line, Modifier.weight(1f), style = Type.secondary, color = colors.ink)
+        OverflowMenu(stringResource(R.string.entry_menu_named, line)) { close ->
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.edit)) },
+                onClick = { close(); onEdit() },
+                modifier = Modifier.semantics { contentDescription = editLabel },
+            )
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.delete)) },
+                onClick = { close(); onDelete() },
+                modifier = Modifier.semantics { contentDescription = deleteLabel },
+            )
         }
     }
 }

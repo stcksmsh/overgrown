@@ -222,12 +222,15 @@ class AccessibilityTest(private val fontScale: Float) {
         }
         show { PlantScreen(plantId, onBack = {}, onEdit = {}) }
         waitFor(hasContentDescription(s(R.string.plant_next_days), substring = true))
-        val editEntry = s(R.string.edit_named, historyLine(compose.activity, checkIn, WaterStrategy.DRY_TOP_PART))
-        waitFor(hasContentDescription(editEntry))
+        val line = historyLine(compose.activity, checkIn, WaterStrategy.DRY_TOP_PART)
+        val editEntry = s(R.string.edit_named, line)
+        waitFor(hasContentDescription(s(R.string.entry_menu_named, line)))
         waitForText(s(R.string.calibration_title))
         audit("Plant", "Monstera deliciosa", s(R.string.plant_history), s(R.string.calibration_title))
 
-        compose.onNodeWithContentDescription(editEntry).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        compose.openEntryMenu(line)
+        waitFor(hasContentDescription(editEntry))
+        compose.onNodeWithContentDescription(editEntry).performSemanticsAction(SemanticsActions.OnClick)
         waitForText(s(R.string.plant_edit_entry))
         audit("Edit entry dialog", s(R.string.plant_edit_entry))
         compose.assertSelectionsMarked("Edit entry dialog")

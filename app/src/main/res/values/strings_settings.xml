@@ -26,6 +26,6 @@
     <string name="import_confirm">Import</string>
 
     <string name="settings_weighing">Weighing</string>
-    <string name="settings_weighing_hint">Log pot weights on each plant\'s page. The app does not use them yet.</string>
+    <string name="settings_weighing_hint">Log pot weights on each plant\'s page.</string>
     <string name="developer_mode">Developer options</string>
 </resources>

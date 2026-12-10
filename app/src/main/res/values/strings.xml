@@ -18,6 +18,7 @@
     <string name="delete_failed">Could not delete %1$s.</string>
     <string name="edit_named">Edit %1$s</string>
     <string name="delete_named">Delete %1$s</string>
+    <string name="entry_menu_named">Edit or delete %1$s</string>
     <string name="top_menu">Places and settings</string>
 
     <!-- Plants and Places lists -->
@@ -77,7 +78,7 @@
     <string name="action_hold_rain">Due, but rain is expected tomorrow</string>
     <string name="action_repot">Repot, or expect to water daily: this pot holds less than the plant uses in a day</string>
     <string name="action_none">Nothing to do</string>
-    <string name="reason_dry">Dry by the water balance.</string>
+    <string name="reason_dry">Should be dry by now.</string>
     <string name="reason_uncertain">Not yet sure how fast this plant dries; your answer teaches it.</string>
     <string name="reason_winter_floor">Winter dry spell: a check every two weeks.</string>
     <plurals name="reason_dry_spell">

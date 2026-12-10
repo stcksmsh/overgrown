@@ -269,6 +269,16 @@ object Texts {
     }
 
     /**
+     * The Today card's answers: the soil question's, with the wet band first when the question lacks it, so a
+     * person whose soil is still wet can say so; the engine acts on "too wet" at once. A notification keeps the
+     * question's three, Android's limit for actions.
+     */
+    fun todaySoilAnswers(s: PlantStatus): List<Pair<Int, Moisture>> {
+        val answers = soilQuestion(s).answers
+        return if (answers.any { it.second == Moisture.TOO_WET }) answers else listOf(soilWords(strategy(s), Moisture.TOO_WET) to Moisture.TOO_WET) + answers
+    }
+
+    /**
      * What each band feels like for a plant watered this way, read at that strategy's hint. Every band has words,
      * as the plant screen offers all four and the history shows any past answer.
      */

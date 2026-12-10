@@ -148,10 +148,11 @@ fun SettingsScreen(onBack: () -> Unit, onRemindersHelp: () -> Unit) {
         message?.let { Text(it) }
 
         HorizontalDivider()
-        SwitchRow(stringResource(R.string.settings_weighing), weighing) { on -> g.scope.launch { g.settings.setWeighing(on) } }
-        Text(stringResource(R.string.settings_weighing_hint), style = MaterialTheme.typography.bodySmall)
         SwitchRow(stringResource(R.string.developer_mode), developer) { on -> g.scope.launch { g.settings.setDeveloperMode(on) } }
         if (developer) {
+            // Weighing calibrates the model offline and is never an input to it, so it is a developer tool.
+            SwitchRow(stringResource(R.string.settings_weighing), weighing) { on -> g.scope.launch { g.settings.setWeighing(on) } }
+            Text(stringResource(R.string.settings_weighing_hint), style = MaterialTheme.typography.bodySmall)
             TextButton(onClick = { exportCsv.launch("overgrown-calibration.csv") }) { Text(stringResource(R.string.export_calibration)) }
         }
 

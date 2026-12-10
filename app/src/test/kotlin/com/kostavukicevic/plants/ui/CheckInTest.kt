@@ -178,6 +178,20 @@ class CheckInTest {
     }
 
     @Test
+    fun everyTodaySoilCardCanSayTheSoilIsStillWet() {
+        showCards()
+        for (strategy in WaterStrategy.entries) {
+            val stored = runBlocking { g.garden.plant(plant("Plant", null, daysAgo = 7))!! }
+            val card = soilCard("Plant", strategy, stored)
+            val wet = Texts.soilWords(strategy, Moisture.TOO_WET) to Moisture.TOO_WET
+            assertEquals(listOf(wet) + (expected.getValue(strategy) - wet), Texts.todaySoilAnswers(card))
+            assertEquals("$strategy", listOf(Moisture.TOO_WET.name), answerEachOnToday(card, listOf(wet.first)))
+            // The question's own answers stay on the card beside it.
+            for ((label, _) in expected.getValue(strategy)) compose.onNodeWithText(s(label)).assertExists()
+        }
+    }
+
+    @Test
     fun underTheWinterRulesADryTopPartPlantCanSayTheTopIsStillMoist() {
         // The winter floor asks at any depletion, so a potted conifer gets the wet band too.
         val card = soilCard("Conifer", WaterStrategy.DRY_TOP_PART).let { it.copy(engine = it.engine.copy(profile = it.engine.profile.copy(winterRules = true))) }

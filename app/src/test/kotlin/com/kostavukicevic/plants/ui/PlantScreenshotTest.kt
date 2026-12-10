@@ -158,10 +158,11 @@ class PlantScreenshotTest(private val dark: Boolean, private val fontScale: Floa
     fun editEntry() {
         val id = outdoorPlant()
         start(id)
-        val edit = s(R.string.edit_named, s(R.string.plant_history_check_in, "23 Nov", s(R.string.answer_dry_deeper)))
-        waitFor(edit, description = true)
+        val line = s(R.string.plant_history_check_in, "23 Nov", s(R.string.answer_dry_deeper))
+        waitFor(s(R.string.entry_menu_named, line), description = true)
         waitForStrip(s(R.string.plant_strip_frost))
-        compose.onNodeWithContentDescription(edit).performClick()
+        compose.openEntryMenu(line)
+        compose.onNodeWithContentDescription(s(R.string.edit_named, line)).performClick()
         waitFor(s(R.string.plant_edit_entry))
         capture("edit_entry")
     }
