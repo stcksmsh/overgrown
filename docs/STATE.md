@@ -14,7 +14,7 @@ Handover for the next coordinator. Read this, then run `nonslop status` in BOTH 
 
 ## Done (this round)
 
-App #149 indoor reference 73 -> 40 ml/day (D107, merged 3abc48d). #150 water-stress term p = dry fraction (D108, merged 70b84fb). #151 docs. #152 inside tracking (D109, b831f58). #153 bring-in / take-out prompts (D110, 84e0a0d). #154 weighing edit/delete/undo (D111, 0d8bc64). #155 docs. #156 indoor use and capacity calibration (D112, d9582c0). Main CI green after each. Last APK sent: d9582c0.
+App #149 indoor reference 73 -> 40 ml/day (D107, merged 3abc48d). #150 water-stress term p = dry fraction (D108, merged 70b84fb). #151 docs. #152 inside tracking (D109, b831f58). #153 bring-in / take-out prompts (D110, 84e0a0d). #154 weighing edit/delete/undo (D111, 0d8bc64). #155 docs. #156 indoor use and capacity calibration (D112, d9582c0). #158 indoor sim truth recentred on field data (D113, 817579a). Main CI green after each. Last APK sent: d9582c0.
 
 ## In flight
 
@@ -22,16 +22,17 @@ Nothing.
 
 ## Next, in order
 
-1. Remove the unchosen bring-in look once the owner picks A or B (BRING_IN_LOOK, PR #153).
-2. Heated/unheated indoor places (indoor model assumes 21 C; a cold room dries slower).
-3. Recentre the indoor sim truth use on field data (truth still centred on 73 ml, so indoor sim stress rose 47.7 -> 72.5 after D112).
-4. Evenly-moist indoor use (a fern-type pot is under-predicted about 3x when wet).
+1. Unheated indoor places (indoor model assumes 21 C; a cold room dries slower), waiting on the owner's choice: A Heated/Unheated switch per indoor place using the engine temperature term (recommended), B typed temperature, C leave.
+2. Remove the unchosen bring-in look once the owner picks A or B (BRING_IN_LOOK, PR #153).
+3. Evenly-moist indoor use: a fern-type pot is under-predicted about 3x when wet; wait for more weighings.
+4. Small cleanups from the #158 review: stale rewettingShare comment in engine-sim Truth.kt (~line 81), a debug println in IndoorTruthTest.
 5. The old items. Data docs: D20 rosemary -3.8 stays (reason in the old STATE); D17/PIPELINE WFO-synonym tie, P171 genus names. outdoor-hardy-flowering-shrub min_temp_c still null. Pelargonium archetype question: 55 F move-indoors line is generic (data D22). Polish backlog, checked against main 2026-12-04: open items in `.claude/tmp/c26/backlog-open.md` (the older `.claude/tmp/fffc12d9/polish-backlog.md` is mostly done). App: WizardTest split (1507 lines, groups listed in the file). Root-freeze "Frost" notification title: asked the owner 2026-12-08 whether to change it (wording, his call). Owner report 4 (2026-11-29) still open: a coordinator walk-through of add-plant and the daily check-in with captures.
 
 ## Waiting on the owner
 
 - Test the APK at d9582c0: Bring inside / Taken out on Boris (D109), the bring-in and take-out prompts (D110), edit/delete/undo weighings (D111), indoor dose and bucket (D112).
 - Pick bring-in look A (What to do page checklist) or B (compact Today card).
+- Pick the cold-room option: A Heated/Unheated switch per indoor place (recommended), B typed temperature, C leave.
 - Pachira: yellow dots and crumbly leaves; photo of a leaf underside to tell spider mites from cold glass.
 - Root-freeze notification title "Frost Mon-Wed: Boris": keep, or word it for roots (variants as captures if he wants a change).
 - Optional CI changes (PR #63 body snippet; archetypeReport in the report step).
@@ -56,4 +57,4 @@ Earlier: D31-D45 owner answers; advisor answers (D18 interval likelihood, engine
 - A resuming builder whose branch is still checked out in a dead builder's worktree works on `<branch>-2` and pushes `HEAD:<branch>`; its done-check then says "no pull request": a false positive, verify the remote branch instead.
 - App tests depend on fixture plants being due on a given day: an engine change can fail them; change test inputs, never assertions, and re-record only the goldens whose numbers changed.
 - Screenshot harnesses must wrap content in Surface(color = ground) or text without an explicit colour renders black (PR #154).
-- engine-sim Truth.kt still centres indoor truth on 73 ml on purpose (the sim must not grade the engine against its own prior).
+- The owner has limited usage: one slice at a time; builders that hit the usage limit are resumed after the reset, not re-dispatched.
