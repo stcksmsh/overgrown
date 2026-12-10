@@ -18,7 +18,7 @@ App #149 (D107, 3abc48d), #150 (D108, 70b84fb), #152 (D109), #153 (D110), #154 (
 
 ## In flight
 
-- PR #162 `claude/bring-in-flow` (D115), worktree `.claude/worktrees/agent-a830a2ee7d1380137`. Review round 1 must-fix at 5db58e4: "safe" in `bring_in_explainer`, whole-number lows, D115 AlertHelpTest list, ROOT_FREEZE_CAUTION step order, 2.0x Warm box width. The [merge] table has no `coordinator = "auto"`: the owner merges.
+- PR #162 `claude/bring-in-flow` (D115), worktree `.claude/worktrees/agent-a830a2ee7d1380137`: merge-ready at 7e43c8b (verify ok, round-2 review clean, own `--rerun-tasks` full build green, contains main 85a95ff). The [merge] table has no `coordinator = "auto"`: the owner merges. Then send an APK.
 
 ## Next, in order
 
