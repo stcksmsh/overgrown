@@ -133,10 +133,10 @@
     <string name="inside_taken_out">Taken out</string>
     <!-- The prompt for a cold night ahead. %1$s is the plant's name, %2$s its outdoor place's, e.g. "Bring Boris in from Balcony". -->
     <string name="bring_in_title">Bring %1$s in from %2$s</string>
-    <!-- The card's reason in one line. %1$s is the coldest forecast low, e.g. "−5.2 °C"; %2$s that night, e.g. "Mon 1 Dec". -->
+    <!-- The card's reason in one line. %1$s is the coldest forecast low in whole degrees, e.g. "−5 °C"; %2$s that night, e.g. "Mon 1 Dec". -->
     <string name="bring_in_reason">Nights down to %1$s, the coldest on %2$s.</string>
     <!-- Shown once ever, on the first bring-in card. Iowa State Extension: "Bringing plants indoors is the easiest way to protect them from frost or freeze damage." https://yardandgarden.extension.iastate.edu/how-to/how-protect-plants-frost-and-freeze ; Illinois Extension: "the amount of media is small and will get much colder than soil in a landscape." https://extension.illinois.edu/blogs/good-growing/2020-11-18-overwintering-potted-plants -->
-    <string name="bring_in_explainer">Bringing it in is the easiest way to keep it safe: the soil in a pot gets much colder than soil in the ground.</string>
+    <string name="bring_in_explainer">Bringing it in is the easiest way to protect it: the soil in a pot gets much colder than soil in the ground.</string>
     <!-- On the card and the cold notification: opens the page with the why and the steps. -->
     <string name="bring_in_details">Details</string>
     <!-- Title of the spot chooser. %1$s is the plant's name, e.g. "Where did Boris go?". -->

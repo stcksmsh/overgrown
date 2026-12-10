@@ -50,6 +50,7 @@ import com.kostavukicevic.plants.ui.theme.StateBlock
 import com.kostavukicevic.plants.ui.theme.Type
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
+import kotlin.math.roundToInt
 
 /** One outdoor plant, outside at [from], that the cold [event] names; [coldest] is the event's coldest forecast night. */
 data class BringIn(val plant: PlantEntity, val from: PlaceEntity, val event: AlertEvent, val coldest: EventNight? = null)
@@ -66,22 +67,27 @@ internal fun bringIns(e: AlertEvent, statuses: List<PlantStatus>): List<BringIn>
 /**
  * The steps for bringing a plant in, from the sourced steps of the "What to do" page (strings_alert_help.xml): a
  * tender plant goes in for the night and away from radiators and drafts; a pot whose roots may freeze goes to an
- * unheated shelter if it can, else in for the night, and not for long.
+ * unheated shelter if it can, else in for the night, and not for long. The shelter step leads for root freeze
+ * caution too, so "No unheated room?" follows the step it answers.
  */
 internal fun bringInSteps(severity: AlertType): List<Int> = when (severity) {
     AlertType.COLD, AlertType.FROST -> listOf(R.string.help_step_bring_in, R.string.help_step_indoor_spot)
-    AlertType.ROOT_FREEZE_STRONG -> listOf(R.string.help_step_shelter, R.string.help_step_night_in, R.string.help_step_back_out)
-    AlertType.ROOT_FREEZE_CAUTION -> listOf(R.string.help_step_night_in, R.string.help_step_back_out)
+    AlertType.ROOT_FREEZE_STRONG, AlertType.ROOT_FREEZE_CAUTION -> listOf(R.string.help_step_shelter, R.string.help_step_night_in, R.string.help_step_back_out)
     else -> emptyList()
 }
 
 /** The rest of a cold event's steps: what to do for a plant that stays outside (cover it, group and wrap the pots). */
 internal fun stayOutSteps(severity: AlertType): List<Int> = helpSteps(severity) - bringInSteps(severity).toSet()
 
-/** The card's reason: the coldest night and its low, or the event's nights where no low is forecast yet. */
+/**
+ * The card's reason: the coldest night and its low in whole degrees, as the notification's title gives it, or the
+ * event's nights where no low is forecast yet. A low that rounds to 0 reads "0 °C", never "−0 °C".
+ */
 internal fun bringInReason(c: Context, b: BringIn, today: LocalDate): String {
     val low = b.coldest?.value ?: return Texts.eventWhat(c, b.event, today)
-    return c.getString(R.string.bring_in_reason, Texts.low(c, low), Texts.night(b.coldest.date))
+    val whole = low.roundToInt()
+    val degrees = c.getString(R.string.help_low, if (whole < 0) "\u2212${-whole}" else "$whole")
+    return c.getString(R.string.bring_in_reason, degrees, Texts.night(b.coldest.date))
 }
 
 /**

@@ -167,6 +167,10 @@ class AlertHelpTest {
         )
         assertEquals(order.sorted(), order)
         assertEquals(listOf(R.string.help_step_bring_in, R.string.help_step_indoor_spot), bringInSteps(AlertType.FROST))
+        // "No unheated room?" follows the shelter step it answers, at both root freeze levels.
+        for (level in listOf(AlertType.ROOT_FREEZE_CAUTION, AlertType.ROOT_FREEZE_STRONG)) {
+            assertEquals(listOf(R.string.help_step_shelter, R.string.help_step_night_in, R.string.help_step_back_out), bringInSteps(level))
+        }
         assertTrue(R.string.help_step_cover in stayOutSteps(AlertType.FROST))
         // Nothing to tick off and no Done: a cold spell is answered by bringing the plants in.
         compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState)).assertCountEquals(0)
