@@ -9,6 +9,7 @@ import com.kostavukicevic.plants.caredb.CareDb
 import com.kostavukicevic.plants.caredb.CareGroups
 import com.kostavukicevic.plants.caredb.Temperature
 import com.kostavukicevic.plants.engine.AlertType
+import com.kostavukicevic.plants.engine.KContext
 import com.kostavukicevic.plants.engine.LightClass
 import com.kostavukicevic.plants.engine.Place
 import com.kostavukicevic.plants.engine.WaterBalance
@@ -92,6 +93,28 @@ class InsideTest {
         assertEquals(never.state.depletion, after.state.depletion, 1e-12)
         // Neither the move nor the days inside changed what was learned.
         assertEquals(never.state.belief, after.state.belief)
+    }
+
+    @Test
+    fun anAnswerInsideTeachesTheInsideKAndTheOutdoorKComesBackAsItWas() {
+        val answer = EventEntity(id = 3, plantId = 1, date = day(2).toString(), type = "CHECK_IN", moisture = "DRY")
+        val stay = listOf(ev(1, 1, 0, "WATERED"), ev(2, 1, 1, "BROUGHT_IN", placeId = 2), answer, ev(4, 1, 5, "TAKEN_OUT"))
+        val quiet = stay - answer
+
+        // Inside, the answer went to a K of its own.
+        val inside = status(plant(1), stay, 4)
+        assertEquals(KContext.INDOOR, inside.state.kContext)
+        assertNotEquals(status(plant(1), quiet, 4).state.belief, inside.state.belief)
+
+        // Back outside, the outdoor K is the one it would have had without the answer, and the inside one waits.
+        val after = status(plant(1), stay, 7)
+        assertEquals(KContext.OUTDOOR, after.state.kContext)
+        assertEquals(status(plant(1), quiet, 7).state.belief, after.state.belief)
+
+        // Brought in again, it resumes the inside K.
+        val again = status(plant(1), stay + ev(5, 1, 7, "BROUGHT_IN", placeId = 2), 7)
+        assertEquals(after.state.parked, again.state.belief)
+        assertEquals(after.state.belief, again.state.parked)
     }
 
     @Test

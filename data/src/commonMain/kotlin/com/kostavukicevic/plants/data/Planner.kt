@@ -273,6 +273,8 @@ object Planner {
 
         // Inside, rain does not reach it and its outdoor alerts are not raised: it is an indoor plant until taken out.
         val todayPlant = current()
+        // The engine keeps one K inside and one outside (D116); the status shows the one for where the plant is today.
+        state = Engine.inContext(todayPlant, state)
         val upcoming: List<WeatherDay> = if (inside != null) indoorDays(today, end) else series.filter { it.date >= today }
         // A snooze holds prompts until the day it names (the day they return); a later watering ends it.
         val lastSnooze = events.lastOrNull { it.type == "SNOOZED" }
