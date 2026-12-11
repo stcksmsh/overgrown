@@ -58,7 +58,6 @@ import kotlinx.datetime.toInstant
 import kotlinx.datetime.toLocalDateTime
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
-import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -694,7 +693,7 @@ class NotificationsTest {
         assertEquals(1, nm.allNotifications.size)
         assertEquals("Tonight about −8 °C: Boris", n.extras.getString(Notification.EXTRA_TITLE))
         assertEquals(Texts.eventAdvice(app, e, boris = true), n.extras.getCharSequence(Notification.EXTRA_TEXT).toString())
-        assertEquals(listOf(R.string.notif_action_brought_in, R.string.alert_done, R.string.alert_dismiss).map { app.getString(it) }, n.actions.map { it.title.toString() })
+        assertEquals(listOf(R.string.notif_action_brought_in, R.string.notif_action_details).map { app.getString(it) }, n.actions.map { it.title.toString() })
         // Run again, as after a reschedule past sunset: nothing new.
         app.getSystemService(NotificationManager::class.java).cancelAll()
         runBlocking {
@@ -716,39 +715,6 @@ class NotificationsTest {
         assertEquals(first.size, second.size)
         assertEquals(5, pending(coldJobs()).size)
     }
-
-    /**
-     * [action] (1 Done, 2 Dismiss; 0 is Brought in, D110) on the first evening's notification answers that night only: the spell stays on
-     * Today, and its later evenings and mornings are still scheduled and posted, also after the next day's reschedule.
-     */
-    private fun answeringOneNightKeepsTheRest(action: Int) {
-        allow()
-        val e = coldSpell()
-        val (d2, d3, d4) = Triple(day(2), day(3), day(4))
-        runBlocking {
-            g.scheduler.reschedule()
-            g.scheduler.runNight(AlertAck.of(e), d2)
-        }
-        tap(nm.getNotification(Notifier.ALERT_TAG, Notifier.alertId(AlertAck.of(e))).actions[action])
-        waitUntil("the notification is taken down") { nm.allNotifications.isEmpty() }
-        assertEquals(listOf(e.key), runBlocking { g.garden.alertEvents() }.map { it.key })
-        assertEquals(5, pending(coldJobs()).size)
-        // The next day, as the daily refresh would.
-        passDays(1)
-        runBlocking { g.scheduler.reschedule() }
-        for (job in listOf("night-$d3", "night-$d4", "morning-$d2", "morning-$d4")) assertTrue(job, jobAt(job) != null)
-        passDays(2)
-        runBlocking { g.scheduler.runMorning(AlertAck.of(e), d2) }
-        assertEquals("Above freezing today: Boris", nm.allNotifications.single().extras.getString(Notification.EXTRA_TITLE))
-        runBlocking { g.scheduler.runNight(AlertAck.of(e), d3) }
-        assertEquals("Tonight about −8 °C: Boris", nm.allNotifications.single().extras.getString(Notification.EXTRA_TITLE))
-    }
-
-    @Test
-    fun doneOnTonightsNotificationAnswersThatNightOnly() = answeringOneNightKeepsTheRest(1)
-
-    @Test
-    fun dismissOnTonightsNotificationAnswersThatNightOnly() = answeringOneNightKeepsTheRest(2)
 
     @Test
     fun doneOnTheCardStopsTheSpellsEveningsAndMornings() {
@@ -1235,72 +1201,38 @@ class NotificationsTest {
     private fun stays() = runBlocking { g.garden.coldStays(g.garden.statuses()) { p, d -> g.scheduler.morningAt(p, d, zone) } }
 
     @Test
-    fun broughtInOnTheEveningNotificationStoresTheOnePlantInItsOnlyIndoorPlace() {
-        allow()
-        val e = coldSpell()
-        val hall = place(g, "Hall")
-        val n = coldNotification(e)
-        assertEquals(listOf(R.string.notif_action_brought_in, R.string.alert_done, R.string.alert_dismiss).map { app.getString(it) }, n.actions.map { it.title.toString() })
-        assertEquals(ActionReceiver.ACTION_BROUGHT_IN, shadowOf(n.actions[0].actionIntent).savedIntent.action)
-
-        tap(n.actions[0])
-        waitUntil("the plant is inside") { runBlocking { g.garden.status(boris()) }?.inside?.id == hall }
-        // Nothing of the event is left outside, so it is gone and its notification with it.
-        assertTrue(runBlocking { g.garden.alertEvents() }.isEmpty())
-        waitUntil("the notification is taken down") { nm.allNotifications.isEmpty() }
-    }
-
-    @Test
-    fun broughtInToAPlaceNoLongerIndoorsLeavesTheNotificationUp() {
-        allow()
-        val e = coldSpell()
-        val hall = place(g, "Hall")
-        val n = coldNotification(e)
-        // The hall was made an outdoor place after the notification was posted.
-        runBlocking { g.garden.savePlace(g.garden.place(hall)!!.copy(outdoor = true)) }
-        tap(n.actions[0])
-        assertNull(runBlocking { g.garden.status(boris()) }!!.inside)
-        assertNotNull(nm.getNotification(Notifier.ALERT_TAG, Notifier.alertId(AlertAck.of(e))))
-    }
-
-    @Test
-    fun withTwoIndoorPlacesTheOneLastUsedIsChosen() {
+    fun broughtInOpensTheSpotChooserAndDetailsTheEventsPageAndNeitherStoresAnything() {
         allow()
         val e = coldSpell()
         place(g, "Hall")
-        val kitchen = place(g, "Kitchen")
-        // Brought into the kitchen once before, and back out.
-        runBlocking {
-            g.garden.broughtInside(boris(), kitchen)
-            g.garden.takenOut(boris())
+        fun check(n: Notification, event: AlertEvent) {
+            assertEquals(listOf(R.string.notif_action_brought_in, R.string.notif_action_details).map { app.getString(it) }, n.actions.map { it.title.toString() })
+            // Always the chooser, also for one plant with one indoor spot: it is never stored from the notification (D115).
+            assertEquals(Screen.BringIn(AlertKind.COLD, event.start, null), MainActivity.alertScreen(shadowOf(n.actions[0].actionIntent).savedIntent))
+            assertEquals(Screen.AlertHelp(AlertKind.COLD, event.start), MainActivity.alertScreen(shadowOf(n.actions[1].actionIntent).savedIntent))
         }
-        tap(coldNotification(e).actions[0])
-        waitUntil("the plant is in the kitchen") { runBlocking { g.garden.status(boris()) }?.inside?.id == kitchen }
-    }
+        check(coldNotification(e), e)
 
-    @Test
-    fun withNoIndoorPlaceOrSeveralPlantsBroughtInOpensThePromptAndStoresNothing() {
-        allow()
-        val e = coldSpell()
-        fun opensThePage(n: Notification, event: AlertEvent) {
-            val intent = shadowOf(n.actions[0].actionIntent).savedIntent
-            assertEquals(app.getString(R.string.notif_action_brought_in), n.actions[0].title.toString())
-            // Look A, the default: the event's "What to do" page, where each plant has its places.
-            assertEquals(Screen.AlertHelp(AlertKind.COLD, event.start), MainActivity.alertScreen(intent))
-        }
-        // No indoor place yet.
-        opensThePage(coldNotification(e), e)
-
-        // An indoor place, but two plants in the event.
-        place(g, "Hall")
+        // Two plants in the event: the same two actions.
         val balcony = runBlocking { g.garden.plant(boris()) }!!.placeId
         runBlocking { g.garden.savePlant(PlantEntity(name = "Juniper", placeId = balcony, archetypeId = "hardy-potted-conifer", canopyWidthCm = 20.0, potVolumeL = 0.5, acquiredOn = "2026-01-01")) }
         val both = runBlocking { g.garden.alertEvents() }.single()
         assertEquals(2, both.plants.size)
         app.getSystemService(NotificationManager::class.java).cancelAll()
-        assertTrue(Notifier.postNight(app, AlertAck.of(both), both, -8.0, boris = false, into = null))
-        opensThePage(nm.getNotification(Notifier.ALERT_TAG, Notifier.alertId(AlertAck.of(both))), both)
+        assertTrue(Notifier.postNight(app, AlertAck.of(both), both, -8.0, boris = false))
+        check(nm.getNotification(Notifier.ALERT_TAG, Notifier.alertId(AlertAck.of(both))), both)
         assertNull(runBlocking { g.garden.status(boris()) }!!.inside)
+    }
+
+    @Test
+    fun broughtInFromTheChooserTakesDownTheEventsNotificationOnceNothingIsLeftOutside() {
+        allow()
+        val e = coldSpell()
+        val hall = place(g, "Hall")
+        coldNotification(e)
+        assertTrue(runBlocking { g.scheduler.broughtIn(boris(), hall) })
+        assertTrue(runBlocking { g.garden.alertEvents() }.isEmpty())
+        waitUntil("the notification is taken down") { nm.allNotifications.isEmpty() }
     }
 
     @Test

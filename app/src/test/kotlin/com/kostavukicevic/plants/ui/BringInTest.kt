@@ -17,6 +17,7 @@ import com.kostavukicevic.plants.Screen
 import com.kostavukicevic.plants.data.AlertEvent
 import com.kostavukicevic.plants.data.PlaceEntity
 import com.kostavukicevic.plants.data.PlantEntity
+import com.kostavukicevic.plants.data.Warmth
 import com.kostavukicevic.plants.data.WeatherDayEntity
 import com.kostavukicevic.plants.ui.theme.OvergrownTheme
 import kotlinx.coroutines.flow.first
@@ -25,7 +26,8 @@ import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.plus
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -35,7 +37,7 @@ import org.robolectric.RobolectricTestRunner
 import java.util.TimeZone
 import kotlin.time.Instant
 
-/** Bringing an outdoor plant in from its cold event's page (look A, D110), and taking it back out from Today. */
+/** Bringing an outdoor plant in through the spot chooser (D115), and taking it back out from Today (D110). */
 @RunWith(RobolectricTestRunner::class)
 class BringInTest {
 
@@ -48,6 +50,8 @@ class BringInTest {
 
     private fun waitFor(text: String, description: Boolean = false) =
         compose.waitUntil(10_000) { compose.onAllNodes(if (description) hasContentDescription(text) else hasText(text)).fetchSemanticsNodes().isNotEmpty() }
+
+    private fun waitForToday() = compose.waitUntil(10_000) { compose.onAllNodes(hasText(s(R.string.today_title))).fetchSemanticsNodes().size == 2 }
 
     private var zone: TimeZone? = null
 
@@ -69,7 +73,6 @@ class BringInTest {
      */
     private fun boris(vararg indoor: String): Triple<Graph, Long, AlertEvent> {
         val (g, db) = fixedClockGraph({ at })
-        g.bringInTicks.value = emptyMap()
         val placeId = runBlocking { g.garden.savePlace(BALCONY.copy(id = 0)) }
         for (name in indoor) runBlocking { g.garden.savePlace(PlaceEntity(name = name, outdoor = false, latitude = 44.8, longitude = 20.5)) }
         val today = g.garden.today()
@@ -84,38 +87,102 @@ class BringInTest {
         return Triple(g, id, runBlocking { g.garden.alertEvents() }.single())
     }
 
+    private fun indoor(g: Graph, name: String) = runBlocking { g.garden.places.first() }.single { !it.outdoor && it.name == name }.id
+
     @Test
-    fun theColdPageShowsEachPlantsStepsWithTicksAndAPlaceTapBringsItIn() {
+    fun theColdPageReadsWhyThenBringingInThenStayingOutAndItsBroughtInOpensTheChooser() {
         val (g, id, e) = boris("Hall", "Kitchen")
         compose.setContent { OvergrownTheme { App(null, openAlert = Screen.AlertHelp(e.kind, e.start)) } }
-        waitFor(s(R.string.bring_in_title, "Boris", BALCONY.name))
-        compose.onNodeWithText(s(R.string.bring_in_where)).assertExists()
-        // The sourced step is on the page once: with a tick under Boris, and no longer in the list below.
+        waitFor(s(R.string.help_bring_in))
+        // Each sourced step is on the page once, and there are no ticks.
         compose.onAllNodesWithText(s(R.string.help_step_night_in)).assertCountEquals(1)
+        compose.onAllNodesWithText(s(R.string.help_step_wall)).assertCountEquals(1)
+        compose.onNodeWithText(s(R.string.help_stays_outside)).assertExists()
+        fun top(text: String) = compose.onNodeWithText(text).fetchSemanticsNode().boundsInRoot.top
+        assertTrue(top(s(R.string.help_why)) < top(s(R.string.help_bring_in)))
+        assertTrue(top(s(R.string.help_step_night_in)) < top(s(R.string.help_stays_outside)))
+        assertTrue(top(s(R.string.help_stays_outside)) < top(s(R.string.help_step_wall)))
 
-        // A tick is kept for the event, and stores nothing.
-        compose.onNode(hasContentDescription(s(R.string.bring_in_step_label, 1))).performScrollTo().performClick()
-        compose.waitUntil(10_000) { g.bringInTicks.value[id]?.steps == setOf(R.string.help_step_night_in) }
-        compose.waitUntil(10_000) { compose.onAllNodes(hasContentDescription(s(R.string.bring_in_step_label, 1))).fetchSemanticsNodes().isEmpty() }
-        assertNull(runBlocking { g.garden.status(id) }!!.inside)
-
-        // One tap on a place stores it; with nothing of the event left outside, the page goes back to Today.
-        compose.onNodeWithText("Kitchen").performScrollTo().performClick()
+        compose.onNodeWithText(s(R.string.notif_action_brought_in)).performScrollTo().performClick()
+        waitFor(s(R.string.bring_in_where_plant, "Boris"))
+        // No spot used before and two to choose from: both, and a new one.
+        compose.onNodeWithText(s(R.string.bring_in_change)).assertDoesNotExist()
+        compose.onNodeWithText(s(R.string.bring_in_new_spot)).assertExists()
+        // One tap on a spot stores it; with nothing of the event left outside, the chooser and the page go back to Today.
+        compose.onNodeWithText("Kitchen").performClick()
         compose.waitUntil(10_000) { runBlocking { g.garden.status(id) }?.inside?.name == "Kitchen" }
-        compose.waitUntil(10_000) { compose.onAllNodes(hasText(s(R.string.today_title))).fetchSemanticsNodes().size == 2 }
+        waitForToday()
         assertEquals(listOf("BROUGHT_IN"), moves(g, id))
-        assertNull(g.bringInTicks.value[id])
     }
 
     @Test
-    fun withNoIndoorPlaceThePageOffersToAddOneAndComesBack() {
+    fun theChooserOffersTheSpotUsedLastAndChangeShowsEveryOther() {
+        val (g, id, e) = boris("Hall", "Kitchen")
+        // Brought into the kitchen once before, and back out.
+        runBlocking {
+            g.garden.broughtInside(id, indoor(g, "Kitchen"))
+            g.garden.takenOut(id)
+        }
+        compose.setContent { OvergrownTheme { App(null, openAlert = Screen.BringIn(e.kind, e.start, null)) } }
+        waitFor(s(R.string.bring_in_change))
+        compose.onNodeWithText("Kitchen").assertExists()
+        compose.onNodeWithText("Hall").assertDoesNotExist()
+        compose.onNodeWithText(s(R.string.bring_in_change)).performClick()
+        waitFor("Hall")
+        compose.onNodeWithText("Hall").performClick()
+        compose.waitUntil(10_000) { runBlocking { g.garden.status(id) }?.inside?.name == "Hall" }
+        waitForToday()
+    }
+
+    @Test
+    fun aNewSpotIsMadeByTwoTapsAtThePlantsLocationAndTheWarmthPicked() {
+        val (g, id, e) = boris("Hall")
+        compose.setContent { OvergrownTheme { App(null, openAlert = Screen.BringIn(e.kind, e.start, id)) } }
+        waitFor(s(R.string.bring_in_new_spot))
+        compose.onNodeWithText(s(R.string.bring_in_new_spot)).performClick()
+        waitFor(s(R.string.bring_in_which_room))
+        compose.onNodeWithText(s(R.string.spot_kitchen)).performClick()
+        waitFor(s(R.string.warmth_cold_room))
+        compose.onNodeWithText(s(R.string.warmth_cold_room)).performScrollTo().performClick()
+        compose.waitUntil(10_000) { runBlocking { g.garden.status(id) }?.inside?.name == s(R.string.spot_kitchen) }
+        val spot = runBlocking { g.garden.places.first() }.single { it.name == s(R.string.spot_kitchen) }
+        assertFalse(spot.outdoor)
+        assertEquals(Warmth.COLD_ROOM.name, spot.warmth)
+        assertEquals(BALCONY.latitude, spot.latitude, 0.0)
+        assertEquals(BALCONY.longitude, spot.longitude, 0.0)
+        waitForToday()
+    }
+
+    @Test
+    fun withNoIndoorSpotOtherNameOpensThePlaceFormAndComesBack() {
         val (_, _, e) = boris()
-        compose.setContent { OvergrownTheme { App(null, openAlert = Screen.AlertHelp(e.kind, e.start)) } }
-        waitFor(s(R.string.inside_add_place))
-        compose.onNodeWithText(s(R.string.inside_add_place)).performScrollTo().performClick()
+        compose.setContent { OvergrownTheme { App(null, openAlert = Screen.BringIn(e.kind, e.start, null)) } }
+        waitFor(s(R.string.bring_in_new_spot))
+        compose.onNodeWithText(s(R.string.bring_in_new_spot)).performClick()
+        waitFor(s(R.string.bring_in_other_name))
+        compose.onNodeWithText(s(R.string.bring_in_other_name)).performClick()
         waitFor(s(R.string.edit_place_title))
         compose.activity.onBackPressedDispatcher.onBackPressed()
+        waitFor(s(R.string.bring_in_where_plant, "Boris"))
+    }
+
+    @Test
+    fun todaysCardExplainsOnceAndOpensTheChooserAndTheDetails() {
+        val (_, _, _) = boris("Hall")
+        compose.setContent { OvergrownTheme { App(null) } }
         waitFor(s(R.string.bring_in_title, "Boris", BALCONY.name))
+        // The explainer shows above the first card until it is put away, for good.
+        compose.onNodeWithText(s(R.string.bring_in_explainer)).assertExists()
+        compose.onNodeWithText(s(R.string.bring_in_got_it)).performScrollTo().performClick()
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText(s(R.string.bring_in_explainer))).fetchSemanticsNodes().isEmpty() }
+        assertTrue(Onboarding.bringInExplained(compose.activity))
+
+        compose.onNodeWithText(s(R.string.notif_action_details)).performScrollTo().performClick()
+        waitFor(s(R.string.help_stays_outside))
+        compose.activity.onBackPressedDispatcher.onBackPressed()
+        waitFor(s(R.string.bring_in_title, "Boris", BALCONY.name))
+        compose.onNodeWithText(s(R.string.notif_action_brought_in)).performScrollTo().performClick()
+        waitFor(s(R.string.bring_in_where_plant, "Boris"))
     }
 
     @Test

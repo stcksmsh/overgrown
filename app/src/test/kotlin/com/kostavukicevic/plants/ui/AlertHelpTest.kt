@@ -126,7 +126,8 @@ class AlertHelpTest {
     @Test
     fun theTitleAndSectionsAreHeadings() {
         compose.setContent { OvergrownTheme { AlertHelpContent(sample(AlertType.FROST, 2), nightsOf(AlertType.FROST, 1.5, 0.4), TODAY, onBack = {}, onDone = {}) } }
-        for (h in listOf(R.string.help_title, R.string.help_nights, R.string.help_steps, R.string.help_why)) {
+        // A cold event's page reads why, then bringing the plant in, then what to do if it stays outside (D115).
+        for (h in listOf(R.string.help_title, R.string.help_why, R.string.help_nights, R.string.help_bring_in, R.string.help_stays_outside)) {
             compose.onNode(hasText(s(h)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertExists()
         }
     }
@@ -138,7 +139,8 @@ class AlertHelpTest {
         assertEquals(R.string.help_step_shelter, helpSteps(AlertType.ROOT_FREEZE_STRONG).first())
         var done = 0
         compose.setContent { OvergrownTheme { AlertHelpContent(sample(AlertType.FROST, 2), nightsOf(AlertType.FROST, 1.5, 0.4), TODAY, onBack = {}, onDone = { done++ }) } }
-        compose.onNodeWithText("1.").assertExists()
+        // Two numbered lists on a cold page: bringing the plant in, and what to do if it stays outside.
+        compose.onAllNodesWithText("1.").assertCountEquals(2)
         compose.onNodeWithText(s(R.string.help_step_bring_in)).assertExists()
         for (step in helpSteps(AlertType.FROST)) compose.onNodeWithText(s(step)).performScrollTo()
         compose.onNodeWithText(s(R.string.help_why_frost)).performScrollTo()
@@ -225,6 +227,8 @@ class AlertHelpTest {
         assertEquals(Screen.AlertHelp(e.kind, e.start), Screen.parse(Screen.AlertHelp(e.kind, e.start).key()))
         assertEquals(Screen.Today, Screen.parse("alerthelp:NOPE:2026-11-25"))
         assertEquals(Screen.Today, Screen.parse("alerthelp:COLD"))
+        assertEquals(Screen.BringIn(e.kind, e.start, null), Screen.parse(Screen.BringIn(e.kind, e.start, null).key()))
+        assertEquals(Screen.BringIn(e.kind, e.start, 7), Screen.parse(Screen.BringIn(e.kind, e.start, 7).key()))
     }
 }
 

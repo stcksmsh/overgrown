@@ -133,16 +133,29 @@
     <string name="inside_taken_out">Taken out</string>
     <!-- The prompt for a cold night ahead. %1$s is the plant's name, %2$s its outdoor place's, e.g. "Bring Boris in from Balcony". -->
     <string name="bring_in_title">Bring %1$s in from %2$s</string>
-    <!-- Above the indoor place buttons of that prompt: one tap on a place stores that the plant went there. -->
-    <string name="bring_in_where">Where did it go?</string>
-    <!-- On the Today card of that prompt: shows or hides the steps. -->
-    <string name="bring_in_how">How?</string>
-    <!-- TalkBack label of a step's done button. %1$d is the step's number. -->
-    <string name="bring_in_step_label">Mark step %1$d done</string>
+    <!-- Above Today's first bring-in card, once, until "Got it" or a first "Brought in". -->
+    <string name="bring_in_explainer">Before a cold night, Overgrown asks you to bring outdoor pots in. Tap Brought in once a plant is inside, and Overgrown tells you when it can go back out.</string>
+    <string name="bring_in_got_it">Got it</string>
+    <!-- The spot chooser that "Brought in" opens. %1$s is the plant's name: "Where did Boris go?". -->
+    <string name="bring_in_where_plant">Where did %1$s go?</string>
+    <!-- Next to the spot the plant went to last: shows every indoor spot. -->
+    <string name="bring_in_change">Change</string>
+    <!-- Makes a new indoor spot by taps: a room, then how warm it is. -->
+    <string name="bring_in_new_spot">New spot</string>
+    <string name="bring_in_which_room">Which room?</string>
+    <!-- Opens the full place form, for a spot with another name. -->
+    <string name="bring_in_other_name">Other name</string>
+    <!-- The rooms "New spot" offers; each becomes the new spot's name. -->
+    <string name="spot_living_room">Living room</string>
+    <string name="spot_kitchen">Kitchen</string>
+    <string name="spot_bedroom">Bedroom</string>
+    <string name="spot_hallway">Hallway</string>
     <!-- Once the cold nights are over. %1$s is the plant's name, %2$s its outdoor place's, e.g. "Take Boris back out to Balcony". -->
     <string name="take_out_title">Take %1$s back out to %2$s</string>
-    <!-- Notification action on a cold alert for one plant: stores that it went to its usual indoor place. -->
+    <!-- Notification action on a cold alert, and the button on its Today card and page: opens the spot chooser. -->
     <string name="notif_action_brought_in">Brought in</string>
+    <!-- Notification action on a cold alert, and the button on its Today card: opens the event's page. -->
+    <string name="notif_action_details">Details</string>
     <!-- History line. %1$s is the date, %2$s the indoor place's name. -->
     <string name="history_brought_inside">%1$s: brought inside to %2$s</string>
     <!-- History line when the indoor place has since been deleted. %1$s is the date. -->

@@ -14,6 +14,9 @@
     <string name="help_wet_days">Recent wet days</string>
     <string name="help_steps">Steps</string>
     <string name="help_why">Why</string>
+    <!-- A cold event's page (D115): the steps for bringing the plant in, then those for a plant that stays outside. -->
+    <string name="help_bring_in">Bring it in</string>
+    <string name="help_stays_outside">If it stays outside</string>
     <!-- A night's forecast minimum: "−4.5 °C". -->
     <string name="help_low">%1$s °C</string>
     <!-- A night that has no fetched forecast yet: no number is shown, never 0. -->

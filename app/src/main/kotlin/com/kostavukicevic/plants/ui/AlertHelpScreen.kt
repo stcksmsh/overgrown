@@ -13,7 +13,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
@@ -40,57 +39,49 @@ import com.kostavukicevic.plants.ui.theme.Radius
 import com.kostavukicevic.plants.ui.theme.Spacing
 import com.kostavukicevic.plants.ui.theme.StateBlock
 import com.kostavukicevic.plants.ui.theme.Type
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 
 /**
  * What to do about the event of [kind] covering [start]. An event that has ended, been answered or moved off
- * that day has no page: it goes back, to Today when it was opened from a notification.
+ * that day has no page: it goes back, to Today when it was opened from a notification. [onBringIn] opens the spot
+ * chooser for the event's plants still outside.
  */
 @Composable
-fun AlertHelpScreen(kind: AlertKind, start: LocalDate, onBack: () -> Unit, onAddPlace: () -> Unit = {}) {
+fun AlertHelpScreen(kind: AlertKind, start: LocalDate, onBack: () -> Unit, onBringIn: () -> Unit = {}) {
     val g = rememberGraph()
     val tick = changeTick()
     // Null until loaded; then the event, or null in first place when there is none.
-    val loaded by produceState<Triple<AlertEvent?, List<EventNight>, List<BringIn>>?>(null, tick) {
+    val loaded by produceState<Triple<AlertEvent?, List<EventNight>, Boolean>?>(null, tick) {
         val statuses = g.garden.statuses()
         val e = eventFor(g.garden.alertEvents(statuses), kind, start, g.garden.today())
-        value = Triple(e, e?.let { eventNights(it, statuses) } ?: emptyList(), e?.let { bringIns(it, statuses) } ?: emptyList())
+        value = Triple(e, e?.let { eventNights(it, statuses) } ?: emptyList(), e?.let { bringIns(it, statuses).isNotEmpty() } ?: false)
     }
-    val (e, nights, bringIns) = loaded ?: Triple(null, emptyList(), emptyList())
-    val places by g.garden.places.collectAsState(null)
-    val ticks by g.bringInTicks.collectAsState()
+    val (e, nights, outside) = loaded ?: Triple(null, emptyList(), false)
     LaunchedEffect(loaded) { if (loaded != null && e == null) onBack() }
     if (e == null) {
         Page(stringResource(R.string.help_title), onBack = onBack) {}
         return
     }
-    val actions = BringInActions(
-        indoor = places?.filter { !it.outdoor },
-        ticks = ticks,
-        onTick = { b, step, on -> g.bringInTicks.update { it.toggled(b, step, on) } },
-        // The page reloads after it; with no plant of the event left outside, the event is gone and the page goes back.
-        onBroughtIn = { b, place -> g.scope.launch { g.scheduler.broughtIn(b.plant.id, place.id); g.scheduler.reschedule(); g.changed() } },
-        onAddPlace = onAddPlace,
-    )
-    val shown = if (LocalBringInLook.current == BringInLook.WhatToDoPage) bringIns else emptyList()
-    AlertHelpContent(e, nights, g.garden.today(), onBack, shown, actions) {
+    AlertHelpContent(e, nights, g.garden.today(), onBack, onBringIn = onBringIn.takeIf { outside }) {
         // As Done on the card: in the app's scope, so leaving the page does not cut it short.
         g.scope.launch { g.garden.done(e); g.scheduler.cancelEvent(e); g.scheduler.reschedule(); g.changed() }
         onBack()
     }
 }
 
-/** [bringIns] are look A's prompts (D110), one per plant still outside, under the event. */
+/**
+ * The page's content. A cold event's page reads why, then bringing the plant in, then what to do if it stays
+ * outside (D115), with "Brought in" under the bring-in steps when [onBringIn] is given: some plant of the event is
+ * still outside. Every other kind reads its days, its steps, then why.
+ */
 @Composable
 internal fun AlertHelpContent(
     e: AlertEvent,
     nights: List<EventNight>,
     today: LocalDate,
     onBack: () -> Unit,
-    bringIns: List<BringIn> = emptyList(),
-    actions: BringInActions = BringInActions(emptyList(), emptyMap(), { _, _, _ -> }, { _, _ -> }, {}),
+    onBringIn: (() -> Unit)? = null,
     onDone: () -> Unit,
 ) {
     val c = LocalContext.current
@@ -104,39 +95,61 @@ internal fun AlertHelpContent(
             Text(Texts.eventWhat(c, e, today), style = Type.cardTitle, color = block.text)
             Text(stringResource(R.string.help_plants, Texts.eventPlants(c, e)), style = Type.body, color = block.text)
         }
-        for (b in bringIns) BringInSection(b, actions)
 
-        WeekHeading(
-            stringResource(
-                when (e.kind) {
-                    AlertKind.COLD -> R.string.help_nights
-                    AlertKind.WATERLOGGING -> R.string.help_wet_days
-                    else -> R.string.help_days
-                },
-            ),
-        )
-        SurfaceCard { Nights(e.kind, nights) }
+        if (e.kind == AlertKind.COLD) {
+            WeekHeading(stringResource(R.string.help_why))
+            Text(stringResource(helpWhy(e.severity)), style = Type.body, color = ink)
+            WeekHeading(stringResource(R.string.help_nights))
+            SurfaceCard { Nights(e.kind, nights) }
 
-        WeekHeading(stringResource(R.string.help_steps))
-        SurfaceCard {
-            // The bring-in steps are in the tick card above when it is shown, so no line is on the page twice.
-            val ticked = if (bringIns.isEmpty()) emptyList() else bringInSteps(e.severity)
-            // A fixed column as wide as "10." at the current font scale, so the steps line up whatever the width of
-            // their number and no number breaks over two lines.
-            val measurer = rememberTextMeasurer()
-            val numberWidth = with(LocalDensity.current) { measurer.measure("10.", Type.label).size.width.toDp() }
-            (helpSteps(e.severity) - ticked.toSet()).forEachIndexed { i, step ->
-                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 3)) {
-                    Text("${i + 1}.", Modifier.width(numberWidth), style = Type.label, color = ink, maxLines = 1)
-                    Text(stringResource(step), Modifier.weight(1f), style = Type.body, color = ink)
-                }
+            val bringIn = bringInSteps(e.severity)
+            WeekHeading(stringResource(R.string.help_bring_in))
+            SurfaceCard { NumberedSteps(bringIn) }
+            if (onBringIn != null) PrimaryButton(stringResource(R.string.notif_action_brought_in), onBringIn, Modifier.fillMaxWidth())
+
+            val outside = helpSteps(e.severity) - bringIn.toSet()
+            if (outside.isNotEmpty()) {
+                WeekHeading(stringResource(R.string.help_stays_outside))
+                SurfaceCard { NumberedSteps(outside) }
             }
+        } else {
+            WeekHeading(
+                stringResource(
+                    when (e.kind) {
+                        AlertKind.WATERLOGGING -> R.string.help_wet_days
+                        else -> R.string.help_days
+                    },
+                ),
+            )
+            SurfaceCard { Nights(e.kind, nights) }
+
+            WeekHeading(stringResource(R.string.help_steps))
+            SurfaceCard { NumberedSteps(helpSteps(e.severity)) }
+
+            WeekHeading(stringResource(R.string.help_why))
+            Text(stringResource(helpWhy(e.severity)), style = Type.body, color = ink)
         }
 
-        WeekHeading(stringResource(R.string.help_why))
-        Text(stringResource(helpWhy(e.severity)), style = Type.body, color = ink)
+        val doneModifier = Modifier.fillMaxWidth().padding(top = Spacing.grid * 2)
+        if (onBringIn != null) SecondaryButton(stringResource(R.string.alert_done), onDone, doneModifier)
+        else PrimaryButton(stringResource(R.string.alert_done), onDone, doneModifier)
+    }
+}
 
-        PrimaryButton(stringResource(R.string.alert_done), onDone, Modifier.fillMaxWidth().padding(top = Spacing.grid * 2))
+/**
+ * [steps] numbered from 1. A fixed column as wide as "10." at the current font scale, so the steps line up whatever
+ * the width of their number and no number breaks over two lines.
+ */
+@Composable
+private fun NumberedSteps(steps: List<Int>) {
+    val ink = Overgrown.colors.ink
+    val measurer = rememberTextMeasurer()
+    val numberWidth = with(LocalDensity.current) { measurer.measure("10.", Type.label).size.width.toDp() }
+    steps.forEachIndexed { i, step ->
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 3)) {
+            Text("${i + 1}.", Modifier.width(numberWidth), style = Type.label, color = ink, maxLines = 1)
+            Text(stringResource(step), Modifier.weight(1f), style = Type.body, color = ink)
+        }
     }
 }
 
