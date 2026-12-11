@@ -4,6 +4,7 @@ package com.kostavukicevic.plants.ui
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -184,6 +185,24 @@ class BorisHeaderTest {
         compose.onNodeWithText(Texts.eventWhat(compose.activity, frost, TODAY)).assertExists()
         compose.onNodeWithText(s(R.string.help_why_frost)).assertExists()
         assertFalse(R.string.help_why_frost in Voice.strings)
+    }
+
+    /** DESIGN rule 3 holds in the sheets too: no model words. */
+    @Test
+    fun theSheetsUseNoModelWords() {
+        val frost = AlertEvent(AlertKind.COLD, LocalDate(2026, 11, 25), LocalDate(2026, 11, 26), AlertType.FROST, listOf(thursday.plant))
+        compose.setContent {
+            OvergrownTheme {
+                Column {
+                    WeekSheetContent(weekItems(listOf(water, thursday), TODAY), listOf(frost), TODAY) {}
+                    for (r in PromptReason.entries) WhyContent { SoilWhy(r) }
+                    WhyContent { BringInWhy(BringIn(thursday.plant, BALCONY, frost), TODAY) }
+                }
+            }
+        }
+        for (word in listOf("estimate", "depletion", "confidence", "water balance", "Soil water used")) {
+            compose.onAllNodes(hasText(word, substring = true, ignoreCase = true), useUnmergedTree = true).assertCountEquals(0)
+        }
     }
 
     @Test

@@ -1,11 +1,23 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.kostavukicevic.plants.ui
 
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
@@ -63,8 +75,10 @@ internal fun WhyButton(spoken: String, color: Color, content: @Composable Column
 /** A Why sheet's body: the heading and [content], on the ground colour. */
 @Composable
 internal fun WhyContent(content: @Composable ColumnScope.() -> Unit) {
+    // Scrolls at large text sizes.
     Column(
-        Modifier.fillMaxWidth().padding(start = Spacing.screen, end = Spacing.screen, bottom = Spacing.screen),
+        Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+            .padding(start = Spacing.screen, end = Spacing.screen, bottom = Spacing.screen),
         verticalArrangement = Arrangement.spacedBy(Spacing.grid * 3),
     ) {
         Text(stringResource(R.string.help_why), Modifier.semantics { heading() }, style = Type.cardTitle, color = Overgrown.colors.ink)

@@ -4,15 +4,35 @@ package com.kostavukicevic.plants.ui
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -149,8 +169,10 @@ internal fun WeekSheetContent(items: List<WeekItem>, events: List<AlertEvent>, t
     // An event is listed on the first day of the week it touches.
     val eventsByDay = events.groupBy { maxOf(it.start, today) }
     val days = (items.map { it.date } + eventsByDay.keys).distinct().sorted()
+    // Scrolls: a full week of plants, or large text, can be taller than the screen.
     Column(
-        Modifier.fillMaxWidth().padding(start = Spacing.screen, end = Spacing.screen, bottom = Spacing.screen),
+        Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+            .padding(start = Spacing.screen, end = Spacing.screen, bottom = Spacing.screen),
         verticalArrangement = Arrangement.spacedBy(Spacing.grid * 2),
     ) {
         Text(stringResource(R.string.week_title), Modifier.semantics { heading() }, style = Type.cardTitle, color = ink)
@@ -173,7 +195,7 @@ internal fun WeekSheetContent(items: List<WeekItem>, events: List<AlertEvent>, t
                 )
             }
         }
-        Text(stringResource(R.string.week_forecast_note), style = Type.secondary, color = Overgrown.colors.muted)
+        if (days.isNotEmpty()) Text(stringResource(R.string.week_forecast_note), style = Type.secondary, color = Overgrown.colors.muted)
     }
 }
 
