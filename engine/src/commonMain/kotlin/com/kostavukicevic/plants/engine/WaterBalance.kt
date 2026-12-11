@@ -183,8 +183,7 @@ object WaterBalance {
     }
 
     /** Stage-1 evaporation from the pot top, ml/day: the rate while the layer is wet (Kr = 1). */
-    fun surfaceStageOneMl(plant: Plant, day: WeatherDay): Double =
-        surfaceEvaporationMl(plant, day, 0.0).let { if (surfaceLayerMl(plant) <= 0.0) 0.0 else it }
+    fun surfaceStageOneMl(plant: Plant, day: WeatherDay): Double = surfaceEvaporationMl(plant, day, 0.0)
 
     fun rainExposureFactor(exposure: RainExposure): Double = when (exposure) {
         RainExposure.OPEN -> C.RAIN_EXPOSURE_OPEN

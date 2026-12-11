@@ -45,7 +45,7 @@ class SurfaceEvaporationTest {
     }
 
     /**
-     * A big pot, so its own depletion stays far from water stress: the extra loss of the first days is the
+     * A big pot, so its own depletion stays below water stress: the extra loss of the first days is the
      * top layer alone, and once the top has dried the day's loss is transpiration.
      */
     @Test
@@ -62,7 +62,7 @@ class SurfaceEvaporationTest {
         }
         val transpiration = days.map { WaterBalance.dailyUseMl(plant, it, 1.0) }
         assertEquals(transpiration.first() + WaterBalance.surfaceStageOneMl(plant, days.first()), use.first(), 1e-6)
-        assertTrue(s.depletion < 0.4, "pot ${s.depletion}")
+        assertTrue(s.depletion < WaterBalance.dryFraction(plant.profile), "pot ${s.depletion}")
         assertTrue(s.surface > 0.99, "top ${s.surface}")
         for (d in 15 until 20) assertEquals(transpiration[d], use[d], 0.05 * transpiration[d], "day $d")
         assertTrue(use.first() > 1.5 * use.takeLast(5).average(), "first day ${use.first()}, late ${use.takeLast(5)}")
@@ -86,6 +86,20 @@ class SurfaceEvaporationTest {
         val partly = Engine.apply(plant, dry, Event.Watered(dec1, ranOutOfBottom = false))
         assertEquals(0.0, partly.surfaceDepletion, 1e-12)
         assertEquals(Coefficients.PARTIAL_WATERING_DEPLETION, partly.surface, 1e-12)
+    }
+
+    /** A check-in adds no water: the top keeps its state, read no wetter than the pot. */
+    @Test
+    fun aCheckInLeavesTheTopAsItWas() {
+        val plant = indoor()
+        val dryTop = EngineState(depletion = 0.5, surfaceDepletion = 1.0)
+        val wet = Engine.apply(plant, dryTop, Event.CheckIn(dec1, Moisture.TOO_WET))
+        assertTrue(wet.depletion < 0.5, "pot ${wet.depletion}")
+        assertEquals(1.0, wet.surface, 1e-12)
+        val wetTop = EngineState(depletion = 0.2, surfaceDepletion = 0.0)
+        val dry = Engine.apply(plant, wetTop, Event.CheckIn(dec1, Moisture.BONE_DRY))
+        assertEquals(0.0, dry.surfaceDepletion, 1e-12)
+        assertEquals(dry.depletion, dry.surface, 1e-12)
     }
 
     @Test

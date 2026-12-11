@@ -5,7 +5,6 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.Month
 import kotlin.math.abs
 import kotlin.math.max
-import kotlin.math.min
 import kotlin.test.Test
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -166,12 +165,10 @@ class IndoorCalibrationTest {
             val area = WaterBalance.canopyAreaM2(canopyCm)
             val low = WaterBalance.outdoorUseMl(0.35, area, PotMaterial.PLASTIC, 1.0)
             val high = WaterBalance.outdoorUseMl(0.8, area, PotMaterial.PLASTIC, 1.0)
-            // Surface evaporation from a wet top, FAO-56 eq. 71 at Kr = 1, as in WaterBalance.surfaceEvaporationMl.
-            val top = WaterBalance.potTopAreaM2(potB)
-            val cover = min(1.0, area / top)
-            val ke = max(0.0, min(Coefficients.SURFACE_KC_MAX - Coefficients.OUTDOOR_CANOPY_COEFFICIENT * cover, (1 - cover) * Coefficients.SURFACE_KC_MAX))
-            val eLow = ke * 0.35 * top * 1000
-            val eHigh = ke * 0.8 * top * 1000
+            // Surface evaporation from a wet top (Kr = 1), at the two ends of the measured ET0.
+            val plantB = Plant(CareProfile(WaterStrategy.EVENLY_MOIST), canopyCm, potB, Place.Outdoor(latitude, RainExposure.OPEN))
+            val eLow = WaterBalance.surfaceStageOneMl(plantB, indoorDay.copy(et0Mm = 0.35))
+            val eHigh = WaterBalance.surfaceStageOneMl(plantB, indoorDay.copy(et0Mm = 0.8))
             println("B canopy ${f(canopyCm, 0)} cm | use pred ${f(low, 1)}-${f(high, 1)} | wet top adds ${f(eLow, 1)}-${f(eHigh, 1)} | meas 5-13 | capacity ${f(WaterBalance.capacityMl(potB), 0)} | held meas 108")
         }
     }

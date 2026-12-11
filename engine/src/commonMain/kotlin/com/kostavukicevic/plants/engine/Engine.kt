@@ -106,6 +106,8 @@ object Engine : WateringModel<EngineState> {
         }
         val fast = moisture == Moisture.TOO_WET && !plant.pot.drainageHoles
         val update = Learning.update(state.belief, state.depletion, moisture, drySideFast, fast)
+        // The answer is read as the pot's depletion. A check-in adds no water, so the top layer keeps its own
+        // state (still never read wetter than the pot); wetting it here would add evaporation that is not there.
         return state.copy(belief = update.belief, depletion = update.depletion, lastSoilCheck = date)
     }
 

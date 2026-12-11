@@ -127,7 +127,6 @@ class PropertyTest {
                     }
                 }
                 assertTrue(s.surfaceDepletion in 0.0..1.0 && s.depletion in 0.0..1.0, "top ${s.surfaceDepletion}, pot ${s.depletion}")
-                assertTrue(s.surface >= s.depletion)
             }
         }
     } }

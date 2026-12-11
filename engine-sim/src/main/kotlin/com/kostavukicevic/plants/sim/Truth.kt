@@ -214,11 +214,11 @@ object Truth {
             val evaporation = kotlin.math.min(surfaceRateMl(tp, obs, kr) * weights[h], (1 - s) * layer)
             used += uptake + evaporation
             d = (d + (uptake + evaporation) / tp.capacityMl).coerceIn(0.0, 1.0)
-            s = (s + evaporation / layer).coerceIn(0.0, 1.0)
+            s = if (layer > 0) (s + evaporation / layer).coerceIn(0.0, 1.0) else 1.0
             maxD = max(maxD, d)
             if (h == rainAt && rainMl > 0) {
                 d = max(0.0, d - rainMl / tp.capacityMl)
-                s = max(0.0, s - rainMl / layer)
+                s = if (layer > 0) max(0.0, s - rainMl / layer) else 1.0
             }
             s = max(s, d)
         }

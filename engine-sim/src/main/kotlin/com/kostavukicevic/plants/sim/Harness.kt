@@ -109,7 +109,7 @@ class Harness(private val weather: List<ObsDay>, private val withEt0: Boolean, p
             val ranOut = plant.pot.drainageHoles && doseMl >= deficit
             truthD = max(0.0, truthD - doseMl / tp.capacityMl)
             // Water poured on top passes through the top layer first, so the layer takes its share before the pot.
-            truthS = max(truthD, max(0.0, truthS - doseMl / tp.surfaceLayerMl))
+            truthS = if (tp.surfaceLayerMl > 0) max(truthD, max(0.0, truthS - doseMl / tp.surfaceLayerMl)) else 1.0
             return ranOut
         }
 
