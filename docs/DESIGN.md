@@ -80,6 +80,10 @@ Sizes are sp and must scale with the system font size up to 1.3x without clippin
 
 **LearningDots.** Surface card: "Still learning Boris: 3 of about 8 answers" and eight dots, filled ones marigold. When learned: "Knows Boris well" and the card collapses to one line.
 
+**BorisHeader** (Today, top; D114 item 7). A quiet row on the ground colour, no card and no fill, at least 48 dp high: a 44 dp round mark, then one summary line in the chosen voice ("2 plants need you today.", "Nothing today. Next due Thu.", "Nothing due this week."). Until the Boris art exists the mark is the app icon on moss, not Boris; the art takes the same 44 dp slot, so nothing else moves. A tap opens the "This week" sheet: today and the next six days, each day's weather events and each plant's next prompt ("Fern: check the soil"), a tap on a plant opens it, and a muted line that later days follow the forecast. The sheet is plain in both voices. Not shown when there are no plants.
+
+**Why? sheet.** A text button "Why?" in the card's text colour on the soil-check card and on the bring-in card, read by TalkBack with the plant's name. It opens a bottom sheet headed "Why". Soil check: one line per engine reason (still learning, winter check first, two dry weeks), voiced, then what the app does, plain. Bring-in: the event line and the sourced Why line of its "What to do" page, plain in both voices (D52 rule 7). No floating bubble anywhere.
+
 **Buttons.** Primary: ink fill. Secondary: surface fill (on ground or on a state block), outline only when on surface. Destructive: brick fill, always behind a confirmation or followed by Undo.
 
 **WizardProgress.** Four bars, done = ink, rest = surface, plus "1 of 4".

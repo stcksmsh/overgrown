@@ -139,6 +139,8 @@ fun TodayScreen(
         val list = statuses ?: return@Page
         val visible = (events ?: return@Page).filterNot { it.key in answered }
         val today = g.garden.today()
+        // Above everything else on Today; with no plants, the empty state's sentence says it all.
+        if (list.isNotEmpty()) BorisHeader(list, visible, today, onPlant = onPlant)
         welcome?.takeUnless { closed }?.let { w -> WelcomeBackCard(w, onPlant = onPlant, onClose = { closed = true; g.homecoming.close(w.trip) }) }
         // The reschedule in act moves or restores the prompts and reminders of the days away.
         away?.let { a -> AwayBanner(a.back, today, onBack = { act { g.homecoming.imBack() } }) }
@@ -181,7 +183,7 @@ fun TodayScreen(
                         onBroughtIn = { b, place -> moved += b.plant.id; act { g.scheduler.broughtIn(b.plant.id, place.id) } },
                         onAddPlace = onAddPlace,
                     )
-                    for (b in visible.flatMap { bringIns(it, list) }.distinctBy { it.plant.id }) if (b.plant.id !in moved) BringInCard(b, actions)
+                    for (b in visible.flatMap { bringIns(it, list) }.distinctBy { it.plant.id }) if (b.plant.id !in moved) BringInCard(b, actions, today)
                 }
                 for (t in takeOuts) if (t.plant.id !in moved) TakeOutCard(t) { moved += t.plant.id; act { g.scheduler.takenOut(t.plant.id) } }
             },

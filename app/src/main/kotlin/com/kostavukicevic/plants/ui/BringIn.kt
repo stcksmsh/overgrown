@@ -104,9 +104,9 @@ internal fun BringInSection(b: BringIn, a: BringInActions) {
     }
 }
 
-/** Look B: one plant's card on Today. Where it went on the card; the steps behind "How?". */
+/** Look B: one plant's card on Today. Where it went on the card; the steps behind "How?"; the reason behind "Why?". */
 @Composable
-internal fun BringInCard(b: BringIn, a: BringInActions) {
+internal fun BringInCard(b: BringIn, a: BringInActions, today: LocalDate) {
     val block = StateBlock.Brick
     var how by rememberSaveable(b.plant.id) { mutableStateOf(false) }
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.grid * 2)) {
@@ -117,8 +117,11 @@ internal fun BringInCard(b: BringIn, a: BringInActions) {
             Text(stringResource(R.string.bring_in_title, b.plant.name, b.from.name), style = Type.label, color = block.text)
             Text(stringResource(R.string.bring_in_where), style = Type.body, color = block.text)
             PlaceButtons(a.indoor, onPlace = { a.onBroughtIn(b, it) }, onAddPlace = a.onAddPlace) { label, onClick -> OnBlockButton(label, onClick) }
-            TextButton(onClick = { how = !how }, modifier = Modifier.heightIn(min = Spacing.minTouchTarget)) {
-                Text(stringResource(R.string.bring_in_how), style = Type.label, color = block.text)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 2)) {
+                TextButton(onClick = { how = !how }, modifier = Modifier.heightIn(min = Spacing.minTouchTarget)) {
+                    Text(stringResource(R.string.bring_in_how), style = Type.label, color = block.text)
+                }
+                WhyButton(stringResource(R.string.why_bring_in_spoken, b.plant.name), block.text) { BringInWhy(b, today) }
             }
         }
         if (how) StepTickCard(b, a)

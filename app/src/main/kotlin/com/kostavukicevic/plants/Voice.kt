@@ -38,10 +38,16 @@ object Voice {
         R.string.event_do_waterlogging to R.string.event_do_waterlogging_boris,
         R.string.event_do_tender to R.string.event_do_tender_boris,
         R.string.event_back_out to R.string.event_back_out_boris,
+        R.string.week_summary_next to R.string.week_summary_next_boris,
+        R.string.week_summary_none to R.string.week_summary_none_boris,
+        R.string.why_soil_uncertain to R.string.why_soil_uncertain_boris,
+        R.string.why_soil_winter to R.string.why_soil_winter_boris,
     )
     internal val plurals = mapOf(
         R.plurals.forecast_stale to R.plurals.forecast_stale_boris,
         R.plurals.wizard_shared_name to R.plurals.wizard_shared_name_boris,
+        R.plurals.week_summary_today to R.plurals.week_summary_today_boris,
+        R.plurals.why_soil_floor to R.plurals.why_soil_floor_boris,
     )
 
     private fun pick(res: Resources, boris: Boolean, id: Int, twins: Map<Int, Int>): Int =
