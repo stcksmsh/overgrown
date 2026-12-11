@@ -1,0 +1,208 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package com.kostavukicevic.plants.ui
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.Text
+import androidx.compose.material3.rememberBottomSheetState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.dp
+import com.kostavukicevic.plants.R
+import com.kostavukicevic.plants.Texts
+import com.kostavukicevic.plants.data.AlertEvent
+import com.kostavukicevic.plants.data.PlantEntity
+import com.kostavukicevic.plants.data.PlantStatus
+import com.kostavukicevic.plants.engine.Action
+import com.kostavukicevic.plants.ui.theme.Overgrown
+import com.kostavukicevic.plants.ui.theme.Spacing
+import com.kostavukicevic.plants.ui.theme.StateBlock
+import com.kostavukicevic.plants.ui.theme.Type
+import com.kostavukicevic.plants.voicedPlural
+import com.kostavukicevic.plants.voicedResource
+import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.plus
+
+/** The days the header and its sheet cover: today and the six after it. */
+internal const val WEEK_DAYS = 7
+
+/**
+ * The mark's footprint at the start of the header (D114: 44-48 dp). The Boris art, when it comes, takes this slot at
+ * this size, so the header's height and the text's place do not change.
+ */
+internal val HEADER_MARK = 44.dp
+
+/** The week's last day. */
+private fun weekEnd(today: LocalDate) = today.plus(DatePeriod(days = WEEK_DAYS - 1))
+
+/** One prompt the coming week holds: [plant] is asked to [action] on [date]. */
+internal data class WeekItem(val date: LocalDate, val plant: PlantEntity, val action: Action)
+
+/**
+ * Each plant's next prompt within [WEEK_DAYS] days from [today], in day order: today's "Do now" action, else the
+ * first day the engine expects to prompt. Only the first is known, so a plant is listed once.
+ */
+internal fun weekItems(list: List<PlantStatus>, today: LocalDate): List<WeekItem> {
+    val last = weekEnd(today)
+    return list.mapNotNull { s ->
+        when {
+            s.today.isDoNow -> WeekItem(today, s.plant, s.today)
+            else -> s.nextPrompt?.takeIf { (d, _) -> d > today && d <= last }?.let { (d, a) -> WeekItem(d, s.plant, a) }
+        }
+    }.sortedWith(compareBy({ it.date }, { it.plant.name }))
+}
+
+/** The weather events of [events] that touch the week from [today]. */
+internal fun weekEvents(events: List<AlertEvent>, today: LocalDate): List<AlertEvent> {
+    val last = weekEnd(today)
+    return events.filter { it.end >= today && it.start <= last }
+}
+
+/**
+ * At the top of Today: a quiet row with the mark and one line on the week, in the chosen voice. A tap opens the
+ * "This week" sheet. No card, no fill: it sits on the ground like the page title. [onPlant] opens a plant from the
+ * sheet. [mark] is the placeholder until the Boris art exists (no Boris image yet, advisor report section 7).
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun BorisHeader(
+    list: List<PlantStatus>,
+    events: List<AlertEvent>,
+    today: LocalDate,
+    onPlant: (Long) -> Unit,
+    mark: @Composable () -> Unit = { AppMark() },
+) {
+    var open by rememberSaveable { mutableStateOf(false) }
+    val items = weekItems(list, today)
+    val dueToday = items.count { it.date == today }
+    val line = when {
+        dueToday > 0 -> voicedPlural(R.plurals.week_summary_today, dueToday, dueToday)
+        items.isNotEmpty() -> voicedResource(R.string.week_summary_next, Texts.day(items.first().date, today))
+        else -> voicedResource(R.string.week_summary_none)
+    }
+    Row(
+        // Clickable before wrapContentHeight, so the whole row of at least 48 dp is the tap target.
+        Modifier.fillMaxWidth().heightIn(min = Spacing.minTouchTarget)
+            .clickable(onClickLabel = stringResource(R.string.week_open), role = Role.Button) { open = true }
+            .wrapContentHeight(),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 3),
+    ) {
+        Box(Modifier.size(HEADER_MARK)) { mark() }
+        // No line limit: at a large font the line wraps and the row grows, so it is never cut.
+        Text(line, Modifier.weight(1f), style = Type.body, color = Overgrown.colors.ink)
+    }
+    if (!open) return
+    val sheet = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
+    ModalBottomSheet(onDismissRequest = { open = false }, sheetState = sheet, containerColor = Overgrown.colors.ground) {
+        WeekSheetContent(items, weekEvents(events, today), today, onPlant = { open = false; onPlant(it) })
+    }
+}
+
+/**
+ * The placeholder mark: the app's own icon, a drop over a leaf on moss, drawn round. Not Boris: there is no Boris
+ * image until the art exists. Decorative, as the line beside it says everything.
+ */
+@Composable
+internal fun AppMark() {
+    Box(Modifier.fillMaxSize().clip(CircleShape).background(StateBlock.Moss.fill)) {
+        Image(painterResource(R.drawable.ic_launcher_foreground), contentDescription = null, Modifier.fillMaxSize())
+    }
+}
+
+/**
+ * The "This week" sheet: day by day, each plant's prompt and each weather event. Plain in both voices: these are the
+ * app's plans, and the plain line is already exact. Later days are forecast and say so at the end.
+ */
+@Composable
+internal fun WeekSheetContent(items: List<WeekItem>, events: List<AlertEvent>, today: LocalDate, onPlant: (Long) -> Unit) {
+    val c = LocalContext.current
+    val ink = Overgrown.colors.ink
+    // An event is listed on the first day of the week it touches.
+    val eventsByDay = events.groupBy { maxOf(it.start, today) }
+    val days = (items.map { it.date } + eventsByDay.keys).distinct().sorted()
+    // Scrolls: a full week of plants, or large text, can be taller than the screen.
+    Column(
+        Modifier.fillMaxWidth().verticalScroll(rememberScrollState())
+            .padding(start = Spacing.screen, end = Spacing.screen, bottom = Spacing.screen),
+        verticalArrangement = Arrangement.spacedBy(Spacing.grid * 2),
+    ) {
+        Text(stringResource(R.string.week_title), Modifier.semantics { heading() }, style = Type.cardTitle, color = ink)
+        if (days.isEmpty()) Text(stringResource(R.string.week_nothing), style = Type.body, color = ink)
+        for (d in days) {
+            WeekHeading(if (d == today) stringResource(R.string.today_title) else Texts.day(d, today))
+            for (e in eventsByDay[d].orEmpty()) {
+                Text(Texts.eventWhat(c, e, today), style = Type.body, color = ink)
+                Text(stringResource(R.string.help_plants, Texts.eventPlants(c, e)), style = Type.secondary, color = ink)
+            }
+            for (item in items.filter { it.date == d }) {
+                Text(
+                    stringResource(weekLine(item.action), item.plant.name),
+                    // Clickable before wrapContentHeight, so the whole 48 dp row opens the plant.
+                    Modifier.fillMaxWidth().heightIn(min = Spacing.minTouchTarget)
+                        .clickable(onClickLabel = stringResource(R.string.week_open_plant), role = Role.Button) { onPlant(item.plant.id) }
+                        .wrapContentHeight(),
+                    style = Type.body,
+                    color = ink,
+                )
+            }
+        }
+        if (days.isNotEmpty()) Text(stringResource(R.string.week_forecast_note), style = Type.secondary, color = Overgrown.colors.muted)
+    }
+}
+
+/** A prompt in the sheet, by kind: "Basil: water", "Fern: check the soil". [weekItems] holds only these three. */
+private fun weekLine(a: Action): Int = when (a) {
+    is Action.WaterNow -> R.string.week_line_water
+    is Action.CheckSoil -> R.string.week_line_soil
+    Action.RepotOrWaterDaily -> R.string.week_line_repot
+    is Action.Hold, Action.None -> error("not a prompt: $a")
+}

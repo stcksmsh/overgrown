@@ -60,4 +60,23 @@
     <string name="event_do_wind_boris">Move %1$s out of the wind. A windy one.</string>
     <!-- Translators: twin of event_do_waterlogging, a weather alert body. Keep the plain instruction and the plant names (%1$s) first and whole. -->
     <string name="event_do_waterlogging_boris">Tip the standing water out of %1$s. Too much water, as usual.</string>
+
+    <!-- Translators: twin of week_summary_today, the header line at the top of Today. Keep the count (%1$d). Rewrite rather than translate. -->
+    <plurals name="week_summary_today_boris">
+        <item quantity="one">%1$d plant to water or check today. Just the one.</item>
+        <item quantity="other">%1$d plants to water or check today. I counted.</item>
+    </plurals>
+    <!-- Translators: twin of week_summary_next, the header line. Keep the day (%1$s) as in the plain string. Rewrite rather than translate. -->
+    <string name="week_summary_next_boris">Not yet. %1$s.</string>
+    <!-- Translators: twin of week_summary_none, the header line. Rewrite rather than translate. -->
+    <string name="week_summary_none_boris">Nothing to water this week. Good.</string>
+    <!-- Translators: twin of why_soil_uncertain, first line of the soil check's Why sheet (approved sample line). Rewrite rather than translate. -->
+    <string name="why_soil_uncertain_boris">Not sure about this one. A soil check settles it.</string>
+    <!-- Translators: twin of why_soil_winter, first line of the soil check's Why sheet. Rewrite rather than translate. -->
+    <string name="why_soil_winter_boris">Winter. I ask before I pour.</string>
+    <!-- Translators: twin of why_soil_floor, first line of the soil check's Why sheet. Keep the number of days (%1$d). Rewrite rather than translate. -->
+    <plurals name="why_soil_floor_boris">
+        <item quantity="one">%1$d day. No rain, no check. Humour me.</item>
+        <item quantity="other">%1$d days. No rain, no check. Humour me.</item>
+    </plurals>
 </resources>

@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!--
+  The quiet header at the top of Today, its "This week" sheet, and the "Why?" sheets on the soil-check and bring-in
+  cards (D114 planner item 7). The header's line and each Why sheet's first soil line have Boris twins in
+  strings_boris.xml; everything else here is plain in both voices: it says what the app plans and why, exactly.
+-->
+<resources>
+    <!-- Header line, when plants have a watering, soil check or repot card today: "2 plants to water or check today." -->
+    <plurals name="week_summary_today">
+        <item quantity="one">%1$d plant to water or check today.</item>
+        <item quantity="other">%1$d plants to water or check today.</item>
+    </plurals>
+    <!-- Header line, nothing to water today (Today's own line says so): the first day in the coming week a plant is expected to need something, "Thu". -->
+    <string name="week_summary_next">Next due %1$s.</string>
+    <!-- Header line, nothing in the coming seven days. -->
+    <string name="week_summary_none">Nothing to water this week.</string>
+    <!-- TalkBack: what tapping the header does. -->
+    <string name="week_open">Open this week</string>
+
+    <!-- The sheet the header opens. -->
+    <string name="week_title">This week</string>
+    <string name="week_nothing">Nothing to water or check this week.</string>
+    <!-- One plant's next prompt, by kind. -->
+    <string name="week_line_water">%1$s: water</string>
+    <string name="week_line_soil">%1$s: check the soil</string>
+    <string name="week_line_repot">%1$s: too big for its pot</string>
+    <!-- TalkBack: what tapping a plant's line does. -->
+    <string name="week_open_plant">Open plant</string>
+    <string name="week_forecast_note">Days after today follow the forecast and your answers, so they can move.</string>
+
+    <!-- The Why button on a card, and what TalkBack reads for it, naming the plant. -->
+    <string name="why_button">Why?</string>
+    <string name="why_soil_spoken">Why check the soil of %1$s</string>
+    <string name="why_bring_in_spoken">Why bring in %1$s</string>
+
+    <!-- Why a soil check: Engine.recommend's reasons. First line, voiced; then what the app does, plain. -->
+    <string name="why_soil_uncertain">Overgrown isn\'t sure about this plant yet.</string>
+    <string name="why_soil_uncertain_detail">It is still learning how fast this pot dries. If the plant uses water faster than it thinks, the soil could be dry now, so it asks before it gives a dose. Your answer corrects how fast it thinks this pot dries.</string>
+    <string name="why_soil_winter">Outdoors in winter, a check comes before any watering.</string>
+    <string name="why_soil_winter_detail">While it stays cold outdoors, Overgrown never asks you to water straight away. When the pot could be dry by now, it asks for a check first, and your answer decides whether it asks you to water.</string>
+    <plurals name="why_soil_floor">
+        <item quantity="one">No rain and no soil check for %1$d day.</item>
+        <item quantity="other">No rain and no soil check for %1$d days.</item>
+    </plurals>
+    <plurals name="why_soil_floor_detail">
+        <item quantity="one">While it stays cold outdoors, Overgrown asks for a check after %1$d day without rain or a check, whatever else it expects, so a long dry spell is not missed.</item>
+        <item quantity="other">While it stays cold outdoors, Overgrown asks for a check after %1$d days without rain or a check, whatever else it expects, so a long dry spell is not missed.</item>
+    </plurals>
+</resources>

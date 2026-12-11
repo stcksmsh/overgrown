@@ -68,11 +68,11 @@ class BringInScreenshotTest(private val dark: Boolean, private val fontScale: Fl
     }
 
     @Test
-    fun lookBOnToday() = capture("today_bring_in_card") { BringInCard(boris, actions) }
+    fun lookBOnToday() = capture("today_bring_in_card") { BringInCard(boris, actions, TODAY) }
 
     @Test
     fun lookBWithNoIndoorPlace() = capture("today_bring_in_card_no_place") {
-        BringInCard(boris, BringInActions(emptyList(), emptyMap(), { _, _, _ -> }, { _, _ -> }, {}))
+        BringInCard(boris, BringInActions(emptyList(), emptyMap(), { _, _, _ -> }, { _, _ -> }, {}), TODAY)
     }
 
     @Test
