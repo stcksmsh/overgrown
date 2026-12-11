@@ -175,27 +175,34 @@ object Coefficients {
     const val SURFACE_LAYER_DEPTH_CM = 2.0
 
     /**
-     * PRIOR: readily evaporable water as a share of the layer's water (REW / TEW). FAO-56: "The depth
-     * normally ranges from 5 to 12 mm", for TEW of a 0.10-0.15 m layer; 0.4 sits inside that ratio.
+     * PRIOR: readily evaporable water as a share of the layer's water (REW / TEW). FAO-56 gives REW as a
+     * depth for field layers ("The depth normally ranges from 5 to 12 mm"), not a share for a pot; 0.4 is
+     * a starting value.
      */
     const val SURFACE_REW_SHARE = 0.4
 
-    /** PRIOR (D114 planner): stage-1 evaporation from an exposed indoor pot top, mm/day. Range 1-4. */
+    /**
+     * PRIOR (D114 planner, range 1-4): stage-1 evaporation from an exposed indoor pot top, mm/day. The
+     * planner's sources for this item (Kerschen 2016, Gubb 2018, VT Extension SPES-750) were not re-checked here.
+     */
     const val SURFACE_EVAP_INDOOR_MM = 2.0
 
     /**
-     * PRIOR: the most of the pot top a canopy over it shades (fc in FAO-56 eq. 75, at full cover). Leaves
-     * held above a pot leave gaps, and indoors the room air, not the sun, drives evaporation. No measured
-     * value found; the field pots P and F, both under a canopy wider than the pot, lost far more while wet
-     * than at the dry end, which full shading (no evaporation) cannot give.
+     * PRIOR, indoor pots only: the most of the pot top a canopy over it shades (fc in FAO-56 eq. 75 at full
+     * cover). Leaves held above a pot leave gaps, and indoors the room air, not the sun, drives evaporation.
+     * No measured value found. Field pots P and F (D107, D112), both under a canopy wider than the pot, lost
+     * far more on their first days after watering than later, before water stress could slow them; full
+     * shading would give them no surface term at all. Outdoors fc is the canopy's geometric cover (see
+     * [WaterBalance.exposedShare]).
      */
     const val SURFACE_CANOPY_SHADE_MAX = 0.5
 
     /**
-     * FACT, the base value (FAO-56 eq. 72, same page): "Kc max represents an upper limit on the evaporation
+     * PRIOR, from FACT (FAO-56 eq. 72, same page): "Kc max represents an upper limit on the evaporation
      * and transpiration from any cropped surface"; "A value of 1.2 instead of 1 is used for Kc max in
      * Equation 72 because of the effect of increased aerodynamic roughness"; it "ranges from about 1.05 to
-     * 1.30". The wind and humidity correction is left out: the engine has no such input. Outdoor pots only.
+     * 1.30". The wind, humidity and height correction is left out (no such input here), and the value is
+     * applied to a pot top. Outdoor pots only.
      */
     const val SURFACE_KC_MAX = 1.2
 

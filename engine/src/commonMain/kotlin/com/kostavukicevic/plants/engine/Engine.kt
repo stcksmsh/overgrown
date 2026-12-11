@@ -87,7 +87,8 @@ object Engine : WateringModel<EngineState> {
         is Event.CheckIn -> checkIn(plant, state, event.moisture, event.date)
         is Event.Watered -> {
             val checked = event.moisture?.let { checkIn(plant, state, it, event.date) } ?: state
-            // Water poured on top wets the top layer, whether or not it ran out of the bottom.
+            // Water poured on top wets the top layer first. The layer still reads no wetter than the pot as a
+            // whole ([EngineState.surface]), so after a partial watering it starts at the pot's depletion.
             checked.copy(depletion = if (event.ranOutOfBottom) 0.0 else C.PARTIAL_WATERING_DEPLETION, surfaceDepletion = 0.0)
         }
         // A move changes the demand, not the pot, so it does not repeat the repot advice.

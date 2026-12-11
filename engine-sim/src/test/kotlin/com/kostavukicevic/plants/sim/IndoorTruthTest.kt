@@ -33,7 +33,7 @@ class IndoorTruthTest {
 
     @Test
     fun truthForPStraddlesTheEngineAndCentresOnTheWeighing() {
-        val use = List(2000) { Truth.day(TruthPlant.draw(p, Random(it)), obs, 0.0).useMl }.sorted()
+        val use = List(2000) { Truth.day(TruthPlant.draw(p, Random(it)), obs, 0.0, 0.0).useMl }.sorted()
         // The engine's first day from a full pot, transpiration and surface evaporation, as the truth's day is.
         val watered = Engine.apply(p, Engine.initial(p), Event.Watered(date, ranOutOfBottom = true))
         val engine = Engine.predictedUseMl(p, watered, WeatherDay(date, 21.0, 21.0, 0.0))

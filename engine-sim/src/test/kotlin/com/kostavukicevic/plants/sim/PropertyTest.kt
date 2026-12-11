@@ -108,6 +108,30 @@ class PropertyTest {
         }
     } }
 
+    /** D117: the top layer stays a share in 0..1, never reads wetter than the pot, and never gives more water than it holds. */
+    @Test
+    fun theTopLayerStaysInsideItsBounds() { runBlocking {
+        val step = Arb.bind(arbDay, Arb.int(0, 9), Arb.element(*Moisture.entries.toTypedArray())) { day, kind, moisture -> Triple(day, kind, moisture) }
+        checkAll(arbPlant, Arb.list(step, 1..60)) { plant, steps ->
+            var s = Engine.initial(plant)
+            val layer = WaterBalance.surfaceLayerMl(plant)
+            for ((day, kind, moisture) in steps) {
+                s = when (kind) {
+                    0 -> Engine.apply(plant, s, Event.Watered(day.date, ranOutOfBottom = true))
+                    1 -> Engine.apply(plant, s, Event.Watered(day.date, ranOutOfBottom = false, moisture = moisture))
+                    2 -> Engine.apply(plant, s, Event.CheckIn(day.date, moisture))
+                    else -> {
+                        val evaporation = WaterBalance.surfaceEvaporationMl(plant, day, s.surface)
+                        assertTrue(evaporation >= 0.0 && evaporation <= (1 - s.surface) * layer + 1e-9, "evaporation $evaporation from top ${s.surface}")
+                        Engine.advance(plant, s, day).also { assertTrue(it.surfaceDepletion >= it.depletion - 1e-12, "top ${it.surfaceDepletion}, pot ${it.depletion}") }
+                    }
+                }
+                assertTrue(s.surfaceDepletion in 0.0..1.0 && s.depletion in 0.0..1.0, "top ${s.surfaceDepletion}, pot ${s.depletion}")
+                assertTrue(s.surface >= s.depletion)
+            }
+        }
+    } }
+
     /** Days from full until the engine, confident and with K = 1, asks for water under constant weather. */
     private fun interval(plant: Plant, day: WeatherDay): Int {
         var s = EngineState(belief = KBelief(logKVariance = 0.0))
@@ -200,18 +224,21 @@ class PropertyTest {
             // A daily prompt cannot protect a pot that loses more than 15 % of its water a day.
             .filter { (WaterBalance.dailyUseMl(it, day, 2.0) + WaterBalance.surfaceStageOneMl(it, day)) / WaterBalance.capacityMl(it) <= 0.15 }
         checkAll(indoorPlants, Arb.element(2.0, 0.5), Arb.boolean()) { plant, trueK, quick ->
+            val capacity = WaterBalance.capacityMl(plant)
+            val layer = WaterBalance.surfaceLayerMl(plant)
             val intended = bandOf(WaterBalance.dryFraction(plant.profile))
             var s = Engine.initial(plant)
-            // The truth is the engine's own bucket and top layer at the true K, which never learns.
-            val trueBelief = KBelief(logKMean = ln(trueK), logKVariance = 0.0)
-            var truth = EngineState(belief = trueBelief)
+            // The truth: a bucket drawn at the true K with no stress, and a top layer that evaporates as the
+            // engine's does (D117) and is never wetter than the pot.
+            var truth = 0.0
+            var truthTop = 0.0
             var answers = 0
             var lastHarm = 0
             for (i in 0 until 20_000) {
                 if (answers >= HARMLESS_AFTER + 30) break
                 val action = Engine.recommend(plant, s, listOf(day, day)).action
                 if (action is Action.CheckSoil || action is Action.WaterNow) {
-                    val trueBand = bandOf(truth.depletion)
+                    val trueBand = bandOf(truth)
                     val answer = if (quick && trueBand.ordinal >= Moisture.DRY.ordinal) Moisture.DRY_OR_BONE_DRY else trueBand
                     answers++
                     val tooDry = trueBand.ordinal >= intended.ordinal + 2
@@ -221,14 +248,17 @@ class PropertyTest {
                     if (tooDry || wateredWet) lastHarm = answers
                     if (trueBand.ordinal >= Moisture.DRY.ordinal || action is Action.WaterNow) {
                         s = Engine.apply(plant, s, Event.Watered(day.date, ranOutOfBottom = true, moisture = answer))
-                        truth = Engine.apply(plant, truth, Event.Watered(day.date, ranOutOfBottom = true))
+                        truth = 0.0
+                        truthTop = 0.0
                     } else {
                         s = Engine.apply(plant, s, Event.CheckIn(day.date, answer))
                     }
                     val k = s.belief.k
                     assertTrue(abs(ln(k / trueK)) <= ln(2.0) + 1e-9, "true K $trueK: K $k is further off than at the start")
                 }
-                truth = Engine.advance(plant, truth, day).copy(belief = trueBelief)
+                val evaporation = WaterBalance.surfaceEvaporationMl(plant, day, truthTop)
+                truth = min(1.0, truth + (WaterBalance.dailyUseMl(plant, day, trueK) + evaporation) / capacity)
+                truthTop = if (layer > 0) max(min(1.0, truthTop + evaporation / layer), truth) else 1.0
                 s = Engine.advance(plant, s, day)
             }
             val k = s.belief.k

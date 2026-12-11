@@ -28,21 +28,21 @@ A species passes when the archetype-only run adds at most 1.0 stress day per pla
 
 | Species | Archetype | Watering fields that differ | Stress days, species | Stress days, archetype | Extra | Dry-out error, species | Dry-out error, archetype | Result |
 |---|---|---|---:|---:|---:|---:|---:|---|
-| buxus-sempervirens | outdoor-hardy-flowering-shrub | none (identical by construction) | 42.3 | 42.3 | 0.0 | 1.0 d (33 %) | 1.0 d (33 %) | pass |
-| capsicum-annuum | outdoor-fruiting-vegetable | none (identical by construction) | 42.0 | 42.0 | 0.0 | 1.0 d (33 %) | 1.0 d (33 %) | pass |
-| chamaecyparis-lawsoniana | hardy-potted-conifer | none (identical by construction) | 15.1 | 15.1 | 0.0 | 1.0 d (17 %) | 1.0 d (17 %) | pass |
-| citrus-limon | outdoor-tender-evergreen | none (identical by construction) | 5.2 | 5.2 | 0.0 | 1.0 d (17 %), 3 with no dry-out prediction | 1.0 d (17 %), 3 with no dry-out prediction | pass |
+| buxus-sempervirens | outdoor-hardy-flowering-shrub | none (identical by construction) | 39.3 | 39.3 | 0.0 | 1.0 d (32 %) | 1.0 d (32 %) | pass |
+| capsicum-annuum | outdoor-fruiting-vegetable | none (identical by construction) | 38.3 | 38.3 | 0.0 | 1.0 d (33 %) | 1.0 d (33 %) | pass |
+| chamaecyparis-lawsoniana | hardy-potted-conifer | none (identical by construction) | 14.3 | 14.3 | 0.0 | 1.0 d (17 %) | 1.0 d (17 %) | pass |
+| citrus-limon | outdoor-tender-evergreen | none (identical by construction) | 4.6 | 4.6 | 0.0 | 1.0 d (15 %), 3 with no dry-out prediction | 1.0 d (15 %), 3 with no dry-out prediction | pass |
 | dracaena-trifasciata | indoor-succulent | none (identical by construction) | 13.1 | 13.1 | 0.0 | 3.8 d (16 %), 10 with no dry-out prediction | 3.8 d (16 %), 10 with no dry-out prediction | pass |
-| impatiens-walleriana | outdoor-annual-bedding | none (identical by construction) | 42.0 | 42.0 | 0.0 | 1.0 d (33 %) | 1.0 d (33 %) | pass |
-| lavandula-angustifolia | outdoor-mediterranean-shrub | none (identical by construction) | 6.3 | 6.3 | 0.0 | 1.0 d (14 %) | 1.0 d (14 %) | pass |
-| mentha | outdoor-leafy-herb | none (identical by construction) | 42.3 | 42.3 | 0.0 | 1.0 d (33 %) | 1.0 d (33 %) | pass |
+| impatiens-walleriana | outdoor-annual-bedding | none (identical by construction) | 38.3 | 38.3 | 0.0 | 1.0 d (33 %) | 1.0 d (33 %) | pass |
+| lavandula-angustifolia | outdoor-mediterranean-shrub | none (identical by construction) | 6.0 | 6.0 | 0.0 | 1.0 d (14 %) | 1.0 d (14 %) | pass |
+| mentha | outdoor-leafy-herb | none (identical by construction) | 39.3 | 39.3 | 0.0 | 1.0 d (32 %) | 1.0 d (32 %) | pass |
 | monstera-deliciosa | indoor-tropical-foliage | none (identical by construction) | 2.3 | 2.3 | 0.0 | 7.0 d (24 %), 3 with no dry-out prediction | 7.0 d (24 %), 3 with no dry-out prediction | pass |
-| ocimum-basilicum | outdoor-leafy-herb | winter rules | 42.0 | 42.3 | 0.2 | 1.0 d (33 %) | 1.0 d (33 %) | pass |
-| pelargonium | outdoor-tender-perennial | none (identical by construction) | 6.2 | 6.2 | 0.0 | 1.0 d (14 %) | 1.0 d (14 %) | pass |
-| petroselinum-crispum | outdoor-leafy-herb | none (identical by construction) | 42.3 | 42.3 | 0.0 | 1.0 d (33 %) | 1.0 d (33 %) | pass |
-| petunia | outdoor-annual-bedding | none (identical by construction) | 42.0 | 42.0 | 0.0 | 1.0 d (33 %) | 1.0 d (33 %) | pass |
-| salvia-rosmarinus | outdoor-mediterranean-shrub | none (identical by construction) | 5.3 | 5.3 | 0.0 | 1.0 d (17 %), 3 with no dry-out prediction | 1.0 d (17 %), 3 with no dry-out prediction | pass |
-| solanum-lycopersicum | outdoor-fruiting-vegetable | none (identical by construction) | 42.0 | 42.0 | 0.0 | 1.0 d (33 %) | 1.0 d (33 %) | pass |
+| ocimum-basilicum | outdoor-leafy-herb | winter rules | 38.3 | 39.3 | 0.9 | 1.0 d (33 %) | 1.0 d (32 %) | pass |
+| pelargonium | outdoor-tender-perennial | none (identical by construction) | 5.4 | 5.4 | 0.0 | 1.0 d (14 %) | 1.0 d (14 %) | pass |
+| petroselinum-crispum | outdoor-leafy-herb | none (identical by construction) | 39.3 | 39.3 | 0.0 | 1.0 d (32 %) | 1.0 d (32 %) | pass |
+| petunia | outdoor-annual-bedding | none (identical by construction) | 38.3 | 38.3 | 0.0 | 1.0 d (33 %) | 1.0 d (33 %) | pass |
+| salvia-rosmarinus | outdoor-mediterranean-shrub | none (identical by construction) | 5.1 | 5.1 | 0.0 | 1.0 d (17 %), 3 with no dry-out prediction | 1.0 d (17 %), 3 with no dry-out prediction | pass |
+| solanum-lycopersicum | outdoor-fruiting-vegetable | none (identical by construction) | 38.3 | 38.3 | 0.0 | 1.0 d (33 %) | 1.0 d (33 %) | pass |
 
 Scenarios per species:
 

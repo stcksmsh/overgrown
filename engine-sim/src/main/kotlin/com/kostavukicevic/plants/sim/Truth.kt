@@ -143,16 +143,19 @@ object Truth {
     /** [useMl] is uptake plus surface evaporation; [endSurface] is the top layer's depletion, 0 = wet. */
     data class DayResult(val endDepletion: Double, val maxDepletion: Double, val useMl: Double, val endSurface: Double)
 
-    /** Stage-1 evaporation from the pot top for the day, ml: the engine's form with the truth's numbers. */
-    private fun surfaceStageOneMl(tp: TruthPlant, obs: ObsDay): Double {
+    /**
+     * Evaporation from the pot top for the day at Kr [kr], ml: the engine's form (FAO-56 eq. 71 outdoors,
+     * Kr inside the min) with the truth's numbers. Outdoors the exposed share is the canopy's geometric
+     * cover, as in the engine; indoors the truth draws its own shade cap.
+     */
+    private fun surfaceRateMl(tp: TruthPlant, obs: ObsDay, kr: Double): Double {
         val plant = tp.plant
         val top = WaterBalance.potTopAreaM2(plant.pot)
         val cover = WaterBalance.canopyCover(plant)
-        val exposed = 1 - tp.surfaceShadeMax * cover
         return when (plant.place) {
-            is Place.Indoor -> tp.surfaceIndoorMm * exposed * top * 1000
+            is Place.Indoor -> kr * tp.surfaceIndoorMm * (1 - tp.surfaceShadeMax * cover) * top * 1000
             is Place.Outdoor -> {
-                val ke = max(0.0, kotlin.math.min(tp.kcMax - tp.coefficient * cover, exposed * tp.kcMax))
+                val ke = max(0.0, kotlin.math.min(kr * (tp.kcMax - tp.coefficient * cover), (1 - cover) * tp.kcMax))
                 ke * obs.et0Mm * top * 1000
             }
         }
@@ -162,7 +165,7 @@ object Truth {
      * One day, hour by hour, from [startDepletion], with the top layer at [startSurface]. The top is never
      * wetter than the pot as a whole, so it starts no wetter than [startDepletion].
      */
-    fun day(tp: TruthPlant, obs: ObsDay, startDepletion: Double, startSurface: Double = startDepletion): DayResult {
+    fun day(tp: TruthPlant, obs: ObsDay, startDepletion: Double, startSurface: Double): DayResult {
         val plant = tp.plant
         val lat = plant.place.latitudeDeg
         val doy = obs.date.dayOfYear
@@ -200,7 +203,6 @@ object Truth {
         } else 0.0
         val rainAt = rainHour(obs.date)
 
-        val stageOne = surfaceStageOneMl(tp, obs)
         val layer = tp.surfaceLayerMl
         var d = startDepletion
         var s = max(startSurface, startDepletion)
@@ -209,7 +211,7 @@ object Truth {
         for (h in 0 until 24) {
             val uptake = dailyDemand * weights[h] * stress(d) * tp.plant.profile.waterUseFactor
             val kr = if (s <= tp.surfaceRewShare) 1.0 else (1 - s) / (1 - tp.surfaceRewShare)
-            val evaporation = kotlin.math.min(stageOne * weights[h] * kr, (1 - s) * layer)
+            val evaporation = kotlin.math.min(surfaceRateMl(tp, obs, kr) * weights[h], (1 - s) * layer)
             used += uptake + evaporation
             d = (d + (uptake + evaporation) / tp.capacityMl).coerceIn(0.0, 1.0)
             s = (s + evaporation / layer).coerceIn(0.0, 1.0)

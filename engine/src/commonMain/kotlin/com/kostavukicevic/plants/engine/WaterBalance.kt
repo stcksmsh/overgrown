@@ -144,39 +144,47 @@ object WaterBalance {
 
     /**
      * Share of the pot top that is exposed and wetted, few in FAO-56 eq. 75 with fw = 1 (a watering wets the
-     * whole top) and fc the canopy cover, at most [Coefficients.SURFACE_CANOPY_SHADE_MAX].
+     * whole top). Outdoors fc is the canopy's cover: the canopy coefficient was measured on whole containers
+     * under their canopy, so it already holds the evaporation of a covered top. Indoors fc is at most
+     * [Coefficients.SURFACE_CANOPY_SHADE_MAX].
      */
-    fun exposedShare(plant: Plant): Double = 1 - C.SURFACE_CANOPY_SHADE_MAX * canopyCover(plant)
+    fun exposedShare(plant: Plant): Double = when (plant.place) {
+        is Place.Outdoor -> 1 - canopyCover(plant)
+        is Place.Indoor -> 1 - C.SURFACE_CANOPY_SHADE_MAX * canopyCover(plant)
+    }
 
-    /**
-     * Stage-1 evaporation from the pot top, ml/day: the rate while the layer is wet (Kr = 1).
-     * Indoors [Coefficients.SURFACE_EVAP_INDOOR_MM] over the exposed share. Outdoors FAO-56 eq. 71,
-     * Ke = min(Kc max - Kcb, few Kc max) times ET0, with Kcb the canopy coefficient over the share of the
-     * pot top the canopy covers. Not scaled by K, the material or the plant's water-use factor: those
-     * correct transpiration.
-     */
-    fun surfaceStageOneMl(plant: Plant, day: WeatherDay): Double {
-        val top = potTopAreaM2(plant.pot)
-        return when (val place = plant.place) {
-            is Place.Indoor -> C.SURFACE_EVAP_INDOOR_MM * exposedShare(plant) * top * 1000
-            is Place.Outdoor -> {
-                val kcb = C.OUTDOOR_CANOPY_COEFFICIENT * canopyCover(plant)
-                val ke = max(0.0, min(C.SURFACE_KC_MAX - kcb, exposedShare(plant) * C.SURFACE_KC_MAX))
-                ke * et0Mm(day, place.latitudeDeg) * top * 1000
-            }
-        }
+    /** Kr of FAO-56 eq. 74: 1 until the layer has lost [Coefficients.SURFACE_REW_SHARE] of its water, then in proportion to what is left. */
+    fun evaporationReduction(surfaceDepletion: Double): Double {
+        val s = surfaceDepletion.coerceIn(0.0, 1.0)
+        return if (s <= C.SURFACE_REW_SHARE) 1.0 else (1 - s) / (1 - C.SURFACE_REW_SHARE)
     }
 
     /**
-     * Evaporation from the pot top on [day], ml, from a layer at [surfaceDepletion] (0 = wet, 1 = dry).
-     * FAO-56 eq. 74: full rate until the layer has lost [Coefficients.SURFACE_REW_SHARE] of its water, then
-     * in proportion to what is left. A daily step, as FAO-56 takes it, never more than the layer holds.
+     * Evaporation from the pot top on [day], ml, from a layer at [surfaceDepletion] (0 = wet, 1 = dry). Not
+     * scaled by K, the material or the plant's water-use factor: those correct transpiration.
+     * - Indoors: Kr x [Coefficients.SURFACE_EVAP_INDOOR_MM] over the exposed share.
+     * - Outdoors: FAO-56 eq. 71, Ke = min(Kr (Kc max - Kcb), few Kc max), times ET0 over the pot top, with
+     *   Kcb the canopy coefficient over the share of the top the canopy covers.
+     * A daily step, as FAO-56 takes it, never more than the layer holds.
      */
     fun surfaceEvaporationMl(plant: Plant, day: WeatherDay, surfaceDepletion: Double): Double {
         val s = surfaceDepletion.coerceIn(0.0, 1.0)
-        val kr = if (s <= C.SURFACE_REW_SHARE) 1.0 else (1 - s) / (1 - C.SURFACE_REW_SHARE)
-        return min(kr * surfaceStageOneMl(plant, day), (1 - s) * surfaceLayerMl(plant))
+        val kr = evaporationReduction(s)
+        val top = potTopAreaM2(plant.pot)
+        val rate = when (val place = plant.place) {
+            is Place.Indoor -> kr * C.SURFACE_EVAP_INDOOR_MM * exposedShare(plant) * top * 1000
+            is Place.Outdoor -> {
+                val kcb = C.OUTDOOR_CANOPY_COEFFICIENT * canopyCover(plant)
+                val ke = max(0.0, min(kr * (C.SURFACE_KC_MAX - kcb), exposedShare(plant) * C.SURFACE_KC_MAX))
+                ke * et0Mm(day, place.latitudeDeg) * top * 1000
+            }
+        }
+        return min(rate, (1 - s) * surfaceLayerMl(plant))
     }
+
+    /** Stage-1 evaporation from the pot top, ml/day: the rate while the layer is wet (Kr = 1). */
+    fun surfaceStageOneMl(plant: Plant, day: WeatherDay): Double =
+        surfaceEvaporationMl(plant, day, 0.0).let { if (surfaceLayerMl(plant) <= 0.0) 0.0 else it }
 
     fun rainExposureFactor(exposure: RainExposure): Double = when (exposure) {
         RainExposure.OPEN -> C.RAIN_EXPOSURE_OPEN

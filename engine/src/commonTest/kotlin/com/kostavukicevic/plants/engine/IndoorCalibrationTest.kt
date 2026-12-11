@@ -4,6 +4,8 @@ package com.kostavukicevic.plants.engine
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.Month
 import kotlin.math.abs
+import kotlin.math.max
+import kotlin.math.min
 import kotlin.test.Test
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -40,7 +42,7 @@ class IndoorCalibrationTest {
     private val anchors = listOf(
         // 1045 -> 1006 -> 978 g over 51.5 h after a drained watering; 876 g before it.
         Anchor("P", indoor(WaterStrategy.DRY_TOP_PART, 1.495, 12.6, 37.0), (1045.0 - 978.0) / 51.5 * 24, 1045.0 - 876.0),
-        // 391 -> 373 g over four days, never watered, already fairly dry.
+        // 391 -> 373 g over four days, never watered, already fairly dry, so its top is taken as dry.
         Anchor("S", indoor(WaterStrategy.DRY_OUT_FULLY, 0.94, 10.8, 14.0), (391.0 - 373.0) / 4, null, surfaceWet = false),
         // 366 -> 311 g over 51.5 h after a watering; a later drained watering 289 -> 463 g.
         Anchor("F", indoor(WaterStrategy.EVENLY_MOIST, 0.725, 9.9, 20.0), (366.0 - 311.0) / 51.5 * 24, 463.0 - 289.0),
@@ -106,18 +108,30 @@ class IndoorCalibrationTest {
     }
 
     /**
-     * More canopy always means more transpiration. Surface evaporation falls as the canopy covers more of
-     * the pot top, so the whole day's use may dip while a small canopy grows to the pot's width (D117).
+     * More light means more use. More canopy means more transpiration, and once the canopy covers the pot
+     * top, more use. While a small canopy grows to the pot's width it shades more of the top, so the whole
+     * day's use may dip by at most what the shade takes off the surface term (D117).
      */
     @Test
     fun moreLightOrCanopyNeverMeansLessUse() {
         val base = anchors.first().plant
         val byClass = LightClass.entries.map { replayedUseMl(base.copy(place = Place.Indoor(latitude, it))) }
         assertTrue(byClass.zipWithNext().all { (a, b) -> a < b }, "use by light class $byClass")
-        val byCanopy = (5..100 step 5).map { WaterBalance.dailyUseMl(base.copy(canopyWidthCm = it.toDouble()), indoorDay, 1.0) }
-        assertTrue(byCanopy.zipWithNext().all { (a, b) -> a < b }, "transpiration by canopy $byCanopy")
-        val evaporation = (5..100 step 5).map { WaterBalance.surfaceStageOneMl(base.copy(canopyWidthCm = it.toDouble()), indoorDay) }
+        val widths = (5..100 step 5).map { it.toDouble() }
+        val plants = widths.map { base.copy(canopyWidthCm = it) }
+        val transpiration = plants.map { WaterBalance.dailyUseMl(it, indoorDay, 1.0) }
+        assertTrue(transpiration.zipWithNext().all { (a, b) -> a < b }, "transpiration by canopy $transpiration")
+        val evaporation = plants.map { WaterBalance.surfaceStageOneMl(it, indoorDay) }
         assertTrue(evaporation.zipWithNext().all { (a, b) -> b <= a }, "surface evaporation by canopy $evaporation")
+
+        val whole = plants.map { replayedUseMl(it) }
+        val covered = plants.indices.filter { WaterBalance.canopyCover(plants[it]) >= 1.0 }
+        assertTrue(covered.size >= 10, "most widths should cover the pot top")
+        val coveredUse = covered.map { whole[it] }
+        assertTrue(coveredUse.zipWithNext().all { (a, b) -> a < b }, "use by canopy once the top is covered $coveredUse")
+        val shadeTakes = Coefficients.SURFACE_CANOPY_SHADE_MAX * WaterBalance.surfaceStageOneMl(base.copy(canopyWidthCm = 1.0), indoorDay)
+        val highestSoFar = whole.runningReduce { a, b -> max(a, b) }
+        assertTrue(whole.indices.all { whole[it] >= highestSoFar[it] - shadeTakes }, "use by canopy $whole dips more than the shade takes, $shadeTakes")
     }
 
     @Test
@@ -152,7 +166,13 @@ class IndoorCalibrationTest {
             val area = WaterBalance.canopyAreaM2(canopyCm)
             val low = WaterBalance.outdoorUseMl(0.35, area, PotMaterial.PLASTIC, 1.0)
             val high = WaterBalance.outdoorUseMl(0.8, area, PotMaterial.PLASTIC, 1.0)
-            println("B canopy ${f(canopyCm, 0)} cm | use pred ${f(low, 1)}-${f(high, 1)} | meas 5-13 | capacity ${f(WaterBalance.capacityMl(potB), 0)} | held meas 108")
+            // Surface evaporation from a wet top, FAO-56 eq. 71 at Kr = 1, as in WaterBalance.surfaceEvaporationMl.
+            val top = WaterBalance.potTopAreaM2(potB)
+            val cover = min(1.0, area / top)
+            val ke = max(0.0, min(Coefficients.SURFACE_KC_MAX - Coefficients.OUTDOOR_CANOPY_COEFFICIENT * cover, (1 - cover) * Coefficients.SURFACE_KC_MAX))
+            val eLow = ke * 0.35 * top * 1000
+            val eHigh = ke * 0.8 * top * 1000
+            println("B canopy ${f(canopyCm, 0)} cm | use pred ${f(low, 1)}-${f(high, 1)} | wet top adds ${f(eLow, 1)}-${f(eHigh, 1)} | meas 5-13 | capacity ${f(WaterBalance.capacityMl(potB), 0)} | held meas 108")
         }
     }
 

@@ -14,10 +14,10 @@ The share of prompts (water now, or check the soil) the person answered "too wet
 
 | Scenario | Engine, still wet | Baseline, still wet |
 |---|---:|---:|
-| belgrade, outdoor | 29 % | 12 % |
+| belgrade, outdoor | 30 % | 12 % |
 | belgrade, indoor | 26 % | 7 % |
-| seville, outdoor | 30 % | 15 % |
-| edinburgh, outdoor | 36 % | 13 % |
+| seville, outdoor | 31 % | 15 % |
+| edinburgh, outdoor | 37 % | 13 % |
 
 ## Metrics
 
@@ -33,14 +33,14 @@ Per plant per year unless stated, averaged over plants.
 
 | Scenario | Model | Stress days | Over-wet days | Wet waterings | Prompts | Still wet | Dry-out error, days | Dry-out error, rel. | Answers to accurate | Never accurate | Use error | Repot prompts | Plants with no dry-out prediction |
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| belgrade, outdoor | engine, provider ET0 | 19.6 | 0.1 | 0.4 | 78.3 | 29 % | 1.0 | 20 % | 9.0 | 0 % | 29 % | 0.0 | 0 |
-| belgrade, outdoor | engine, Hargreaves only | 23.7 | 0.1 | 0.7 | 78.4 | 29 % | 1.0 | 20 % | 10.0 | 0 % | 37 % | 0.0 | 0 |
-| belgrade, outdoor | baseline | 60.5 | 4.1 | 8.6 | 64.0 | 12 % | 2.5 | 66 % | 7.0 | 13 % | 66 % | 0.0 | 0 |
+| belgrade, outdoor | engine, provider ET0 | 18.4 | 0.1 | 0.5 | 66.6 | 30 % | 1.0 | 15 % | 8.5 | 0 % | 29 % | 0.0 | 0 |
+| belgrade, outdoor | engine, Hargreaves only | 23.7 | 0.1 | 0.7 | 66.7 | 30 % | 1.0 | 19 % | 9.0 | 0 % | 37 % | 0.0 | 0 |
+| belgrade, outdoor | baseline | 57.0 | 5.7 | 7.3 | 53.6 | 12 % | 3.0 | 57 % | 6.0 | 13 % | 66 % | 0.0 | 0 |
 | belgrade, indoor | engine, provider ET0 | 10.7 | 0.5 | 0.6 | 63.4 | 26 % | 2.0 | 19 % | 11.5 | 13 % | 25 % | 0.0 | 3 |
 | belgrade, indoor | baseline | 104.4 | 0.0 | 0.8 | 41.6 | 7 % | 7.0 | 61 % | 4.5 | 40 % | 43 % | 0.0 | 3 |
-| seville, outdoor | engine, provider ET0 | 25.8 | 0.1 | 0.6 | 95.6 | 30 % | 1.0 | 25 % | 10.0 | 0 % | 27 % | 0.0 | 0 |
-| seville, outdoor | engine, Hargreaves only | 28.1 | 0.1 | 0.7 | 95.5 | 30 % | 1.0 | 24 % | 11.0 | 0 % | 31 % | 0.0 | 0 |
-| seville, outdoor | baseline | 44.2 | 3.2 | 9.8 | 90.8 | 15 % | 2.0 | 45 % | 5.5 | 0 % | 43 % | 0.0 | 0 |
-| edinburgh, outdoor | engine, provider ET0 | 21.2 | 0.1 | 0.2 | 51.2 | 36 % | 1.0 | 23 % | 11.0 | 10 % | 29 % | 0.0 | 0 |
-| edinburgh, outdoor | engine, Hargreaves only | 32.6 | 0.3 | 0.8 | 50.0 | 35 % | 1.5 | 25 % | 10.0 | 7 % | 44 % | 0.0 | 0 |
-| edinburgh, outdoor | baseline | 48.1 | 4.7 | 3.4 | 37.4 | 13 % | 4.0 | 67 % | 5.0 | 23 % | 54 % | 0.0 | 0 |
+| seville, outdoor | engine, provider ET0 | 23.6 | 0.1 | 0.4 | 83.7 | 31 % | 1.0 | 20 % | 11.0 | 0 % | 28 % | 0.0 | 0 |
+| seville, outdoor | engine, Hargreaves only | 24.6 | 0.2 | 0.7 | 83.5 | 31 % | 1.0 | 20 % | 13.5 | 0 % | 31 % | 0.0 | 0 |
+| seville, outdoor | baseline | 40.2 | 4.8 | 10.1 | 79.3 | 15 % | 1.0 | 37 % | 5.0 | 0 % | 45 % | 0.0 | 0 |
+| edinburgh, outdoor | engine, provider ET0 | 18.4 | 0.1 | 0.2 | 45.9 | 37 % | 2.0 | 24 % | 14.0 | 7 % | 29 % | 0.0 | 0 |
+| edinburgh, outdoor | engine, Hargreaves only | 31.3 | 0.2 | 0.7 | 43.9 | 35 % | 2.0 | 24 % | 10.0 | 10 % | 44 % | 0.0 | 0 |
+| edinburgh, outdoor | baseline | 43.0 | 5.2 | 3.3 | 32.9 | 13 % | 5.0 | 53 % | 7.0 | 20 % | 53 % | 0.0 | 0 |

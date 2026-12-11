@@ -44,22 +44,28 @@ class SurfaceEvaporationTest {
         for ((i, e) in byDepletion.withIndex()) assertTrue(e <= (1 - i / 100.0) * WaterBalance.surfaceLayerMl(plant) + 1e-9)
     }
 
+    /**
+     * A big pot, so its own depletion stays far from water stress: the extra loss of the first days is the
+     * top layer alone, and once the top has dried the day's loss is transpiration.
+     */
     @Test
     fun aWateredPotLosesMoreOnItsFirstDaysThanOnceTheTopHasDried() {
-        val plant = indoor()
+        val plant = indoor().copy(pot = Pot(20.0, heightCm = 30.0))
+        assertEquals(1.0, WaterBalance.canopyCover(plant), 1e-12)
         val capacity = WaterBalance.capacityMl(plant)
         var s = watered(plant)
-        val use = (0 until 30).map {
+        val days = (0 until 20).map { indoorDay.copy(date = dec1.plus(DatePeriod(days = it))) }
+        val use = days.map { day ->
             val before = s.depletion
-            s = Engine.advance(plant, s, indoorDay.copy(date = dec1.plus(DatePeriod(days = it))))
+            s = Engine.advance(plant, s, day)
             (s.depletion - before) * capacity
         }
-        val transpiration = WaterBalance.dailyUseMl(plant, indoorDay, 1.0)
-        assertEquals(transpiration + WaterBalance.surfaceStageOneMl(plant, indoorDay), use.first(), 1e-6)
-        // Evaporation is front-loaded: by the time the top has dried, the day's loss is near transpiration alone.
-        assertTrue(s.surface >= 0.99, "top ${s.surface}")
-        val lastWeek = use.takeLast(7)
-        assertTrue(lastWeek.all { it <= transpiration + 1e-6 }, "late use $lastWeek, transpiration $transpiration")
+        val transpiration = days.map { WaterBalance.dailyUseMl(plant, it, 1.0) }
+        assertEquals(transpiration.first() + WaterBalance.surfaceStageOneMl(plant, days.first()), use.first(), 1e-6)
+        assertTrue(s.depletion < 0.4, "pot ${s.depletion}")
+        assertTrue(s.surface > 0.99, "top ${s.surface}")
+        for (d in 15 until 20) assertEquals(transpiration[d], use[d], 0.05 * transpiration[d], "day $d")
+        assertTrue(use.first() > 1.5 * use.takeLast(5).average(), "first day ${use.first()}, late ${use.takeLast(5)}")
     }
 
     @Test
@@ -94,6 +100,19 @@ class SurfaceEvaporationTest {
     }
 
     @Test
+    fun evaporationIsNotScaledByThePotMaterialOrTheWaterUseFactor() {
+        val plant = indoor()
+        val e = WaterBalance.surfaceStageOneMl(plant, indoorDay)
+        assertEquals(e, WaterBalance.surfaceStageOneMl(plant.copy(pot = pot.copy(material = PotMaterial.UNGLAZED_TERRACOTTA)), indoorDay), 1e-12)
+        assertEquals(e, WaterBalance.surfaceStageOneMl(plant.copy(profile = plant.profile.copy(waterUseFactor = 2.0)), indoorDay), 1e-12)
+        val o = outdoor(5.0)
+        val eo = WaterBalance.surfaceStageOneMl(o, summerDay)
+        assertTrue(eo > 0.0)
+        assertEquals(eo, WaterBalance.surfaceStageOneMl(o.copy(pot = pot.copy(material = PotMaterial.UNGLAZED_TERRACOTTA)), summerDay), 1e-12)
+        assertEquals(eo, WaterBalance.surfaceStageOneMl(o.copy(profile = o.profile.copy(waterUseFactor = 0.5)), summerDay), 1e-12)
+    }
+
+    @Test
     fun outdoorsKeStaysUnderTheEnergyLimitAndFallsWithCanopy() {
         val top = WaterBalance.potTopAreaM2(pot)
         for (canopyCm in listOf(1.0, 5.0, 10.0, 13.0, 20.0, 40.0)) {
@@ -115,6 +134,18 @@ class SurfaceEvaporationTest {
         val after = Engine.advance(plant, dryTop, rainy)
         assertTrue(after.surface < 1.0 && after.surface >= after.depletion, "top ${after.surface}, pot ${after.depletion}")
         assertEquals(after.depletion, after.surface, 1e-12)
+    }
+
+    @Test
+    fun aLittleRainWetsOnlyPartOfTheTop() {
+        val plant = outdoor(5.0)
+        val dryTop = EngineState(depletion = 0.5, surfaceDepletion = 1.0)
+        val drizzle = summerDay.copy(precipitationMm = Coefficients.RAIN_MIN_MM)
+        val rain = WaterBalance.rainRefillMl(plant, drizzle)
+        assertTrue(rain > 0.0 && rain < WaterBalance.surfaceLayerMl(plant), "rain $rain, layer ${WaterBalance.surfaceLayerMl(plant)}")
+        val after = Engine.advance(plant, dryTop, drizzle)
+        assertEquals(1 - rain / WaterBalance.surfaceLayerMl(plant), after.surface, 1e-9)
+        assertTrue(after.surface > after.depletion, "top ${after.surface}, pot ${after.depletion}")
     }
 
     @Test
