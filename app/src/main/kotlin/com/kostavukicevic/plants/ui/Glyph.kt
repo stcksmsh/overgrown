@@ -29,7 +29,7 @@ import com.kostavukicevic.plants.data.PlantEntity
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-/** The six care-profile glyphs of DESIGN.md section 5. */
+/** The care-profile glyphs of DESIGN.md section 5: one per archetype. */
 enum class GlyphKind(@DrawableRes val drawable: Int) {
     Conifer(R.drawable.glyph_conifer),
     Succulent(R.drawable.glyph_succulent),
@@ -37,6 +37,12 @@ enum class GlyphKind(@DrawableRes val drawable: Int) {
     Fern(R.drawable.glyph_fern),
     Orchid(R.drawable.glyph_orchid),
     Herb(R.drawable.glyph_herb),
+    Flower(R.drawable.glyph_flower),
+    Geranium(R.drawable.glyph_geranium),
+    Fruit(R.drawable.glyph_fruit),
+    Sprig(R.drawable.glyph_sprig),
+    Shrub(R.drawable.glyph_shrub),
+    Tree(R.drawable.glyph_tree),
 }
 
 /**
@@ -49,6 +55,12 @@ fun glyphFor(archetypeId: String?): GlyphKind = when (archetypeId) {
     "indoor-moisture-loving" -> GlyphKind.Fern
     "indoor-epiphytic-orchid" -> GlyphKind.Orchid
     "outdoor-leafy-herb" -> GlyphKind.Herb
+    "outdoor-annual-bedding" -> GlyphKind.Flower
+    "outdoor-tender-perennial" -> GlyphKind.Geranium
+    "outdoor-fruiting-vegetable" -> GlyphKind.Fruit
+    "outdoor-mediterranean-shrub" -> GlyphKind.Sprig
+    "outdoor-hardy-flowering-shrub" -> GlyphKind.Shrub
+    "outdoor-tender-evergreen" -> GlyphKind.Tree
     else -> GlyphKind.Leafy
 }
 

@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Glyph: filled shapes plus round-capped stems, one colour (tinted at the use site). 48-unit grid, see docs/DESIGN.md section 5. -->
+<!-- Geranium or fuchsia (outdoor tender perennial): a round flower cluster on a stalk over two broad, flat leaves. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path android:strokeColor="#FF000000" android:strokeWidth="3" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M24,18V46 M24,41L15,38 M24,39L33,35" />
+    <path android:fillColor="#FF000000" android:pathData="M13,12 a5.5,5.5 0 1,0 11,0 a5.5,5.5 0 1,0 -11,0 z" />
+    <path android:fillColor="#FF000000" android:pathData="M24,12 a5.5,5.5 0 1,0 11,0 a5.5,5.5 0 1,0 -11,0 z" />
+    <path android:fillColor="#FF000000" android:pathData="M18.5,6.5 a5.5,5.5 0 1,0 11,0 a5.5,5.5 0 1,0 -11,0 z" />
+    <path android:fillColor="#FF000000" android:pathData="M18.5,15.5 a5.5,5.5 0 1,0 11,0 a5.5,5.5 0 1,0 -11,0 z" />
+    <group android:pivotX="12.5" android:pivotY="37.5" android:rotation="-12">
+      <path android:fillColor="#FF000000" android:pathData="M4.5,37.5 a8,4.5 0 1,0 16,0 a8,4.5 0 1,0 -16,0 z" />
+    </group>
+    <group android:pivotX="35.5" android:pivotY="34.5" android:rotation="12">
+      <path android:fillColor="#FF000000" android:pathData="M27.5,34.5 a8,4.5 0 1,0 16,0 a8,4.5 0 1,0 -16,0 z" />
+    </group>
+</vector>
