@@ -266,7 +266,8 @@ object Planner {
                 "BROUGHT_IN" -> inside = e.placeId?.let(indoorPlaces::get)
                 "TAKEN_OUT" -> inside = null
             }
-            if (e.moisture != null) (if (inside != null) answersInside else answersOutside) += e.id
+            val answersThere = if (inside != null) answersInside else answersOutside
+            if (e.moisture != null) answersThere += e.id
             event(e)?.let { state = Engine.apply(current(), state, it) }
         }
         var d = start
