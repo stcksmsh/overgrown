@@ -32,6 +32,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.kostavukicevic.plants.R
 import com.kostavukicevic.plants.Texts
@@ -58,6 +60,9 @@ internal const val WEEK_DAYS = 7
  */
 internal val HEADER_MARK = 44.dp
 
+/** The week's last day. */
+private fun weekEnd(today: LocalDate) = today.plus(DatePeriod(days = WEEK_DAYS - 1))
+
 /** One prompt the coming week holds: [plant] is asked to [action] on [date]. */
 internal data class WeekItem(val date: LocalDate, val plant: PlantEntity, val action: Action)
 
@@ -66,7 +71,7 @@ internal data class WeekItem(val date: LocalDate, val plant: PlantEntity, val ac
  * first day the engine expects to prompt. Only the first is known, so a plant is listed once.
  */
 internal fun weekItems(list: List<PlantStatus>, today: LocalDate): List<WeekItem> {
-    val last = today.plus(DatePeriod(days = WEEK_DAYS - 1))
+    val last = weekEnd(today)
     return list.mapNotNull { s ->
         when {
             s.today.isDoNow -> WeekItem(today, s.plant, s.today)
@@ -77,7 +82,7 @@ internal fun weekItems(list: List<PlantStatus>, today: LocalDate): List<WeekItem
 
 /** The weather events of [events] that touch the week from [today]. */
 internal fun weekEvents(events: List<AlertEvent>, today: LocalDate): List<AlertEvent> {
-    val last = today.plus(DatePeriod(days = WEEK_DAYS - 1))
+    val last = weekEnd(today)
     return events.filter { it.end >= today && it.start <= last }
 }
 
@@ -148,10 +153,10 @@ internal fun WeekSheetContent(items: List<WeekItem>, events: List<AlertEvent>, t
         Modifier.fillMaxWidth().padding(start = Spacing.screen, end = Spacing.screen, bottom = Spacing.screen),
         verticalArrangement = Arrangement.spacedBy(Spacing.grid * 2),
     ) {
-        Text(stringResource(R.string.week_title), style = Type.cardTitle, color = ink)
+        Text(stringResource(R.string.week_title), Modifier.semantics { heading() }, style = Type.cardTitle, color = ink)
         if (days.isEmpty()) Text(stringResource(R.string.week_nothing), style = Type.body, color = ink)
         for (d in days) {
-            WeekHeading(if (d == today) stringResource(R.string.week_today) else Texts.day(d, today))
+            WeekHeading(if (d == today) stringResource(R.string.today_title) else Texts.day(d, today))
             for (e in eventsByDay[d].orEmpty()) {
                 Text(Texts.eventWhat(c, e, today), style = Type.body, color = ink)
                 Text(stringResource(R.string.help_plants, Texts.eventPlants(c, e)), style = Type.secondary, color = ink)
@@ -172,9 +177,10 @@ internal fun WeekSheetContent(items: List<WeekItem>, events: List<AlertEvent>, t
     }
 }
 
-/** A prompt in the sheet, by kind: "Basil: water", "Fern: check the soil". */
+/** A prompt in the sheet, by kind: "Basil: water", "Fern: check the soil". [weekItems] holds only these three. */
 private fun weekLine(a: Action): Int = when (a) {
     is Action.WaterNow -> R.string.week_line_water
     is Action.CheckSoil -> R.string.week_line_soil
-    else -> R.string.week_line_repot
+    Action.RepotOrWaterDaily -> R.string.week_line_repot
+    is Action.Hold, Action.None -> error("not a prompt: $a")
 }

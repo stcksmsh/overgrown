@@ -23,11 +23,10 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.onClick
-import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import com.kostavukicevic.plants.R
 import com.kostavukicevic.plants.Texts
 import com.kostavukicevic.plants.engine.Coefficients
@@ -47,13 +46,13 @@ import kotlinx.datetime.LocalDate
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun WhyButton(spoken: String, color: Color, content: @Composable ColumnScope.() -> Unit) {
-    // Keyed on the card's name, so an open sheet stays with its card when Today's cards change order.
+    // Keyed on the card's name: when Today's cards change, an open sheet closes rather than showing on another card.
     var open by rememberSaveable(spoken) { mutableStateOf(false) }
-    TextButton(
-        onClick = { open = true },
-        modifier = Modifier.heightIn(min = Spacing.minTouchTarget)
-            .clearAndSetSemantics { contentDescription = spoken; role = Role.Button; onClick { open = true; true } },
-    ) { Text(stringResource(R.string.why_button), style = Type.label, color = color) }
+    // The button keeps its own semantics, so it stays a separate TalkBack stop inside a tappable card; only its words
+    // are replaced, by the name of what it explains.
+    TextButton(onClick = { open = true }, modifier = Modifier.heightIn(min = Spacing.minTouchTarget)) {
+        Text(stringResource(R.string.why_button), Modifier.clearAndSetSemantics { contentDescription = spoken }, style = Type.label, color = color)
+    }
     if (!open) return
     val sheet = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
     ModalBottomSheet(onDismissRequest = { open = false }, sheetState = sheet, containerColor = Overgrown.colors.ground) {
@@ -68,7 +67,7 @@ internal fun WhyContent(content: @Composable ColumnScope.() -> Unit) {
         Modifier.fillMaxWidth().padding(start = Spacing.screen, end = Spacing.screen, bottom = Spacing.screen),
         verticalArrangement = Arrangement.spacedBy(Spacing.grid * 3),
     ) {
-        Text(stringResource(R.string.help_why), style = Type.cardTitle, color = Overgrown.colors.ink)
+        Text(stringResource(R.string.help_why), Modifier.semantics { heading() }, style = Type.cardTitle, color = Overgrown.colors.ink)
         content()
     }
 }

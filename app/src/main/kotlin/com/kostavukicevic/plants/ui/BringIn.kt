@@ -117,7 +117,7 @@ internal fun BringInCard(b: BringIn, a: BringInActions, today: LocalDate) {
             Text(stringResource(R.string.bring_in_title, b.plant.name, b.from.name), style = Type.label, color = block.text)
             Text(stringResource(R.string.bring_in_where), style = Type.body, color = block.text)
             PlaceButtons(a.indoor, onPlace = { a.onBroughtIn(b, it) }, onAddPlace = a.onAddPlace) { label, onClick -> OnBlockButton(label, onClick) }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 2)) {
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 2), verticalArrangement = Arrangement.spacedBy(Spacing.grid * 2)) {
                 TextButton(onClick = { how = !how }, modifier = Modifier.heightIn(min = Spacing.minTouchTarget)) {
                     Text(stringResource(R.string.bring_in_how), style = Type.label, color = block.text)
                 }

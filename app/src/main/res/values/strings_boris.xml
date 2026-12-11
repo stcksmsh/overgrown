@@ -63,13 +63,13 @@
 
     <!-- Translators: twin of week_summary_today, the header line at the top of Today. Keep the count (%1$d). Rewrite rather than translate. -->
     <plurals name="week_summary_today_boris">
-        <item quantity="one">%1$d plant wants you today. Just the one.</item>
-        <item quantity="other">%1$d plants want you today. I counted.</item>
+        <item quantity="one">%1$d plant to water or check today. Just the one.</item>
+        <item quantity="other">%1$d plants to water or check today. I counted.</item>
     </plurals>
     <!-- Translators: twin of week_summary_next, the header line. Keep the day (%1$s) as in the plain string. Rewrite rather than translate. -->
-    <string name="week_summary_next_boris">Not yet. Next due %1$s.</string>
+    <string name="week_summary_next_boris">Not yet. %1$s.</string>
     <!-- Translators: twin of week_summary_none, the header line. Rewrite rather than translate. -->
-    <string name="week_summary_none_boris">Nothing this week. I\'ll say if that changes.</string>
+    <string name="week_summary_none_boris">Nothing to water this week. Good.</string>
     <!-- Translators: twin of why_soil_uncertain, first line of the soil check's Why sheet (approved sample line). Rewrite rather than translate. -->
     <string name="why_soil_uncertain_boris">Not sure about this one. A soil check settles it.</string>
     <!-- Translators: twin of why_soil_winter, first line of the soil check's Why sheet. Rewrite rather than translate. -->

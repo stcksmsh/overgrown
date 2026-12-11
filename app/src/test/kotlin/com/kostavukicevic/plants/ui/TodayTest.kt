@@ -64,6 +64,7 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import com.kostavukicevic.plants.data.WeatherDayEntity
 import com.kostavukicevic.plants.data.alertEvents
+import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import com.kostavukicevic.plants.weather.HttpResponse
 import com.kostavukicevic.plants.weather.HttpTransport
@@ -123,6 +124,8 @@ class TodayTest {
     /** Secondary buttons on a state block are white in both themes (D41), read from the rendered pixels. */
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    // Tall enough for the soil card, with its Why button, and the alert card under it, unscrolled.
+    @Config(qualifiers = "w400dp-h1600dp")
     fun buttonsOnAStateBlockAreWhiteInBothThemes() {
         var dark by mutableStateOf(false)
         val soil = fixture("Snake plant", Action.CheckSoil(PromptReason.UNCERTAIN))
