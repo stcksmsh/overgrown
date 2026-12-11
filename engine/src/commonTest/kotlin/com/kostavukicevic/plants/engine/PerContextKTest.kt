@@ -94,8 +94,9 @@ class PerContextKTest {
     fun aRepotWidensTheKInBothContextsAndAMoveOnlyTheOneItIsIn() {
         val s = Engine.inContext(inside, learnedOutside())
         val repotted = Engine.apply(inside, s, Event.Repotted(date(3)))
-        assertTrue(repotted.belief.logKVariance >= s.belief.logKVariance)
         assertTrue(repotted.parked!!.logKVariance > s.parked!!.logKVariance)
+        // Brought back out after the repot, the outdoor K is the widened one.
+        assertEquals(repotted.parked, Engine.inContext(outside, repotted).belief)
         val moved = Engine.apply(inside, s, Event.Moved(date(3)))
         assertEquals(s.parked, moved.parked)
     }

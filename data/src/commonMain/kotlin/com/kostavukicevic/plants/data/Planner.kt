@@ -63,6 +63,8 @@ data class PlantStatus(
     val lastWatered: LocalDate? = null,
     /** The indoor place an outdoor plant was brought into and is in today; null when it is at its own place. */
     val inside: PlaceEntity? = null,
+    /** The soil answers (by event id) given in the context the plant is in today, inside or at its own place: the ones its K learned from (D116). */
+    val answersHere: Set<Long> = emptySet(),
 )
 
 enum class CareSource { SPECIES, ARCHETYPE, GENERIC }
@@ -70,11 +72,14 @@ enum class CareSource { SPECIES, ARCHETYPE, GENERIC }
 enum class Reminder { FEED, REPOT }
 
 /**
- * How warm an indoor spot is, picked by the person instead of a typed temperature. PRIOR: each is a typical
- * temperature for such a spot (owner decision D114); WARM is the engine's indoor reference, so it changes nothing.
+ * How warm an indoor spot is, picked by the person instead of a typed temperature. Each is a typical temperature for
+ * such a spot, a PRIOR in [Coefficients] (owner decision D114); WARM is the engine's indoor reference, so it changes nothing.
  */
 enum class Warmth(val roomTempC: Double) {
-    WARM(21.0), COOL_SPOT(17.0), COLD_ROOM(14.0), BY_HEATER(25.0);
+    WARM(Coefficients.INDOOR_TEMP_REFERENCE_C),
+    COOL_SPOT(Coefficients.ROOM_TEMP_COOL_SPOT_C),
+    COLD_ROOM(Coefficients.ROOM_TEMP_COLD_ROOM_C),
+    BY_HEATER(Coefficients.ROOM_TEMP_BY_HEATER_C);
 
     companion object {
         /** A stored or imported name; anything unknown reads as [WARM]. */
@@ -254,11 +259,14 @@ object Planner {
         var inside: PlaceEntity? = null
         fun current() = inside?.let { insidePlant(enginePlant, it) } ?: enginePlant
         var state = Engine.initial(enginePlant)
+        val answersInside = HashSet<Long>()
+        val answersOutside = HashSet<Long>()
         fun applyEvents(day: LocalDate) = eventsByDate[day]?.forEach { e ->
             when (e.type) {
                 "BROUGHT_IN" -> inside = e.placeId?.let(indoorPlaces::get)
                 "TAKEN_OUT" -> inside = null
             }
+            if (e.moisture != null) (if (inside != null) answersInside else answersOutside) += e.id
             event(e)?.let { state = Engine.apply(current(), state, it) }
         }
         var d = start
@@ -306,6 +314,7 @@ object Planner {
             forecast = upcoming,
             lastWatered = events.filter { it.type == "WATERED" }.maxOfOrNull { LocalDate.parse(it.date) },
             inside = inside,
+            answersHere = if (inside != null) answersInside else answersOutside,
         )
     }
 }

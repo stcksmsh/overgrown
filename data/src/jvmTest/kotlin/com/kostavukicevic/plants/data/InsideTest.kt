@@ -97,19 +97,30 @@ class InsideTest {
 
     @Test
     fun anAnswerInsideTeachesTheInsideKAndTheOutdoorKComesBackAsItWas() {
-        val answer = EventEntity(id = 3, plantId = 1, date = day(2).toString(), type = "CHECK_IN", moisture = "DRY")
-        val stay = listOf(ev(1, 1, 0, "WATERED"), ev(2, 1, 1, "BROUGHT_IN", placeId = 2), answer, ev(4, 1, 5, "TAKEN_OUT"))
-        val quiet = stay - answer
+        // Two "dry" answers inside, a full watering between them: a plant that is not a fern needs two to use more water.
+        val answers = listOf(
+            EventEntity(id = 3, plantId = 1, date = day(2).toString(), type = "CHECK_IN", moisture = "DRY"),
+            EventEntity(id = 6, plantId = 1, date = day(3).toString(), type = "CHECK_IN", moisture = "DRY"),
+        )
+        val outsideAnswer = EventEntity(id = 7, plantId = 1, date = day(6).toString(), type = "CHECK_IN", moisture = "OK")
+        val stay = listOf(
+            ev(1, 1, 0, "WATERED"), ev(2, 1, 1, "BROUGHT_IN", placeId = 2), answers[0], ev(8, 1, 2, "WATERED"), answers[1],
+            ev(4, 1, 5, "TAKEN_OUT"),
+        )
+        val quiet = stay - answers.toSet()
 
-        // Inside, the answer went to a K of its own.
+        // Inside, the answers taught a K of its own, and only they count as what it learned from.
         val inside = status(plant(1), stay, 4)
         assertEquals(KContext.INDOOR, inside.state.kContext)
-        assertNotEquals(status(plant(1), quiet, 4).state.belief, inside.state.belief)
+        assertTrue(inside.state.belief.k > 1.0, "inside K ${inside.state.belief.k}")
+        assertEquals(setOf(3L, 6L), inside.answersHere)
 
-        // Back outside, the outdoor K is the one it would have had without the answer, and the inside one waits.
+        // Back outside, the outdoor K is the one it would have had without the answers, and the inside one waits.
         val after = status(plant(1), stay, 7)
         assertEquals(KContext.OUTDOOR, after.state.kContext)
         assertEquals(status(plant(1), quiet, 7).state.belief, after.state.belief)
+        assertTrue(after.answersHere.isEmpty())
+        assertEquals(setOf(7L), status(plant(1), stay + outsideAnswer, 7).answersHere)
 
         // Brought in again, it resumes the inside K.
         val again = status(plant(1), stay + ev(5, 1, 7, "BROUGHT_IN", placeId = 2), 7)

@@ -60,7 +60,8 @@ object Engine : WateringModel<EngineState> {
      * models err differently, so an outdoor plant brought inside learns a separate K there, and its outdoor K waits
      * unchanged until it goes back out. The first time in a context the belief starts from the prior, as a new plant's
      * does. The depletion is the pot's and carries over. [advance], [apply], [recommend] and [predictedUseMl] call
-     * this, so a caller only has to pass the plant as it is that day.
+     * this, so a caller only has to pass the plant as it is that day. [k], which takes no plant, reads the belief of the
+     * context the state was last used in.
      */
     fun inContext(plant: Plant, state: EngineState): EngineState {
         val context = KContext.of(plant.place)
@@ -75,10 +76,8 @@ object Engine : WateringModel<EngineState> {
         }
     }
 
-    override fun advance(plant: Plant, state: EngineState, day: WeatherDay): EngineState =
-        step(plant, inContext(plant, state), day)
-
-    private fun step(plant: Plant, state: EngineState, day: WeatherDay): EngineState {
+    override fun advance(plant: Plant, state: EngineState, day: WeatherDay): EngineState {
+        @Suppress("NAME_SHADOWING") val state = inContext(plant, state)
         val use = WaterBalance.dailyUseMl(plant, day, state.belief.k)
         val refill = WaterBalance.rainRefillMl(plant, day)
         val capacity = WaterBalance.capacityMl(plant)
@@ -108,9 +107,9 @@ object Engine : WateringModel<EngineState> {
         )
     }
 
-    override fun apply(plant: Plant, state: EngineState, event: Event): EngineState = applyInContext(plant, inContext(plant, state), event)
+    override fun apply(plant: Plant, state: EngineState, event: Event): EngineState = applyHere(plant, inContext(plant, state), event)
 
-    private fun applyInContext(plant: Plant, state: EngineState, event: Event): EngineState = when (event) {
+    private fun applyHere(plant: Plant, state: EngineState, event: Event): EngineState = when (event) {
         is Event.CheckIn -> checkIn(plant, state, event.moisture, event.date)
         is Event.Watered -> {
             val checked = event.moisture?.let { checkIn(plant, state, it, event.date) } ?: state
@@ -144,11 +143,11 @@ object Engine : WateringModel<EngineState> {
 
     override fun recommend(plant: Plant, state: EngineState, upcoming: List<WeatherDay>): Recommendation {
         require(upcoming.isNotEmpty()) { "upcoming must start with today" }
-        val here = inContext(plant, state)
+        @Suppress("NAME_SHADOWING") val state = inContext(plant, state)
         val today = upcoming.first()
         val alerts = Alerts.forecastAlerts(plant, upcoming) +
-            listOfNotNull(Alerts.waterlogging(plant, here.recent, today.date))
-        return Recommendation(action(plant, here, upcoming), alerts)
+            listOfNotNull(Alerts.waterlogging(plant, state.recent, today.date))
+        return Recommendation(action(plant, state, upcoming), alerts)
     }
 
     private fun action(plant: Plant, state: EngineState, upcoming: List<WeatherDay>): Action {

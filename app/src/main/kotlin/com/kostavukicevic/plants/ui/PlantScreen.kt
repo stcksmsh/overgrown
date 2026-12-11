@@ -219,9 +219,10 @@ fun PlantScreen(
 
             LearningDots(
                 name = s.plant.name,
-                // The engine keeps no answer count; every logged soil answer is one (check-ins and answers given when watering).
+                // The engine keeps no answer count; every soil answer logged where the plant is now is one (check-ins and answers
+                // given when watering). Inside for a while it learns a K of its own (D116), so only answers given inside count there.
                 // Entries waiting out a delete's Undo no longer count.
-                answers = log.count { it.moisture != null && "event:${it.id}" !in undo.hidden },
+                answers = log.count { it.id in s.answersHere && "event:${it.id}" !in undo.hidden },
                 learned = s.state.belief.sd < Coefficients.CONFIDENT_SD,
             )
 
