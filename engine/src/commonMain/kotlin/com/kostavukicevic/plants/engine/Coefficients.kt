@@ -46,10 +46,19 @@ object Coefficients {
      * from the state the person judged dry, while a pot kept moist (0.24) and an outdoor pot (0.22)
      * were near the reservoir above. Hypothesis, not a cited fact: dried nursery mix re-wets only in
      * part from one pour, which runs through and out; more poured was more kept (169 against 127 g).
-     * The same pots' use was about half the reference prediction, so the share scales both the bucket
-     * and the use of those plants: prompt timing is unchanged and the dose matches what the pot takes.
+     * The same pots' use was about half the reference prediction, so D112 scaled both the bucket and the
+     * use of those plants by this share. Since D117 it scales the bucket only; use has its own share below.
      */
     const val INDOOR_DRYING_SHARE = 0.5
+
+    /**
+     * PRIOR: field weighings, indoor, see D112 and D117. The share of the reference use (transpiration)
+     * for indoor plants left to dry. D112's 0.5 matched the pots' whole mass loss; since D117 the surface
+     * term carries the wet days' evaporation, so transpiration alone is lower. Pot P lost 33, 28, 20, then
+     * about 14 g/day after watering, and its dry end sets the level; pot S (4.5 g/day, already dry, no
+     * surface evaporation) bounds it from below: 0.35 keeps both within 2x and P's prompt on day 6.
+     */
+    const val INDOOR_DRYING_USE_SHARE = 0.35
 
     /**
      * FACT: taller pots hold less water per litre, about 1.5 to 2.5 percentage points of
@@ -150,6 +159,45 @@ object Coefficients {
 
     /** PRIOR: dry heated air in the heating season. Within the +/-20 % bound. */
     const val INDOOR_DRY_AIR_FACTOR = 1.15
+
+    // ---- Surface evaporation (D117) ----------------------------------------------------
+    // FAO-56 chapter 7, dual crop coefficient, https://www.fao.org/4/x0490e/x0490e0c.htm :
+    // "Ke = Kr (Kc max - Kcb) <= few Kc max" (eq. 71); "few = min(1 - fc, fw)" (eq. 75), "fc is the
+    // average fraction of soil surface covered by vegetation"; stage 1, Kr = 1, at "the maximum rate
+    // limited only by energy availability"; stage 2 "starts when De exceeds REW", with evaporation that
+    // "decreases in proportion to the amount of water remaining in the surface soil layer" (eq. 74,
+    // Kr = (TEW - De) / (TEW - REW)); after a complete wetting "the depletion De, i ... is zero".
+
+    /**
+     * PRIOR (D114 planner): depth of the top layer that evaporates, cm. FAO-56 recommends 0.10-0.15 m for
+     * field soils; a pot is shallow and dries from the top, so the planner set 2 cm.
+     */
+    const val SURFACE_LAYER_DEPTH_CM = 2.0
+
+    /**
+     * PRIOR: readily evaporable water as a share of the layer's water (REW / TEW). FAO-56: "The depth
+     * normally ranges from 5 to 12 mm", for TEW of a 0.10-0.15 m layer; 0.4 sits inside that ratio.
+     */
+    const val SURFACE_REW_SHARE = 0.4
+
+    /** PRIOR (D114 planner): stage-1 evaporation from an exposed indoor pot top, mm/day. Range 1-4. */
+    const val SURFACE_EVAP_INDOOR_MM = 2.0
+
+    /**
+     * PRIOR: the most of the pot top a canopy over it shades (fc in FAO-56 eq. 75, at full cover). Leaves
+     * held above a pot leave gaps, and indoors the room air, not the sun, drives evaporation. No measured
+     * value found; the field pots P and F, both under a canopy wider than the pot, lost far more while wet
+     * than at the dry end, which full shading (no evaporation) cannot give.
+     */
+    const val SURFACE_CANOPY_SHADE_MAX = 0.5
+
+    /**
+     * FACT, the base value (FAO-56 eq. 72, same page): "Kc max represents an upper limit on the evaporation
+     * and transpiration from any cropped surface"; "A value of 1.2 instead of 1 is used for Kc max in
+     * Equation 72 because of the effect of increased aerodynamic roughness"; it "ranges from about 1.05 to
+     * 1.30". The wind and humidity correction is left out: the engine has no such input. Outdoor pots only.
+     */
+    const val SURFACE_KC_MAX = 1.2
 
     // ---- Dry fraction by water strategy ---------------------------------------------------
 

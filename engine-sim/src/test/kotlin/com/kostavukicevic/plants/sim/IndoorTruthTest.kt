@@ -2,12 +2,13 @@
 package com.kostavukicevic.plants.sim
 
 import com.kostavukicevic.plants.engine.CareProfile
+import com.kostavukicevic.plants.engine.Engine
+import com.kostavukicevic.plants.engine.Event
 import com.kostavukicevic.plants.engine.LightClass
 import com.kostavukicevic.plants.engine.Place
 import com.kostavukicevic.plants.engine.Plant
 import com.kostavukicevic.plants.engine.Pot
 import com.kostavukicevic.plants.engine.RainExposure
-import com.kostavukicevic.plants.engine.WaterBalance
 import com.kostavukicevic.plants.engine.WaterStrategy
 import com.kostavukicevic.plants.engine.WeatherDay
 import kotlinx.datetime.LocalDate
@@ -26,14 +27,16 @@ class IndoorTruthTest {
     private fun indoor(strategy: WaterStrategy, litres: Double, heightCm: Double, canopyCm: Double) =
         Plant(CareProfile(strategy), canopyWidthCm = canopyCm, pot = Pot(litres, heightCm = heightCm), place = Place.Indoor(44.8, LightClass.MEDIUM))
 
-    /** Field pot P: dry top part, 1.495 l, 37 cm canopy, MEDIUM light; 31 g/day while wet. */
+    /** Field pot P: dry top part, 1.495 l, 37 cm canopy, MEDIUM light; 31 g/day while wet, surface evaporation included. */
     private val p = indoor(WaterStrategy.DRY_TOP_PART, 1.495, 12.6, 37.0)
     private val pMeasuredWetUse = (1045.0 - 978.0) / 51.5 * 24
 
     @Test
     fun truthForPStraddlesTheEngineAndCentresOnTheWeighing() {
         val use = List(2000) { Truth.day(TruthPlant.draw(p, Random(it)), obs, 0.0).useMl }.sorted()
-        val engine = WaterBalance.dailyUseMl(p, WeatherDay(date, 21.0, 21.0, 0.0), 1.0)
+        // The engine's first day from a full pot, transpiration and surface evaporation, as the truth's day is.
+        val watered = Engine.apply(p, Engine.initial(p), Event.Watered(date, ranOutOfBottom = true))
+        val engine = Engine.predictedUseMl(p, watered, WeatherDay(date, 21.0, 21.0, 0.0))
         val p10 = use[200]
         val median = use[1000]
         val p90 = use[1800]

@@ -5,6 +5,7 @@ import com.kostavukicevic.plants.engine.Coefficients as C
 import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.pow
 
 /** The pot as a bucket of plant-available water, and the daily draw on it. */
@@ -25,11 +26,14 @@ object WaterBalance {
     /** The saturated reservoir of the pot alone, before what a watering restores for this plant. */
     fun capacityMl(pot: Pot): Double = pot.substrateVolumeL * 1000 * availableWaterFraction(pot)
 
-    /** Share of the reservoir and of use for this plant: [Coefficients.INDOOR_DRYING_SHARE] or 1. */
+    /** Share of the reservoir for this plant: [Coefficients.INDOOR_DRYING_SHARE] or 1. */
     fun dryingShare(plant: Plant): Double {
         val drying = plant.profile.waterStrategy == WaterStrategy.DRY_OUT_FULLY || plant.profile.waterStrategy == WaterStrategy.DRY_TOP_PART
         return if (plant.place is Place.Indoor && drying) C.INDOOR_DRYING_SHARE else 1.0
     }
+
+    /** Share of the reference use for this plant: [Coefficients.INDOOR_DRYING_USE_SHARE] where [dryingShare] applies, else 1. */
+    fun dryingUseShare(plant: Plant): Double = if (dryingShare(plant) < 1.0) C.INDOOR_DRYING_USE_SHARE else 1.0
 
     /** The bucket the engine draws on for this plant, ml. */
     fun capacityMl(plant: Plant): Double = capacityMl(plant.pot) * dryingShare(plant)
@@ -113,7 +117,7 @@ object WaterBalance {
             indoorHumidityTerm(place.dryAir) * materialFactor(material) * k
     }
 
-    /** Predicted use for one plant on one day, ml, with correction factor [k]. */
+    /** Predicted use (transpiration) for one plant on one day, ml, with correction factor [k]. Surface evaporation is [surfaceEvaporationMl]. */
     fun dailyUseMl(plant: Plant, day: WeatherDay, k: Double): Double {
         val canopy = canopyAreaM2(plant.canopyWidthCm)
         val base = when (val place = plant.place) {
@@ -123,7 +127,55 @@ object WaterBalance {
                 Solar.dayLengthHours(place.latitudeDeg, day.date.dayOfYear),
             )
         }
-        return base * plant.profile.waterUseFactor * dryingShare(plant)
+        return base * plant.profile.waterUseFactor * dryingUseShare(plant)
+    }
+
+    /**
+     * Water the top [Coefficients.SURFACE_LAYER_DEPTH_CM] of the pot can lose to evaporation, ml: the
+     * layer's available water, FAO-56's TEW in the bucket's terms. Never more than the plant's bucket.
+     */
+    fun surfaceLayerMl(plant: Plant): Double {
+        val depthCm = min(C.SURFACE_LAYER_DEPTH_CM, potHeightCm(plant.pot))
+        return min(potTopAreaM2(plant.pot) * 10_000 * depthCm * availableWaterFraction(plant.pot), capacityMl(plant))
+    }
+
+    /** Share of the pot top under the canopy, 0 to 1. */
+    fun canopyCover(plant: Plant): Double = min(1.0, canopyAreaM2(plant.canopyWidthCm) / potTopAreaM2(plant.pot))
+
+    /**
+     * Share of the pot top that is exposed and wetted, few in FAO-56 eq. 75 with fw = 1 (a watering wets the
+     * whole top) and fc the canopy cover, at most [Coefficients.SURFACE_CANOPY_SHADE_MAX].
+     */
+    fun exposedShare(plant: Plant): Double = 1 - C.SURFACE_CANOPY_SHADE_MAX * canopyCover(plant)
+
+    /**
+     * Stage-1 evaporation from the pot top, ml/day: the rate while the layer is wet (Kr = 1).
+     * Indoors [Coefficients.SURFACE_EVAP_INDOOR_MM] over the exposed share. Outdoors FAO-56 eq. 71,
+     * Ke = min(Kc max - Kcb, few Kc max) times ET0, with Kcb the canopy coefficient over the share of the
+     * pot top the canopy covers. Not scaled by K, the material or the plant's water-use factor: those
+     * correct transpiration.
+     */
+    fun surfaceStageOneMl(plant: Plant, day: WeatherDay): Double {
+        val top = potTopAreaM2(plant.pot)
+        return when (val place = plant.place) {
+            is Place.Indoor -> C.SURFACE_EVAP_INDOOR_MM * exposedShare(plant) * top * 1000
+            is Place.Outdoor -> {
+                val kcb = C.OUTDOOR_CANOPY_COEFFICIENT * canopyCover(plant)
+                val ke = max(0.0, min(C.SURFACE_KC_MAX - kcb, exposedShare(plant) * C.SURFACE_KC_MAX))
+                ke * et0Mm(day, place.latitudeDeg) * top * 1000
+            }
+        }
+    }
+
+    /**
+     * Evaporation from the pot top on [day], ml, from a layer at [surfaceDepletion] (0 = wet, 1 = dry).
+     * FAO-56 eq. 74: full rate until the layer has lost [Coefficients.SURFACE_REW_SHARE] of its water, then
+     * in proportion to what is left. A daily step, as FAO-56 takes it, never more than the layer holds.
+     */
+    fun surfaceEvaporationMl(plant: Plant, day: WeatherDay, surfaceDepletion: Double): Double {
+        val s = surfaceDepletion.coerceIn(0.0, 1.0)
+        val kr = if (s <= C.SURFACE_REW_SHARE) 1.0 else (1 - s) / (1 - C.SURFACE_REW_SHARE)
+        return min(kr * surfaceStageOneMl(plant, day), (1 - s) * surfaceLayerMl(plant))
     }
 
     fun rainExposureFactor(exposure: RainExposure): Double = when (exposure) {
@@ -141,11 +193,30 @@ object WaterBalance {
 
     /**
      * One day of the bucket: draw down by use, slowed by water stress once depletion passes
-     * [stressThreshold], then refill by rain up to the deficit. [useMl] is the unstressed use.
+     * [stressThreshold], then by surface evaporation, then refill by rain up to the deficit. [useMl] is
+     * the unstressed use. Water stress does not slow [evaporationMl]: FAO-56 applies Ks to transpiration only.
      */
-    fun stepDepletion(depletion: Double, useMl: Double, refillMl: Double, capacityMl: Double, stressThreshold: Double): Double {
+    fun stepDepletion(
+        depletion: Double,
+        useMl: Double,
+        refillMl: Double,
+        capacityMl: Double,
+        stressThreshold: Double,
+        evaporationMl: Double = 0.0,
+    ): Double {
         val afterUse = drawDown(depletion.coerceIn(0.0, 1.0), useMl / capacityMl, stressThreshold)
-        return (afterUse - refillMl / capacityMl).coerceIn(0.0, 1.0)
+        val afterEvaporation = (afterUse + evaporationMl / capacityMl).coerceAtMost(1.0)
+        return (afterEvaporation - refillMl / capacityMl).coerceIn(0.0, 1.0)
+    }
+
+    /**
+     * The top layer after one day: [evaporationMl] taken out, [refillMl] of rain put back. It is never
+     * wetter than the pot as a whole: [potDepletion] is the bucket's depletion at the day's end.
+     */
+    fun stepSurface(surfaceDepletion: Double, evaporationMl: Double, refillMl: Double, layerMl: Double, potDepletion: Double): Double {
+        if (layerMl <= 0.0) return 1.0
+        val s = (surfaceDepletion + (evaporationMl - refillMl) / layerMl).coerceIn(0.0, 1.0)
+        return max(s, potDepletion)
     }
 
     /**

@@ -22,6 +22,8 @@ class IndoorCalibrationTest {
         val measuredUseG: Double,
         /** g taken up by a drained watering from the state the person judged dry, or null. */
         val measuredHeldG: Double?,
+        /** False for a pot weighed with a dry top, so its loss had no surface evaporation in it (D117). */
+        val surfaceWet: Boolean = true,
     )
 
     private val earlyDecember = LocalDate(2026, Month.DECEMBER, 1)
@@ -39,16 +41,19 @@ class IndoorCalibrationTest {
         // 1045 -> 1006 -> 978 g over 51.5 h after a drained watering; 876 g before it.
         Anchor("P", indoor(WaterStrategy.DRY_TOP_PART, 1.495, 12.6, 37.0), (1045.0 - 978.0) / 51.5 * 24, 1045.0 - 876.0),
         // 391 -> 373 g over four days, never watered, already fairly dry.
-        Anchor("S", indoor(WaterStrategy.DRY_OUT_FULLY, 0.94, 10.8, 14.0), (391.0 - 373.0) / 4, null),
+        Anchor("S", indoor(WaterStrategy.DRY_OUT_FULLY, 0.94, 10.8, 14.0), (391.0 - 373.0) / 4, null, surfaceWet = false),
         // 366 -> 311 g over 51.5 h after a watering; a later drained watering 289 -> 463 g.
         Anchor("F", indoor(WaterStrategy.EVENLY_MOIST, 0.725, 9.9, 20.0), (366.0 - 311.0) / 51.5 * 24, 463.0 - 289.0),
     )
 
-    /** One day of the engine from a full pot: the ml it draws, at K = 1. */
-    private fun replayedUseMl(plant: Plant): Double {
+    /** One day of the engine from a full pot, its top wet or dry: the ml it draws, at K = 1. */
+    private fun replayedUseMl(plant: Plant, surfaceWet: Boolean = true): Double {
         val watered = Engine.apply(plant, Engine.initial(plant), Event.Watered(earlyDecember, ranOutOfBottom = true))
+            .let { if (surfaceWet) it else it.copy(surfaceDepletion = 1.0) }
         return Engine.advance(plant, watered, indoorDay).depletion * WaterBalance.capacityMl(plant)
     }
+
+    private fun replayedUseMl(a: Anchor) = replayedUseMl(a.plant, a.surfaceWet)
 
     private fun f(x: Double, digits: Int = 2): String {
         var p = 1.0
@@ -63,7 +68,7 @@ class IndoorCalibrationTest {
 
     @Test
     fun useAtKOneIsWithinFactorTwoOfWeighings() {
-        for (a in anchors) assertWithinFactorTwo(replayedUseMl(a.plant), a.measuredUseG, "${a.name} use")
+        for (a in anchors) assertWithinFactorTwo(replayedUseMl(a), a.measuredUseG, "${a.name} use")
     }
 
     /** The person watered when the pot felt dry, so the like-for-like figure is the refill from the engine's dry fraction. */
@@ -100,18 +105,24 @@ class IndoorCalibrationTest {
         assertTrue(dryAverage < wet.average(), "P days 4-8 $dryAverage should be below days 1-2 ${wet.average()}")
     }
 
+    /**
+     * More canopy always means more transpiration. Surface evaporation falls as the canopy covers more of
+     * the pot top, so the whole day's use may dip while a small canopy grows to the pot's width (D117).
+     */
     @Test
     fun moreLightOrCanopyNeverMeansLessUse() {
         val base = anchors.first().plant
         val byClass = LightClass.entries.map { replayedUseMl(base.copy(place = Place.Indoor(latitude, it))) }
         assertTrue(byClass.zipWithNext().all { (a, b) -> a < b }, "use by light class $byClass")
-        val byCanopy = (5..100 step 5).map { replayedUseMl(base.copy(canopyWidthCm = it.toDouble())) }
-        assertTrue(byCanopy.zipWithNext().all { (a, b) -> a < b }, "use by canopy $byCanopy")
+        val byCanopy = (5..100 step 5).map { WaterBalance.dailyUseMl(base.copy(canopyWidthCm = it.toDouble()), indoorDay, 1.0) }
+        assertTrue(byCanopy.zipWithNext().all { (a, b) -> a < b }, "transpiration by canopy $byCanopy")
+        val evaporation = (5..100 step 5).map { WaterBalance.surfaceStageOneMl(base.copy(canopyWidthCm = it.toDouble()), indoorDay) }
+        assertTrue(evaporation.zipWithNext().all { (a, b) -> b <= a }, "surface evaporation by canopy $evaporation")
     }
 
     @Test
     fun diagnosisTable() {
-        val header = "anchor | ref ml | canopy ratio | light term | temp | humidity | material | drying share | K | use pred | use meas | pred/meas | AWF | capacity | refill at dry fraction | held meas"
+        val header = "anchor | ref ml | canopy ratio | light term | temp | humidity | material | use share | K | surface ml | use pred | use meas | pred/meas | AWF | capacity | refill at dry fraction | held meas"
         val rows = anchors.map { a ->
             val place = a.plant.place as Place.Indoor
             val photoperiod = Solar.dayLengthHours(latitude, earlyDecember.dayOfYear)
@@ -120,13 +131,14 @@ class IndoorCalibrationTest {
             val temp = WaterBalance.indoorTempTerm(place.roomTempC)
             val humidity = WaterBalance.indoorHumidityTerm(place.dryAir)
             val material = WaterBalance.materialFactor(a.plant.pot.material)
-            val product = Coefficients.INDOOR_REFERENCE_USE_ML * canopy * light * temp * humidity * material * WaterBalance.dryingShare(a.plant)
-            val replayed = replayedUseMl(a.plant)
-            assertTrue(abs(product - replayed) < 1e-6, "${a.name}: terms $product, replay $replayed")
+            val product = Coefficients.INDOOR_REFERENCE_USE_ML * canopy * light * temp * humidity * material * WaterBalance.dryingUseShare(a.plant)
+            val surface = if (a.surfaceWet) WaterBalance.surfaceStageOneMl(a.plant, indoorDay) else 0.0
+            val replayed = replayedUseMl(a)
+            assertTrue(abs(product + surface - replayed) < 1e-6, "${a.name}: terms $product + surface $surface, replay $replayed")
             val capacity = WaterBalance.capacityMl(a.plant)
             val refill = WaterBalance.dryFraction(a.plant.profile) * capacity
             listOf(
-                a.name, f(Coefficients.INDOOR_REFERENCE_USE_ML, 0), f(canopy, 3), f(light, 3), f(temp), f(humidity), f(material), f(WaterBalance.dryingShare(a.plant)), "1",
+                a.name, f(Coefficients.INDOOR_REFERENCE_USE_ML, 0), f(canopy, 3), f(light, 3), f(temp), f(humidity), f(material), f(WaterBalance.dryingUseShare(a.plant)), "1", f(surface, 1),
                 f(replayed, 1), f(a.measuredUseG, 1), f(replayed / a.measuredUseG),
                 f(WaterBalance.availableWaterFraction(a.plant.pot), 3), f(capacity, 0), f(refill, 0), a.measuredHeldG?.let { f(it, 0) } ?: "-",
             ).joinToString(" | ")

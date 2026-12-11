@@ -102,7 +102,7 @@ class PropertyTest {
             val next = Engine.advance(plant, state, day)
             val expected = WaterBalance.stepDepletion(
                 d, WaterBalance.dailyUseMl(plant, day, 1.0), WaterBalance.rainRefillMl(plant, day), WaterBalance.capacityMl(plant),
-                WaterBalance.dryFraction(plant.profile),
+                WaterBalance.dryFraction(plant.profile), WaterBalance.surfaceEvaporationMl(plant, day, d),
             )
             assertEquals(expected, next.depletion, 1e-12)
         }
@@ -198,19 +198,20 @@ class PropertyTest {
         val indoorPlants = arbPlant
             .map { it.copy(place = Place.Indoor(44.82, LightClass.MEDIUM), profile = it.profile.copy(winterRules = false)) }
             // A daily prompt cannot protect a pot that loses more than 15 % of its water a day.
-            .filter { WaterBalance.dailyUseMl(it, day, 2.0) / WaterBalance.capacityMl(it) <= 0.15 }
+            .filter { (WaterBalance.dailyUseMl(it, day, 2.0) + WaterBalance.surfaceStageOneMl(it, day)) / WaterBalance.capacityMl(it) <= 0.15 }
         checkAll(indoorPlants, Arb.element(2.0, 0.5), Arb.boolean()) { plant, trueK, quick ->
-            val capacity = WaterBalance.capacityMl(plant)
             val intended = bandOf(WaterBalance.dryFraction(plant.profile))
             var s = Engine.initial(plant)
-            var truth = 0.0
+            // The truth is the engine's own bucket and top layer at the true K, which never learns.
+            val trueBelief = KBelief(logKMean = ln(trueK), logKVariance = 0.0)
+            var truth = EngineState(belief = trueBelief)
             var answers = 0
             var lastHarm = 0
             for (i in 0 until 20_000) {
                 if (answers >= HARMLESS_AFTER + 30) break
                 val action = Engine.recommend(plant, s, listOf(day, day)).action
                 if (action is Action.CheckSoil || action is Action.WaterNow) {
-                    val trueBand = bandOf(truth)
+                    val trueBand = bandOf(truth.depletion)
                     val answer = if (quick && trueBand.ordinal >= Moisture.DRY.ordinal) Moisture.DRY_OR_BONE_DRY else trueBand
                     answers++
                     val tooDry = trueBand.ordinal >= intended.ordinal + 2
@@ -220,14 +221,14 @@ class PropertyTest {
                     if (tooDry || wateredWet) lastHarm = answers
                     if (trueBand.ordinal >= Moisture.DRY.ordinal || action is Action.WaterNow) {
                         s = Engine.apply(plant, s, Event.Watered(day.date, ranOutOfBottom = true, moisture = answer))
-                        truth = 0.0
+                        truth = Engine.apply(plant, truth, Event.Watered(day.date, ranOutOfBottom = true))
                     } else {
                         s = Engine.apply(plant, s, Event.CheckIn(day.date, answer))
                     }
                     val k = s.belief.k
                     assertTrue(abs(ln(k / trueK)) <= ln(2.0) + 1e-9, "true K $trueK: K $k is further off than at the start")
                 }
-                truth = min(1.0, truth + WaterBalance.dailyUseMl(plant, day, trueK) / capacity)
+                truth = Engine.advance(plant, truth, day).copy(belief = trueBelief)
                 s = Engine.advance(plant, s, day)
             }
             val k = s.belief.k
