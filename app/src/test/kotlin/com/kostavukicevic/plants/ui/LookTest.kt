@@ -4,6 +4,7 @@ package com.kostavukicevic.plants.ui
 import com.kostavukicevic.plants.caredb.CareDb
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -45,5 +46,19 @@ class LookTest {
         assertTrue(st.looksOutdoor())
         st.lookGroupOutdoor = false
         assertFalse(st.looksOutdoor())
+    }
+
+    @Test
+    fun switchingGroupDropsALookTheNewGroupDoesNotShowAndKeepsOneItDoes() {
+        val st = WizardState("2026-12-11")
+        st.pickLookGroup(true)
+        st.pickLook(Look.Citrus)
+        st.pickLookGroup(false)
+        assertNull(st.look)
+        assertNull(st.archetype)
+        st.pickLook(Look.Herb)
+        st.pickLookGroup(true)
+        assertEquals(Look.Herb, st.look)
+        assertEquals("outdoor-leafy-herb", st.archetype)
     }
 }

@@ -23,6 +23,8 @@ internal data class CareMatch(
     val detail: String?,
     val tellApart: Map<String, TellApart> = emptyMap(),
     val names: List<String> = listOf(label),
+    /** [names] as [fold] gives them, in the same order, so grouping by shared name folds nothing per typed letter. */
+    val keys: List<String> = names.map(::fold),
 )
 
 /** Results shown before the list is cut, unless a shared name needs more (every plant that shares it shows). */
@@ -65,28 +67,36 @@ internal fun fold(name: String): String {
 }
 
 /**
- * One folded word in the singular, by the English rules for plant names: lilies -> lily, bushes -> bush,
- * tomatoes -> tomato, irises -> iris, roses -> rose, ferns -> fern, cacti -> cactus. Words ending in -ss, -us or -is
- * stay. Both the typed name and every stored name go through this, so a word that only looks plural (pothos) still
- * matches itself.
+ * One folded word as typed and in each singular it could be the plural of, by the English rules for plant names:
+ * lilies -> lily, bushes -> bush and bushe, tomatoes -> tomato, roses -> rose, ferns -> fern, cacti -> cactus. Words
+ * ending in -ss, -us or -is, and words under [ONE_EDIT_FROM] letters, are only as typed. Only the typed name goes
+ * through this: stored names are compared as [fold] gives them, so a name that only looks plural (Abies, pothos) is
+ * still found letter by letter.
  */
-internal fun singular(word: String): String {
-    if (word.length < ONE_EDIT_FROM) return word
+internal fun singularForms(word: String): List<String> {
+    if (word.length < ONE_EDIT_FROM) return listOf(word)
     val stem = word.dropLast(2)
-    return when {
-        word == "cacti" -> "cactus"
-        word.length > ONE_EDIT_FROM && word.endsWith("ies") -> word.dropLast(3) + "y"
-        word.endsWith("es") && ES_STEMS.any(stem::endsWith) -> stem
-        word.endsWith("s") && !word.endsWith("ss") && !word.endsWith("us") && !word.endsWith("is") -> word.dropLast(1)
-        else -> word
+    return listOf(word) + when {
+        word == "cacti" -> listOf("cactus")
+        word.length > ONE_EDIT_FROM && word.endsWith("ies") -> listOf(word.dropLast(3) + "y")
+        word.endsWith("es") && ES_STEMS.any(stem::endsWith) -> listOf(word.dropLast(1), stem)
+        word.endsWith("s") && !word.endsWith("ss") && !word.endsWith("us") && !word.endsWith("is") -> listOf(word.dropLast(1))
+        else -> emptyList()
     }
 }
 
 /** Endings after which a plural adds -es rather than -s. */
 private val ES_STEMS = listOf("x", "z", "ch", "sh", "ss", "o", "is", "us")
 
-/** [fold], then each word in the [singular]: the form both sides of the search are compared in. */
-internal fun searchKey(name: String): String = fold(name).split(' ').joinToString(" ", transform = ::singular)
+/**
+ * The typed name folded, then with every word in its first singular, then its second: the forms a name is matched
+ * against. "glimmer lilies" is tried as itself and as "glimmer lily".
+ */
+internal fun queryForms(typed: String): List<String> {
+    val words = fold(typed).split(' ').map(::singularForms)
+    val most = words.maxOf { it.size }
+    return (0 until most).map { k -> words.joinToString(" ") { it.getOrElse(k) { _ -> it.first() } } }.distinct()
+}
 
 /** Two names are the same name when they fold the same: case, script and diacritics aside. */
 internal fun sameName(a: String, b: String): Boolean = fold(a) == fold(b)
@@ -117,7 +127,7 @@ internal fun editDistance(a: String, b: String, max: Int): Int {
 }
 
 /**
- * The fewest edits between the typed [query] and the start of any word of [name] (both as [searchKey] gives them),
+ * The fewest edits between the typed [query] and the start of any word of [name] (both folded),
  * so a name half typed with a slip still finds its plant. Above [max] is [max] + 1.
  */
 internal fun typoDistance(query: String, name: String, max: Int): Int {
@@ -142,8 +152,8 @@ private class Row(
     val names: List<String>,
     val tellApart: Map<String, TellApart>,
 ) {
-    /** [names] as [searchKey] gives them, worked out once per care asset rather than once per typed letter. */
-    val keys = names.map(::searchKey)
+    /** [names] as [fold] gives them, worked out once per care asset rather than once per typed letter. */
+    val keys = names.map(::fold)
 }
 
 /** The rows of the last care asset searched: the shipped one, so this is worked out once per process. */
@@ -173,20 +183,22 @@ private fun matches(rows: List<Row>, typed: String, score: (String) -> Int?): Li
     val speciesTaxa = HashSet<String>()
     return rows.mapNotNull { r ->
         if (r.kind == 1 && r.accepted in speciesTaxa) return@mapNotNull null
-        val scored = r.names.indices.mapNotNull { i -> score(r.keys[i])?.let { r.names[i] to it } }
+        val scored = r.names.indices.mapNotNull { i -> score(r.keys[i])?.let { Triple(r.names[i], r.keys[i], it) } }
         if (scored.isEmpty()) return@mapNotNull null
         if (r.kind == 0) speciesTaxa += r.accepted!!
-        // A name in the script the person typed labels the row before an equally good one in the other script.
-        val names = scored.sortedWith(compareBy({ it.second }, { isCyrillic(it.first) != cyrillic })).map { it.first }
-        val label = names.first()
-        scored.minOf { it.second } to CareMatch(r.slug, r.archetype, label, r.accepted?.takeIf { it != label }, r.tellApart, names)
+        // A name in the script the person typed labels the row, even when one in the other script matches better.
+        val sorted = scored.sortedWith(compareBy({ isCyrillic(it.first) != cyrillic }, { it.third }))
+        val label = sorted.first().first
+        val match = CareMatch(r.slug, r.archetype, label, r.accepted?.takeIf { it != label }, r.tellApart, sorted.map { it.first }, sorted.map { it.second })
+        scored.minOf { it.third } to match
     }.sortedBy { it.first }
 }
 
 /**
  * Species, then name-table rows, both by common names and accepted name, then archetypes by name. A name matches when
- * it holds the typed name, ignoring case, script, diacritics and plural endings: a name that is the typed name first,
- * then one with a word starting with it, then one holding it inside a word ("rose" in "Petroselinum"). Only when
+ * it holds the typed name, ignoring case, script, diacritics and plural endings ([queryForms]): a name that is the
+ * typed name first, then one holding it as a whole word, then one with a word starting with it, then one holding it
+ * inside a word ("rose" in "Petroselinum"). Only when
  * nothing matches that way are names allowed to differ from the typed name by a letter or two ([allowedEdits]), the
  * closest first.
  * At most [MAX_MATCHES], except that every plant sharing a name with a shown one is shown too ([sharedNames]).
@@ -194,25 +206,34 @@ private fun matches(rows: List<Row>, typed: String, score: (String) -> Int?): Li
 internal fun searchCare(db: CareDb?, query: String): List<CareMatch> {
     val typed = query.trim()
     if (db == null || typed.length < MIN_QUERY) return emptyList()
-    val q = searchKey(typed)
-    if (q.length < MIN_QUERY) return emptyList()
+    val forms = queryForms(typed)
+    if (forms.first().length < MIN_QUERY) return emptyList()
     val all = rows(db)
-    var hits = matches(all, typed) { key ->
-        when {
-            key == q -> 0
-            key.startsWith(q) || key.contains(" $q") -> 1
-            key.contains(q) -> 2
-            else -> null
-        }
-    }
+    var hits = matches(all, typed) { key -> forms.mapNotNull { q -> rank(key, q) }.minOrNull() }
     if (hits.isEmpty()) {
-        val max = allowedEdits(q.length)
-        if (max > 0) hits = matches(all, typed) { key -> typoDistance(q, key, max).takeIf { it <= max } }
+        val max = allowedEdits(forms.first().length)
+        if (max > 0) hits = matches(all, typed) { key -> forms.minOf { q -> typoDistance(q, key, max) }.takeIf { it <= max } }
     }
     val found = hits.map { it.second }
     val shown = found.take(MAX_MATCHES).toMutableSet()
     for ((_, group) in sharedNames(found, typed)) if (group.any { it in shown }) shown += group
     return found.filter { it in shown }
+}
+
+/** How well folded [key] holds folded [q]: 0 the whole name, 1 a whole word, 2 a word's start, 3 inside a word. */
+private fun rank(key: String, q: String): Int? {
+    if (key == q) return 0
+    var best: Int? = null
+    var at = key.indexOf(q)
+    while (at >= 0) {
+        val wordStart = at == 0 || key[at - 1] == ' '
+        val wordEnd = at + q.length == key.length || key[at + q.length] == ' '
+        val r = if (!wordStart) 3 else if (wordEnd) 1 else 2
+        if (best == null || r < best) best = r
+        if (r == 1) break
+        at = key.indexOf(q, at + 1)
+    }
+    return best
 }
 
 /**
@@ -223,13 +244,14 @@ internal fun searchCare(db: CareDb?, query: String): List<CareMatch> {
  */
 internal fun sharedNames(matches: List<CareMatch>, query: String): List<Pair<String, List<CareMatch>>> {
     val q = fold(query)
-    val candidates = matches.flatMap { m -> m.names.map(::fold) }.distinct()
-        .sortedWith(compareBy({ it != q }, { -it.length }))
-    val left = matches.toMutableList()
-    return candidates.mapNotNull { name ->
-        val group = left.filter { m -> m.names.any { fold(it) == name } }
-        if (group.size < 2) return@mapNotNull null
-        left.removeAll(group)
-        group.first().names.first { fold(it) == name } to group
-    }
+    val byName = LinkedHashMap<String, MutableList<CareMatch>>()
+    for (m in matches) for (k in m.keys.distinct()) byName.getOrPut(k) { mutableListOf() } += m
+    val left = matches.toMutableSet()
+    return byName.entries.filter { it.value.size > 1 }.sortedWith(compareBy({ it.key != q }, { -it.key.length }))
+        .mapNotNull { (name, members) ->
+            val group = members.filter { it in left }
+            if (group.size < 2) return@mapNotNull null
+            left.removeAll(group.toSet())
+            group.first().let { it.names[it.keys.indexOf(name)] } to group
+        }
 }

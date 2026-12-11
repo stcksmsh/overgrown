@@ -296,6 +296,18 @@ internal class WizardState(acquiredOn: String) {
     }
 
     /**
+     * Shows the outdoor looks or the indoor ones. A picked look that is not in that group is dropped, so the plant
+     * never saves a look the screen no longer shows.
+     */
+    fun pickLookGroup(outdoorLooks: Boolean) {
+        lookGroupOutdoor = outdoorLooks
+        val l = look ?: return
+        if (if (outdoorLooks) !l.outdoor else !l.indoor) {
+            look = null; archetype = null
+        }
+    }
+
+    /**
      * Whether the outdoor looks are shown: the group the person chose, else the group of the picked look when it is
      * in one group only, else outdoors when the plant lives outdoors (back from step 2, or editing), else indoors.
      */
@@ -729,9 +741,9 @@ private fun PlantStep(st: WizardState, db: CareDb?) {
     }
     Text(stringResource(R.string.wizard_look_title), style = Type.secondary, color = c.ink)
     val outdoorLooks = st.looksOutdoor()
-    // Which group of looks shows; choosing one picks nothing for the plant.
+    // Which group of looks shows; choosing one picks nothing for the plant, and drops a look the other group held.
     TileGrid(listOf(false, true), columns = 2, minHeight = 64.dp) { out, m ->
-        Tile(stringResource(if (out) R.string.wizard_looks_outdoor else R.string.wizard_looks_indoor), outdoorLooks == out, { st.lookGroupOutdoor = out }, m)
+        Tile(stringResource(if (out) R.string.wizard_looks_outdoor else R.string.wizard_looks_indoor), outdoorLooks == out, { st.pickLookGroup(out) }, m)
     }
     TileGrid(Look.entries.filter { if (outdoorLooks) it.outdoor else it.indoor }, columns = 2, minHeight = 122.dp) { l, m ->
         Tile(stringResource(l.label), st.look == l, { st.pickLook(l) }, m) { color -> Glyph(l.glyph, color, null, size = 40.dp) }

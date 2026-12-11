@@ -60,12 +60,25 @@ class NameMatchTest {
     }
 
     @Test
-    fun singularTakesTheEnglishPluralEndingsOffAndLeavesSingularsAlone() {
+    fun singularFormsTakeTheEnglishPluralEndingsOffAndLeaveSingularsAlone() {
         for ((plural, one) in listOf(
             "lilies" to "lily", "bushes" to "bush", "tomatoes" to "tomato", "irises" to "iris", "roses" to "rose",
-            "ferns" to "fern", "cacti" to "cactus", "grasses" to "grass",
-        )) assertEquals(plural, one, singular(plural))
-        for (word in listOf("grass", "hibiscus", "iris", "ivy", "lily", "rose")) assertEquals(word, singular(word))
+            "ferns" to "fern", "cacti" to "cactus", "grasses" to "grass", "aloes" to "aloe",
+        )) assertTrue(plural, one in singularForms(plural))
+        for (word in listOf("grass", "hibiscus", "iris", "ivy", "lily", "rose", "abie")) assertEquals(word, listOf(word), singularForms(word))
+        assertEquals(listOf("glimmer lilies", "glimmer lily"), queryForms("Glimmer lilies"))
+    }
+
+    @Test
+    fun aStoredNameThatLooksPluralIsFoundLetterByLetter() {
+        val firs = db.copy(names = mapOf("abies-testus" to row("Abies testus")))
+        for (typed in listOf("Abi", "Abie", "Abies")) assertEquals(typed, listOf("Abies testus"), searchCare(firs, typed).map { it.label })
+    }
+
+    @Test
+    fun aWholeWordComesBeforeAWordThatOnlyStartsWithIt() {
+        val two = db.copy(names = mapOf("alo-a" to row("Alotestia"), "alo-b" to row("Aloe testus")))
+        assertEquals(listOf("Aloe testus", "Alotestia"), searchCare(two, "aloes").map { it.label })
     }
 
     @Test
