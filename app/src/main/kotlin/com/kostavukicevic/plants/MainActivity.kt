@@ -79,6 +79,7 @@ import com.kostavukicevic.plants.data.AlertKind
 import com.kostavukicevic.plants.data.ThemeChoice
 import com.kostavukicevic.plants.ui.AlertHelpScreen
 import com.kostavukicevic.plants.ui.AddPlantWizard
+import com.kostavukicevic.plants.ui.BringInScreen
 import com.kostavukicevic.plants.ui.EditPlaceScreen
 import com.kostavukicevic.plants.ui.LocalScreenIsTop
 import com.kostavukicevic.plants.ui.LocalScreenTransition
@@ -105,21 +106,21 @@ import kotlinx.datetime.LocalDate
 
 class MainActivity : ComponentActivity() {
 
-    /** An alert's notification tapped while the app is already open, until App has shown its page. */
-    private var newAlert by mutableStateOf<Screen.AlertHelp?>(null)
+    /** An alert's notification or its "Brought in" tapped while the app is already open, until App has shown its page. */
+    private var newAlert by mutableStateOf<Screen?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         val openPlant = intent.getLongExtra(EXTRA_PLANT, -1L).takeIf { it > 0 }
-        val openAlert = alertScreen(intent)
+        val openAlert = notificationScreen(intent)
         setContent { ChosenTheme { App(openPlant, openAlert, newAlert, onNewAlertShown = { newAlert = null }) } }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        alertScreen(intent)?.let { newAlert = it }
+        notificationScreen(intent)?.let { newAlert = it }
     }
 
     override fun onResume() {
@@ -139,6 +140,12 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_PLANT = "plant"
         const val EXTRA_ALERT_KIND = "alertKind"
         const val EXTRA_ALERT_START = "alertStart"
+        /** The plants of a cold event whose "Brought in" was tapped on its notification. */
+        const val EXTRA_BRING_IN = "bringIn"
+
+        /** The screen a notification opens: the spot chooser for "Brought in", else an alert's page, else none. */
+        internal fun notificationScreen(intent: Intent?): Screen? =
+            intent?.getLongArrayExtra(EXTRA_BRING_IN)?.filter { it > 0 }?.takeIf { it.isNotEmpty() }?.let { Screen.BringIn(it) } ?: alertScreen(intent)
 
         /** The page an alert's notification opens, or null for any other intent or extras that do not parse. */
         internal fun alertScreen(intent: Intent?): Screen.AlertHelp? {
@@ -192,6 +199,8 @@ sealed interface Screen {
     data object WeighingHelp : Screen
     /** What to do about the event of [kind] covering [start]. */
     data class AlertHelp(val kind: AlertKind, val start: LocalDate) : Screen
+    /** Where each of [plantIds] still outside went, one plant at a time (D115). */
+    data class BringIn(val plantIds: List<Long>) : Screen
 
     fun key(): String = when (this) {
         Today -> "today"
@@ -204,6 +213,7 @@ sealed interface Screen {
         RemindersHelp -> "reminders"
         WeighingHelp -> "weighing"
         is AlertHelp -> "alerthelp:$kind:$start"
+        is BringIn -> "bringin:${plantIds.joinToString(",")}"
     }
 
     companion object {
@@ -222,6 +232,10 @@ sealed interface Screen {
             if (k.startsWith("alerthelp:")) {
                 val (kind, start) = k.split(':').drop(1).takeIf { it.size == 2 } ?: return Today
                 return alertHelp(kind, start) ?: Today
+            }
+            if (k.startsWith("bringin:")) {
+                val ids = k.removePrefix("bringin:").split(',').mapNotNull { it.toLongOrNull() }
+                return if (ids.isEmpty()) Today else BringIn(ids)
             }
             val (name, arg) = (k.split(':') + "0").let { it[0] to it[1].toLong() }
             return when (name) {
@@ -250,9 +264,10 @@ sealed interface Screen {
 @Composable
 internal fun App(
     openPlant: Long?,
-    openAlert: Screen.AlertHelp? = null,
-    /** An alert's page asked for while the app is open; [onNewAlertShown] once it is on top. */
-    newAlert: Screen.AlertHelp? = null,
+    /** The screen a notification opened the app on: an alert's page or the spot chooser. */
+    openAlert: Screen? = null,
+    /** An alert's page or the spot chooser asked for while the app is open; [onNewAlertShown] once it is on top. */
+    newAlert: Screen? = null,
     onNewAlertShown: () -> Unit = {},
 ) {
     val stack = rememberSaveable(
@@ -326,7 +341,7 @@ internal fun App(
                         onPlaces = { go(screen, Screen.Places) },
                         onSettings = { go(screen, Screen.Settings) },
                         onAlert = { go(screen, Screen.AlertHelp(it.kind, it.start)) },
-                        onAddPlace = { go(screen, Screen.EditPlace(null)) },
+                        onBringIn = { go(screen, Screen.BringIn(it)) },
                     )
                     Screen.Plants -> PlantsScreen(
                         undo,
@@ -354,7 +369,8 @@ internal fun App(
                     Screen.Settings -> SettingsScreen(onBack = { back(screen) }, onRemindersHelp = { go(screen, Screen.RemindersHelp) })
                     Screen.RemindersHelp -> RemindersHelpScreen(onBack = { back(screen) })
                     Screen.WeighingHelp -> WeighingHelpScreen(onBack = { back(screen) })
-                    is Screen.AlertHelp -> AlertHelpScreen(screen.kind, screen.start, onBack = { back(screen) }, onAddPlace = { go(screen, Screen.EditPlace(null)) })
+                    is Screen.AlertHelp -> AlertHelpScreen(screen.kind, screen.start, onBack = { back(screen) }, onBringIn = { go(screen, Screen.BringIn(it)) })
+                    is Screen.BringIn -> BringInScreen(screen.plantIds, onBack = { back(screen) }, onChange = { go(screen, Screen.EditPlace(it)) })
                 }
             }
             if (screen.isTab) {
