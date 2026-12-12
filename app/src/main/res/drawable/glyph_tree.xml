@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Glyph: filled shapes plus round-capped stems, one colour (tinted at the use site). 48-unit grid, see docs/DESIGN.md section 5. -->
+<!-- Citrus or olive (outdoor tender evergreen): one round crown on a bare trunk, like a standard-trained pot tree. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path android:strokeColor="#FF000000" android:strokeWidth="3" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M24,28V46 M24,38L30,33" />
+    <path android:fillColor="#FF000000" android:pathData="M11,16 a13,13 0 1,0 26,0 a13,13 0 1,0 -26,0 z" />
+</vector>

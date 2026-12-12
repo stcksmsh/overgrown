@@ -13,7 +13,6 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
@@ -40,7 +39,6 @@ import com.kostavukicevic.plants.ui.theme.Radius
 import com.kostavukicevic.plants.ui.theme.Spacing
 import com.kostavukicevic.plants.ui.theme.StateBlock
 import com.kostavukicevic.plants.ui.theme.Type
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.LocalDate
 
@@ -49,7 +47,7 @@ import kotlinx.datetime.LocalDate
  * that day has no page: it goes back, to Today when it was opened from a notification.
  */
 @Composable
-fun AlertHelpScreen(kind: AlertKind, start: LocalDate, onBack: () -> Unit, onAddPlace: () -> Unit = {}) {
+fun AlertHelpScreen(kind: AlertKind, start: LocalDate, onBack: () -> Unit, onBringIn: (List<Long>) -> Unit = {}) {
     val g = rememberGraph()
     val tick = changeTick()
     // Null until loaded; then the event, or null in first place when there is none.
@@ -59,38 +57,32 @@ fun AlertHelpScreen(kind: AlertKind, start: LocalDate, onBack: () -> Unit, onAdd
         value = Triple(e, e?.let { eventNights(it, statuses) } ?: emptyList(), e?.let { bringIns(it, statuses) } ?: emptyList())
     }
     val (e, nights, bringIns) = loaded ?: Triple(null, emptyList(), emptyList())
-    val places by g.garden.places.collectAsState(null)
-    val ticks by g.bringInTicks.collectAsState()
     LaunchedEffect(loaded) { if (loaded != null && e == null) onBack() }
     if (e == null) {
         Page(stringResource(R.string.help_title), onBack = onBack) {}
         return
     }
-    val actions = BringInActions(
-        indoor = places?.filter { !it.outdoor },
-        ticks = ticks,
-        onTick = { b, step, on -> g.bringInTicks.update { it.toggled(b, step, on) } },
-        // The page reloads after it; with no plant of the event left outside, the event is gone and the page goes back.
-        onBroughtIn = { b, place -> g.scope.launch { g.scheduler.broughtIn(b.plant.id, place.id); g.scheduler.reschedule(); g.changed() } },
-        onAddPlace = onAddPlace,
-    )
-    val shown = if (LocalBringInLook.current == BringInLook.WhatToDoPage) bringIns else emptyList()
-    AlertHelpContent(e, nights, g.garden.today(), onBack, shown, actions) {
+    // With no plant of the event left outside, the event is gone and the page goes back.
+    val bringIn = if (bringIns.isEmpty()) null else { { onBringIn(bringIns.map { it.plant.id }) } }
+    AlertHelpContent(e, nights, g.garden.today(), onBack, bringIn) {
         // As Done on the card: in the app's scope, so leaving the page does not cut it short.
         g.scope.launch { g.garden.done(e); g.scheduler.cancelEvent(e); g.scheduler.reschedule(); g.changed() }
         onBack()
     }
 }
 
-/** [bringIns] are look A's prompts (D110), one per plant still outside, under the event. */
+/**
+ * A cold event's page reads as why (the nights' lows and the reason), the steps for bringing a plant in, then those for
+ * one that stays outside, and ends on "Brought in" while a plant is still out ([onBringIn]); it has no Done, as a cold
+ * spell is answered by bringing the plants in (D115). Every other kind shows its days, steps and why, then Done.
+ */
 @Composable
 internal fun AlertHelpContent(
     e: AlertEvent,
     nights: List<EventNight>,
     today: LocalDate,
     onBack: () -> Unit,
-    bringIns: List<BringIn> = emptyList(),
-    actions: BringInActions = BringInActions(emptyList(), emptyMap(), { _, _, _ -> }, { _, _ -> }, {}),
+    onBringIn: (() -> Unit)? = null,
     onDone: () -> Unit,
 ) {
     val c = LocalContext.current
@@ -104,7 +96,20 @@ internal fun AlertHelpContent(
             Text(Texts.eventWhat(c, e, today), style = Type.cardTitle, color = block.text)
             Text(stringResource(R.string.help_plants, Texts.eventPlants(c, e)), style = Type.body, color = block.text)
         }
-        for (b in bringIns) BringInSection(b, actions)
+        if (e.kind == AlertKind.COLD) {
+            WeekHeading(stringResource(R.string.help_why))
+            Text(stringResource(helpWhy(e.severity)), style = Type.body, color = ink)
+            SurfaceCard { Nights(e.kind, nights) }
+            WeekHeading(stringResource(R.string.help_bring_in))
+            SurfaceCard { Steps(bringInSteps(e.severity)) }
+            val stayOut = stayOutSteps(e.severity)
+            if (stayOut.isNotEmpty()) {
+                WeekHeading(stringResource(R.string.help_stay_out))
+                SurfaceCard { Steps(stayOut) }
+            }
+            if (onBringIn != null) PrimaryButton(stringResource(R.string.notif_action_brought_in), onBringIn, Modifier.fillMaxWidth().padding(top = Spacing.grid * 2))
+            return@Page
+        }
 
         WeekHeading(
             stringResource(
@@ -118,25 +123,28 @@ internal fun AlertHelpContent(
         SurfaceCard { Nights(e.kind, nights) }
 
         WeekHeading(stringResource(R.string.help_steps))
-        SurfaceCard {
-            // The bring-in steps are in the tick card above when it is shown, so no line is on the page twice.
-            val ticked = if (bringIns.isEmpty()) emptyList() else bringInSteps(e.severity)
-            // A fixed column as wide as "10." at the current font scale, so the steps line up whatever the width of
-            // their number and no number breaks over two lines.
-            val measurer = rememberTextMeasurer()
-            val numberWidth = with(LocalDensity.current) { measurer.measure("10.", Type.label).size.width.toDp() }
-            (helpSteps(e.severity) - ticked.toSet()).forEachIndexed { i, step ->
-                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 3)) {
-                    Text("${i + 1}.", Modifier.width(numberWidth), style = Type.label, color = ink, maxLines = 1)
-                    Text(stringResource(step), Modifier.weight(1f), style = Type.body, color = ink)
-                }
-            }
-        }
+        SurfaceCard { Steps(helpSteps(e.severity)) }
 
         WeekHeading(stringResource(R.string.help_why))
         Text(stringResource(helpWhy(e.severity)), style = Type.body, color = ink)
 
         PrimaryButton(stringResource(R.string.alert_done), onDone, Modifier.fillMaxWidth().padding(top = Spacing.grid * 2))
+    }
+}
+
+/** Numbered [steps]. */
+@Composable
+private fun Steps(steps: List<Int>) {
+    val ink = Overgrown.colors.ink
+    // A fixed column as wide as "10." at the current font scale, so the steps line up whatever the width of
+    // their number and no number breaks over two lines.
+    val measurer = rememberTextMeasurer()
+    val numberWidth = with(LocalDensity.current) { measurer.measure("10.", Type.label).size.width.toDp() }
+    steps.forEachIndexed { i, step ->
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 3)) {
+            Text("${i + 1}.", Modifier.width(numberWidth), style = Type.label, color = ink, maxLines = 1)
+            Text(stringResource(step), Modifier.weight(1f), style = Type.body, color = ink)
+        }
     }
 }
 

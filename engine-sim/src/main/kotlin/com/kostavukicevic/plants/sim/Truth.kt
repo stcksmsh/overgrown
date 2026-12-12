@@ -35,8 +35,10 @@ data class ObsDay(
  *   (wind, humidity, radiation) instead of the engine's Hargreaves or provider value alone;
  * - a plant coefficient, bucket size, pot-wall loss, rain capture and wind sensitivity drawn
  *   at random from wide ranges;
- * - uptake that falls as the soil dries (stomata close), which the engine does not model;
- * - rain at a random hour, with the first millimetre intercepted by the canopy.
+ * - uptake that falls as the soil dries (stomata close), with its own threshold and floor;
+ * - rain at a random hour, with the first millimetre intercepted by the canopy;
+ * - evaporation from the pot top, the engine's FAO-56 form (D117) with every number drawn from a wide range,
+ *   hour by hour.
  */
 data class TruthPlant(
     val plant: Plant,
@@ -53,8 +55,24 @@ data class TruthPlant(
     val rewettingShare: Double,
     /** Share of the study's indoor use; below 1 only for indoor plants left to dry. */
     val indoorDryUseShare: Double,
+    /** Depth of the top layer that evaporates, cm. */
+    val surfaceDepthCm: Double,
+    /** Readily evaporable share of the layer's water. */
+    val surfaceRewShare: Double,
+    /** Stage-1 evaporation from an exposed indoor pot top, mm/day. */
+    val surfaceIndoorMm: Double,
+    /** Most of the pot top a canopy shades. */
+    val surfaceShadeMax: Double,
+    /** FAO-56 Kc max, outdoor pots. */
+    val kcMax: Double,
 ) {
     val capacityMl: Double get() = plant.pot.substrateVolumeL * 1000 * availableWaterFraction * rewettingShare
+
+    /** Water the top layer can lose to evaporation, ml; never more than the bucket. */
+    val surfaceLayerMl: Double get() {
+        val depth = kotlin.math.min(surfaceDepthCm, WaterBalance.potHeightCm(plant.pot))
+        return kotlin.math.min(WaterBalance.potTopAreaM2(plant.pot) * 10_000 * depth * availableWaterFraction, capacityMl)
+    }
 
     companion object {
         fun draw(plant: Plant, rng: Random): TruthPlant {
@@ -81,13 +99,23 @@ data class TruthPlant(
                 // Drawn last and only where it applies, so the other plants keep their draws. Wider than
                 // and centred above the engine's INDOOR_DRYING_SHARE, so the engine is not graded against itself.
                 rewettingShare = if (dries) rng.uniform(0.4, 1.0) else 1.0,
-                // Sim assumption, not a FACT (D113). Indoor pots left to dry used about a third of what the 73 ml
-                // study level predicts: field pots P (31 g/day wet against 96 predicted) and S (4.5 against 14),
-                // D107. This truth gives P a median of about 110 ml/day at 73 ml, so the share is centred on 0.28
-                // and its median for P lands on the weighing. The range is wide, and with the use multiplier the
-                // spread reaches well above and below the engine's INDOOR_REFERENCE_USE_ML x INDOOR_DRYING_SHARE,
-                // so the engine is not graded against its own prior. Drawn last, so every other draw keeps its value.
-                indoorDryUseShare = if (dries) rng.uniform(0.14, 0.42) else 1.0,
+                // Sim assumption, not a FACT (D113, recentred in D117). Indoor pots left to dry used about a third of
+                // what the 73 ml study level predicts: field pots P (31 g/day wet against 96 predicted) and S (4.5
+                // against 14), D107. Since D117 the truth's 31 g/day for P is uptake plus surface evaporation (about
+                // 15 ml at the truth's middle values), so uptake alone is centred on 0.15 of the study level and the
+                // median of P's whole wet day lands on the weighing (IndoorTruthTest). The range is wide, and with the
+                // use multiplier the spread reaches well above and below the engine, so the engine is not graded
+                // against its own prior. Drawn after the older draws, so every other one keeps its value.
+                indoorDryUseShare = if (dries) rng.uniform(0.04, 0.26) else 1.0,
+                // Sim assumptions around the engine's PRIORs (D117), each range wider than the engine's value on
+                // both sides: layer 1-3 cm (engine 2), REW share 0.2-0.55 (0.4), indoor rate 1-4 mm/day (2, the
+                // planner's range), canopy shade 0.25-0.75 (0.5), Kc max 1.05-1.30 (1.2, FAO-56's range).
+                // Drawn after every older draw, so those keep their values.
+                surfaceDepthCm = rng.uniform(1.0, 3.0),
+                surfaceRewShare = rng.uniform(0.2, 0.55),
+                surfaceIndoorMm = rng.uniform(1.0, 4.0),
+                surfaceShadeMax = rng.uniform(0.25, 0.75),
+                kcMax = rng.uniform(1.05, 1.3),
             )
         }
     }
@@ -112,10 +140,32 @@ object Truth {
     /** Deterministic per date, so the truth can be run forward to find a future dry-out day. */
     private fun rainHour(date: LocalDate) = ((date.toEpochDays().toLong() * 2654435761L) ushr 7).mod(24L).toInt()
 
-    data class DayResult(val endDepletion: Double, val maxDepletion: Double, val useMl: Double)
+    /** [useMl] is uptake plus surface evaporation; [endSurface] is the top layer's depletion, 0 = wet. */
+    data class DayResult(val endDepletion: Double, val maxDepletion: Double, val useMl: Double, val endSurface: Double)
 
-    /** One day, hour by hour, from [startDepletion]. */
-    fun day(tp: TruthPlant, obs: ObsDay, startDepletion: Double): DayResult {
+    /**
+     * Evaporation from the pot top for the day at Kr [kr], ml: the engine's form (FAO-56 eq. 71 outdoors,
+     * Kr inside the min) with the truth's numbers. Outdoors the exposed share is the canopy's geometric
+     * cover, as in the engine; indoors the truth draws its own shade cap.
+     */
+    private fun surfaceRateMl(tp: TruthPlant, obs: ObsDay, kr: Double): Double {
+        val plant = tp.plant
+        val top = WaterBalance.potTopAreaM2(plant.pot)
+        val cover = WaterBalance.canopyCover(plant)
+        return when (plant.place) {
+            is Place.Indoor -> kr * tp.surfaceIndoorMm * (1 - tp.surfaceShadeMax * cover) * top * 1000
+            is Place.Outdoor -> {
+                val ke = max(0.0, kotlin.math.min(kr * (tp.kcMax - tp.coefficient * cover), (1 - cover) * tp.kcMax))
+                ke * obs.et0Mm * top * 1000
+            }
+        }
+    }
+
+    /**
+     * One day, hour by hour, from [startDepletion], with the top layer at [startSurface]. The top is never
+     * wetter than the pot as a whole, so it starts no wetter than [startDepletion].
+     */
+    fun day(tp: TruthPlant, obs: ObsDay, startDepletion: Double, startSurface: Double): DayResult {
         val plant = tp.plant
         val lat = plant.place.latitudeDeg
         val doy = obs.date.dayOfYear
@@ -153,17 +203,26 @@ object Truth {
         } else 0.0
         val rainAt = rainHour(obs.date)
 
+        val layer = tp.surfaceLayerMl
         var d = startDepletion
+        var s = max(startSurface, startDepletion)
         var maxD = d
         var used = 0.0
         for (h in 0 until 24) {
             val uptake = dailyDemand * weights[h] * stress(d) * tp.plant.profile.waterUseFactor
-            used += uptake
-            d = (d + uptake / tp.capacityMl).coerceIn(0.0, 1.0)
+            val kr = if (s <= tp.surfaceRewShare) 1.0 else (1 - s) / (1 - tp.surfaceRewShare)
+            val evaporation = kotlin.math.min(surfaceRateMl(tp, obs, kr) * weights[h], (1 - s) * layer)
+            used += uptake + evaporation
+            d = (d + (uptake + evaporation) / tp.capacityMl).coerceIn(0.0, 1.0)
+            s = if (layer > 0) (s + evaporation / layer).coerceIn(0.0, 1.0) else 1.0
             maxD = max(maxD, d)
-            if (h == rainAt && rainMl > 0) d = max(0.0, d - rainMl / tp.capacityMl)
+            if (h == rainAt && rainMl > 0) {
+                d = max(0.0, d - rainMl / tp.capacityMl)
+                s = if (layer > 0) max(0.0, s - rainMl / layer) else 1.0
+            }
+            s = max(s, d)
         }
-        return DayResult(d, maxD, used)
+        return DayResult(d, maxD, used, s)
     }
 }
 

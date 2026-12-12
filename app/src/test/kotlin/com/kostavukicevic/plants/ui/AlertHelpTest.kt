@@ -50,6 +50,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.plus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
@@ -107,7 +108,7 @@ class AlertHelpTest {
         waitFor(card)
         compose.onNodeWithText(card).performClick()
 
-        waitFor(s(R.string.help_nights))
+        waitFor(s(R.string.help_bring_in))
         // 24 November 2026 is a Tuesday; the event's six nights run from Wednesday the 25th.
         for (spoken in listOf(
             "Wednesday 25 November, low minus 3.1 degrees",
@@ -126,7 +127,7 @@ class AlertHelpTest {
     @Test
     fun theTitleAndSectionsAreHeadings() {
         compose.setContent { OvergrownTheme { AlertHelpContent(sample(AlertType.FROST, 2), nightsOf(AlertType.FROST, 1.5, 0.4), TODAY, onBack = {}, onDone = {}) } }
-        for (h in listOf(R.string.help_title, R.string.help_nights, R.string.help_steps, R.string.help_why)) {
+        for (h in listOf(R.string.help_title, R.string.help_why, R.string.help_bring_in, R.string.help_stay_out)) {
             compose.onNode(hasText(s(h)) and SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertExists()
         }
     }
@@ -136,16 +137,45 @@ class AlertHelpTest {
         assertEquals(R.string.help_step_bring_in, helpSteps(AlertType.FROST).first())
         assertEquals(R.string.help_step_bring_in, helpSteps(AlertType.COLD).first())
         assertEquals(R.string.help_step_shelter, helpSteps(AlertType.ROOT_FREEZE_STRONG).first())
-        var done = 0
-        compose.setContent { OvergrownTheme { AlertHelpContent(sample(AlertType.FROST, 2), nightsOf(AlertType.FROST, 1.5, 0.4), TODAY, onBack = {}, onDone = { done++ }) } }
-        compose.onNodeWithText("1.").assertExists()
+        var asked = 0
+        compose.setContent { OvergrownTheme { AlertHelpContent(sample(AlertType.FROST, 2), nightsOf(AlertType.FROST, 1.5, 0.4), TODAY, onBack = {}, onBringIn = { asked++ }, onDone = {}) } }
+        // Two numbered lists: bringing it in, and if it stays outside.
+        compose.onAllNodesWithText("1.").assertCountEquals(2)
         compose.onNodeWithText(s(R.string.help_step_bring_in)).assertExists()
         for (step in helpSteps(AlertType.FROST)) compose.onNodeWithText(s(step)).performScrollTo()
         compose.onNodeWithText(s(R.string.help_why_frost)).performScrollTo()
         // A root freeze step is not a tender plant's.
         compose.onAllNodesWithText(s(R.string.help_step_wall)).assertCountEquals(0)
-        compose.onNodeWithText(s(R.string.alert_done)).performScrollTo().performClick()
-        assertEquals(1, done)
+        compose.onNodeWithText(s(R.string.notif_action_brought_in)).performScrollTo().performClick()
+        assertEquals(1, asked)
+    }
+
+    @Test
+    fun theColdPageReadsWhyThenBringingInThenStayingOutAndHasNoTicksOrDone() {
+        compose.setContent { OvergrownTheme { AlertHelpContent(sample(AlertType.FROST, 2), nightsOf(AlertType.FROST, 1.5, 0.4), TODAY, onBack = {}, onBringIn = {}, onDone = {}) } }
+        fun y(text: String) = compose.onNodeWithText(text).fetchSemanticsNode().positionInRoot.y
+        val night = Texts.spokenDay(compose.activity, AlertKind.COLD, LocalDate(2026, 11, 25), 1.5)
+        // The why with the nights' lows, the bring-in steps, then what to do for a plant left outside.
+        val order = listOf(
+            y(s(R.string.help_why)),
+            y(s(R.string.help_why_frost)),
+            compose.onNode(hasContentDescription(night, substring = true)).fetchSemanticsNode().positionInRoot.y,
+            y(s(R.string.help_bring_in)),
+            y(s(R.string.help_step_bring_in)),
+            y(s(R.string.help_stay_out)),
+            y(s(R.string.help_step_cover)),
+        )
+        assertEquals(order.sorted(), order)
+        assertEquals(listOf(R.string.help_step_bring_in, R.string.help_step_indoor_spot), bringInSteps(AlertType.FROST))
+        // "No unheated room?" follows the shelter step it answers, at both root freeze levels.
+        for (level in listOf(AlertType.ROOT_FREEZE_CAUTION, AlertType.ROOT_FREEZE_STRONG)) {
+            assertEquals(listOf(R.string.help_step_shelter, R.string.help_step_night_in, R.string.help_step_back_out), bringInSteps(level))
+        }
+        assertTrue(R.string.help_step_cover in stayOutSteps(AlertType.FROST))
+        // Nothing to tick off and no Done: a cold spell is answered by bringing the plants in.
+        compose.onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.ToggleableState)).assertCountEquals(0)
+        compose.onAllNodesWithText(s(R.string.alert_done)).assertCountEquals(0)
+        compose.onAllNodesWithText(s(R.string.alert_dismiss)).assertCountEquals(0)
     }
 
     @Test
@@ -191,7 +221,7 @@ class AlertHelpTest {
         useTestDatabase()
         compose.setContent { OvergrownTheme { App(null, openAlert = Screen.AlertHelp(AlertKind.COLD, LocalDate(2026, 11, 25))) } }
         compose.waitUntil(10_000) { compose.onAllNodesWithText(s(R.string.today_title)).fetchSemanticsNodes().size == 2 }
-        compose.onAllNodesWithText(s(R.string.help_nights)).assertCountEquals(0)
+        compose.onAllNodesWithText(s(R.string.help_bring_in)).assertCountEquals(0)
     }
 
     @Test
@@ -200,7 +230,7 @@ class AlertHelpTest {
         // Posted for an event from 1 December that the forecast no longer has: Boris's ends on 30 November.
         compose.setContent { OvergrownTheme { App(null, openAlert = Screen.AlertHelp(AlertKind.COLD, LocalDate(2026, 12, 1))) } }
         compose.waitUntil(10_000) { compose.onAllNodesWithText(s(R.string.today_title)).fetchSemanticsNodes().size == 2 }
-        compose.onAllNodesWithText(s(R.string.help_nights)).assertCountEquals(0)
+        compose.onAllNodesWithText(s(R.string.help_bring_in)).assertCountEquals(0)
     }
 
     @Test
@@ -210,7 +240,7 @@ class AlertHelpTest {
         compose.setContent { OvergrownTheme { App(null, newAlert = asked, onNewAlertShown = { asked = null }) } }
         compose.waitUntil(10_000) { compose.onAllNodesWithText(s(R.string.today_title)).fetchSemanticsNodes().size == 2 }
         asked = Screen.AlertHelp(e.kind, e.start)
-        waitFor(s(R.string.help_nights))
+        waitFor(s(R.string.help_bring_in))
         compose.waitUntil(10_000) { asked == null }
     }
 
@@ -219,9 +249,9 @@ class AlertHelpTest {
         val (_, e) = boris()
         val restore = StateRestorationTester(compose)
         restore.setContent { OvergrownTheme { App(null, openAlert = Screen.AlertHelp(e.kind, e.start)) } }
-        waitFor(s(R.string.help_nights))
+        waitFor(s(R.string.help_bring_in))
         restore.emulateSavedInstanceStateRestore()
-        waitFor(s(R.string.help_nights))
+        waitFor(s(R.string.help_bring_in))
         assertEquals(Screen.AlertHelp(e.kind, e.start), Screen.parse(Screen.AlertHelp(e.kind, e.start).key()))
         assertEquals(Screen.Today, Screen.parse("alerthelp:NOPE:2026-11-25"))
         assertEquals(Screen.Today, Screen.parse("alerthelp:COLD"))

@@ -13,6 +13,12 @@ class GlyphTest {
         assertEquals(GlyphKind.Fern, glyphFor("indoor-moisture-loving"))
         assertEquals(GlyphKind.Orchid, glyphFor("indoor-epiphytic-orchid"))
         assertEquals(GlyphKind.Herb, glyphFor("outdoor-leafy-herb"))
+        assertEquals(GlyphKind.Flower, glyphFor("outdoor-annual-bedding"))
+        assertEquals(GlyphKind.Geranium, glyphFor("outdoor-tender-perennial"))
+        assertEquals(GlyphKind.Fruit, glyphFor("outdoor-fruiting-vegetable"))
+        assertEquals(GlyphKind.Sprig, glyphFor("outdoor-mediterranean-shrub"))
+        assertEquals(GlyphKind.Shrub, glyphFor("outdoor-hardy-flowering-shrub"))
+        assertEquals(GlyphKind.Tree, glyphFor("outdoor-tender-evergreen"))
     }
 
     @Test

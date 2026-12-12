@@ -5,7 +5,17 @@ import com.kostavukicevic.plants.engine.Coefficients as C
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.daysUntil
 import kotlin.math.exp
+import kotlin.math.max
 import kotlin.math.roundToInt
+
+/** Where a plant is, for its learned K: an outdoor plant brought inside for a while keeps one K for each (D116). */
+enum class KContext {
+    OUTDOOR, INDOOR;
+
+    companion object {
+        fun of(place: Place): KContext = if (place is Place.Indoor) INDOOR else OUTDOOR
+    }
+}
 
 data class EngineState(
     /** 0 = full, 1 = empty. */
@@ -22,7 +32,19 @@ data class EngineState(
     val repotAdvisedFor: Pot? = null,
     /** K when the day began, before its events: what the day's first recommendation used. Null before the first [Engine.advance]. */
     val kAtDayStart: Double? = null,
-)
+    /** The context [belief] was learned in. Null until the engine first sees the plant; it then takes the plant's. */
+    val kContext: KContext? = null,
+    /** The belief for the other context, kept while the plant is away from it. Null until the plant has been there. */
+    val parked: KBelief? = null,
+    /**
+     * Depletion of the pot's top layer, 0 = wet, 1 = dry (D117). A watering wets it; it is read as never
+     * wetter than [depletion], so a state made with a depletion alone has a top as dry as the pot.
+     */
+    val surfaceDepletion: Double = 0.0,
+) {
+    /** The top layer as the engine reads it. */
+    val surface: Double get() = max(surfaceDepletion, depletion)
+}
 
 /**
  * The water-balance engine: a bucket of plant-available water per pot, drawn down by predicted
@@ -39,14 +61,40 @@ object Engine : WateringModel<EngineState> {
 
     override fun predictedDepletion(plant: Plant, state: EngineState, today: LocalDate) = state.depletion
 
+    /** Transpiration and surface evaporation, as the day would start from [state]. */
     override fun predictedUseMl(plant: Plant, state: EngineState, day: WeatherDay) =
-        WaterBalance.dailyUseMl(plant, day, state.belief.k)
+        WaterBalance.dailyUseMl(plant, day, inContext(plant, state).belief.k) + WaterBalance.surfaceEvaporationMl(plant, day, state.surface)
 
-    override fun advance(plant: Plant, state: EngineState, day: WeatherDay): EngineState {
+    /**
+     * [state] with the K belief for [plant]'s context. K corrects the model's error, and the indoor and outdoor
+     * models err differently, so an outdoor plant brought inside learns a separate K there, and its outdoor K waits
+     * unchanged until it goes back out. The first time in a context the belief starts from the prior, as a new plant's
+     * does. The depletion is the pot's and carries over. [advance], [apply], [recommend] and [predictedUseMl] call
+     * this, so a caller only has to pass the plant as it is that day. [k], which takes no plant, reads the belief of the
+     * context the state was last used in.
+     */
+    fun inContext(plant: Plant, state: EngineState): EngineState {
+        val context = KContext.of(plant.place)
+        return when (state.kContext) {
+            null -> state.copy(kContext = context)
+            context -> state
+            else -> {
+                val belief = state.parked ?: KBelief()
+                // The day's first recommendation in the new context uses this K, so the repot advice is judged with it.
+                state.copy(belief = belief, parked = state.belief, kContext = context, kAtDayStart = belief.k)
+            }
+        }
+    }
+
+    override fun advance(plant: Plant, state: EngineState, day: WeatherDay): EngineState = advanceHere(plant, inContext(plant, state), day)
+
+    private fun advanceHere(plant: Plant, state: EngineState, day: WeatherDay): EngineState {
         val use = WaterBalance.dailyUseMl(plant, day, state.belief.k)
         val refill = WaterBalance.rainRefillMl(plant, day)
         val capacity = WaterBalance.capacityMl(plant)
-        val depletion = WaterBalance.stepDepletion(state.depletion, use, refill, capacity, WaterBalance.dryFraction(plant.profile))
+        val evaporation = WaterBalance.surfaceEvaporationMl(plant, day, state.surface)
+        val depletion = WaterBalance.stepDepletion(state.depletion, use, refill, capacity, WaterBalance.dryFraction(plant.profile), evaporation)
+        val surface = WaterBalance.stepSurface(state.surface, evaporation, refill, WaterBalance.surfaceLayerMl(plant), depletion)
 
         var belief = Learning.addVariance(state.belief, C.PROCESS_VARIANCE_PER_DAY)
         val gap = if (day.quality == WeatherQuality.CLIMATOLOGY_FILL) state.gapStreak + 1 else 0
@@ -54,7 +102,10 @@ object Engine : WateringModel<EngineState> {
 
         return state.copy(
             depletion = depletion,
+            surfaceDepletion = surface,
             belief = belief,
+            // The plant's K away from here can drift as well; the weather-gap bump is about this context's weather only.
+            parked = state.parked?.let { Learning.addVariance(it, C.PROCESS_VARIANCE_PER_DAY) },
             recent = (state.recent + day).takeLast(C.WINTER_MODE_WINDOW_DAYS),
             daysSinceRain = if (refill > 0) 0 else state.daysSinceRain + 1,
             gapStreak = gap,
@@ -70,15 +121,24 @@ object Engine : WateringModel<EngineState> {
         )
     }
 
-    override fun apply(plant: Plant, state: EngineState, event: Event): EngineState = when (event) {
+    override fun apply(plant: Plant, state: EngineState, event: Event): EngineState = applyHere(plant, inContext(plant, state), event)
+
+    private fun applyHere(plant: Plant, state: EngineState, event: Event): EngineState = when (event) {
         is Event.CheckIn -> checkIn(plant, state, event.moisture, event.date)
         is Event.Watered -> {
             val checked = event.moisture?.let { checkIn(plant, state, it, event.date) } ?: state
-            checked.copy(depletion = if (event.ranOutOfBottom) 0.0 else C.PARTIAL_WATERING_DEPLETION)
+            // Water poured on top wets the top layer first. The layer still reads no wetter than the pot as a
+            // whole ([EngineState.surface]), so after a partial watering it starts at the pot's depletion.
+            checked.copy(depletion = if (event.ranOutOfBottom) 0.0 else C.PARTIAL_WATERING_DEPLETION, surfaceDepletion = 0.0)
         }
         // A move changes the demand, not the pot, so it does not repeat the repot advice.
         is Event.Moved -> state.copy(belief = Learning.addVariance(state.belief, C.VARIANCE_BUMP_CHANGE))
-        is Event.Repotted -> state.copy(belief = Learning.addVariance(state.belief, C.VARIANCE_BUMP_CHANGE), repotAdvisedFor = null)
+        // A new pot changes the plant in every context.
+        is Event.Repotted -> state.copy(
+            belief = Learning.addVariance(state.belief, C.VARIANCE_BUMP_CHANGE),
+            parked = state.parked?.let { Learning.addVariance(it, C.VARIANCE_BUMP_CHANGE) },
+            repotAdvisedFor = null,
+        )
     }
 
     private fun inHeat(state: EngineState) = state.recent.lastOrNull()?.let { it.tMaxC >= C.HEAT_ALERT_MAX_C } ?: false
@@ -91,6 +151,8 @@ object Engine : WateringModel<EngineState> {
         }
         val fast = moisture == Moisture.TOO_WET && !plant.pot.drainageHoles
         val update = Learning.update(state.belief, state.depletion, moisture, drySideFast, fast)
+        // The answer is read as the pot's depletion. A check-in adds no water, so the top layer keeps its own
+        // state (still never read wetter than the pot); wetting it here would add evaporation that is not there.
         return state.copy(belief = update.belief, depletion = update.depletion, lastSoilCheck = date)
     }
 
@@ -99,6 +161,10 @@ object Engine : WateringModel<EngineState> {
 
     override fun recommend(plant: Plant, state: EngineState, upcoming: List<WeatherDay>): Recommendation {
         require(upcoming.isNotEmpty()) { "upcoming must start with today" }
+        return recommendHere(plant, inContext(plant, state), upcoming)
+    }
+
+    private fun recommendHere(plant: Plant, state: EngineState, upcoming: List<WeatherDay>): Recommendation {
         val today = upcoming.first()
         val alerts = Alerts.forecastAlerts(plant, upcoming) +
             listOfNotNull(Alerts.waterlogging(plant, state.recent, today.date))

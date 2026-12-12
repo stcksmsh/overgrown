@@ -4,6 +4,7 @@ package com.kostavukicevic.plants.engine
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.Month
 import kotlin.math.abs
+import kotlin.math.max
 import kotlin.test.Test
 import kotlin.test.assertNotNull
 import kotlin.test.assertTrue
@@ -22,6 +23,8 @@ class IndoorCalibrationTest {
         val measuredUseG: Double,
         /** g taken up by a drained watering from the state the person judged dry, or null. */
         val measuredHeldG: Double?,
+        /** False for a pot weighed with a dry top, so its loss had no surface evaporation in it (D117). */
+        val surfaceWet: Boolean = true,
     )
 
     private val earlyDecember = LocalDate(2026, Month.DECEMBER, 1)
@@ -38,17 +41,20 @@ class IndoorCalibrationTest {
     private val anchors = listOf(
         // 1045 -> 1006 -> 978 g over 51.5 h after a drained watering; 876 g before it.
         Anchor("P", indoor(WaterStrategy.DRY_TOP_PART, 1.495, 12.6, 37.0), (1045.0 - 978.0) / 51.5 * 24, 1045.0 - 876.0),
-        // 391 -> 373 g over four days, never watered, already fairly dry.
-        Anchor("S", indoor(WaterStrategy.DRY_OUT_FULLY, 0.94, 10.8, 14.0), (391.0 - 373.0) / 4, null),
+        // 391 -> 373 g over four days, never watered, already fairly dry, so its top is taken as dry.
+        Anchor("S", indoor(WaterStrategy.DRY_OUT_FULLY, 0.94, 10.8, 14.0), (391.0 - 373.0) / 4, null, surfaceWet = false),
         // 366 -> 311 g over 51.5 h after a watering; a later drained watering 289 -> 463 g.
         Anchor("F", indoor(WaterStrategy.EVENLY_MOIST, 0.725, 9.9, 20.0), (366.0 - 311.0) / 51.5 * 24, 463.0 - 289.0),
     )
 
-    /** One day of the engine from a full pot: the ml it draws, at K = 1. */
-    private fun replayedUseMl(plant: Plant): Double {
+    /** One day of the engine from a full pot, its top wet or dry: the ml it draws, at K = 1. */
+    private fun replayedUseMl(plant: Plant, surfaceWet: Boolean = true): Double {
         val watered = Engine.apply(plant, Engine.initial(plant), Event.Watered(earlyDecember, ranOutOfBottom = true))
+            .let { if (surfaceWet) it else it.copy(surfaceDepletion = 1.0) }
         return Engine.advance(plant, watered, indoorDay).depletion * WaterBalance.capacityMl(plant)
     }
+
+    private fun replayedUseMl(a: Anchor) = replayedUseMl(a.plant, a.surfaceWet)
 
     private fun f(x: Double, digits: Int = 2): String {
         var p = 1.0
@@ -63,7 +69,7 @@ class IndoorCalibrationTest {
 
     @Test
     fun useAtKOneIsWithinFactorTwoOfWeighings() {
-        for (a in anchors) assertWithinFactorTwo(replayedUseMl(a.plant), a.measuredUseG, "${a.name} use")
+        for (a in anchors) assertWithinFactorTwo(replayedUseMl(a), a.measuredUseG, "${a.name} use")
     }
 
     /** The person watered when the pot felt dry, so the like-for-like figure is the refill from the engine's dry fraction. */
@@ -100,18 +106,36 @@ class IndoorCalibrationTest {
         assertTrue(dryAverage < wet.average(), "P days 4-8 $dryAverage should be below days 1-2 ${wet.average()}")
     }
 
+    /**
+     * More light means more use. More canopy means more transpiration, and once the canopy covers the pot
+     * top, more use. While a small canopy grows to the pot's width it shades more of the top, so the whole
+     * day's use may dip by at most what the shade takes off the surface term (D117).
+     */
     @Test
     fun moreLightOrCanopyNeverMeansLessUse() {
         val base = anchors.first().plant
         val byClass = LightClass.entries.map { replayedUseMl(base.copy(place = Place.Indoor(latitude, it))) }
         assertTrue(byClass.zipWithNext().all { (a, b) -> a < b }, "use by light class $byClass")
-        val byCanopy = (5..100 step 5).map { replayedUseMl(base.copy(canopyWidthCm = it.toDouble())) }
-        assertTrue(byCanopy.zipWithNext().all { (a, b) -> a < b }, "use by canopy $byCanopy")
+        val widths = (5..100 step 5).map { it.toDouble() }
+        val plants = widths.map { base.copy(canopyWidthCm = it) }
+        val transpiration = plants.map { WaterBalance.dailyUseMl(it, indoorDay, 1.0) }
+        assertTrue(transpiration.zipWithNext().all { (a, b) -> a < b }, "transpiration by canopy $transpiration")
+        val evaporation = plants.map { WaterBalance.surfaceStageOneMl(it, indoorDay) }
+        assertTrue(evaporation.zipWithNext().all { (a, b) -> b <= a }, "surface evaporation by canopy $evaporation")
+
+        val whole = plants.map { replayedUseMl(it) }
+        val covered = plants.indices.filter { WaterBalance.canopyCover(plants[it]) >= 1.0 }
+        assertTrue(covered.size >= 10, "most widths should cover the pot top")
+        val coveredUse = covered.map { whole[it] }
+        assertTrue(coveredUse.zipWithNext().all { (a, b) -> a < b }, "use by canopy once the top is covered $coveredUse")
+        val shadeTakes = Coefficients.SURFACE_CANOPY_SHADE_MAX * WaterBalance.surfaceStageOneMl(base.copy(canopyWidthCm = 1.0), indoorDay)
+        val highestSoFar = whole.runningReduce { a, b -> max(a, b) }
+        assertTrue(whole.indices.all { whole[it] >= highestSoFar[it] - shadeTakes }, "use by canopy $whole dips more than the shade takes, $shadeTakes")
     }
 
     @Test
     fun diagnosisTable() {
-        val header = "anchor | ref ml | canopy ratio | light term | temp | humidity | material | drying share | K | use pred | use meas | pred/meas | AWF | capacity | refill at dry fraction | held meas"
+        val header = "anchor | ref ml | canopy ratio | light term | temp | humidity | material | use share | K | surface ml | use pred | use meas | pred/meas | AWF | capacity | refill at dry fraction | held meas"
         val rows = anchors.map { a ->
             val place = a.plant.place as Place.Indoor
             val photoperiod = Solar.dayLengthHours(latitude, earlyDecember.dayOfYear)
@@ -120,13 +144,14 @@ class IndoorCalibrationTest {
             val temp = WaterBalance.indoorTempTerm(place.roomTempC)
             val humidity = WaterBalance.indoorHumidityTerm(place.dryAir)
             val material = WaterBalance.materialFactor(a.plant.pot.material)
-            val product = Coefficients.INDOOR_REFERENCE_USE_ML * canopy * light * temp * humidity * material * WaterBalance.dryingShare(a.plant)
-            val replayed = replayedUseMl(a.plant)
-            assertTrue(abs(product - replayed) < 1e-6, "${a.name}: terms $product, replay $replayed")
+            val product = Coefficients.INDOOR_REFERENCE_USE_ML * canopy * light * temp * humidity * material * WaterBalance.dryingUseShare(a.plant)
+            val surface = if (a.surfaceWet) WaterBalance.surfaceStageOneMl(a.plant, indoorDay) else 0.0
+            val replayed = replayedUseMl(a)
+            assertTrue(abs(product + surface - replayed) < 1e-6, "${a.name}: terms $product + surface $surface, replay $replayed")
             val capacity = WaterBalance.capacityMl(a.plant)
             val refill = WaterBalance.dryFraction(a.plant.profile) * capacity
             listOf(
-                a.name, f(Coefficients.INDOOR_REFERENCE_USE_ML, 0), f(canopy, 3), f(light, 3), f(temp), f(humidity), f(material), f(WaterBalance.dryingShare(a.plant)), "1",
+                a.name, f(Coefficients.INDOOR_REFERENCE_USE_ML, 0), f(canopy, 3), f(light, 3), f(temp), f(humidity), f(material), f(WaterBalance.dryingUseShare(a.plant)), "1", f(surface, 1),
                 f(replayed, 1), f(a.measuredUseG, 1), f(replayed / a.measuredUseG),
                 f(WaterBalance.availableWaterFraction(a.plant.pot), 3), f(capacity, 0), f(refill, 0), a.measuredHeldG?.let { f(it, 0) } ?: "-",
             ).joinToString(" | ")
@@ -140,7 +165,11 @@ class IndoorCalibrationTest {
             val area = WaterBalance.canopyAreaM2(canopyCm)
             val low = WaterBalance.outdoorUseMl(0.35, area, PotMaterial.PLASTIC, 1.0)
             val high = WaterBalance.outdoorUseMl(0.8, area, PotMaterial.PLASTIC, 1.0)
-            println("B canopy ${f(canopyCm, 0)} cm | use pred ${f(low, 1)}-${f(high, 1)} | meas 5-13 | capacity ${f(WaterBalance.capacityMl(potB), 0)} | held meas 108")
+            // Surface evaporation from a wet top (Kr = 1), at the two ends of the measured ET0.
+            val plantB = Plant(CareProfile(WaterStrategy.EVENLY_MOIST), canopyCm, potB, Place.Outdoor(latitude, RainExposure.OPEN))
+            val eLow = WaterBalance.surfaceStageOneMl(plantB, indoorDay.copy(et0Mm = 0.35))
+            val eHigh = WaterBalance.surfaceStageOneMl(plantB, indoorDay.copy(et0Mm = 0.8))
+            println("B canopy ${f(canopyCm, 0)} cm | use pred ${f(low, 1)}-${f(high, 1)} | wet top adds ${f(eLow, 1)}-${f(eHigh, 1)} | meas 5-13 | capacity ${f(WaterBalance.capacityMl(potB), 0)} | held meas 108")
         }
     }
 

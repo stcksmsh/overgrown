@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Glyph: filled shapes plus round-capped stems, one colour (tinted at the use site). 48-unit grid, see docs/DESIGN.md section 5. -->
+<!-- Rosemary or lavender (outdoor Mediterranean shrub): three narrow flower spikes fanned from one base. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path android:strokeColor="#FF000000" android:strokeWidth="3" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M24,46L15.85,21.54 M24,46L24,16 M24,46L32.15,21.54" />
+    <group android:pivotX="13.32" android:pivotY="13.95" android:rotation="-18.43">
+      <path android:fillColor="#FF000000" android:pathData="M9.82,13.95 a3.5,8.5 0 1,0 7,0 a3.5,8.5 0 1,0 -7,0 z" />
+    </group>
+    <path android:fillColor="#FF000000" android:pathData="M20.5,8 a3.5,8.5 0 1,0 7,0 a3.5,8.5 0 1,0 -7,0 z" />
+    <group android:pivotX="34.68" android:pivotY="13.95" android:rotation="18.43">
+      <path android:fillColor="#FF000000" android:pathData="M31.18,13.95 a3.5,8.5 0 1,0 7,0 a3.5,8.5 0 1,0 -7,0 z" />
+    </group>
+</vector>

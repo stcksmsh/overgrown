@@ -155,6 +155,18 @@ class WizardScreenshotTest(private val dark: Boolean, private val fontScale: Flo
         capture("step1_single_name")
     }
 
+    /** The outdoor look tiles: Outdoors chosen, one look picked (D118). */
+    @Test
+    fun step1OutdoorLooks() {
+        start()
+        type(R.string.wizard_name, "Zzplant")
+        tap(R.string.wizard_looks_outdoor)
+        tap(R.string.look_vegetable)
+        unfocus()
+        compose.onNodeWithText(s(R.string.wizard_look_title)).performScrollTo()
+        capture("step1_outdoor_looks")
+    }
+
     @Test
     fun step1NoMatch() {
         start()

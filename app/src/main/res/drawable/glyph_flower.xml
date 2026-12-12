@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Glyph: filled shapes plus round-capped stems, one colour (tinted at the use site). 48-unit grid, see docs/DESIGN.md section 5. -->
+<!-- Summer flowers (outdoor annual bedding): five petals round an open centre, a stem and one leaf. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path android:strokeColor="#FF000000" android:strokeWidth="3" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M24,25V46" />
+    <group android:pivotX="31.5" android:pivotY="37" android:rotation="55">
+      <path android:fillColor="#FF000000" android:pathData="M28,37 a3.5,7.5 0 1,0 7,0 a3.5,7.5 0 1,0 -7,0 z" />
+    </group>
+    <path android:fillColor="#FF000000" android:pathData="M17.5,7.5 a6.5,6.5 0 1,0 13,0 a6.5,6.5 0 1,0 -13,0 z" />
+    <path android:fillColor="#FF000000" android:pathData="M25.58,13.37 a6.5,6.5 0 1,0 13,0 a6.5,6.5 0 1,0 -13,0 z" />
+    <path android:fillColor="#FF000000" android:pathData="M22.5,22.88 a6.5,6.5 0 1,0 13,0 a6.5,6.5 0 1,0 -13,0 z" />
+    <path android:fillColor="#FF000000" android:pathData="M12.5,22.88 a6.5,6.5 0 1,0 13,0 a6.5,6.5 0 1,0 -13,0 z" />
+    <path android:fillColor="#FF000000" android:pathData="M9.42,13.37 a6.5,6.5 0 1,0 13,0 a6.5,6.5 0 1,0 -13,0 z" />
+</vector>
