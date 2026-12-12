@@ -138,6 +138,8 @@ fun TodayScreen(
         val list = statuses ?: return@Page
         val visible = (events ?: return@Page).filterNot { it.key in answered }
         val today = g.garden.today()
+        // Above everything else on Today; with no plants, the empty state's sentence says it all.
+        if (list.isNotEmpty()) BorisHeader(list, visible, today, onPlant = onPlant)
         welcome?.takeUnless { closed }?.let { w -> WelcomeBackCard(w, onPlant = onPlant, onClose = { closed = true; g.homecoming.close(w.trip) }) }
         // The reschedule in act moves or restores the prompts and reminders of the days away.
         away?.let { a -> AwayBanner(a.back, today, onBack = { act { g.homecoming.imBack() } }) }
