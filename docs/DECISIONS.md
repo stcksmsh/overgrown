@@ -1015,3 +1015,20 @@ Owner decisions not recorded before. Warmth 4 is built in this PR; the rest is t
   - 1.0 adds a symptom checker: the user taps symptoms; the plant's own history comes first, then sourced per-species problems. No photo or AI diagnosis, and it never says "safe". This narrows the brief's out-of-scope "diagnosis" to photo or AI diagnosis.
   - Full Boris mascot art in 1.0, in the Today header (D114 item 7), not a bubble.
 - **PR #161 review minors.** The four Warmth temperatures move from the data module's `Warmth` enum to `Coefficients.kt` when the engine is next touched. Cold room 14 °C already sits on the -20 % bound of the indoor temperature term (0.03 per °C x 7 °C = 21 %, clamped to 20 %).
+
+## D116. Owner decisions of 10 Dec not yet recorded: planner work-order details, spots, V1 species target
+
+D115 is reserved by PR #162 (bring-in flow, release plan, 1.0 scope, Boris in the Today header). This entry records the rest of the coordinator handover of session c29, so it no longer lives only in the coordinator's scratch.
+
+- **Planner item 1 (copy and principle fixes)** was built in PR #160: `reason_dry` "Should be dry by now.", weighing under Developer options, one overflow per history row, a wet answer on every Today soil card, step numbers sized to the font.
+- **Places are spots, not rooms.** A cold-glass warning for frost-tender plants comes later (D114).
+- **Bring-in flow, planner additions:** one verb per action and a single bottom button (planner C.5.5).
+- **Per-context K** (planner B2.3, the next engine slice): a separate learned log K for indoor and outdoor; soil answers during an indoor stay update the indoor K only.
+- **Surface evaporation, done means** (planner item 4): the fern-type pot's use within a factor of 1.4 of measured over a cycle; the pachira's day 1-3 decline reproduced; the snake plant unchanged; the harness no worse.
+- **Data** (planner item 5): the bulb archetype comes after V1. Toxicity references are NC State Plant Toolbox and UC ANR, never ASPCA.
+- **Wizard tiles** (planner item 6): Balcony flowers, Vegetables, Shrub or small tree (or tiles by place).
+- **Boris** (planner item 7): art comes later, five flat states with two dot eyes, from the owner's sketches; the owner approved a pose concept (not shippable art) to be redrawn as flat vectors in the Boris slice. Fallback if the header adds noise: empty states, About and the voice only.
+- **Launch** (planner item 8): store listing per the planner's section D.1; feedback is a prefilled GitHub issue plus e-mail.
+- **V1 species target:** as many species as cover about 80 % of the plants people own. A research pass (no build) ranks species by open popularity proxies (Wikipedia pageviews, Google Trends, iNaturalist cultivated observations, market top lists, houseplant forums), Europe first, plots cumulative coverage, tags each with effort (reviewed / name row on an archetype / new species entry), and proposes a cut line to the owner. Banned sources still apply.
+- **Owner's own pot data:** days a plant spent indoors are left out of outdoor tuning; this is offline calibration only, the app needs no change (weighings never become a runtime input). Check that the pot height correction reads pot height and the rain area reads pot-top width.
+- **Flakes:** `WeighingEditTest.aCommaIsADecimalMark` failed main CI once at 85a95ff (Play variant, rows not yet loaded at `openEntryMenu`), and `BeforeYouGoCardTest.stillMoistAnswersTheSoilCheckAndUntickingDeletesTheAnswer` hung once (`runBlocking` in `plan()` inside `waitUntil`). One slice fixes both.

@@ -14,34 +14,34 @@ Handover for the next coordinator. Read this, then run `nonslop status` in BOTH 
 
 ## Done (this round)
 
-App #149 indoor reference 73 -> 40 ml/day (D107, merged 3abc48d). #150 water-stress term p = dry fraction (D108, merged 70b84fb). #151 docs. #152 inside tracking (D109, b831f58). #153 bring-in / take-out prompts (D110, 84e0a0d). #154 weighing edit/delete/undo (D111, 0d8bc64). #155 docs. #156 indoor use and capacity calibration (D112, d9582c0). #158 indoor sim truth recentred on field data (D113, 817579a). Main CI green after each. Last APK sent: d9582c0.
+App #149 (D107, 3abc48d), #150 (D108, 70b84fb), #152 (D109), #153 (D110), #154 (D111), #156 (D112, d9582c0), #158 (D113, 817579a), #160 planner copy fixes (eba174e), #161 Warmth 4 (D114, 85a95ff; main CI green on rerun, flake in D116), #162 bring-in flow (D115, 53a1124). Last APK sent: 85a95ff.
 
 ## In flight
 
-Nothing.
+- `claude/today-test-clock`: a test-only fix. `TodayTest.theRealTodayScreenStoresWateredAndTheThreeAnswers` fails on the real date (12 Dec) because it reads the wall clock.
 
 ## Next, in order
 
-The owner's order (D114).
+The owner's order (D114, D116). #165 to #168 are cloud-written PRs: the laptop builds each, re-records its goldens and reviews it before merging.
 
-1. Warmth 4: four warmth picks per indoor spot feeding the engine's temperature term (D114, PR claude/warmth-4).
-2. Per-context K (next slice, D114): a plant that moves between outside and an indoor spot keeps a learned K per context.
-3. Surface-evaporation term (planner item 4, D114): FAO-56 dual coefficient top layer; revisit D112's halving afterwards.
-4. Data, toxicity first (planner item 5, D114): hardy herbaceous perennial archetype and 11 species.
-5. Wizard name matching and outdoor pick-by-look tiles (planner item 6, D114).
-6. Boris: quiet Today header and "Why?" sheets (planner item 7, D114).
-7. Launch: Play closed test, then Play and F-Droid production (planner item 8, D114).
-8. Evenly-moist indoor use: a fern-type pot is under-predicted about 3x when wet; wait for more weighings.
-9. Small cleanups from the #158 review: stale rewettingShare comment in engine-sim Truth.kt (~line 81), a debug println in IndoorTruthTest.
-10. The old items. Data docs: D20 rosemary -3.8 stays (reason in the old STATE); D17/PIPELINE WFO-synonym tie, P171 genus names. outdoor-hardy-flowering-shrub min_temp_c still null. Pelargonium archetype question: 55 F move-indoors line is generic (data D22). Polish backlog, checked against main 2026-12-04: open items in `.claude/tmp/c26/backlog-open.md` (the older `.claude/tmp/fffc12d9/polish-backlog.md` is mostly done). App: WizardTest split (1507 lines, groups listed in the file). Root-freeze "Frost" notification title: asked the owner 2026-12-08 whether to change it (wording, his call). Owner report 4 (2026-11-29) still open: a coordinator walk-through of add-plant and the daily check-in with captures.
+1. PR #165 per-context K (D116), folding in the #161 minor (Warmth temperatures to `Coefficients.kt`).
+2. PR #166 surface-evaporation term (planner item 4, D114, done means in D116); revisit D112's halving afterwards.
+3. PR #167 wizard name matching (planner item 6, D114); outdoor pick-by-look tiles follow.
+4. PR #168 Boris: Today header and "Why?" sheets (planner item 7, D114, D115). Pose concept: `.claude/tmp/c29/boris-ref/` (local only, not shippable art).
+5. A foss debug APK for the owner.
+6. Flake slice: `WeighingEditTest.aCommaIsADecimalMark` and the `BeforeYouGoCardTest` hang (D116).
+7. Data, toxicity first (planner item 5, D114): hardy herbaceous perennial archetype and 11 species. V1 species-coverage research pass, no build, can run alongside (D116).
+8. Launch: Play closed test, then Play and F-Droid production (planner item 8, D114, D115).
+9. Evenly-moist indoor use: a fern-type pot is under-predicted about 3x when wet; wait for more weighings. Cleanups from the #158 review: stale rewettingShare comment in engine-sim Truth.kt (~line 81), a debug println in IndoorTruthTest.
+10. The old items. Data docs: D20 rosemary -3.8 stays; D17/PIPELINE WFO-synonym tie, P171 genus names. outdoor-hardy-flowering-shrub min_temp_c still null. Pelargonium 55 F line is generic (data D22). Polish backlog `.claude/tmp/c26/backlog-open.md`. WizardTest split. Owner report 4 (2026-11-29): a walk-through of add-plant and the daily check-in with captures.
 
 ## Waiting on the owner
 
-- Test the APK at d9582c0: Bring inside / Taken out on Boris (D109), the bring-in and take-out prompts (D110), edit/delete/undo weighings (D111), indoor dose and bucket (D112).
-- Pachira: yellow dots and crumbly leaves; photo of a leaf underside to tell spider mites from cold glass.
-- Root-freeze notification title "Frost Mon-Wed: Boris": keep, or word it for roots (variants as captures if he wants a change).
-- Optional CI changes (PR #63 body snippet; archetypeReport in the report step).
-- Before release: trademark, lawyer, developer verification, signing key, contact address, privacy policy, Open-Meteo letter, repo visibility, Boris art. Re-enable PR CI before the first beta to others.
+- Bring-in spot light: let the place editor change a spot's light, "add" (recommended) or "leave" (D115 open item). Warmth chips stacked one per row: "ok" or "one row" (captures in PR #161).
+- Disk: done 10 Dec night (owner allowed): the 19 finished worktrees were removed (per-worktree submodule git dir deleted, then plain `git worktree remove`; branches kept), ~3G freed. `nonslop clean --apply` still can't remove worktrees holding the submodule: needs nonslop support.
+- Test the APK at 85a95ff (Warmth 4 and everything since d9582c0). Pachira: photo of a leaf underside (spider mites or cold glass). Root-freeze title "Frost Mon-Wed: Boris": keep or reword.
+- Owner tasks from the planner: bare-pot control, cling film on the fern for one cycle, daily weighing before and 1 h after watering, room min/max, a log of Boris's indoor days; from March paired pots and a rain-gauge cup.
+- Optional CI changes (PR #63 body snippet; archetypeReport in the report step). Before release: trademark, lawyer, developer verification, signing key, contact address, privacy policy, Open-Meteo letter, repo visibility, Boris art. Re-enable PR CI before the first beta to others.
 
 ## Decisions (do not re-argue)
 
@@ -51,15 +51,10 @@ Earlier: D31-D45 owner answers; advisor answers (D18 interval likelihood, engine
 
 - PRs have no CI, so main can go red unseen: after each merge, watch the main run to the end (`gh run watch <id> --exit-status`).
 - Run `gh pr merge` with `-R stcksmsh/overgrown` from the app checkout, as a single command; `gh pr ready` separately.
-- Worktrees need `git submodule update --init`, `ANDROID_HOME=~/Android/Sdk` and local.properties.
-- `nonslop slice new` parses parentheses in Scope lines as paths.
-- `gradle build` does not regenerate docs/reports: run `:engine-sim:archetypeReport :engine-sim:simReport`.
-- Builders can loop re-sending their report after DONE: once pushed and clean, TaskStop them.
-- A builder's worktree guard can refuse git commands in another builder's worktree; a resuming builder checks out the branch in its own worktree and pushes with `git push origin HEAD:<branch>`.
-- The archetype report records the data commit and species table: every data pin changes it.
-- Data worktrees of names-batch-5/6 hold staged name rows never pushed (acer-palmatum, hatiora, abutilon, amelanchier, lonicera, plectranthus, citrus-aurantiifolia, edits to a few others): check whether they were dropped on purpose before removing.
-- Name rows inherit archetype cold fields: a frost-tender plant must not map to a hardy archetype.
-- A resuming builder whose branch is still checked out in a dead builder's worktree works on `<branch>-2` and pushes `HEAD:<branch>`; its done-check then says "no pull request": a false positive, verify the remote branch instead.
+- Worktrees need `git submodule update --init`, `ANDROID_HOME=~/Android/Sdk` and local.properties. `nonslop slice new` parses parentheses in Scope lines as paths.
+- `gradle build` does not regenerate docs/reports: run `:engine-sim:archetypeReport :engine-sim:simReport`. The archetype report records the data commit and species table: every data pin changes it.
+- Builders can loop re-sending their report after DONE: once pushed and clean, TaskStop them. A builder's worktree guard can refuse git commands in another builder's worktree; a resuming builder checks out the branch in its own worktree and pushes with `git push origin HEAD:<branch>`. A resuming builder whose branch is still checked out in a dead builder's worktree works on `<branch>-2` and pushes `HEAD:<branch>`; its done-check then says "no pull request": a false positive, verify the remote branch instead.
+- Name rows inherit archetype cold fields: a frost-tender plant must not map to a hardy archetype. Data worktrees of names-batch-5/6 hold staged name rows never pushed (acer-palmatum, hatiora, abutilon, amelanchier, lonicera, plectranthus, citrus-aurantiifolia, edits to a few others): check whether they were dropped on purpose before removing.
 - App tests depend on fixture plants being due on a given day: an engine change can fail them; change test inputs, never assertions, and re-record only the goldens whose numbers changed.
 - Screenshot harnesses must wrap content in Surface(color = ground) or text without an explicit colour renders black (PR #154).
 - The owner has limited usage: one slice at a time; builders that hit the usage limit are resumed after the reset, not re-dispatched.
