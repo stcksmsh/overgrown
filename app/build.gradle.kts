@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 
+import java.time.Duration
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -107,6 +109,10 @@ tasks.withType<Test>().configureEach {
     systemProperty(if (record) "roborazzi.test.record" else "roborazzi.test.verify", "true")
     inputs.files(fileTree("src/test/snapshots")).withPathSensitivity(PathSensitivity.RELATIVE)
     if (record) outputs.upToDateWhen { false }
+    // A test that hangs (seen on CI and locally, 2026-12) fails the task instead of holding it for hours,
+    // and the STARTED lines name it.
+    timeout.set(Duration.ofMinutes(25))
+    testLogging { events("started", "failed") }
 }
 
 // ---- Care database asset ---------------------------------------------------------------
