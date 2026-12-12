@@ -14,17 +14,17 @@ Handover for the next coordinator. Read this, then run `nonslop status` in BOTH 
 
 ## Done (this round)
 
-App #149 (D107, 3abc48d), #150 (D108, 70b84fb), #152 (D109), #153 (D110), #154 (D111), #156 (D112, d9582c0), #158 (D113, 817579a), #160 planner copy fixes (eba174e), #161 Warmth 4 (D114, 85a95ff; main CI green on rerun, flake in D116), #162 bring-in flow (D115, 53a1124), #163 docs (D116), #169 TodayTest pinned to a fixed date (it read the wall clock and failed in December), #165 per-context K (D116 as built, 85b3578), #166 surface evaporation (D117, 94c8a48; one golden now says water for a surface-drying fern), #171 CI flakes and the bring-in chooser race (BringIn.kt closed itself when the status load won; 13ef9d5), #167 name matching and outdoor looks (D118, 0d8e6d6), #168 Boris Today header and Why? sheets (D119, 7a759bc). Last APK built: foss debug at 7a759bc, `.claude/tmp/c31/apk/overgrown-foss-debug-7a759bc.apk`.
+App #149 (D107, 3abc48d), #150 (D108, 70b84fb), #152 (D109), #153 (D110), #154 (D111), #156 (D112, d9582c0), #158 (D113, 817579a), #160 planner copy fixes (eba174e), #161 Warmth 4 (D114, 85a95ff; main CI green on rerun, flake in D116), #162 bring-in flow (D115, 53a1124), #163 docs (D116), #169 TodayTest pinned to a fixed date (it read the wall clock and failed in December), #165 per-context K (D116 as built, 85b3578), #166 surface evaporation (D117, 94c8a48; one golden now says water for a surface-drying fern), #171 CI flakes and the bring-in chooser race (BringIn.kt closed itself when the status load won; 13ef9d5), #167 name matching and outdoor looks (D118, 0d8e6d6), #168 Boris Today header and Why? sheets (D119, 7a759bc), #172 app test hang guard (25 min timeout, STARTED lines). Last APK built: foss debug at 7a759bc, `.claude/tmp/c31/apk/overgrown-foss-debug-7a759bc.apk`.
 
 ## In flight
 
-- `claude/test-hang-guard` (PR #172): app Test tasks time out after 25 min and log STARTED per test; owner OK'd the merge; merges once CI at 2a7131f is green. Session state PR #170 (draft, branch `claude/state-c31`, worktree `.claude/worktrees/coord-main`): mark ready and merge when the queue is done.
+Nothing but this state PR #170 (branch `claude/state-c31`, worktree `.claude/worktrees/coord-main`).
 
 ## Next, in order
 
 The owner's order (D114, D116). Cloud-written PRs: the laptop builds each, re-records its goldens and reviews it before merging.
 
-1. The D114 polish list (sent to the owner 2026-12-12): see the review minors in D118/D119 and the items below.
+1. D114 polish (sent to the owner 2026-12-12; owner picks): Warmth temperatures still in data `Planner.kt`, move to engine `Coefficients.kt`; cold-glass warning; wizard Indoors/Outdoors switch tiles look like picks, no saver round-trip test (D118); soil Why? button indent and week-sheet spacing (D119); Boris art for the 44 dp mark; "not supported yet" names (air plant, lucky bamboo, Venus flytrap) need data rows; opt-in "Send feedback" (launch); test hygiene from #171/#172 (shared `waitUntilRead` lives in BeforeYouGoCardTest.kt, `runBlocking` on the main looper in `logged()`, MigrationTest only got a timeout raise, dated comment in app/build.gradle.kts); find the intermittent app test hang from the STARTED lines when it recurs.
 2. Engine follow-ups from the #166 review (D117): baseline interval fairness; indoor dry-strategy K ceiling about 1.05x reference.
 3. Data, toxicity first (planner item 5, D114): hardy herbaceous perennial archetype and 11 species. V1 species-coverage research pass, no build, can run alongside (D116).
 4. Launch: Play closed test, then Play and F-Droid production (planner item 8, D114, D115).
