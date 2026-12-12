@@ -124,7 +124,7 @@ class BringInTest {
         compose.onAllNodesWithText(words).assertCountEquals(2)
         compose.onAllNodesWithText(s(R.string.spot_change)).assertCountEquals(2)
         compose.onNodeWithText("Kitchen").performScrollTo().performClick()
-        compose.waitUntil(10_000) { runBlocking { g.garden.status(id) }?.inside?.name == "Kitchen" }
+        compose.waitUntilRead { g.garden.status(id)?.inside?.name == "Kitchen" }
         assertEquals(listOf("BROUGHT_IN"), moves(g, id))
         backOnToday()
     }
@@ -142,7 +142,7 @@ class BringInTest {
         compose.onAllNodesWithText(s(R.string.spot_put_here)).assertCountEquals(0)
         compose.onNodeWithText(s(R.string.light_low)).performScrollTo().performClick()
         compose.onNodeWithText(s(R.string.spot_put_here)).performScrollTo().performClick()
-        compose.waitUntil(10_000) { runBlocking { g.garden.status(id) }?.inside != null }
+        compose.waitUntilRead { g.garden.status(id)?.inside != null }
         val spot = runBlocking { g.garden.status(id) }!!.inside!!
         assertEquals(s(R.string.new_spot_name), spot.name)
         assertEquals(false, spot.outdoor)
@@ -176,7 +176,7 @@ class BringInTest {
         compose.onNodeWithText("Hall").performClick()
         waitFor(s(R.string.bring_in_where_named, "Juniper"))
         compose.onNodeWithText("Kitchen").performClick()
-        compose.waitUntil(10_000) { runBlocking { g.garden.status(juniper) }?.inside?.name == "Kitchen" }
+        compose.waitUntilRead { g.garden.status(juniper)?.inside?.name == "Kitchen" }
         assertEquals("Hall", runBlocking { g.garden.status(id) }!!.inside?.name)
         backOnToday()
     }
@@ -238,7 +238,7 @@ class BringInTest {
         waitFor(title)
         // The prompt comes first, above the plant's own card, which has "Taken out" too (D109).
         compose.onAllNodesWithText(s(R.string.inside_taken_out)).assertCountEquals(2)[0].performScrollTo().performClick()
-        compose.waitUntil(10_000) { runBlocking { g.garden.status(id) }?.inside == null }
+        compose.waitUntilRead { g.garden.status(id)?.inside == null }
         assertEquals(listOf("BROUGHT_IN", "TAKEN_OUT"), moves(g, id))
         compose.waitUntil(10_000) { compose.onAllNodes(hasText(title)).fetchSemanticsNodes().isEmpty() }
     }
