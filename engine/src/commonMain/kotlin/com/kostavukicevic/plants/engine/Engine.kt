@@ -76,8 +76,9 @@ object Engine : WateringModel<EngineState> {
         }
     }
 
-    override fun advance(plant: Plant, state: EngineState, day: WeatherDay): EngineState {
-        @Suppress("NAME_SHADOWING") val state = inContext(plant, state)
+    override fun advance(plant: Plant, state: EngineState, day: WeatherDay): EngineState = advanceHere(plant, inContext(plant, state), day)
+
+    private fun advanceHere(plant: Plant, state: EngineState, day: WeatherDay): EngineState {
         val use = WaterBalance.dailyUseMl(plant, day, state.belief.k)
         val refill = WaterBalance.rainRefillMl(plant, day)
         val capacity = WaterBalance.capacityMl(plant)
@@ -143,7 +144,10 @@ object Engine : WateringModel<EngineState> {
 
     override fun recommend(plant: Plant, state: EngineState, upcoming: List<WeatherDay>): Recommendation {
         require(upcoming.isNotEmpty()) { "upcoming must start with today" }
-        @Suppress("NAME_SHADOWING") val state = inContext(plant, state)
+        return recommendHere(plant, inContext(plant, state), upcoming)
+    }
+
+    private fun recommendHere(plant: Plant, state: EngineState, upcoming: List<WeatherDay>): Recommendation {
         val today = upcoming.first()
         val alerts = Alerts.forecastAlerts(plant, upcoming) +
             listOfNotNull(Alerts.waterlogging(plant, state.recent, today.date))
