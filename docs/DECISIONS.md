@@ -1018,7 +1018,7 @@ Owner decisions not recorded before. Warmth 4 is built in this PR; the rest is t
 
 ## D116. Owner decisions of 10 Dec not yet recorded: planner work-order details, spots, V1 species target
 
-D115 is reserved by PR #162 (bring-in flow, release plan, 1.0 scope, Boris in the Today header). This entry records the rest of the coordinator handover of session c29, so it no longer lives only in the coordinator's scratch.
+D115 records PR #162 (bring-in flow, release plan, 1.0 scope, Boris in the Today header). This entry records the rest of the coordinator handover of session c29, so it no longer lives only in the coordinator's scratch.
 
 - **Planner item 1 (copy and principle fixes)** was built in PR #160: `reason_dry` "Should be dry by now.", weighing under Developer options, one overflow per history row, a wet answer on every Today soil card, step numbers sized to the font.
 - **Places are spots, not rooms.** A cold-glass warning for frost-tender plants comes later (D114).
@@ -1032,3 +1032,14 @@ D115 is reserved by PR #162 (bring-in flow, release plan, 1.0 scope, Boris in th
 - **V1 species target:** as many species as cover about 80 % of the plants people own. A research pass (no build) ranks species by open popularity proxies (Wikipedia pageviews, Google Trends, iNaturalist cultivated observations, market top lists, houseplant forums), Europe first, plots cumulative coverage, tags each with effort (reviewed / name row on an archetype / new species entry), and proposes a cut line to the owner. Banned sources still apply.
 - **Owner's own pot data:** days a plant spent indoors are left out of outdoor tuning; this is offline calibration only, the app needs no change (weighings never become a runtime input). Check that the pot height correction reads pot height and the rain area reads pot-top width.
 - **Flakes:** `WeighingEditTest.aCommaIsADecimalMark` failed main CI once at 85a95ff (Play variant, rows not yet loaded at `openEntryMenu`), and `BeforeYouGoCardTest.stillMoistAnswersTheSoilCheckAndUntickingDeletesTheAnswer` hung once (`runBlocking` in `plan()` inside `waitUntil`). One slice fixes both.
+
+## D117. Per-context K for a plant brought inside
+
+PR #165 (85b3578). Code comments in the PR cite D116, which records the owner's definition of per-context K; this entry records the implementation. It replaces D109's "BROUGHT_IN and TAKEN_OUT ... neither raise the variance nor reset K".
+- **Two contexts, not one per spot.** OUTDOOR and INDOOR, by the engine place's kind. K corrects the model's error, and the outdoor (ET0-driven) and indoor (reference-use) models err differently: D107 and D112 recalibrated indoors while the outdoor control fit. Indoor spots differ mostly in inputs the model already takes (light, warmth), and one K per spot would rarely get enough answers to learn.
+- **The first stay inside starts from the prior** (`KBelief()`), the same start a new indoor plant gets. Seeding it from the outdoor mean was rejected: an outdoor K pulled low by outdoor-only error would carry inside and delay the prompt, and the indoor model is the one calibrated on field weighings. The cost is earlier soil checks during a first stay, because the prior is unsure (sd 0.5).
+- **While away**, the parked K gains the daily process variance, as it would have at home, so a stay with no answers leaves the outdoor K exactly as if the plant had never moved (InsideTest). The weather-gap bump goes only to the active K, because it concerns the active context's weather. A repot widens both, because the pot is shared. A move widens only the active one.
+- **Carried over:** depletion, the last soil check and the repot advice belong to the pot. `kAtDayStart` takes the new K on a switch, so the repot advice that day is judged with it.
+- **Learning dots:** a plant brought inside shows the inside K's progress (answers given inside, against the inside K's confidence). A plant that never moves is unchanged. Answers dated before the plant's acquired date are no longer counted, because the replay never learned from them.
+- **Warmth temperatures** are now PRIORs in `Coefficients.kt` (`ROOM_TEMP_*`). Warm is `INDOOR_TEMP_REFERENCE_C`.
+- No schema or export change: nothing derived is stored. The sim report should be byte-identical, because no sim plant changes context.

@@ -14,26 +14,25 @@ Handover for the next coordinator. Read this, then run `nonslop status` in BOTH 
 
 ## Done (this round)
 
-App #149 (D107, 3abc48d), #150 (D108, 70b84fb), #152 (D109), #153 (D110), #154 (D111), #156 (D112, d9582c0), #158 (D113, 817579a), #160 planner copy fixes (eba174e), #161 Warmth 4 (D114, 85a95ff; main CI green on rerun, flake in D116), #162 bring-in flow (D115, 53a1124), #163 docs (D116), #169 TodayTest pinned to a fixed date (it read the wall clock and failed in December). Last APK sent: 85a95ff.
+App #149 (D107, 3abc48d), #150 (D108, 70b84fb), #152 (D109), #153 (D110), #154 (D111), #156 (D112, d9582c0), #158 (D113, 817579a), #160 planner copy fixes (eba174e), #161 Warmth 4 (D114, 85a95ff; main CI green on rerun, flake in D116), #162 bring-in flow (D115, 53a1124), #163 docs (D116), #169 TodayTest pinned to a fixed date (it read the wall clock and failed in December), #165 per-context K (D117, 85b3578). Last APK sent: 85a95ff.
 
 ## In flight
 
-- `claude/per-context-k-uggnm7` (PR #165): laptop builder merging main, compiling, re-recording goldens.
+- `claude/d114-next-61r5yd` (PR #166): laptop builder merging main (conflicts with #165 in Engine.kt), compiling, re-recording goldens.
 
 ## Next, in order
 
 The owner's order (D114, D116). #165 to #168 are cloud-written PRs: the laptop builds each, re-records its goldens and reviews it before merging.
 
-1. PR #165 per-context K (its draft D116 becomes D117), folding in the #161 minor (Warmth temperatures to `Coefficients.kt`).
-2. PR #166 surface-evaporation term (planner item 4, D114, done means in D116); revisit D112's halving afterwards.
-3. PR #167 wizard name matching (planner item 6, D114); outdoor pick-by-look tiles follow.
-4. PR #168 Boris: Today header and "Why?" sheets (planner item 7, D114, D115). Pose concept: `.claude/tmp/c29/boris-ref/` (local only, not shippable art).
-5. A foss debug APK for the owner.
-6. Flake slice: `WeighingEditTest.aCommaIsADecimalMark`, the `BeforeYouGoCardTest` hang (D116), and `MigrationTest.versionSixMigrates...` timing out at 1 min under load (passed on rerun, 12 Dec).
-7. Data, toxicity first (planner item 5, D114): hardy herbaceous perennial archetype and 11 species. V1 species-coverage research pass, no build, can run alongside (D116).
-8. Launch: Play closed test, then Play and F-Droid production (planner item 8, D114, D115).
-9. Evenly-moist indoor use: a fern-type pot is under-predicted about 3x when wet; wait for more weighings. Cleanups from the #158 review: stale rewettingShare comment in engine-sim Truth.kt (~line 81), a debug println in IndoorTruthTest.
-10. The old items. Data docs: D20 rosemary -3.8 stays; D17/PIPELINE WFO-synonym tie, P171 genus names. outdoor-hardy-flowering-shrub min_temp_c still null. Pelargonium 55 F line is generic (data D22). Polish backlog `.claude/tmp/c26/backlog-open.md`. WizardTest split. Owner report 4 (2026-11-29): a walk-through of add-plant and the daily check-in with captures.
+1. PR #166 surface-evaporation term (planner item 4, D114, done means in D116); revisit D112's halving afterwards.
+2. PR #167 wizard name matching (planner item 6, D114); outdoor pick-by-look tiles follow.
+3. PR #168 Boris: Today header and "Why?" sheets (planner item 7, D114, D115). Pose concept: `.claude/tmp/c29/boris-ref/` (local only, not shippable art).
+4. A foss debug APK for the owner.
+5. Flake slice: `WeighingEditTest.aCommaIsADecimalMark`, the `BeforeYouGoCardTest` hang (D116), and `MigrationTest.versionSixMigrates...` timing out at 1 min under load (passed on rerun, 12 Dec).
+6. Data, toxicity first (planner item 5, D114): hardy herbaceous perennial archetype and 11 species. V1 species-coverage research pass, no build, can run alongside (D116).
+7. Launch: Play closed test, then Play and F-Droid production (planner item 8, D114, D115).
+8. Evenly-moist indoor use: a fern-type pot is under-predicted about 3x when wet; wait for more weighings. Cleanups from the #158 review: stale rewettingShare comment in engine-sim Truth.kt (~line 81), a debug println in IndoorTruthTest.
+9. The old items. Data docs: D20 rosemary -3.8 stays; D17/PIPELINE WFO-synonym tie, P171 genus names. outdoor-hardy-flowering-shrub min_temp_c still null. Pelargonium 55 F line is generic (data D22). Polish backlog `.claude/tmp/c26/backlog-open.md`. WizardTest split. Owner report 4 (2026-11-29): a walk-through of add-plant and the daily check-in with captures.
 
 ## Waiting on the owner
 
