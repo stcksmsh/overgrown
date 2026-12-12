@@ -29,7 +29,7 @@ import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** Golden images of every glyph at 24 and 48 dp on surface, on moss and in a moss-tint chip, light and dark. */
+/** Golden images of the six glyphs at 24 and 48 dp on surface, on moss and in a moss-tint chip, light and dark. */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w400dp-h1600dp-xhdpi")
@@ -62,8 +62,8 @@ class GlyphScreenshotTest(private val dark: Boolean) {
             Modifier.background(fill, RoundedCornerShape(Radius.card)).padding(Spacing.cardPadding),
             verticalArrangement = Arrangement.spacedBy(Spacing.grid * 3),
         ) {
+            // Six to a row: the 48 dp glyphs fill the strip's width at six, and every glyph must show at both sizes.
             for (size in listOf(24.dp, 48.dp)) {
-                // Six a row: twelve glyphs side by side overflow the width and the squeezed ones render unreliably.
                 for (kinds in GlyphKind.entries.chunked(6)) {
                     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 3), verticalAlignment = Alignment.CenterVertically) {
                         for (kind in kinds) Box { Glyph(kind, glyph, kind.name, size = size) }
