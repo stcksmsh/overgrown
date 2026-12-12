@@ -49,6 +49,14 @@ class PerContextKTest {
     }
 
     @Test
+    fun theTopLayerBelongsToThePotAndCarriesOverWhenThePlantComesInside() {
+        val out = learnedOutside().copy(depletion = 0.1, surfaceDepletion = 0.3)
+        val inSide = Engine.inContext(inside, out)
+        assertEquals(0.3, inSide.surfaceDepletion)
+        assertEquals(0.3, Engine.inContext(outside, inSide).surfaceDepletion)
+    }
+
+    @Test
     fun answersInsideMoveOnlyTheInsideKAndTheOutdoorKComesBackAsItWas() {
         val out = learnedOutside()
         var s = Engine.apply(inside, out.copy(depletion = 0.2), Event.CheckIn(date(3), Moisture.DRY_OR_BONE_DRY))
@@ -105,8 +113,14 @@ class PerContextKTest {
     fun recommendAndPredictedUseFollowThePlantPassedIn() {
         val out = learnedOutside()
         val day = WeatherDay(date(3), 21.0, 21.0, 0.0)
-        assertEquals(WaterBalance.dailyUseMl(inside, day, 1.0), Engine.predictedUseMl(inside, out, day))
-        assertEquals(WaterBalance.dailyUseMl(outside, day, out.belief.k), Engine.predictedUseMl(outside, out, day))
+        assertEquals(
+            WaterBalance.dailyUseMl(inside, day, 1.0) + WaterBalance.surfaceEvaporationMl(inside, day, out.surface),
+            Engine.predictedUseMl(inside, out, day),
+        )
+        assertEquals(
+            WaterBalance.dailyUseMl(outside, day, out.belief.k) + WaterBalance.surfaceEvaporationMl(outside, day, out.surface),
+            Engine.predictedUseMl(outside, out, day),
+        )
         // Unsure of K inside (the prior), the engine asks for a soil check where the confident outdoor K would not.
         val confident = out.copy(depletion = 0.4, belief = out.belief.copy(logKVariance = 0.01))
         assertEquals(Action.None, Engine.recommend(outside, confident, listOf(weather(3))).action)
