@@ -121,14 +121,14 @@ fun EditPlaceScreen(placeId: Long?, onDone: () -> Unit) {
     }
 }
 
-private fun warmthName(w: Warmth) = when (w) {
+internal fun warmthName(w: Warmth) = when (w) {
     Warmth.WARM -> R.string.warmth_warm
     Warmth.COOL_SPOT -> R.string.warmth_cool_spot
     Warmth.COLD_ROOM -> R.string.warmth_cold_room
     Warmth.BY_HEATER -> R.string.warmth_by_heater
 }
 
-private fun warmthHint(w: Warmth) = when (w) {
+internal fun warmthHint(w: Warmth) = when (w) {
     Warmth.WARM -> R.string.warmth_warm_hint
     Warmth.COOL_SPOT -> R.string.warmth_cool_spot_hint
     Warmth.COLD_ROOM -> R.string.warmth_cold_room_hint

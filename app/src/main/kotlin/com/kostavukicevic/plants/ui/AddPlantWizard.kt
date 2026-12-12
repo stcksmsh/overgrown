@@ -1036,7 +1036,7 @@ private fun ExposureStep(st: WizardState, places: List<PlaceEntity>, plants: Lis
 }
 
 @StringRes
-private fun lightLabel(c: LightClass) = when (c) {
+internal fun lightLabel(c: LightClass) = when (c) {
     LightClass.LOW -> R.string.light_low
     LightClass.MEDIUM -> R.string.light_medium
     LightClass.HIGH -> R.string.light_high

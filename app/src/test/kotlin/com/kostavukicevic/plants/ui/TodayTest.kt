@@ -266,18 +266,20 @@ class TodayTest {
 
     @Test
     fun theRealTodayScreenStoresWateredAndTheThreeAnswers() {
+        // The engine's answer moves with the season, so the garden runs on the shared fixed date, not the wall clock.
+        g = fixedClockGraph().first
         val hall = place(g, "Hall")
         // Three new plants, so a card that goes once answered still leaves one to answer the next.
         val asked = listOf("Fern", "Ivy", "Palm").map { plant(g, it, hall) }
         val pothos = plant(g, "Pothos", hall)
-        // Eight five-day cycles of dry, watered and OK halfway, the last eight days ago: the engine is sure enough
+        // Eight fourteen-day cycles of dry, watered and OK halfway, the last seventeen days ago: the engine is sure enough
         // to say water, where a plant with no history only asks for a soil check.
         runBlocking {
             for (k in 9 downTo 1) {
-                val day = 3 + k * 5
+                val day = 3 + k * 14
                 storeEvent(pothos, day, "CHECK_IN", Moisture.DRY_OR_BONE_DRY.name)
                 storeEvent(pothos, day, "WATERED")
-                if (k > 1) storeEvent(pothos, day - 2, "CHECK_IN", Moisture.OK.name)
+                if (k > 1) storeEvent(pothos, day - 7, "CHECK_IN", Moisture.OK.name)
             }
         }
         compose.setContent { OvergrownTheme { TodayScreen(onPlant = {}, onAdd = {}, onPlaces = {}, onSettings = {}) } }

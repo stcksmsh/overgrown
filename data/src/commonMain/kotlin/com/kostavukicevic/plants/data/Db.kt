@@ -37,9 +37,12 @@ data class PlaceEntity(
     val altitudeM: Double? = null,
     val rainExposure: String = "OPEN",
     val windExposure: String = "NORMAL",
-    /** Not read since version 5: light belongs to each plant. Kept so older rows stay as they were. */
+    /**
+     * The light at an indoor spot where an outdoor plant stays for a cold spell (a LightClass name; null reads as
+     * MEDIUM). A plant that lives indoors has its own light since version 5.
+     */
     val lightClass: String? = null,
-    /** Not read since version 5, as [lightClass]. */
+    /** Not read since version 5: light belongs to each plant. Kept so older rows stay as they were. */
     val lux: Double? = null,
     val dryAir: Boolean = false,
     /** Indoors, how warm the spot is: a [Warmth] name. Unused outdoors. */

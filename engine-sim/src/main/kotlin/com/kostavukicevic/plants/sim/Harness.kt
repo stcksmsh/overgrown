@@ -74,6 +74,7 @@ class Harness(private val weather: List<ObsDay>, private val withEt0: Boolean, p
 
         var state = model.initial(plant)
         var truthD = 0.0
+        var truthS = 0.0
         var stressDays = 0
         var overwetDays = 0
         var wateringsWhileWet = 0
@@ -107,12 +108,14 @@ class Harness(private val weather: List<ObsDay>, private val withEt0: Boolean, p
             val deficit = truthD * tp.capacityMl
             val ranOut = plant.pot.drainageHoles && doseMl >= deficit
             truthD = max(0.0, truthD - doseMl / tp.capacityMl)
+            // Water poured on top passes through the top layer first, so the layer takes its share before the pot.
+            truthS = if (tp.surfaceLayerMl > 0) max(truthD, max(0.0, truthS - doseMl / tp.surfaceLayerMl)) else 1.0
             return ranOut
         }
 
         fun recordDryOutPrediction(i: Int, stateAfter: S) {
             val predicted = predictCrossing(model, plant, stateAfter, i, modelDryFraction) ?: return
-            val truth = truthCrossing(tp, truthD, i, trueDryFraction) ?: return
+            val truth = truthCrossing(tp, truthD, truthS, i, trueDryFraction) ?: return
             val e = abs(predicted - truth).toDouble()
             val rel = e / max(1, truth)
             errDays += e
@@ -160,13 +163,14 @@ class Harness(private val weather: List<ObsDay>, private val withEt0: Boolean, p
                 is Action.Hold, Action.None -> Unit
             }
 
-            val day = Truth.day(tp, obs, truthD)
+            val day = Truth.day(tp, obs, truthD, truthS)
             val predictedUse = model.predictedUseMl(plant, state, obs.toWeatherDay(withEt0))
             if (day.useMl >= 20) {
                 useErrSum += abs(predictedUse - day.useMl) / day.useMl
                 useErrN++
             }
             truthD = day.endDepletion
+            truthS = day.endSurface
             if (day.maxDepletion >= stressThreshold) stressDays++
             if (truthD < 0.05 && i - lastWetWatering <= 3) overwetDays++
             state = model.advance(plant, state, obs.toWeatherDay(withEt0))
@@ -203,11 +207,14 @@ class Harness(private val weather: List<ObsDay>, private val withEt0: Boolean, p
     }
 
     /** Days from [start] until the true plant, left alone, reaches the dry fraction. */
-    private fun truthCrossing(tp: TruthPlant, from: Double, start: Int, dryFraction: Double): Int? {
+    private fun truthCrossing(tp: TruthPlant, from: Double, fromSurface: Double, start: Int, dryFraction: Double): Int? {
         var d = from
+        var s = fromSurface
         for (j in start until min(weather.size, start + HORIZON_DAYS)) {
             if (d >= dryFraction) return j - start
-            d = Truth.day(tp, weather[j], d).endDepletion
+            val day = Truth.day(tp, weather[j], d, s)
+            d = day.endDepletion
+            s = day.endSurface
         }
         return null
     }

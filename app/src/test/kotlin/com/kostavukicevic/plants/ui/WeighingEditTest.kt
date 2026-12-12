@@ -24,8 +24,10 @@ import com.kostavukicevic.plants.data.PlaceEntity
 import com.kostavukicevic.plants.data.PlantEntity
 import com.kostavukicevic.plants.graph
 import com.kostavukicevic.plants.ui.theme.OvergrownTheme
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import kotlinx.datetime.TimeZone
 import org.junit.Assert.assertEquals
 import org.junit.Before
@@ -67,11 +69,18 @@ class WeighingEditTest {
         }
         compose.setContent { OvergrownTheme { PlantScreen(plantId, onBack = {}, onEdit = {}) } }
         compose.waitUntil(15_000) { compose.onAllNodes(hasText(s(R.string.calibration_title))).fetchSemanticsNodes().isNotEmpty() }
+        // The card's title shows before its rows are loaded; every test starts at a row's menu.
+        for (e in stored()) waitForMenu(e)
     }
+
+    private fun waitForMenu(e: CalibrationEntity) =
+        compose.waitUntil(15_000) { compose.onAllNodes(hasContentDescription(s(R.string.entry_menu_named, line(e)))).fetchSemanticsNodes().isNotEmpty() }
 
     private fun s(id: Int, vararg args: Any) = compose.activity.getString(id, *args)
 
-    private fun stored() = runBlocking { g.garden.calibration(plantId).first() }
+    private suspend fun readStored() = withContext(Dispatchers.IO) { g.garden.calibration(plantId).first() }
+
+    private fun stored() = runBlocking { readStored() }
 
     private fun line(e: CalibrationEntity) =
         s(R.string.calibration_entry, Texts.dateTime(Instant.fromEpochMilliseconds(e.atEpochMs)), e.grams.toString(), e.note)
@@ -92,8 +101,8 @@ class WeighingEditTest {
         save().performScrollTo().performClick()
 
         val edited = first.copy(grams = 2100.0, note = "150 ml")
-        compose.waitUntil(15_000) { stored() == listOf(edited, second) }
-        compose.waitUntil(15_000) { compose.onAllNodes(hasContentDescription(s(R.string.entry_menu_named, line(edited)))).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntilRead(15_000) { readStored() == listOf(edited, second) }
+        waitForMenu(edited)
         val change = massChanges(stored(), TimeZone.currentSystemDefault()).getValue(second.id)
         assertEquals(-200.0, change.grams, 0.0)
         compose.onNodeWithText(massChangeText(compose.activity, change)).assertExists()
@@ -120,7 +129,7 @@ class WeighingEditTest {
         compose.openEntryMenu(line(second))
         compose.onNodeWithContentDescription(s(R.string.delete_named, line(second))).performClick()
         compose.mainClock.advanceTimeBy(SNACKBAR_GONE)
-        compose.waitUntil(15_000) { stored() == listOf(first) }
+        compose.waitUntilRead(15_000) { readStored() == listOf(first) }
     }
 
     @Test
@@ -146,14 +155,14 @@ class WeighingEditTest {
         compose.onNodeWithContentDescription(s(R.string.edit_named, line(first))).performClick()
         editorGrams().performTextReplacement("12,5")
         save().performScrollTo().performClick()
-        compose.waitUntil(15_000) { stored().first().grams == 12.5 }
+        compose.waitUntilRead(15_000) { readStored().first().grams == 12.5 }
     }
 
     @Test
     fun deletingTheOnlyWeighingLeavesTheEmptyCard() {
         val (first, second) = stored()
         runBlocking { g.garden.deleteMass(first.id) }
-        compose.waitUntil(15_000) { stored() == listOf(second) }
+        compose.waitUntilRead(15_000) { readStored() == listOf(second) }
         compose.openEntryMenu(line(second))
         compose.onNodeWithContentDescription(s(R.string.delete_named, line(second))).performClick()
         compose.onAllNodesWithText(line(second)).assertCountEquals(0)

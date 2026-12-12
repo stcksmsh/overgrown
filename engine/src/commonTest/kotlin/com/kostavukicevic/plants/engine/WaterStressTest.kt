@@ -79,28 +79,28 @@ class WaterStressTest {
 
     /**
      * The person waits days past the prompt, so the pot is stressed when they answer, and answers the
-     * band the true soil is in. The truth is the same bucket at K = 1, run on its own.
+     * band the true soil is in. The truth is the same engine at K = 1, run on its own with no answers.
      */
     @Test
     fun accurateAnswersOnAStressedPotDoNotDriftK() {
         for (profile in profiles) for (place in places()) {
             val plant = Plant(profile, canopyWidthCm = 30.0, pot = Pot(2.0), place = place)
             val p = WaterBalance.dryFraction(profile)
-            val cap = WaterBalance.capacityMl(plant)
             var s = Engine.initial(plant)
-            var truth = 0.0
+            var truth = Engine.initial(plant)
             var day = 0
             repeat(10) { cycle ->
                 var overdue = 0
                 while (overdue < 4) {
                     val w = hotDay.copy(date = start.plus(DatePeriod(days = day++)))
-                    truth = WaterBalance.stepDepletion(truth, WaterBalance.dailyUseMl(plant, w, 1.0), 0.0, cap, p)
+                    truth = Engine.advance(plant, truth, w)
                     s = Engine.advance(plant, s, w)
-                    if (truth >= p) overdue++
+                    if (truth.depletion >= p) overdue++
                 }
-                val answer = Learning.soilAnswers(profile).first { truth in Learning.band(it) }
-                s = Engine.apply(plant, s, Event.Watered(start.plus(DatePeriod(days = day)), ranOutOfBottom = true, moisture = answer))
-                truth = 0.0
+                val answer = Learning.soilAnswers(profile).first { truth.depletion in Learning.band(it) }
+                val watered = Event.Watered(start.plus(DatePeriod(days = day)), ranOutOfBottom = true, moisture = answer)
+                s = Engine.apply(plant, s, watered)
+                truth = Engine.apply(plant, truth, watered.copy(moisture = null))
                 val drift = abs(ln(s.belief.k))
                 assertTrue(drift <= ln(1.1), "$profile $place cycle $cycle: K ${s.belief.k} after answering $answer")
             }

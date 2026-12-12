@@ -29,7 +29,7 @@ class KMinTest {
     /** The pot uses about 0.03 of itself a day; answers given from that keep pulling K down, past the old floor of 0.3. */
     @Test
     fun repeatedAnswersOnASlowPotKeepLoweringK() {
-        val timeline = days(nov30, 8)
+        val timeline = days(nov30, 10)
         var state = Engine.apply(pachira, Engine.initial(pachira), Event.Watered(nov30, ranOutOfBottom = true))
         state = Engine.advance(pachira, state, timeline[0])
         val ks = mutableListOf(state.belief.k)
