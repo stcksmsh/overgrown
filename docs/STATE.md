@@ -14,28 +14,28 @@ Handover for the next coordinator. Read this, then run `nonslop status` in BOTH 
 
 ## Done (this round)
 
-App #149 (D107, 3abc48d), #150 (D108, 70b84fb), #152 (D109), #153 (D110), #154 (D111), #156 (D112, d9582c0), #158 (D113, 817579a), #160 planner copy fixes (eba174e), #161 Warmth 4 (D114, 85a95ff; main CI green on rerun, flake in D116), #162 bring-in flow (D115, 53a1124). Last APK sent: 85a95ff.
+App #149 (D107, 3abc48d), #150 (D108, 70b84fb), #152 (D109), #153 (D110), #154 (D111), #156 (D112, d9582c0), #158 (D113, 817579a), #160 planner copy fixes (eba174e), #161 Warmth 4 (D114, 85a95ff; main CI green on rerun, flake in D116), #162 bring-in flow (D115, 53a1124), #163 docs (D116), #169 TodayTest pinned to a fixed date (it read the wall clock and failed in December), #165 per-context K (D116 as built, 85b3578), #166 surface evaporation (D117, 94c8a48; one golden now says water for a surface-drying fern). Last APK sent: 85a95ff.
 
 ## In flight
 
-- `claude/today-test-clock`: a test-only fix. `TodayTest.theRealTodayScreenStoresWateredAndTheThreeAnswers` fails on the real date (12 Dec) because it reads the wall clock.
+- `claude/ci-flakes` (pushed 71388bd, no PR): BLOCKED on a real app race. `ui/BringIn.kt:145` `LaunchedEffect(waiting, current) { if (waiting != null && current == null) onBack() }` reads live `waiting` but captured `current`, so the chooser can close itself when the status load wins (shown with prints; the cause of BringInTest's 10 s CI timeouts). Fix: `val w = waiting` before the effect and key/read only `w`. Next: add BringIn.kt to the slice's Scope (new brief, same branch), have a builder apply the fix and finish (WeighingEditTest, BeforeYouGoCardTest hang, MigrationTest timeout already fixed on the branch), then verify, review, laptop build, merge, before #167. Session state PR #170 (draft, branch `claude/state-c31`, worktree `.claude/worktrees/coord-main`): keep adding to it; mark ready and merge when the queue is done.
 
 ## Next, in order
 
-The owner's order (D114, D116). #165 to #168 are cloud-written PRs: the laptop builds each, re-records its goldens and reviews it before merging.
+The owner's order (D114, D116). #167 and #168 are cloud-written PRs: the laptop builds each, re-records its goldens and reviews it before merging.
 
-1. PR #165 per-context K (D116), folding in the #161 minor (Warmth temperatures to `Coefficients.kt`).
-2. PR #166 surface-evaporation term (planner item 4, D114, done means in D116); revisit D112's halving afterwards.
-3. PR #167 wizard name matching (planner item 6, D114); outdoor pick-by-look tiles follow.
-4. PR #168 Boris: Today header and "Why?" sheets (planner item 7, D114, D115). Pose concept: `.claude/tmp/c29/boris-ref/` (local only, not shippable art).
-5. A foss debug APK for the owner.
-6. Flake slice: `WeighingEditTest.aCommaIsADecimalMark` and the `BeforeYouGoCardTest` hang (D116).
-7. Data, toxicity first (planner item 5, D114): hardy herbaceous perennial archetype and 11 species. V1 species-coverage research pass, no build, can run alongside (D116).
-8. Launch: Play closed test, then Play and F-Droid production (planner item 8, D114, D115).
-9. Evenly-moist indoor use: a fern-type pot is under-predicted about 3x when wet; wait for more weighings. Cleanups from the #158 review: stale rewettingShare comment in engine-sim Truth.kt (~line 81), a debug println in IndoorTruthTest.
-10. The old items. Data docs: D20 rosemary -3.8 stays; D17/PIPELINE WFO-synonym tie, P171 genus names. outdoor-hardy-flowering-shrub min_temp_c still null. Pelargonium 55 F line is generic (data D22). Polish backlog `.claude/tmp/c26/backlog-open.md`. WizardTest split. Owner report 4 (2026-11-29): a walk-through of add-plant and the daily check-in with captures.
+1. PR #167 wizard name matching and outdoor look tiles (D118 in its body).
+2. PR #168 Boris: Today header and "Why?" sheets (planner item 7, D114, D115). Pose concept: `.claude/tmp/c29/boris-ref/` (local only, not shippable art).
+3. A foss debug APK for the owner.
+4. Engine follow-ups from the #166 review (D117): baseline interval fairness; indoor dry-strategy K ceiling about 1.05x reference.
+5. Data, toxicity first (planner item 5, D114): hardy herbaceous perennial archetype and 11 species. V1 species-coverage research pass, no build, can run alongside (D116).
+6. Launch: Play closed test, then Play and F-Droid production (planner item 8, D114, D115).
+7. Evenly-moist indoor use: a fern-type pot is under-predicted about 3x when wet; wait for more weighings. Cleanups from the #158 review: stale rewettingShare comment in engine-sim Truth.kt (~line 81), a debug println in IndoorTruthTest.
+8. The old items. Data docs: D20 rosemary -3.8 stays; D17/PIPELINE WFO-synonym tie, P171 genus names. outdoor-hardy-flowering-shrub min_temp_c still null. Pelargonium 55 F line is generic (data D22). Polish backlog `.claude/tmp/c26/backlog-open.md`. WizardTest split. Owner report 4 (2026-11-29): a walk-through of add-plant and the daily check-in with captures.
 
 ## Waiting on the owner
+
+- Check after #166: a week-old evenly-moist fern answered "Surface drying" now gets "Water about 300 ml" (was "Fine. Check Wed."), golden `checkin_fern_after_ok_light`. The reviewer judged it correct for evenly-moist plants.
 
 - Bring-in spot light: let the place editor change a spot's light, "add" (recommended) or "leave" (D115 open item). Warmth chips stacked one per row: "ok" or "one row" (captures in PR #161).
 - Disk: done 10 Dec night (owner allowed): the 19 finished worktrees were removed (per-worktree submodule git dir deleted, then plain `git worktree remove`; branches kept), ~3G freed. `nonslop clean --apply` still can't remove worktrees holding the submodule: needs nonslop support.
@@ -49,8 +49,9 @@ Earlier: D31-D45 owner answers; advisor answers (D18 interval likelihood, engine
 
 ## Hard-won facts
 
-- PRs have no CI, so main can go red unseen: after each merge, watch the main run to the end (`gh run watch <id> --exit-status`).
-- Run `gh pr merge` with `-R stcksmsh/overgrown` from the app checkout, as a single command; `gh pr ready` separately.
+- Draft decision numbers in cloud PR bodies collide: match the numbers the merged code comments cite (`git grep 'D11[0-9]' -- '*.kt'`).
+- Laptop full runs with `--rerun-tasks`: `MigrationTest` sometimes hits its 1 min runTest timeout under load; rerun with `--continue` and no `--rerun-tasks` (passed app tests stay UP-TO-DATE).
+- PRs have no CI, so main can go red unseen: after each merge, watch the main run to the end (`gh run watch <id> --exit-status`). Run `gh pr merge -R stcksmsh/overgrown` from the app checkout as a single command; `gh pr ready` separately.
 - Worktrees need `git submodule update --init`, `ANDROID_HOME=~/Android/Sdk` and local.properties. `nonslop slice new` parses parentheses in Scope lines as paths.
 - `gradle build` does not regenerate docs/reports: run `:engine-sim:archetypeReport :engine-sim:simReport`. The archetype report records the data commit and species table: every data pin changes it.
 - Builders can loop re-sending their report after DONE: once pushed and clean, TaskStop them. A builder's worktree guard can refuse git commands in another builder's worktree; a resuming builder checks out the branch in its own worktree and pushes with `git push origin HEAD:<branch>`. A resuming builder whose branch is still checked out in a dead builder's worktree works on `<branch>-2` and pushes `HEAD:<branch>`; its done-check then says "no pull request": a false positive, verify the remote branch instead.
