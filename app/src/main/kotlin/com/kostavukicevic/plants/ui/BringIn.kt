@@ -141,8 +141,11 @@ fun BringInScreen(plantIds: List<Long>, onBack: () -> Unit, onChange: (Long) -> 
     val places by g.garden.places.collectAsState(null)
     // Stored at the tap, before the reload: a second tap neither stores the plant twice nor asks for it again.
     var stored by remember { mutableStateOf(emptySet<Long>()) }
-    val current = waiting?.firstOrNull { it.plant.id !in stored }
-    LaunchedEffect(waiting, current) { if (waiting != null && current == null) onBack() }
+    // Read once: inside the effect, waiting would be the state's value when the effect runs, which can be the loaded
+    // list while current is still the null composed before it loaded, and the chooser would close on its own.
+    val loaded = waiting
+    val current = loaded?.firstOrNull { it.plant.id !in stored }
+    LaunchedEffect(loaded, current) { if (loaded != null && current == null) onBack() }
     // The spot it went to last comes first; null until known, which keeps the stored order.
     val last by produceState<Long?>(null, current?.plant?.id) { value = current?.let { g.garden.lastIndoorPlace(it.plant.id)?.id } }
     val c = LocalContext.current
