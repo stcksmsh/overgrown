@@ -14,24 +14,22 @@ Handover for the next coordinator. Read this, then run `nonslop status` in BOTH 
 
 ## Done (this round)
 
-App #149 (D107, 3abc48d), #150 (D108, 70b84fb), #152 (D109), #153 (D110), #154 (D111), #156 (D112, d9582c0), #158 (D113, 817579a), #160 planner copy fixes (eba174e), #161 Warmth 4 (D114, 85a95ff; main CI green on rerun, flake in D116), #162 bring-in flow (D115, 53a1124), #163 docs (D116), #169 TodayTest pinned to a fixed date (it read the wall clock and failed in December), #165 per-context K (D116 as built, 85b3578), #166 surface evaporation (D117, 94c8a48; one golden now says water for a surface-drying fern), #171 CI flakes and the bring-in chooser race (BringIn.kt closed itself when the status load won; 13ef9d5). Last APK sent: 85a95ff.
+App #149 (D107, 3abc48d), #150 (D108, 70b84fb), #152 (D109), #153 (D110), #154 (D111), #156 (D112, d9582c0), #158 (D113, 817579a), #160 planner copy fixes (eba174e), #161 Warmth 4 (D114, 85a95ff; main CI green on rerun, flake in D116), #162 bring-in flow (D115, 53a1124), #163 docs (D116), #169 TodayTest pinned to a fixed date (it read the wall clock and failed in December), #165 per-context K (D116 as built, 85b3578), #166 surface evaporation (D117, 94c8a48; one golden now says water for a surface-drying fern), #171 CI flakes and the bring-in chooser race (BringIn.kt closed itself when the status load won; 13ef9d5), #167 name matching and outdoor looks (D118, 0d8e6d6), #168 Boris Today header and Why? sheets (D119, 7a759bc). Last APK built: foss debug at 7a759bc, `.claude/tmp/c31/apk/overgrown-foss-debug-7a759bc.apk`.
 
 ## In flight
 
-- `claude/project-thread-3x680z` (PR #167): laptop builder merging main, compiling, re-recording goldens. Session state PR #170 (draft, branch `claude/state-c31`, worktree `.claude/worktrees/coord-main`): keep adding to it; mark ready and merge when the queue is done.
+- `claude/test-hang-guard` (PR #172): app Test tasks time out after 25 min and log STARTED per test; owner OK'd the merge; merges once CI at 2a7131f is green. Session state PR #170 (draft, branch `claude/state-c31`, worktree `.claude/worktrees/coord-main`): mark ready and merge when the queue is done.
 
 ## Next, in order
 
-The owner's order (D114, D116). #167 and #168 are cloud-written PRs: the laptop builds each, re-records its goldens and reviews it before merging.
+The owner's order (D114, D116). Cloud-written PRs: the laptop builds each, re-records its goldens and reviews it before merging.
 
-1. PR #167 wizard name matching and outdoor look tiles (D118 in its body).
-2. PR #168 Boris: Today header and "Why?" sheets (planner item 7, D114, D115). Pose concept: `.claude/tmp/c29/boris-ref/` (local only, not shippable art).
-3. A foss debug APK for the owner.
-4. Engine follow-ups from the #166 review (D117): baseline interval fairness; indoor dry-strategy K ceiling about 1.05x reference.
-5. Data, toxicity first (planner item 5, D114): hardy herbaceous perennial archetype and 11 species. V1 species-coverage research pass, no build, can run alongside (D116).
-6. Launch: Play closed test, then Play and F-Droid production (planner item 8, D114, D115).
-7. Evenly-moist indoor use: a fern-type pot is under-predicted about 3x when wet; wait for more weighings. Cleanups from the #158 review: stale rewettingShare comment in engine-sim Truth.kt (~line 81), a debug println in IndoorTruthTest.
-8. The old items. Data docs: D20 rosemary -3.8 stays; D17/PIPELINE WFO-synonym tie, P171 genus names. outdoor-hardy-flowering-shrub min_temp_c still null. Pelargonium 55 F line is generic (data D22). Polish backlog `.claude/tmp/c26/backlog-open.md`. WizardTest split. Owner report 4 (2026-11-29): a walk-through of add-plant and the daily check-in with captures.
+1. The D114 polish list (sent to the owner 2026-12-12): see the review minors in D118/D119 and the items below.
+2. Engine follow-ups from the #166 review (D117): baseline interval fairness; indoor dry-strategy K ceiling about 1.05x reference.
+3. Data, toxicity first (planner item 5, D114): hardy herbaceous perennial archetype and 11 species. V1 species-coverage research pass, no build, can run alongside (D116).
+4. Launch: Play closed test, then Play and F-Droid production (planner item 8, D114, D115).
+5. Evenly-moist indoor use: a fern-type pot is under-predicted about 3x when wet; wait for more weighings. Cleanups from the #158 review: stale rewettingShare comment in engine-sim Truth.kt (~line 81), a debug println in IndoorTruthTest.
+6. The old items. Data docs: D20 rosemary -3.8 stays; D17/PIPELINE WFO-synonym tie, P171 genus names. outdoor-hardy-flowering-shrub min_temp_c still null. Pelargonium 55 F line is generic (data D22). Polish backlog `.claude/tmp/c26/backlog-open.md`. WizardTest split. Owner report 4 (2026-11-29): a walk-through of add-plant and the daily check-in with captures.
 
 ## Waiting on the owner
 
@@ -51,6 +49,7 @@ Earlier: D31-D45 owner answers; advisor answers (D18 interval likelihood, engine
 
 - Draft decision numbers in cloud PR bodies collide: match the numbers the merged code comments cite (`git grep 'D11[0-9]' -- '*.kt'`).
 - Laptop full runs with `--rerun-tasks`: `MigrationTest` sometimes hits its 1 min runTest timeout under load; rerun with `--continue` and no `--rerun-tasks` (passed app tests stay UP-TO-DATE).
+- App unit tests can hang (no output) when the foss and play test tasks run together; alone the suite takes 2 min. #172 adds a 25 min timeout and STARTED lines: read them to name the test. Wrap every gradle run in `flock /tmp/heavy-build.lock` (other coordinators share the laptop).
 - CI runs only on push to main and workflow_dispatch: dispatch it on a PR branch (`gh workflow run CI -R stcksmsh/overgrown --ref <branch>`) before merging, and after each merge watch the main run to the end (`gh run watch <id> --exit-status`). Run `gh pr merge -R stcksmsh/overgrown` from the app checkout as a single command; `gh pr ready` separately.
 - Worktrees need `git submodule update --init`, `ANDROID_HOME=~/Android/Sdk` and local.properties. `nonslop slice new` parses parentheses in Scope lines as paths.
 - `gradle build` does not regenerate docs/reports: run `:engine-sim:archetypeReport :engine-sim:simReport`. The archetype report records the data commit and species table: every data pin changes it.
