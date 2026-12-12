@@ -157,6 +157,14 @@ object Coefficients {
     const val INDOOR_TEMP_EFFECT_PER_C = 0.03
     const val INDOOR_TERM_BOUND = 0.20
 
+    /**
+     * PRIOR (owner decision D114): typical temperatures of an indoor spot's warmth picks. "Warm", a normal heated room,
+     * is [INDOOR_TEMP_REFERENCE_C]; a cool spot by a window or behind a curtain, an unheated room, and a spot by a heater.
+     */
+    const val ROOM_TEMP_COOL_SPOT_C = 17.0
+    const val ROOM_TEMP_COLD_ROOM_C = 14.0
+    const val ROOM_TEMP_BY_HEATER_C = 25.0
+
     /** PRIOR: dry heated air in the heating season. Within the +/-20 % bound. */
     const val INDOOR_DRY_AIR_FACTOR = 1.15
 
