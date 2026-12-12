@@ -18,7 +18,7 @@ App #149 (D107, 3abc48d), #150 (D108, 70b84fb), #152 (D109), #153 (D110), #154 (
 
 ## In flight
 
-- `claude/ci-flakes`: main CI red since #162 on runner-speed timeouts (BringInTest:61, WeighingEditTest, BeforeYouGoCardTest); test-only fix before #167 (opus builder dispatched 12 Dec by session c31; if it ended, check the remote branch and its PR, then verify, review, laptop build, merge). Session state PR #170 (draft, branch `claude/state-c31`, worktree `.claude/worktrees/coord-main`): keep adding to it; mark ready and merge when the queue is done.
+- `claude/ci-flakes` (pushed 71388bd, no PR): BLOCKED on a real app race. `ui/BringIn.kt:145` `LaunchedEffect(waiting, current) { if (waiting != null && current == null) onBack() }` reads live `waiting` but captured `current`, so the chooser can close itself when the status load wins (shown with prints; the cause of BringInTest's 10 s CI timeouts). Fix: `val w = waiting` before the effect and key/read only `w`. Next: add BringIn.kt to the slice's Scope (new brief, same branch), have a builder apply the fix and finish (WeighingEditTest, BeforeYouGoCardTest hang, MigrationTest timeout already fixed on the branch), then verify, review, laptop build, merge, before #167. Session state PR #170 (draft, branch `claude/state-c31`, worktree `.claude/worktrees/coord-main`): keep adding to it; mark ready and merge when the queue is done.
 
 ## Next, in order
 
