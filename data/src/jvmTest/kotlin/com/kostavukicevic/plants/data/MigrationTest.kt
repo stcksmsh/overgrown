@@ -16,6 +16,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.minutes
 
 class MigrationTest {
 
@@ -49,7 +50,7 @@ class MigrationTest {
     }
 
     @Test
-    fun versionOneMigratesWithPlantsAndEventsIntact() = runTest {
+    fun versionOneMigratesWithPlantsAndEventsIntact() = runTest(timeout = FIRST_LOAD) {
         val path = Files.createTempDirectory("migration-test").resolve(GardenDb.FILE_NAME).toString()
         oldDatabase(path, 1)
 
@@ -70,7 +71,7 @@ class MigrationTest {
     }
 
     @Test
-    fun versionTwoMigratesWithBothNewPlantDatesNull() = runTest {
+    fun versionTwoMigratesWithBothNewPlantDatesNull() = runTest(timeout = FIRST_LOAD) {
         val path = Files.createTempDirectory("migration-test").resolve(GardenDb.FILE_NAME).toString()
         oldDatabase(path, 2)
 
@@ -91,7 +92,7 @@ class MigrationTest {
     }
 
     @Test
-    fun versionThreeMigratesWithThePotUnchangedAndNoWidth() = runTest {
+    fun versionThreeMigratesWithThePotUnchangedAndNoWidth() = runTest(timeout = FIRST_LOAD) {
         val path = Files.createTempDirectory("migration-test").resolve(GardenDb.FILE_NAME).toString()
         oldDatabase(path, 3)
 
@@ -114,7 +115,7 @@ class MigrationTest {
     }
 
     @Test
-    fun versionFourMigratesWithEachPlantTakingItsPlacesLight() = runTest {
+    fun versionFourMigratesWithEachPlantTakingItsPlacesLight() = runTest(timeout = FIRST_LOAD) {
         val path = Files.createTempDirectory("migration-test").resolve(GardenDb.FILE_NAME).toString()
         val plant = "INSERT INTO plant (id, name, placeId, canopyWidthCm, potVolumeL, potShape, potMaterial, drainageHoles, inNurseryPot, rootBound, acquiredOn) VALUES "
         oldDatabase(
@@ -144,7 +145,7 @@ class MigrationTest {
     }
 
     @Test
-    fun versionFiveMigratesWithPlantsAndPhotosKeptAndNoPicture() = runTest {
+    fun versionFiveMigratesWithPlantsAndPhotosKeptAndNoPicture() = runTest(timeout = FIRST_LOAD) {
         val path = Files.createTempDirectory("migration-test").resolve(GardenDb.FILE_NAME).toString()
         oldDatabase(
             path, 5,
@@ -175,7 +176,7 @@ class MigrationTest {
     }
 
     @Test
-    fun versionSixMigratesWithPlantsAndEventsKeptAndNoPlantInside() = runTest {
+    fun versionSixMigratesWithPlantsAndEventsKeptAndNoPlantInside() = runTest(timeout = FIRST_LOAD) {
         val path = Files.createTempDirectory("migration-test").resolve(GardenDb.FILE_NAME).toString()
         oldDatabase(
             path, 6,
@@ -210,7 +211,7 @@ class MigrationTest {
     }
 
     @Test
-    fun versionSevenMigratesWithEveryPlaceWarm() = runTest {
+    fun versionSevenMigratesWithEveryPlaceWarm() = runTest(timeout = FIRST_LOAD) {
         val path = Files.createTempDirectory("migration-test").resolve(GardenDb.FILE_NAME).toString()
         oldDatabase(
             path, 7,
@@ -228,5 +229,13 @@ class MigrationTest {
         } finally {
             db.close()
         }
+    }
+
+    companion object {
+        /**
+         * The tests run in real time, with no virtual time to skip. The first to run load the bundled SQLite library and
+         * Room, which on a loaded machine took longer than runTest's default minute.
+         */
+        val FIRST_LOAD = 5.minutes
     }
 }

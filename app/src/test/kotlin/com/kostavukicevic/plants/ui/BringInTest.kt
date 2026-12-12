@@ -60,6 +60,12 @@ class BringInTest {
     private fun waitFor(text: String, description: Boolean = false) =
         compose.waitUntil(10_000) { compose.onAllNodes(if (description) hasContentDescription(text) else hasText(text)).fetchSemanticsNodes().isNotEmpty() }
 
+    // The title shows once the plant is known; the spots only once the places are too, so wait for both.
+    private fun waitForChooser(name: String) {
+        waitFor(s(R.string.bring_in_where_named, name))
+        waitFor(s(R.string.spot_new))
+    }
+
     private var zone: TimeZone? = null
 
     // The take-out morning is in the device's zone; pin it to the garden's.
@@ -108,7 +114,7 @@ class BringInTest {
         compose.setContent { OvergrownTheme { App(null) } }
         waitFor(s(R.string.bring_in_title, "Boris", BALCONY.name))
         compose.onNodeWithText(s(R.string.notif_action_brought_in)).performScrollTo().performClick()
-        waitFor(s(R.string.bring_in_where_named, "Boris"))
+        waitForChooser("Boris")
         // The tap only asks: nothing is stored until a spot is picked.
         assertNull(runBlocking { g.garden.status(id) }!!.inside)
         compose.onNodeWithText("Hall").assertExists()
@@ -118,13 +124,13 @@ class BringInTest {
     fun pickingASavedSpotPutsThePlantInsideThereAndGoesBack() {
         val (g, id, _) = boris("Hall", "Kitchen")
         compose.setContent { OvergrownTheme { App(null, openAlert = Screen.BringIn(listOf(id))) } }
-        waitFor(s(R.string.bring_in_where_named, "Boris"))
+        waitForChooser("Boris")
         // Each saved spot in words; one set has no light yet and reads as the light the engine uses for it.
         val words = s(R.string.spot_words, s(R.string.warmth_warm), s(R.string.spot_light_medium))
         compose.onAllNodesWithText(words).assertCountEquals(2)
         compose.onAllNodesWithText(s(R.string.spot_change)).assertCountEquals(2)
         compose.onNodeWithText("Kitchen").performScrollTo().performClick()
-        compose.waitUntil(10_000) { runBlocking { g.garden.status(id) }?.inside?.name == "Kitchen" }
+        compose.waitUntilRead { g.garden.status(id)?.inside?.name == "Kitchen" }
         assertEquals(listOf("BROUGHT_IN"), moves(g, id))
         backOnToday()
     }
@@ -133,7 +139,7 @@ class BringInTest {
     fun aNewSpotIsAskedByTapsAndHoldsThePlant() {
         val (g, id, _) = boris()
         compose.setContent { OvergrownTheme { App(null, openAlert = Screen.BringIn(listOf(id))) } }
-        waitFor(s(R.string.bring_in_where_named, "Boris"))
+        waitForChooser("Boris")
         // With no indoor spot, only "New spot".
         compose.onAllNodesWithText(s(R.string.spot_change)).assertCountEquals(0)
         compose.onNodeWithText(s(R.string.spot_new)).performClick()
@@ -142,7 +148,7 @@ class BringInTest {
         compose.onAllNodesWithText(s(R.string.spot_put_here)).assertCountEquals(0)
         compose.onNodeWithText(s(R.string.light_low)).performScrollTo().performClick()
         compose.onNodeWithText(s(R.string.spot_put_here)).performScrollTo().performClick()
-        compose.waitUntil(10_000) { runBlocking { g.garden.status(id) }?.inside != null }
+        compose.waitUntilRead { g.garden.status(id)?.inside != null }
         val spot = runBlocking { g.garden.status(id) }!!.inside!!
         assertEquals(s(R.string.new_spot_name), spot.name)
         assertEquals(false, spot.outdoor)
@@ -172,11 +178,11 @@ class BringInTest {
         assertEquals(2, e.plants.size)
         val juniper = e.plants.single { it.name == "Juniper" }.id
         compose.setContent { OvergrownTheme { App(null, openAlert = Screen.BringIn(e.plants.map { it.id })) } }
-        waitFor(s(R.string.bring_in_where_named, "Boris"))
+        waitForChooser("Boris")
         compose.onNodeWithText("Hall").performClick()
-        waitFor(s(R.string.bring_in_where_named, "Juniper"))
+        waitForChooser("Juniper")
         compose.onNodeWithText("Kitchen").performClick()
-        compose.waitUntil(10_000) { runBlocking { g.garden.status(juniper) }?.inside?.name == "Kitchen" }
+        compose.waitUntilRead { g.garden.status(juniper)?.inside?.name == "Kitchen" }
         assertEquals("Hall", runBlocking { g.garden.status(id) }!!.inside?.name)
         backOnToday()
     }
@@ -238,7 +244,7 @@ class BringInTest {
         waitFor(title)
         // The prompt comes first, above the plant's own card, which has "Taken out" too (D109).
         compose.onAllNodesWithText(s(R.string.inside_taken_out)).assertCountEquals(2)[0].performScrollTo().performClick()
-        compose.waitUntil(10_000) { runBlocking { g.garden.status(id) }?.inside == null }
+        compose.waitUntilRead { g.garden.status(id)?.inside == null }
         assertEquals(listOf("BROUGHT_IN", "TAKEN_OUT"), moves(g, id))
         compose.waitUntil(10_000) { compose.onAllNodes(hasText(title)).fetchSemanticsNodes().isEmpty() }
     }
