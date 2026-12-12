@@ -57,7 +57,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sign
 
 /** An action that asks the person for something today: a "Do now" card. Holds wait, so they are not. */
-private val Action.isDoNow get() = this is Action.WaterNow || this is Action.CheckSoil || this == Action.RepotOrWaterDaily
+internal val Action.isDoNow get() = this is Action.WaterNow || this is Action.CheckSoil || this == Action.RepotOrWaterDaily
 
 /** Today's plants in the order they are shown, below the alert cards: "Do now", then "All fine". */
 internal class TodayGroups(list: List<PlantStatus>) {
@@ -227,6 +227,7 @@ internal fun ActionCard(s: PlantStatus, onOpen: () -> Unit, onWatered: () -> Uni
                     // The answers run to four words and may wrap at a large font, so their lines are centred.
                     for ((label, moisture) in Texts.todaySoilAnswers(s)) OnBlockButton(stringResource(label), { onAnswer(moisture) }, textAlign = TextAlign.Center)
                 }
+                WhyButton(stringResource(R.string.why_soil_spoken, s.plant.name), block.text) { SoilWhy(action.reason) }
             }
             else -> Unit
         }

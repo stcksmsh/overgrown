@@ -62,7 +62,7 @@ internal fun returnChipLabel(d: LocalDate, today: LocalDate): String = d.format(
 /** A return day in a sentence: "Monday" within six days of [today], else "Mon 14 Dec". */
 internal fun returnDay(d: LocalDate, today: LocalDate): String = d.format(if (today.daysUntil(d) in 0..6) weekdayFull else datedDay)
 
-/** While away, at the top of Today: when the trip ends, and "I'm back" to end it now. */
+/** While away, near the top of Today (under the header): when the trip ends, and "I'm back" to end it now. */
 @Composable
 internal fun AwayBanner(back: LocalDate, today: LocalDate, onBack: () -> Unit) {
     Row(
