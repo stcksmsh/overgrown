@@ -266,6 +266,8 @@ class TodayTest {
 
     @Test
     fun theRealTodayScreenStoresWateredAndTheThreeAnswers() {
+        // The engine's answer moves with the season, so the garden runs on the shared fixed date, not the wall clock.
+        g = fixedClockGraph().first
         val hall = place(g, "Hall")
         // Three new plants, so a card that goes once answered still leaves one to answer the next.
         val asked = listOf("Fern", "Ivy", "Palm").map { plant(g, it, hall) }
