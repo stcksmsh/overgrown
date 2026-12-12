@@ -128,6 +128,42 @@ class WizardTest {
     private fun places() = runBlocking { g.garden.places.first() }
 
     @Test
+    fun theOutdoorLooksShowOnOutdoorsAndAPickedOneSavesItsArchetype() {
+        val balcony = runBlocking { g.garden.savePlace(PlaceEntity(name = "Balcony", outdoor = true, latitude = 44.8, longitude = 20.5)) }
+        start()
+        field(R.string.wizard_name).performTextInput("Zzflower")
+        // Indoors first: houseplant looks, and leafy herb in both groups.
+        compose.onNodeWithText(s(R.string.wizard_looks_indoor)).assertIsSelected()
+        compose.onNodeWithText(s(R.string.look_fern)).assertExists()
+        compose.onNodeWithText(s(R.string.look_flowers)).assertDoesNotExist()
+        compose.onNodeWithText(s(R.string.look_herb)).assertExists()
+        tap(R.string.wizard_looks_outdoor)
+        compose.onNodeWithText(s(R.string.look_fern)).assertDoesNotExist()
+        compose.onNodeWithText(s(R.string.look_herb)).assertExists()
+        tap(R.string.look_flowers)
+        compose.onNodeWithText(s(R.string.wizard_general_rules)).assertDoesNotExist()
+        press(R.string.wizard_next_where)
+        tap(R.string.place_outdoor)
+        tap("Balcony")
+        // Back on step 1 the outdoor group and the pick are still shown.
+        compose.onNodeWithText(s(R.string.back)).performClick()
+        compose.onNodeWithText(s(R.string.look_flowers)).performScrollTo().assertIsSelected()
+        press(R.string.wizard_next_where)
+        press(R.string.wizard_next_pot)
+        field(R.string.wizard_pot_width).performTextInput("20")
+        field(R.string.wizard_plant_width).performTextInput("20")
+        press(R.string.wizard_next_exposure)
+        compose.onAllNodesWithText(s(R.string.answer_unsure))[0].performScrollTo().performClick()
+        compose.onAllNodesWithText(s(R.string.answer_unsure))[1].performScrollTo().performClick()
+        saveAndWait()
+
+        val p = plants().single()
+        assertNull(p.speciesSlug)
+        assertEquals("outdoor-annual-bedding", p.archetypeId)
+        assertEquals(balcony, p.placeId)
+    }
+
+    @Test
     fun addingIndoorsWithATypedNameAndANewPlaceSavesEveryAnswer() {
         start()
         field(R.string.wizard_name).performTextInput("Mystery fern")
@@ -337,14 +373,15 @@ class WizardTest {
     }
 
     @Test
-    fun aNameTwoShippedPlantsShareShowsTheLineAndEachHint() {
+    fun aNameTwoShippedPlantsShareShowsTheLineAndEachHintInPlaceOfTheAcceptedName() {
         start(db = g.careDb!!)
         field(R.string.wizard_name).performTextInput("money tree")
-        compose.waitUntil(5_000) { compose.onAllNodesWithText("Pachira aquatica").fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(shippedHint("pachira-aquatica")).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText(sharedLine(2, "money tree")).assertExists()
-        compose.onNodeWithText("Crassula ovata").assertExists()
-        compose.onNodeWithText(shippedHint("pachira-aquatica")).assertExists()
         compose.onNodeWithText(shippedHint("crassula-ovata")).assertExists()
+        // One line tells each apart (D118): the hint, so the accepted name is not shown as well.
+        compose.onNodeWithText("Pachira aquatica").assertDoesNotExist()
+        compose.onNodeWithText("Crassula ovata").assertDoesNotExist()
     }
 
     @Test
@@ -353,17 +390,15 @@ class WizardTest {
         // "tree" matches Crassula ovata first by "friendship tree", and other trees besides the two money trees.
         for (query in listOf("tree", "money")) {
             field(R.string.wizard_name).performTextReplacement(query)
-            compose.waitUntil(5_000) { compose.onAllNodesWithText("Pachira aquatica").fetchSemanticsNodes().isNotEmpty() }
+            compose.waitUntil(5_000) { compose.onAllNodesWithText(shippedHint("pachira-aquatica")).fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithText(sharedLine(2, "money tree")).assertExists()
-            compose.onNodeWithText("Crassula ovata").assertExists()
-            compose.onNodeWithText(shippedHint("pachira-aquatica")).assertExists()
             compose.onNodeWithText(shippedHint("crassula-ovata")).assertExists()
             // Both grouped rows are labelled by the shared name, Crassula's "friendship tree" included.
             assertEquals(2, compose.onAllNodesWithText("money tree", ignoreCase = true).fetchSemanticsNodes().size)
             compose.onNodeWithText("friendship tree").assertDoesNotExist()
         }
         // Picking fills in the label shown: the shared name in a group, the row's own label outside one.
-        for ((detail, shown) in listOf("Crassula ovata" to "money tree", "Olea europaea" to "olive tree")) {
+        for ((detail, shown) in listOf(shippedHint("crassula-ovata") to "money tree", "Olea europaea" to "olive tree")) {
             field(R.string.wizard_name).performTextReplacement("tree")
             compose.waitUntil(5_000) { compose.onAllNodesWithText(detail).fetchSemanticsNodes().isNotEmpty() }
             compose.onNodeWithText(detail).performScrollTo().performClick()
@@ -411,6 +446,8 @@ class WizardTest {
         compose.onNodeWithText(sharedLine(3, "shared test")).assertExists()
         compose.onNodeWithText("hint 1").assertExists()
         compose.onNodeWithText("hint 2").assertExists()
+        // A row with a hint shows it in place of its accepted name; the row without one keeps the accepted name.
+        compose.onNodeWithText("Testus 1").assertDoesNotExist()
         assertEquals(2, compose.onAllNodes(hasText("hint ", substring = true)).fetchSemanticsNodes().size)
     }
 

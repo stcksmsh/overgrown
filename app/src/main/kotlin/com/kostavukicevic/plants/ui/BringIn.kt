@@ -7,6 +7,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -91,7 +92,7 @@ internal fun bringInReason(c: Context, b: BringIn, today: LocalDate): String {
 }
 
 /**
- * One plant's card on Today: what to do, why in one line, "Brought in" and "Details". [explain] adds the one-time
+ * One plant's card on Today: what to do, why in one line, "Brought in", "Details" and "Why?". [explain] adds the one-time
  * line on why a pot needs it, on the first card ever shown.
  */
 @Composable
@@ -105,11 +106,13 @@ internal fun BringInCard(b: BringIn, today: LocalDate, explain: Boolean, onBroug
         Text(stringResource(R.string.bring_in_title, b.plant.name, b.from.name), style = Type.label, color = block.text)
         Text(bringInReason(c, b, today), style = Type.body, color = block.text)
         if (explain) Text(stringResource(R.string.bring_in_explainer), style = Type.secondary, color = block.text)
-        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 2)) {
+        // Wraps: three buttons do not fit one line at large text sizes.
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 2), verticalArrangement = Arrangement.spacedBy(Spacing.grid * 2)) {
             OnBlockButton(stringResource(R.string.notif_action_brought_in), onBroughtIn)
             TextButton(onClick = onDetails, modifier = Modifier.heightIn(min = Spacing.minTouchTarget)) {
                 Text(stringResource(R.string.bring_in_details), style = Type.label, color = block.text)
             }
+            WhyButton(stringResource(R.string.why_bring_in_spoken, b.plant.name), block.text) { BringInWhy(b, today) }
         }
     }
 }

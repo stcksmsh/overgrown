@@ -62,9 +62,12 @@ class GlyphScreenshotTest(private val dark: Boolean) {
             Modifier.background(fill, RoundedCornerShape(Radius.card)).padding(Spacing.cardPadding),
             verticalArrangement = Arrangement.spacedBy(Spacing.grid * 3),
         ) {
+            // Six to a row: the 48 dp glyphs fill the strip's width at six, and every glyph must show at both sizes.
             for (size in listOf(24.dp, 48.dp)) {
-                Row(horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 3), verticalAlignment = Alignment.CenterVertically) {
-                    for (kind in GlyphKind.entries) Box { Glyph(kind, glyph, kind.name, size = size) }
+                for (kinds in GlyphKind.entries.chunked(6)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 3), verticalAlignment = Alignment.CenterVertically) {
+                        for (kind in kinds) Box { Glyph(kind, glyph, kind.name, size = size) }
+                    }
                 }
             }
         }

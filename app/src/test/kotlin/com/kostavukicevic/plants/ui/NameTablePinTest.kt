@@ -387,4 +387,19 @@ class NameTablePinTest {
         val hits = searchCare(db, "wild thyme")
         assertTrue(hits.any { it.slug == null && it.archetype == "outdoor-mediterranean-shrub" && it.label == "wild thyme" && it.detail == "Thymus serpyllum" })
     }
+    @Test
+    fun aPluralATypoAndEitherSerbianScriptFindTheShippedRows() {
+        // D118: "lilies" is "lily", one swapped letter is allowed, and Latin finds the Cyrillic Serbian name.
+        assertTrue(searchCare(db, "peace lilies").any { it.detail == "Spathiphyllum" })
+        assertEquals("monstera-deliciosa", searchCare(db, "monstrea").first().slug)
+        for (query in listOf("muskatla", "muškatla", "мушкатла")) assertEquals(query, "pelargonium", searchCare(db, query).first().slug)
+    }
+
+    @Test
+    fun theRoseItselfComesBeforeNamesThatOnlyHoldTheLetters() {
+        val labels = searchCare(db, "rose").map { it.label }
+        assertEquals("rose", labels.first())
+        // "Petroselinum" holds "rose" inside a word, so parsley comes last.
+        assertEquals("Petroselinum crispum", labels.last())
+    }
 }
