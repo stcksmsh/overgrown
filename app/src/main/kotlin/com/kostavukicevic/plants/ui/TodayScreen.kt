@@ -43,7 +43,6 @@ import com.kostavukicevic.plants.ui.theme.Type
 import com.kostavukicevic.plants.weather.MetNorway
 import com.kostavukicevic.plants.weather.OpenMeteo
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.TimeZone
@@ -59,7 +58,8 @@ fun TodayScreen(
     onPlaces: () -> Unit,
     onSettings: () -> Unit,
     onAlert: (AlertEvent) -> Unit = {},
-    onAddPlace: () -> Unit = {},
+    /** "Brought in" on a bring-in card: asks where the plants of the list went. */
+    onBringIn: (List<Long>) -> Unit = {},
 ) {
     val g = rememberGraph()
     val c = LocalContext.current
@@ -76,9 +76,8 @@ fun TodayScreen(
         val zone = TimeZone.currentSystemDefault()
         value = statuses?.let { s -> g.garden.takeOuts(s) { p, d -> g.scheduler.morningAt(p, d, zone) } } ?: emptyList()
     }
-    // "Taken out" and a place for "Bring in" hide the card at once, until the reload after storing it.
+    // "Taken out" hides the card at once, until the reload after storing it.
     var moved by remember(statuses) { mutableStateOf(emptySet<Long>()) }
-    val ticks by g.bringInTicks.collectAsState()
     // Keyed on the statuses too: a fetch that ends before they first load must still show.
     // Credits every provider of the places shown: fallback is per place, so one place's fetch says nothing of another's.
     val lastFetch by produceState<Pair<Long, List<String>>?>(null, tick, statuses) {
@@ -170,18 +169,11 @@ fun TodayScreen(
             onDismiss = { e -> answered += e.key; act { g.garden.dismiss(e); g.scheduler.cancelEvent(e) } },
             onOpen = onAlert,
             prompts = {
-                if (LocalBringInLook.current == BringInLook.TodayCard) {
-                    // Collected only for look B, so look A leaves Today's queries as they were.
-                    val places by g.garden.places.collectAsState(null)
-                    // A plant in two cold events is brought in once, for the first.
-                    val actions = BringInActions(
-                        indoor = places?.filter { !it.outdoor },
-                        ticks = ticks,
-                        onTick = { b, step, on -> g.bringInTicks.update { it.toggled(b, step, on) } },
-                        onBroughtIn = { b, place -> moved += b.plant.id; act { g.scheduler.broughtIn(b.plant.id, place.id) } },
-                        onAddPlace = onAddPlace,
-                    )
-                    for (b in visible.flatMap { bringIns(it, list) }.distinctBy { it.plant.id }) if (b.plant.id !in moved) BringInCard(b, actions)
+                // A plant in two cold events is brought in once, for the first.
+                val bringIns = visible.flatMap { bringIns(it, list) }.distinctBy { it.plant.id }
+                val explain = rememberBringInExplainer(bringIns.isNotEmpty())
+                bringIns.forEachIndexed { i, b ->
+                    BringInCard(b, today, explain = explain && i == 0, onBroughtIn = { onBringIn(listOf(b.plant.id)) }, onDetails = { onAlert(b.event) })
                 }
                 for (t in takeOuts) if (t.plant.id !in moved) TakeOutCard(t) { moved += t.plant.id; act { g.scheduler.takenOut(t.plant.id) } }
             },

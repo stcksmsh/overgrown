@@ -2,7 +2,9 @@
 package com.kostavukicevic.plants.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
@@ -11,10 +13,11 @@ import androidx.compose.ui.unit.dp
 import com.dropbox.differ.SimpleImageComparator
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureRoboImage
-import com.kostavukicevic.plants.R
 import com.kostavukicevic.plants.data.ColdStay
 import com.kostavukicevic.plants.data.PlaceEntity
+import com.kostavukicevic.plants.data.Warmth
 import com.kostavukicevic.plants.engine.AlertType
+import com.kostavukicevic.plants.engine.LightClass
 import com.kostavukicevic.plants.ui.theme.Overgrown
 import com.kostavukicevic.plants.ui.theme.OvergrownTheme
 import com.kostavukicevic.plants.ui.theme.Spacing
@@ -26,7 +29,8 @@ import org.robolectric.annotation.GraphicsMode
 import kotlin.time.Instant
 
 /**
- * The bring-in prompts (D110): look A on the cold event's page, look B's card on Today, and the take-out card. Light
+ * The bring-in flow (D115): the cold event's Details page, the card on Today first time and later, the spot chooser
+ * with two saved spots and with a new one, and the take-out card (D110). Light
  * and dark at 1.0x, and light at 2.0x font scale. Any changed pixel fails.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
@@ -40,17 +44,14 @@ class BringInScreenshotTest(private val dark: Boolean, private val fontScale: Fl
         compareOptions = RoborazziOptions.CompareOptions(changeThreshold = 0f, imageComparator = SimpleImageComparator(maxDistance = 0f)),
     )
 
-    private val hall = PlaceEntity(id = 2, name = "Hall", outdoor = false, latitude = 44.8, longitude = 20.5)
+    private val hall = PlaceEntity(id = 2, name = "Hall", outdoor = false, latitude = 44.8, longitude = 20.5, warmth = Warmth.COOL_SPOT.name, lightClass = LightClass.HIGH.name)
     private val kitchen = PlaceEntity(id = 3, name = "Kitchen", outdoor = false, latitude = 44.8, longitude = 20.5)
 
-    /** Boris's week of root freeze caution, from the "What to do" page's own captures, with its first step ticked. */
+    /** Boris's week of root freeze caution, from the "What to do" page's own captures; its coldest night is -5.2 °C. */
     private val caution = sample(AlertType.ROOT_FREEZE_CAUTION, 7)
-    private val boris = BringIn(caution.plants.single(), BALCONY, caution)
-    private val actions = BringInActions(
-        listOf(hall, kitchen),
-        emptyMap<Long, StepTicks>().toggled(boris, R.string.help_step_night_in, true),
-        { _, _, _ -> }, { _, _ -> }, {},
-    )
+    private val mins = doubleArrayOf(-3.0, -3.4, -4.1, -4.6, -5.2, -4.4, -3.6)
+    private val nights = nightsOf(AlertType.ROOT_FREEZE_CAUTION, *mins.toTypedArray())
+    private val boris = BringIn(caution.plants.single(), BALCONY, caution, nights.minBy { it.value!! })
 
     private fun capture(name: String, padded: Boolean = true, content: @Composable () -> Unit) =
         captureRoboImage("src/test/snapshots/${name}_$suffix.png", roborazziOptions = exact) {
@@ -62,17 +63,28 @@ class BringInScreenshotTest(private val dark: Boolean, private val fontScale: Fl
         }
 
     @Test
-    fun lookAOnTheColdPage() = capture("alert_help_bring_in", padded = false) {
-        val mins = doubleArrayOf(-3.0, -3.4, -4.1, -4.6, -5.2, -4.4, -3.6)
-        AlertHelpContent(caution, nightsOf(AlertType.ROOT_FREEZE_CAUTION, *mins.toTypedArray()), TODAY, onBack = {}, bringIns = listOf(boris), actions = actions, onDone = {})
+    fun detailsPage() = capture("alert_help_bring_in", padded = false) {
+        AlertHelpContent(caution, nights, TODAY, onBack = {}, onBringIn = {}, onDone = {})
     }
 
     @Test
-    fun lookBOnToday() = capture("today_bring_in_card") { BringInCard(boris, actions) }
+    fun cardTheFirstTime() = capture("today_bring_in_card_first") { BringInCard(boris, TODAY, explain = true, onBroughtIn = {}, onDetails = {}) }
 
     @Test
-    fun lookBWithNoIndoorPlace() = capture("today_bring_in_card_no_place") {
-        BringInCard(boris, BringInActions(emptyList(), emptyMap(), { _, _, _ -> }, { _, _ -> }, {}))
+    fun cardLater() = capture("today_bring_in_card") { BringInCard(boris, TODAY, explain = false, onBroughtIn = {}, onDetails = {}) }
+
+    @Test
+    fun chooserWithTwoSavedSpots() = capture("bring_in_chooser") {
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.grid * 2)) {
+            BringInChooser(listOf(hall, kitchen), "Indoors", onSpot = {}, onChange = {}, onNewSpot = { _, _, _ -> })
+        }
+    }
+
+    @Test
+    fun newSpot() = capture("bring_in_new_spot") {
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.grid * 2)) {
+            BringInChooser(emptyList(), "Indoors", onSpot = {}, onChange = {}, onNewSpot = { _, _, _ -> }, startAdding = true)
+        }
     }
 
     @Test

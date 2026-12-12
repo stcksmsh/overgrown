@@ -72,6 +72,7 @@ internal object Onboarding {
     private const val ASK = "ask_notifications"
     private const val DISMISSED = "reminders_off_dismissed"
     private const val BLOCKED = "notifications_blocked"
+    private const val BRING_IN_EXPLAINED = "bring_in_explained"
 
     private fun prefs(c: Context) = c.getSharedPreferences("onboarding", Context.MODE_PRIVATE)
 
@@ -99,6 +100,11 @@ internal object Onboarding {
     }
 
     fun block(c: Context) = prefs(c).edit().putBoolean(BLOCKED, true).apply()
+
+    /** The bring-in card's line on why a pot needs it is shown once ever, not once per plant or per cold spell. */
+    fun bringInExplained(c: Context) = prefs(c).getBoolean(BRING_IN_EXPLAINED, false)
+
+    fun explainBringIn(c: Context) = prefs(c).edit().putBoolean(BRING_IN_EXPLAINED, true).apply()
 }
 
 /**
