@@ -18,7 +18,7 @@ App #149 (D107, 3abc48d), #150 (D108, 70b84fb), #152 (D109), #153 (D110), #154 (
 
 ## In flight
 
-- `claude/ci-flakes`: main CI red since #162 on runner-speed timeouts (BringInTest:61, WeighingEditTest, BeforeYouGoCardTest); test-only fix before #167.
+- `claude/ci-flakes`: main CI red since #162 on runner-speed timeouts (BringInTest:61, WeighingEditTest, BeforeYouGoCardTest); test-only fix before #167 (opus builder dispatched 12 Dec by session c31; if it ended, check the remote branch and its PR, then verify, review, laptop build, merge). Session state PR #170 (draft, branch `claude/state-c31`, worktree `.claude/worktrees/coord-main`): keep adding to it; mark ready and merge when the queue is done.
 
 ## Next, in order
 
@@ -35,6 +35,8 @@ The owner's order (D114, D116). #167 and #168 are cloud-written PRs: the laptop 
 
 ## Waiting on the owner
 
+- Check after #166: a week-old evenly-moist fern answered "Surface drying" now gets "Water about 300 ml" (was "Fine. Check Wed."), golden `checkin_fern_after_ok_light`. The reviewer judged it correct for evenly-moist plants.
+
 - Bring-in spot light: let the place editor change a spot's light, "add" (recommended) or "leave" (D115 open item). Warmth chips stacked one per row: "ok" or "one row" (captures in PR #161).
 - Disk: done 10 Dec night (owner allowed): the 19 finished worktrees were removed (per-worktree submodule git dir deleted, then plain `git worktree remove`; branches kept), ~3G freed. `nonslop clean --apply` still can't remove worktrees holding the submodule: needs nonslop support.
 - Test the APK at 85a95ff (Warmth 4 and everything since d9582c0). Pachira: photo of a leaf underside (spider mites or cold glass). Root-freeze title "Frost Mon-Wed: Boris": keep or reword.
@@ -48,6 +50,7 @@ Earlier: D31-D45 owner answers; advisor answers (D18 interval likelihood, engine
 ## Hard-won facts
 
 - Draft decision numbers in cloud PR bodies collide: match the numbers the merged code comments cite (`git grep 'D11[0-9]' -- '*.kt'`).
+- Laptop full runs with `--rerun-tasks`: `MigrationTest` sometimes hits its 1 min runTest timeout under load; rerun with `--continue` and no `--rerun-tasks` (passed app tests stay UP-TO-DATE).
 - PRs have no CI, so main can go red unseen: after each merge, watch the main run to the end (`gh run watch <id> --exit-status`). Run `gh pr merge -R stcksmsh/overgrown` from the app checkout as a single command; `gh pr ready` separately.
 - Worktrees need `git submodule update --init`, `ANDROID_HOME=~/Android/Sdk` and local.properties. `nonslop slice new` parses parentheses in Scope lines as paths.
 - `gradle build` does not regenerate docs/reports: run `:engine-sim:archetypeReport :engine-sim:simReport`. The archetype report records the data commit and species table: every data pin changes it.
