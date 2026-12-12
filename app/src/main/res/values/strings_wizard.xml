@@ -17,13 +17,23 @@
     <string name="wizard_change">Change</string>
     <string name="wizard_change_named">Change %1$s</string>
     <string name="wizard_look_title">Not sure? Pick what it looks like.</string>
+    <!-- The two groups of looks under wizard_look_title; choosing a group only changes which looks show. -->
+    <string name="wizard_looks_indoor">Indoors</string>
+    <string name="wizard_looks_outdoor">Outdoors</string>
     <string name="wizard_general_rules">Using general care rules. Pick a plant type for better advice.</string>
     <string name="look_conifer">Conifer</string>
     <string name="look_succulent">Succulent or cactus</string>
     <string name="look_leafy">Leafy tropical</string>
     <string name="look_fern">Fern</string>
     <string name="look_orchid">Orchid</string>
-    <string name="look_herb">Herb</string>
+    <!-- Look tiles name a kind of plant by examples people know; each maps to one care archetype. -->
+    <string name="look_herb">Leafy herb</string>
+    <string name="look_flowers">Summer flowers</string>
+    <string name="look_geranium">Geranium or fuchsia</string>
+    <string name="look_vegetable">Tomato or pepper</string>
+    <string name="look_woody_herb">Rosemary or lavender</string>
+    <string name="look_shrub">Flowering shrub</string>
+    <string name="look_citrus">Citrus or olive</string>
 
     <string name="wizard_where_title">Where does it live?</string>
     <string name="wizard_kind_needed">Pick indoors or outdoors.</string>

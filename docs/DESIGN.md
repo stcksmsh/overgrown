@@ -66,7 +66,7 @@ Sizes are sp and must scale with the system font size up to 1.3x without clippin
 
 **PotGauge.** Trapezoid pot (top wider than base, with a rim line) filled from the bottom to the share of water left. Sizes 40, 44, 84. On a state block: outline and fill in that block's text colour, empty part white. On surface: outline ink, fill moss. Content description: "Water left: N percent". This shape is also the app icon. The percentage shown is water **left**, never "used".
 
-**Glyph.** One per care profile, used on cards, on the picker and as the fallback when a plant has no chosen picture. A plant's chosen photo replaces the glyph, cropped round, at the same size (one shared PlantIcon); the glyph's chip is a circle of that size, so both share one footprint. Rules: 48 unit grid; filled shapes only, one colour; built from at most 6 primitives (ellipses, circles, triangles) plus stems; no outlines, faces, pots or shading; reads at 24 dp. Current set: conifer, succulent, leafy, fern, orchid, herb. One new glyph per new archetype.
+**Glyph.** One per care profile, used on cards, on the picker and as the fallback when a plant has no chosen picture. A plant's chosen photo replaces the glyph, cropped round, at the same size (one shared PlantIcon); the glyph's chip is a circle of that size, so both share one footprint. Rules: 48 unit grid; filled shapes only, one colour; built from at most 6 primitives (ellipses, circles, triangles) plus stems; no outlines, faces, pots or shading; reads at 24 dp. Current set, one per archetype: conifer, succulent, leafy, fern, orchid, herb, and for the outdoor archetypes flower (annual bedding), geranium (tender perennial), fruit (fruiting vegetable), sprig (Mediterranean shrub), shrub (hardy flowering shrub), tree (tender evergreen). One new glyph per new archetype.
 
 **ActionCard** (Today, "Do now"). State block; title = plant name; body = the action in plain words; glyph top right; then either:
 - water: PotGauge + short level word + primary button **Watered**;
@@ -87,6 +87,8 @@ Sizes are sp and must scale with the system font size up to 1.3x without clippin
 ## 6. Screens
 
 Mocked: Today, Plant, Add plant step 1 (name search + pick by look).
+
+**Add plant 1, as built (D118).** The name search ignores case, Serbian script, diacritics and English plural endings on the typed name, ranks the whole name, then a whole word, then a word's start, then letters inside a word, and only when nothing matches as typed allows wrong letters: none under 4 letters, one from 4, two from 8. A row is labelled by a name in the script the person typed when one matched. Every plant sharing a shown name is listed, each with one line telling it apart (its hint, else its accepted name). Under "Not sure? Pick what it looks like." an Indoors / Outdoors pair of tiles switches the look tiles between the houseplant looks and the balcony looks; leafy herb is in both. Switching group drops a picked look the new group does not show.
 
 Not mocked yet; build to the rules above and submit screenshots for review:
 - **Add plant 2: where.** Indoors / outdoors as two large tiles; existing places as tiles; new place asks only a name and a city (search, or "Use my location": approximate-location permission only, requested on tap, coordinates rounded to about 1 km; nearest city name from a bundled offline list). No coordinates unless "Advanced" is opened.

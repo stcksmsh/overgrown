@@ -83,8 +83,6 @@ import com.kostavukicevic.plants.R
 import com.kostavukicevic.plants.Texts
 import com.kostavukicevic.plants.caredb.CareDb
 import com.kostavukicevic.plants.caredb.CareGroups
-import com.kostavukicevic.plants.caredb.CommonName
-import com.kostavukicevic.plants.caredb.TellApart
 import com.kostavukicevic.plants.caredb.hintFor
 import com.kostavukicevic.plants.data.PlaceEntity
 import com.kostavukicevic.plants.data.PlantEntity
@@ -197,14 +195,23 @@ internal fun storedPot(p: PlantEntity): Triple<String, String, String> {
 
 // ---- Answers ------------------------------------------------------------------------------
 
-/** The add-plant picker's looks. Herb has no archetype yet, so picking it means the general rules. */
-enum class Look(val glyph: GlyphKind, val archetype: String?, @StringRes val label: Int) {
-    Conifer(GlyphKind.Conifer, "hardy-potted-conifer", R.string.look_conifer),
-    Succulent(GlyphKind.Succulent, "indoor-succulent", R.string.look_succulent),
-    Leafy(GlyphKind.Leafy, "indoor-tropical-foliage", R.string.look_leafy),
-    Fern(GlyphKind.Fern, "indoor-moisture-loving", R.string.look_fern),
-    Orchid(GlyphKind.Orchid, "indoor-epiphytic-orchid", R.string.look_orchid),
-    Herb(GlyphKind.Herb, null, R.string.look_herb),
+/**
+ * The add-plant picker's looks, one per archetype (D118), shown in an indoor and an outdoor group in this order.
+ * Leafy herb is in both: parsley or basil grows on a windowsill as well as on a balcony.
+ */
+enum class Look(val glyph: GlyphKind, val archetype: String, @StringRes val label: Int, val indoor: Boolean, val outdoor: Boolean) {
+    Succulent(GlyphKind.Succulent, "indoor-succulent", R.string.look_succulent, indoor = true, outdoor = false),
+    Leafy(GlyphKind.Leafy, "indoor-tropical-foliage", R.string.look_leafy, indoor = true, outdoor = false),
+    Fern(GlyphKind.Fern, "indoor-moisture-loving", R.string.look_fern, indoor = true, outdoor = false),
+    Orchid(GlyphKind.Orchid, "indoor-epiphytic-orchid", R.string.look_orchid, indoor = true, outdoor = false),
+    Flowers(GlyphKind.Flower, "outdoor-annual-bedding", R.string.look_flowers, indoor = false, outdoor = true),
+    Geranium(GlyphKind.Geranium, "outdoor-tender-perennial", R.string.look_geranium, indoor = false, outdoor = true),
+    Vegetable(GlyphKind.Fruit, "outdoor-fruiting-vegetable", R.string.look_vegetable, indoor = false, outdoor = true),
+    Herb(GlyphKind.Herb, "outdoor-leafy-herb", R.string.look_herb, indoor = true, outdoor = true),
+    WoodyHerb(GlyphKind.Sprig, "outdoor-mediterranean-shrub", R.string.look_woody_herb, indoor = false, outdoor = true),
+    Shrub(GlyphKind.Shrub, "outdoor-hardy-flowering-shrub", R.string.look_shrub, indoor = false, outdoor = true),
+    Citrus(GlyphKind.Tree, "outdoor-tender-evergreen", R.string.look_citrus, indoor = false, outdoor = true),
+    Conifer(GlyphKind.Conifer, "hardy-potted-conifer", R.string.look_conifer, indoor = false, outdoor = true),
 }
 
 enum class Answer(@StringRes val label: Int) { YES(R.string.answer_yes), LITTLE(R.string.answer_little), NO(R.string.answer_no), UNSURE(R.string.answer_unsure) }
@@ -217,66 +224,6 @@ internal fun lightOf(a: Answer) = when (a) { Answer.YES -> "DIRECT"; Answer.LITT
 private fun rainAnswer(rain: String) = when (rain) { "OPEN" -> Answer.YES; "COVERED" -> Answer.NO; else -> Answer.LITTLE }
 private fun windAnswer(wind: String) = when (wind) { "EXPOSED" -> Answer.YES; "SHELTERED" -> Answer.NO; else -> Answer.UNSURE }
 private fun sunAnswer(light: String?) = when (light) { "DIRECT" -> Answer.YES; "HIGH" -> Answer.LITTLE; null -> null; else -> Answer.NO }
-
-/**
- * A name search hit: a species, a name-table row, or an archetype by its own name. [label] is the name that matched.
- * Only a species hit has a [slug]; the others give the plant just an archetype. [tellApart] is the row's hint by
- * language, shown when one of [names] is shared with another hit. [names] is every name of the row that matched,
- * [label] first.
- */
-internal data class CareMatch(
-    val slug: String?,
-    val archetype: String,
-    val label: String,
-    val detail: String?,
-    val tellApart: Map<String, TellApart> = emptyMap(),
-    val names: List<String> = listOf(label),
-)
-
-private const val MAX_MATCHES = 8
-
-/**
- * Species, then name-table rows, both by common names and accepted name, then archetypes by name; case-insensitive
- * substring match. A name row for a taxon whose species already matched is left out: the species row has the care data.
- */
-internal fun searchCare(db: CareDb?, query: String): List<CareMatch> {
-    val q = query.trim()
-    if (db == null || q.length < 2) return emptyList()
-    fun matching(commonNames: Map<String, List<CommonName>>, accepted: String) =
-        (commonNames.values.flatten().map { it.name } + accepted).filter { it.contains(q, ignoreCase = true) }.distinct()
-    val speciesTaxa = HashSet<String>()
-    val species = db.species.mapNotNull { (slug, s) ->
-        matching(s.commonNames, s.taxon.acceptedName).takeIf { it.isNotEmpty() }?.let {
-            speciesTaxa += s.taxon.acceptedName
-            CareMatch(slug, s.archetype, it.first(), s.taxon.acceptedName.takeIf { a -> a != it.first() }, s.tellApart, it)
-        }
-    }
-    val names = db.names.values.filter { it.taxon.acceptedName !in speciesTaxa }.mapNotNull { n ->
-        matching(n.commonNames, n.taxon.acceptedName).takeIf { it.isNotEmpty() }
-            ?.let { CareMatch(null, n.archetype, it.first(), n.taxon.acceptedName.takeIf { a -> a != it.first() }, n.tellApart, it) }
-    }
-    val archetypes = db.archetypes.filter { it.value.name.contains(q, ignoreCase = true) }.map { (id, a) -> CareMatch(null, id, a.name, null) }
-    return (species + names + archetypes).take(MAX_MATCHES)
-}
-
-/**
- * Hits that share a matched name, ignoring case: one common name for different plants (D84), each with that name.
- * The shown label is only a row's first matching name, so "tree" can label one money tree "friendship tree"; the
- * group is on any name the rows share. The typed name is tried first, then longer names before shorter, and each
- * hit is in one group at most.
- */
-internal fun sharedNames(matches: List<CareMatch>, query: String): List<Pair<String, List<CareMatch>>> {
-    val q = query.trim()
-    val candidates = matches.flatMap { m -> m.names.map { it.lowercase() } }.distinct()
-        .sortedWith(compareBy({ !it.equals(q, ignoreCase = true) }, { -it.length }))
-    val left = matches.toMutableList()
-    return candidates.mapNotNull { name ->
-        val group = left.filter { m -> m.names.any { it.equals(name, ignoreCase = true) } }
-        if (group.size < 2) return@mapNotNull null
-        left.removeAll(group)
-        group.first().names.first { it.equals(name, ignoreCase = true) } to group
-    }
-}
 
 // ---- State --------------------------------------------------------------------------------
 
@@ -291,6 +238,8 @@ internal class WizardState(acquiredOn: String) {
     var speciesLabel by mutableStateOf<String?>(null)
     var archetype by mutableStateOf<String?>(null)
     var look by mutableStateOf<Look?>(null)
+    /** The look group the person chose; null until they choose, when [looksOutdoor] decides. */
+    var lookGroupOutdoor by mutableStateOf<Boolean?>(null)
 
     var outdoor by mutableStateOf<Boolean?>(null)
     var placeId by mutableStateOf<Long?>(null)
@@ -345,6 +294,24 @@ internal class WizardState(acquiredOn: String) {
     fun pickLook(l: Look) {
         look = l; archetype = l.archetype; speciesSlug = null; speciesLabel = null
     }
+
+    /**
+     * Shows the outdoor looks or the indoor ones. A picked look that is not in that group is dropped, so the plant
+     * never saves a look the screen no longer shows.
+     */
+    fun pickLookGroup(outdoorLooks: Boolean) {
+        lookGroupOutdoor = outdoorLooks
+        val l = look ?: return
+        if (if (outdoorLooks) !l.outdoor else !l.indoor) {
+            look = null; archetype = null
+        }
+    }
+
+    /**
+     * Whether the outdoor looks are shown: the group the person chose, else the group of the picked look when it is
+     * in one group only, else outdoors when the plant lives outdoors (back from step 2, or editing), else indoors.
+     */
+    fun looksOutdoor(): Boolean = lookGroupOutdoor ?: look?.takeIf { it.indoor != it.outdoor }?.outdoor ?: (outdoor == true)
 
     fun pickKind(out: Boolean) {
         if (outdoor != out) { placeId = null; newPlace = false; rain = null; wind = null; sun = null; light = null }
@@ -424,7 +391,7 @@ internal class WizardState(acquiredOn: String) {
         val saver: Saver<WizardState, Any> = Saver(
             save = { s ->
                 arrayListOf<Any?>(
-                    s.step, s.loaded, s.showErrors, s.name, s.speciesSlug, s.speciesLabel, s.archetype, s.look?.ordinal,
+                    s.step, s.loaded, s.showErrors, s.name, s.speciesSlug, s.speciesLabel, s.archetype, s.look?.ordinal, s.lookGroupOutdoor,
                     s.outdoor, s.placeId, s.newPlace, s.placeName, s.cityQuery, s.cityPicked, s.lat, s.lon, s.placeAdvanced,
                     s.potWidth, s.storedPotWidth, s.potHeight, s.shape, s.material, s.drainage, s.nursery, s.canopy, s.volumeOverride, s.potAdvanced, s.acquiredOn,
                     s.rain?.ordinal, s.wind?.ordinal, s.sun?.ordinal, s.light, s.savedPlantId, s.heightBeforeClear,
@@ -439,7 +406,7 @@ internal class WizardState(acquiredOn: String) {
                 fun answer() = (v.next() as Int?)?.let(Answer.entries::get)
                 WizardState("").apply {
                     step = int(); loaded = bool(); showErrors = bool(); name = str(); speciesSlug = strOrNull(); speciesLabel = strOrNull()
-                    archetype = strOrNull(); look = (v.next() as Int?)?.let(Look.entries::get)
+                    archetype = strOrNull(); look = (v.next() as Int?)?.let(Look.entries::get); lookGroupOutdoor = v.next() as Boolean?
                     outdoor = v.next() as Boolean?; placeId = v.next() as Long?; newPlace = bool(); placeName = str(); cityQuery = str()
                     cityPicked = strOrNull(); lat = str(); lon = str(); placeAdvanced = bool()
                     potWidth = str(); storedPotWidth = strOrNull(); potHeight = str(); shape = strOrNull(); material = str(); drainage = bool(); nursery = bool(); canopy = str()
@@ -484,7 +451,7 @@ fun AddPlantWizard(plantId: Long?, onDone: () -> Unit, careDb: CareDb? = remembe
         st.speciesLabel = p.speciesSlug?.let { careDb?.species(it) }?.let { it.commonNames["en"]?.firstOrNull()?.name ?: it.taxon.acceptedName }
             // A species this build's database lacks keeps its stored name rather than searching again.
             ?: p.speciesSlug?.let { p.name }
-        if (p.speciesSlug == null) st.look = Look.entries.firstOrNull { it.archetype != null && it.archetype == p.archetypeId }
+        if (p.speciesSlug == null) st.look = Look.entries.firstOrNull { it.archetype == p.archetypeId }
         if (place != null) { st.outdoor = place.outdoor; st.pickPlace(place, p.lightClass) }
         st.material = p.potMaterial; st.drainage = p.drainageHoles; st.nursery = p.inNurseryPot
         st.canopy = plain(p.canopyWidthCm); st.acquiredOn = p.acquiredOn
@@ -746,15 +713,17 @@ private fun PlantStep(st: WizardState, db: CareDb?) {
         val shared = remember(matches) { sharedNames(matches, st.name) }
         for ((sharedName, group) in shared) {
             // The typed spelling when it is the whole name, so the line repeats what the person wrote.
-            val name = st.name.trim().takeIf { it.equals(sharedName, ignoreCase = true) } ?: sharedName
+            val name = st.name.trim().takeIf { sameName(it, sharedName) } ?: sharedName
             Text(voicedPlural(R.plurals.wizard_shared_name, group.size, group.size, name), style = Type.secondary, color = c.ink)
         }
         val language = LocalConfiguration.current.locales[0].language
         for (m in matches) {
             val sharedName = shared.firstOrNull { (_, g) -> m in g }?.first
+            // One line tells a plant from others of its name: the hint where the data has one, else the accepted name.
             val hint = m.tellApart.hintFor(language)?.takeIf { sharedName != null }
+            val detail = m.detail.takeIf { hint == null }
             // Under a shared-name line the row is labelled by that name, in its own spelling, so line and rows agree.
-            val label = sharedName?.let { n -> m.names.first { it.equals(n, ignoreCase = true) } } ?: m.label
+            val label = sharedName?.let { n -> m.names.first { sameName(it, n) } } ?: m.label
             Row(
                 Modifier.fillMaxWidth().heightIn(min = Spacing.minTouchTarget).clip(RoundedCornerShape(Radius.button))
                     .background(c.surface).clickable(role = Role.Button) { st.pickSpecies(m.copy(label = label)) }
@@ -764,14 +733,19 @@ private fun PlantStep(st: WizardState, db: CareDb?) {
                 Glyph(glyphFor(m.archetype), c.ink, null, size = 28.dp)
                 Column(Modifier.padding(start = Spacing.grid * 3)) {
                     Text(label, style = Type.label, color = c.ink)
-                    m.detail?.let { Text(it, style = Type.secondary, color = c.muted) }
+                    detail?.let { Text(it, style = Type.secondary, color = c.muted) }
                     hint?.let { Text(it, style = Type.secondary, color = c.ink) }
                 }
             }
         }
     }
     Text(stringResource(R.string.wizard_look_title), style = Type.secondary, color = c.ink)
-    TileGrid(Look.entries, columns = 2, minHeight = 122.dp) { l, m ->
+    val outdoorLooks = st.looksOutdoor()
+    // Which group of looks shows; choosing one picks nothing for the plant, and drops a look the other group held.
+    TileGrid(listOf(false, true), columns = 2, minHeight = 64.dp) { out, m ->
+        Tile(stringResource(if (out) R.string.wizard_looks_outdoor else R.string.wizard_looks_indoor), outdoorLooks == out, { st.pickLookGroup(out) }, m)
+    }
+    TileGrid(Look.entries.filter { if (outdoorLooks) it.outdoor else it.indoor }, columns = 2, minHeight = 122.dp) { l, m ->
         Tile(stringResource(l.label), st.look == l, { st.pickLook(l) }, m) { color -> Glyph(l.glyph, color, null, size = 40.dp) }
     }
     if (st.archetype == null) Text(stringResource(R.string.wizard_general_rules), style = Type.secondary, color = c.muted)

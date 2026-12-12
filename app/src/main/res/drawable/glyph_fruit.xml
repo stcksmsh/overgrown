@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Glyph: filled shapes plus round-capped stems, one colour (tinted at the use site). 48-unit grid, see docs/DESIGN.md section 5. -->
+<!-- Tomato or pepper (outdoor fruiting vegetable): two round fruits hanging from a vine, with one leaf. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path android:strokeColor="#FF000000" android:strokeWidth="3" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M24,3V12 M24,12L15,21 M24,12L32,24" />
+    <path android:fillColor="#FF000000" android:pathData="M6.5,29.5 a8.5,8.5 0 1,0 17,0 a8.5,8.5 0 1,0 -17,0 z" />
+    <path android:fillColor="#FF000000" android:pathData="M24,33 a8.5,8.5 0 1,0 17,0 a8.5,8.5 0 1,0 -17,0 z" />
+    <group android:pivotX="32" android:pivotY="8" android:rotation="-25">
+      <path android:fillColor="#FF000000" android:pathData="M25.5,8 a6.5,3.5 0 1,0 13,0 a6.5,3.5 0 1,0 -13,0 z" />
+    </group>
+</vector>
