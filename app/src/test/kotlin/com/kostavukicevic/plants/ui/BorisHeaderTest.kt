@@ -17,6 +17,7 @@ import com.kostavukicevic.plants.Texts
 import com.kostavukicevic.plants.Voice
 import com.kostavukicevic.plants.data.AlertEvent
 import com.kostavukicevic.plants.data.AlertKind
+import com.kostavukicevic.plants.data.EventNight
 import com.kostavukicevic.plants.data.PlantStatus
 import com.kostavukicevic.plants.engine.Action
 import com.kostavukicevic.plants.engine.AlertType
@@ -175,10 +176,11 @@ class BorisHeaderTest {
     @Test
     fun theBringInWhyIsTheEventAndItsSourcedReasonInBothVoices() {
         val frost = AlertEvent(AlertKind.COLD, LocalDate(2026, 11, 25), LocalDate(2026, 11, 26), AlertType.FROST, listOf(thursday.plant))
-        val b = BringIn(thursday.plant, BALCONY, frost)
+        // With its coldest night, as bringIns builds it: the card gives the degrees, so the event line is the sheet's alone.
+        val b = BringIn(thursday.plant, BALCONY, frost, EventNight(LocalDate(2026, 11, 25), -2.0, AlertType.FROST))
         compose.setContent {
             CompositionLocalProvider(LocalBoris provides true) {
-                OvergrownTheme { BringInCard(b, BringInActions(emptyList(), emptyMap(), { _, _, _ -> }, { _, _ -> }, {}), TODAY) }
+                OvergrownTheme { BringInCard(b, TODAY, explain = false, onBroughtIn = {}, onDetails = {}) }
             }
         }
         openWhy(s(R.string.why_bring_in_spoken, "Fern"))
