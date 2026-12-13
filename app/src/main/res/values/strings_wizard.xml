@@ -81,7 +81,7 @@
     <string name="wizard_light_direct_hint">Sun reaches the leaves for part of the day.</string>
     <string name="wizard_light_high">Bright, no direct sun</string>
     <string name="wizard_light_high_hint">Close to a bright window, with no sun on the leaves.</string>
-    <string name="wizard_light_medium">Medium</string>
+    <string name="wizard_light_medium">Medium light</string>
     <string name="wizard_light_medium_hint">Default. A bright room, a few steps from the window.</string>
     <string name="wizard_light_low">Dim</string>
     <string name="wizard_light_low_hint">Far from a window, or a north-facing room.</string>

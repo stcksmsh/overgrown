@@ -338,6 +338,7 @@ object Notifier {
         val parts = listOfNotNull(
             plan.waterLeft.takeIf { it > 0 }?.let { c.resources.getQuantityString(R.plurals.before_notify_water, it, it) },
             plan.protectLeft.takeIf { it > 0 }?.let { c.resources.getQuantityString(R.plurals.before_notify_protect, it, it) },
+            plan.heldLeft.takeIf { it > 0 }?.let { c.resources.getQuantityString(R.plurals.before_notify_held, it, it) },
         )
         if (parts.isEmpty()) return false
         val text = c.getString(R.string.before_notify, parts.reduce { acc, p -> c.getString(R.string.today_day_list, acc, p) })
@@ -667,7 +668,7 @@ class Scheduler(private val context: Context, private val graph: Graph) {
         // One posted for an ended or replaced trip comes down with its record.
         if (stale.isNotEmpty()) prefs.edit { for (k in stale) remove(k) }
         if (plan == null || stale.isNotEmpty()) Notifier.cancelBefore(context)
-        if (plan == null || key == null || alertPosted(key) || plan.waterLeft + plan.protectLeft == 0) return
+        if (plan == null || key == null || alertPosted(key) || plan.waterLeft + plan.protectLeft + plan.heldLeft == 0) return
         val at = plan.trip.leave.minus(DatePeriod(days = 1)).atTime(graph.settings.reminderTime.first()).toInstant(zone)
         enqueue("before", at - now, workDataOf(NotifyWorker.KIND to NotifyWorker.KIND_BEFORE))
     }

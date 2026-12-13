@@ -2,6 +2,7 @@
 package com.kostavukicevic.plants
 
 import android.content.Context
+import androidx.annotation.StringRes
 import com.kostavukicevic.plants.data.AlertEvent
 import com.kostavukicevic.plants.data.AlertKind
 import com.kostavukicevic.plants.data.CareSource
@@ -65,21 +66,35 @@ object Texts {
 
     /** One short sentence per kind of weather alert, over the days it falls on: "Frost Mon-Tue, Thu." */
     fun alertSummary(c: Context, alerts: List<Alert>, today: LocalDate): String =
-        alerts.groupBy { if (it.type == AlertType.ROOT_FREEZE_STRONG || it.type == AlertType.FROST) AlertType.ROOT_FREEZE_CAUTION else it.type }
+        alerts.groupBy { summaryLine(it.type) }
             .entries.sortedBy { (_, a) -> a.minOf { it.date } }
-            .joinToString(" ") { (type, a) ->
+            .joinToString(" ") { (line, a) ->
                 val days = dayRuns(a.map { it.date }).map { (first, last) ->
                     if (first == last) day(first, today) else c.getString(R.string.today_day_range, day(first, today), day(last, today))
                 }.reduce { acc, run -> c.getString(R.string.today_day_list, acc, run) }
-                when (type) {
-                    AlertType.ROOT_FREEZE_CAUTION, AlertType.ROOT_FREEZE_STRONG, AlertType.FROST -> c.getString(R.string.today_alert_frost, days)
-                    AlertType.COLD -> c.getString(R.string.event_cold, days)
-                    AlertType.HEAT -> c.getString(R.string.today_alert_heat, days)
-                    AlertType.HEAVY_RAIN -> c.getString(R.string.today_alert_heavy_rain, days)
-                    AlertType.WIND -> c.getString(R.string.today_alert_wind, days)
-                    AlertType.WATERLOGGING -> c.getString(R.string.today_alert_waterlogging)
-                }
+                if (line == R.string.today_alert_waterlogging) c.getString(line) else c.getString(line, days)
             }
+
+    @StringRes
+    private fun summaryLine(type: AlertType) = when (type) {
+        AlertType.ROOT_FREEZE_CAUTION, AlertType.ROOT_FREEZE_STRONG, AlertType.COLD, AlertType.FROST -> coldName(type)
+        AlertType.HEAT -> R.string.today_alert_heat
+        AlertType.HEAVY_RAIN -> R.string.today_alert_heavy_rain
+        AlertType.WIND -> R.string.today_alert_wind
+        AlertType.WATERLOGGING -> R.string.today_alert_waterlogging
+    }
+
+    /**
+     * A cold event's one name, by its severity, on the card, the Today line and the notification: severe frost for
+     * roots freezing hard in the pot, frost for a tender plant's frost or the milder root freeze, and cold nights below
+     * a plant's own minimum. [title] gives the notification title's form, "Frost Mon-Wed: Boris"; else "Frost Mon-Wed.".
+     */
+    @StringRes
+    fun coldName(severity: AlertType, title: Boolean = false): Int = when (severity) {
+        AlertType.COLD -> if (title) R.string.notif_event_cold else R.string.event_cold_nights
+        AlertType.ROOT_FREEZE_STRONG -> if (title) R.string.notif_event_cold_strong else R.string.event_cold_strong
+        else -> if (title) R.string.notif_event_frost else R.string.event_cold
+    }
 
     /** [alertSummary] over alert events, so the line agrees with the cards shown above it. */
     fun eventSummary(c: Context, events: List<AlertEvent>, today: LocalDate): String =
@@ -127,14 +142,7 @@ object Texts {
     fun eventWhat(c: Context, e: AlertEvent, today: LocalDate): String {
         val days = eventDays(c, e, today)
         return when (e.kind) {
-            AlertKind.COLD -> c.getString(
-                when (e.severity) {
-                    AlertType.FROST -> R.string.today_alert_frost
-                    AlertType.ROOT_FREEZE_STRONG -> R.string.event_cold_strong
-                    else -> R.string.event_cold
-                },
-                days,
-            )
+            AlertKind.COLD -> c.getString(coldName(e.severity), days)
             AlertKind.HEAT -> c.getString(R.string.today_alert_heat, days)
             AlertKind.HEAVY_RAIN -> c.getString(R.string.today_alert_heavy_rain, days)
             AlertKind.WIND -> c.getString(R.string.today_alert_wind, days)
@@ -193,7 +201,7 @@ object Texts {
         val days = eventDays(c, e, today)
         val plants = eventPlants(c, e)
         return when (e.kind) {
-            AlertKind.COLD -> c.getString(if (e.severity == AlertType.COLD) R.string.notif_event_cold else R.string.notif_event_frost, days, plants)
+            AlertKind.COLD -> c.getString(coldName(e.severity, title = true), days, plants)
             AlertKind.HEAT -> c.getString(R.string.notif_event_heat, days, plants)
             AlertKind.HEAVY_RAIN -> c.getString(R.string.notif_event_heavy_rain, days, plants)
             AlertKind.WIND -> c.getString(R.string.notif_event_wind, days, plants)

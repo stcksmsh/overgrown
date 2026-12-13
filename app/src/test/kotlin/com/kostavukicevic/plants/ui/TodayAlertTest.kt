@@ -40,6 +40,7 @@ import com.kostavukicevic.plants.data.GardenDb
 import com.kostavukicevic.plants.data.PlantEntity
 import com.kostavukicevic.plants.data.WeatherDayEntity
 import com.kostavukicevic.plants.engine.AlertType
+import com.kostavukicevic.plants.engine.Coefficients
 import com.kostavukicevic.plants.notify.Notifier
 import com.kostavukicevic.plants.ui.theme.Overgrown
 import com.kostavukicevic.plants.ui.theme.OvergrownTheme
@@ -241,8 +242,36 @@ class TenderColdAlertTest {
         assertEquals(AlertType.COLD, e.severity)
         assertEquals("Cold nights Tue-Wed. Bring Basil indoors or cover for the night.", Texts.eventCard(app, e, today))
         showsCard(g, e)
-        assertEquals("Cold Tue-Wed: Basil" to "Bring Basil indoors or cover for the night.", notification(e, today, boris = false))
-        assertEquals("Cold Tue-Wed: Basil" to "Bring Basil indoors or cover for the night. Tender. Not built for this.", notification(e, today, boris = true))
+        assertEquals("Cold nights Tue-Wed: Basil" to "Bring Basil indoors or cover for the night.", notification(e, today, boris = false))
+        assertEquals("Cold nights Tue-Wed: Basil" to "Bring Basil indoors or cover for the night. Tender. Not built for this.", notification(e, today, boris = true))
+    }
+
+    @Test
+    fun theFrostAlertAndTheDayStripMarkFrostFromTheSameTemperature() {
+        // Basil is frost-tender, so a night at the alert's threshold is a frost alert; just above it is only below its minimum.
+        for ((tMin, frost) in listOf(Coefficients.FROST_ALERT_C to true, Coefficients.FROST_ALERT_C + 0.1 to false)) {
+            val (g, e) = basilAt(tMin)
+            assertEquals("at $tMin", if (frost) AlertType.FROST else AlertType.COLD, e.severity)
+            val strip = runBlocking { g.garden.outlook(g.garden.status(e.plants.single().id)!!) }
+            assertEquals("at $tMin", listOf(frost, frost), strip.take(2).map { it.frost })
+        }
+    }
+
+    @Test
+    fun aHardyPlantGetsNoFrostMarkAtTheTenderFrostThreshold() {
+        val (g, db) = fixedClockGraph()
+        val placeId = runBlocking { g.garden.savePlace(BALCONY.copy(id = 0)) }
+        val today = g.garden.today()
+        val days = (0..1).map { n ->
+            WeatherDayEntity(placeId, LocalDate.fromEpochDays(today.toEpochDays() + n).toString(), 2.0, 10.0, 0.0, provider = "OPEN_METEO", fetchedAtEpochMs = PLANT_TEST_NOW.toEpochMilliseconds())
+        }
+        val boris = runBlocking {
+            db.dao().upsertWeather(days)
+            g.garden.savePlant(PlantEntity(name = "Boris", placeId = placeId, archetypeId = "hardy-potted-conifer", canopyWidthCm = 20.0, potVolumeL = 2.0, acquiredOn = "2026-01-01"))
+        }
+        assertEquals(emptyList<AlertEvent>(), runBlocking { g.garden.alertEvents() })
+        val strip = runBlocking { g.garden.outlook(g.garden.status(boris)!!) }
+        assertEquals(listOf(false, false), strip.take(2).map { it.frost })
     }
 
     @Test
@@ -263,13 +292,28 @@ class AlertWordsTest {
     private val c = ApplicationProvider.getApplicationContext<Application>()
 
     @Test
+    fun eachColdSeverityHasOneNameOnTheCardTheTodayLineAndTheNotification() {
+        val names = listOf(AlertType.COLD, AlertType.ROOT_FREEZE_CAUTION, AlertType.ROOT_FREEZE_STRONG, AlertType.FROST).associateWith { type ->
+            val e = event(AlertKind.COLD, type, 25, 25, "Boris")
+            val name = Texts.eventWhat(c, e, TODAY).removeSuffix(" Wed.")
+            assertEquals("$name Wed.", Texts.eventSummary(c, listOf(e), TODAY))
+            assertEquals("$name Wed: Boris", Texts.eventTitle(c, e, TODAY))
+            name
+        }
+        assertEquals(
+            mapOf(AlertType.COLD to "Cold nights", AlertType.ROOT_FREEZE_CAUTION to "Frost", AlertType.ROOT_FREEZE_STRONG to "Severe frost", AlertType.FROST to "Frost"),
+            names,
+        )
+    }
+
+    @Test
     fun frostTitleStartsWithTheEventAndNamesEveryPlant() {
         // Seen from Monday 23 Nov; TODAY is the Tuesday after.
         val frost = event(AlertKind.COLD, AlertType.ROOT_FREEZE_CAUTION, 23, 25, "Boris")
         assertEquals("Frost Mon-Wed: Boris", Texts.eventTitle(c, frost, LocalDate(2026, 11, 23)))
         val three = event(AlertKind.COLD, AlertType.ROOT_FREEZE_CAUTION, 25, 25, "Boris", "Fern", "Ivy")
         assertEquals("Frost Wed: Boris, Fern and Ivy", Texts.eventTitle(c, three, TODAY))
-        assertEquals("Cold nights Wed. Bring Boris, Fern and Ivy in for the night, or at least against a wall.", Texts.eventCard(c, three, TODAY))
+        assertEquals("Frost Wed. Bring Boris, Fern and Ivy in for the night, or at least against a wall.", Texts.eventCard(c, three, TODAY))
         val strong = event(AlertKind.COLD, AlertType.ROOT_FREEZE_STRONG, 25, 27, "Boris", "Fern")
         assertEquals("Severe frost Wed-Fri. Move Boris and Fern somewhere sheltered.", Texts.eventCard(c, strong, TODAY))
     }

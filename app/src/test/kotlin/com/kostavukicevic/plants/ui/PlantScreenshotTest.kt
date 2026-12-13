@@ -100,7 +100,7 @@ class PlantScreenshotTest(private val dark: Boolean, private val fontScale: Floa
                 val frost = i == 3 || i == 6
                 WeatherDayEntity(
                     placeId = balcony, date = today.plus(DatePeriod(days = i)).toString(),
-                    tMinC = if (frost) -3.0 else 4.0, tMaxC = if (frost) 3.0 else 11.0,
+                    tMinC = if (frost) -6.0 else 4.0, tMaxC = if (frost) 3.0 else 11.0,
                     precipitationMm = if (i == 5) 8.0 else 0.0, provider = "test", fetchedAtEpochMs = PLANT_TEST_NOW.toEpochMilliseconds(),
                 )
             },

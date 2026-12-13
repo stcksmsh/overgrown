@@ -390,6 +390,9 @@ internal fun App(
                         onAddPlace = { go(screen, Screen.EditPlace(null)) },
                         askWatered = screen.askWatered,
                         asked = asked,
+                        // Asked once per notification tap: the entry no longer asks, so coming back to it from a
+                        // screen pushed over it does not ask again. The same key keeps the screen and its question.
+                        onAsked = { stack.indexOf(screen).takeIf { it >= 0 }?.let { stack[it] = Screen.Plant(screen.id) } },
                     )
                     is Screen.EditPlant -> AddPlantWizard(screen.id, onDone = { back(screen) })
                     is Screen.EditPlace -> EditPlaceScreen(screen.id, onDone = { back(screen) })

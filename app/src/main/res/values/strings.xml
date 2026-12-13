@@ -35,7 +35,6 @@
     <string name="today_add_first">Add your first plant</string>
     <string name="today_all_fine">Nothing to water today.</string>
     <string name="today_nothing_to_water">Nothing to water.</string>
-    <string name="today_alert_frost">Frost %1$s.</string>
     <string name="today_alert_heat">Heat %1$s.</string>
     <string name="today_alert_heavy_rain">Heavy rain %1$s.</string>
     <string name="today_alert_wind">Wind %1$s.</string>
@@ -155,12 +154,8 @@
     <string name="new_spot_name">Indoors</string>
     <!-- The default name of a later one. %1$d is a number from 2, e.g. "Indoors 2". -->
     <string name="new_spot_name_n">Indoors %1$d</string>
-    <!-- A saved spot's warmth and light in words. %1$s is a warmth name, e.g. "Cool spot"; %2$s a light, e.g. "medium light". -->
-    <string name="spot_words">%1$s, %2$s</string>
-    <string name="spot_light_low">low light</string>
-    <string name="spot_light_medium">medium light</string>
-    <string name="spot_light_high">bright light</string>
-    <string name="spot_light_direct">direct sun</string>
+    <!-- A saved spot's warmth and light in words, as the pickers name them. %1$s is a warmth name, e.g. "Cool spot"; %2$s a light, e.g. "Medium light". -->
+    <string name="spot_words">%1$s · %2$s</string>
     <!-- Once the cold nights are over. %1$s is the plant's name, %2$s its outdoor place's, e.g. "Take Boris back out to Balcony". -->
     <string name="take_out_title">Take %1$s back out to %2$s</string>
     <!-- On the bring-in card, the Details page and the cold notification: asks where each plant went. -->

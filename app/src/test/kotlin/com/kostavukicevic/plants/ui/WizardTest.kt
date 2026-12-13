@@ -1100,6 +1100,15 @@ class WizardTest {
         assertTrue(plants().isEmpty())
     }
 
+    @Test
+    fun editingANameOnlyPlantReopensWithNoLookSelected() {
+        val id = stored(PlantEntity(name = "Named plant", placeId = 0, canopyWidthCm = 20.0, potVolumeL = 1.0, acquiredOn = "2026-01-01"))
+        startEditing(id, "Named plant")
+        compose.waitForIdle()
+        // Other has no archetype either, so it is not selected for a plant that never picked a look.
+        Look.entries.filter { it.indoor }.forEach { compose.onNodeWithText(s(it.label)).performScrollTo().assertIsNotSelected() }
+    }
+
     private fun stored(plant: PlantEntity): Long = runBlocking {
         val room = g.garden.savePlace(PlaceEntity(name = "Room", outdoor = false, latitude = 44.8, longitude = 20.5))
         g.garden.savePlant(plant.copy(placeId = room, lightClass = "MEDIUM"))
