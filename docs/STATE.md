@@ -20,7 +20,7 @@ App #149 (D107, 3abc48d), #150 (D108, 70b84fb), #152 (D109), #153 (D110), #154 (
 
 PARKED 13 Dec by the owner until Wednesday evening (usage): start no builders or reviewers until he resumes.
 - #174 engine-drain-evap: remote head 89edb24 (review must-fix); round-4 work local only, branch drain-r4 at dec96ec in `.claude/worktrees/agent-a2771d5de4343f414` (flat excess 0.15 v/v, Schulker IMC mapping). Fails 4 pot-P anchors: small indoor nursery pots hold 0.09-0.12 of volume full-to-dry vs engine AWF ~0.32. Blocked on owner decisions 1-2 below. Brief `.claude/tmp/c31/briefs/engine-drain-evap.md`.
-- claude/q-label-minors (#177 minors; brief `.claude/tmp/c31/briefs/q-label-minors.md`): builder stopped mid-work; WIP pushed at 876da3b, untested, no PR. Adds an OutlookDay frost severity (Garden.kt) so the strip says "Severe frost"; before_held becomes "%1$s. %2$s. Check it when you're back". Resume: fresh builder on the branch, run tests, add held-line golden, open PR.
+- q-label-minors #182 merged ccb8523: strip says "Severe frost" (OutlookDay.strong), before_held "%1$s. %2$s. Check it when you're back", held-line goldens. Open minors: no Garden test that outlook sets `strong`; stripFrost derives its word from the event string.
 
 ## Next, in order
 
