@@ -22,9 +22,11 @@ import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.kostavukicevic.plants.Graph
 import com.kostavukicevic.plants.R
 import com.kostavukicevic.plants.data.PlaceEntity
+import com.kostavukicevic.plants.data.PlantEntity
 import com.kostavukicevic.plants.ui.theme.OvergrownTheme
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -70,7 +72,7 @@ class PlaceEditorTest {
         compose.waitUntil(5_000) { compose.onAllNodes(hasText("Living room")).fetchSemanticsNodes().isNotEmpty() }
 
         compose.onNodeWithText(s(R.string.light_check)).assertDoesNotExist()
-        compose.onNodeWithText(s(R.string.light_high)).assertIsSelected()
+        compose.onNodeWithText(s(R.string.wizard_light_high)).assertIsSelected()
         compose.onNodeWithContentDescription(s(R.string.field_dry_air)).assertExists()
         captureScreenRoboImage(
             "src/test/snapshots/place_editor_indoor_light_1.0x.png",
@@ -93,8 +95,8 @@ class PlaceEditorTest {
         val id = runBlocking { g.garden.savePlace(PlaceEntity(name = "Shelf", outdoor = false, latitude = 44.8, longitude = 20.5, lightClass = "MEDIUM")) }
         compose.setContent { OvergrownTheme { EditPlaceScreen(id, onDone = { done = true }) } }
         compose.waitUntil(5_000) { compose.onAllNodes(hasText("Shelf")).fetchSemanticsNodes().isNotEmpty() }
-        compose.waitUntil(5_000) { runCatching { compose.onNodeWithText(s(R.string.light_medium)).assertIsSelected() }.isSuccess }
-        compose.onNodeWithText(s(R.string.light_low)).performScrollTo().performClick()
+        compose.waitUntil(5_000) { runCatching { compose.onNodeWithText(s(R.string.wizard_light_medium)).assertIsSelected() }.isSuccess }
+        compose.onNodeWithText(s(R.string.wizard_light_low)).performScrollTo().performClick()
         compose.onNodeWithText(s(R.string.save)).performScrollTo().performClick()
         compose.waitUntil(5_000) { done }
         assertEquals("LOW", runBlocking { g.garden.place(id) }!!.lightClass)
@@ -105,7 +107,7 @@ class PlaceEditorTest {
         val id = runBlocking { g.garden.savePlace(PlaceEntity(name = "Shelf", outdoor = false, latitude = 44.8, longitude = 20.5)) }
         compose.setContent { OvergrownTheme { EditPlaceScreen(id, onDone = { done = true }) } }
         compose.waitUntil(5_000) { compose.onAllNodes(hasText("Shelf")).fetchSemanticsNodes().isNotEmpty() }
-        compose.waitUntil(5_000) { runCatching { compose.onNodeWithText(s(R.string.light_medium)).assertIsSelected() }.isSuccess }
+        compose.waitUntil(5_000) { runCatching { compose.onNodeWithText(s(R.string.wizard_light_medium)).assertIsSelected() }.isSuccess }
         compose.onNodeWithText(s(R.string.save)).performScrollTo().performClick()
         compose.waitUntil(5_000) { done }
         assertEquals("MEDIUM", runBlocking { g.garden.place(id) }!!.lightClass)
@@ -148,5 +150,37 @@ class PlaceEditorTest {
         for (w in listOf(R.string.warmth_warm, R.string.warmth_cool_spot, R.string.warmth_cold_room, R.string.warmth_by_heater)) {
             compose.onNodeWithText(s(w)).assertDoesNotExist()
         }
+    }
+
+    @Test
+    fun switchingAPlaceWithPlantsToIndoorIsBlockedWithAReasonAndAnEmptyPlaceSwitches() {
+        val full = runBlocking { g.garden.savePlace(PlaceEntity(name = "Terrace", outdoor = true, latitude = 44.8, longitude = 20.5)) }
+        runBlocking { g.garden.savePlant(PlantEntity(name = "Pot", placeId = full, canopyWidthCm = 20.0, potVolumeL = 2.0, acquiredOn = "2026-01-01")) }
+        val empty = runBlocking { g.garden.savePlace(PlaceEntity(name = "Yard", outdoor = true, latitude = 44.8, longitude = 20.5)) }
+        var open by mutableStateOf<Long?>(full)
+        compose.setContent { OvergrownTheme { open?.let { id -> EditPlaceScreen(id, onDone = { done = true }) } } }
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText("Terrace")).fetchSemanticsNodes().isNotEmpty() }
+
+        compose.onNodeWithText(s(R.string.place_indoor_blocked)).assertDoesNotExist()
+        compose.onNodeWithText(s(R.string.place_indoor)).performScrollTo().performClick()
+        compose.onNodeWithText(s(R.string.place_indoor_blocked)).assertExists()
+        compose.onNodeWithText(s(R.string.save)).performScrollTo().performClick()
+        compose.waitForIdle()
+        assertFalse(done)
+        assertTrue(runBlocking { g.garden.place(full) }!!.outdoor)
+
+        // Back to outdoor: nothing blocks it.
+        compose.onNodeWithText(s(R.string.place_outdoor)).performScrollTo().performClick()
+        compose.onNodeWithText(s(R.string.place_indoor_blocked)).assertDoesNotExist()
+
+        // A place with no plants asks nothing.
+        compose.runOnIdle { open = null }
+        compose.runOnIdle { open = empty }
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText("Yard")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(s(R.string.place_indoor)).performScrollTo().performClick()
+        compose.onNodeWithText(s(R.string.place_indoor_blocked)).assertDoesNotExist()
+        compose.onNodeWithText(s(R.string.save)).performScrollTo().performClick()
+        compose.waitUntil(5_000) { done }
+        assertFalse(runBlocking { g.garden.place(empty) }!!.outdoor)
     }
 }

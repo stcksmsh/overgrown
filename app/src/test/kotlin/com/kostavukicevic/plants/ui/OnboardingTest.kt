@@ -135,8 +135,8 @@ class OnboardingTest {
         press(R.string.wizard_next_pot)
         field(R.string.wizard_pot_width).performTextInput("20")
         field(R.string.wizard_plant_width).performTextInput("30")
-        press(R.string.wizard_next_exposure)
-        tap(R.string.answer_little)
+        press(R.string.wizard_next_light)
+        tap(R.string.wizard_light_high)
         press(R.string.save)
     }
 

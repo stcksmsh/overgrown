@@ -1061,3 +1061,15 @@ Review minors left open: the Indoors/Outdoors switch tiles look the same as the 
 
 PR #168 (7a759bc), D114 item 7. Today opens with one summary line and a 44 dp mark; a tap opens the week (today plus six days: weather events and each plant's next prompt from `nextPrompt`). Until the Boris art exists the mark is the app's launcher icon on moss, not a Boris placeholder; the art takes the same slot. Voiced (D52): the header line, and the first line of a soil-check Why. Plain in both voices: the week sheet, the soil Why details, and the whole bring-in Why (event plus its sourced Why line, rule 7). The soil Why describes the engine reason (UNCERTAIN, winter DRY_BY_MODEL, WINTER_FLOOR) and gives no care advice. The bring-in Why is on `BringInCard`, the only bring-in card since #162, so it shows by default; its button row is a FlowRow so the three buttons wrap at large font scales.
 Review minors left open: the soil card's Why? button sits indented from the answer buttons; the week sheet's gap under a day heading is larger than between its rows.
+
+## D121. Add-plant questions: one light, plain rain and wind, defaults shown
+
+PR #176, question audit items 6, 7, 8, 14, 15, 16. The sun question is gone: light is one choice (Direct sun / Bright, no direct sun / Medium / Dim) with Medium selected. Rain is Fully open / Partly covered / Fully covered and wind Sheltered / Normal / Exposed, each with a hint; the default is selected and its hint starts "Default". "Not sure" is removed everywhere, so a skipped question keeps the default (partly covered, normal, medium). The place editor uses the same composables, words and defaults, so a place made in either screen starts the same (the editor's old default was fully open). Answers are tiles with a check mark (I5). A light class has one name on every screen. Looks gets "Other / not sure", stored with no archetype, so the general defaults apply; a typed-name plant reopens with no look selected, since Other cannot be told apart from no look. Alerts: the wind alert is not raised for a SHELTERED place.
+
+## D122. A place with plants cannot be switched to indoor
+
+Question audit D3. Switching an outdoor place to indoor would leave its plants with no light class. Asking every plant's light in the place editor is a larger change than the editor needs, so Save is blocked with a short reason while the place has plants; an empty place switches freely. To move plants indoors, put them in an indoor place first.
+
+## D123. Porous pot material is stored as unglazed terracotta
+
+Question audit item 14. "Porous: concrete, fabric, wood" is a wizard choice only. It is stored as UNGLAZED_TERRACOTTA because the engine's PotMaterial enum and its factors are outside this slice, and porous pots dry like terracotta. A plant saved as Porous reopens showing Unglazed terracotta. The owner may want a real enum value later.

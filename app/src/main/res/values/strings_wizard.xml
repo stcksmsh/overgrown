@@ -6,7 +6,8 @@
     <string name="wizard_progress_description">Step %1$d of %2$d</string>
     <string name="wizard_next_where">Next: where it lives</string>
     <string name="wizard_next_pot">Next: the pot</string>
-    <string name="wizard_next_exposure">Next: sun and rain</string>
+    <string name="wizard_next_light">Next: light</string>
+    <string name="wizard_next_weather">Next: rain and wind</string>
     <string name="wizard_fix_above">Check the answers above.</string>
     <string name="wizard_save_failed">Could not save the plant. Try again.</string>
 
@@ -24,8 +25,10 @@
     <string name="look_conifer">Conifer</string>
     <string name="look_succulent">Succulent or cactus</string>
     <string name="look_leafy">Leafy tropical</string>
-    <string name="look_fern">Fern</string>
+    <string name="look_fern">Ferns and moisture lovers</string>
     <string name="look_orchid">Orchid</string>
+    <!-- Stores no look: the plant gets the general rules a name-only plant gets. -->
+    <string name="look_other">Other / not sure</string>
     <!-- Look tiles name a kind of plant by examples people know; each maps to one care archetype. -->
     <string name="look_herb">Leafy herb</string>
     <string name="look_flowers">Summer flowers</string>
@@ -62,14 +65,26 @@
 
     <string name="wizard_exposure_outdoor_title">Rain and wind</string>
     <string name="wizard_exposure_indoor_title">Light</string>
-    <string name="wizard_rain">When it rains, does the soil get wet?</string>
-    <string name="wizard_wind">Is it windy where the pot stands?</string>
-    <string name="wizard_sun">Does sun fall on the leaves?</string>
-    <string name="wizard_answer_needed">Pick an answer.</string>
-    <string name="answer_yes">Yes</string>
-    <string name="answer_little">A little</string>
-    <string name="answer_no">No</string>
-    <string name="answer_unsure">Not sure</string>
+    <string name="wizard_rain">How much rain reaches the pot?</string>
+    <string name="wizard_wind">How windy is it where the pot stands?</string>
+    <string name="rain_wizard_open">Fully open</string>
+    <string name="rain_open_hint">Nothing above the pot.</string>
+    <string name="rain_wizard_partial">Partly covered</string>
+    <string name="rain_partial_hint">Default. An overhang or a tree covers some of it.</string>
+    <string name="rain_wizard_covered">Fully covered</string>
+    <string name="rain_covered_hint">Under a roof, rain does not reach it.</string>
+    <string name="wind_sheltered_hint">Walls or hedges break the wind.</string>
+    <string name="wind_normal_hint">Default. An ordinary garden or balcony.</string>
+    <string name="wind_exposed_hint">A rooftop, a high balcony or an open slope.</string>
+    <string name="wizard_light">How much light does the spot get?</string>
+    <string name="wizard_light_direct">Direct sun</string>
+    <string name="wizard_light_direct_hint">Sun reaches the leaves for part of the day.</string>
+    <string name="wizard_light_high">Bright, no direct sun</string>
+    <string name="wizard_light_high_hint">Close to a bright window, with no sun on the leaves.</string>
+    <string name="wizard_light_medium">Medium</string>
+    <string name="wizard_light_medium_hint">Default. A bright room, a few steps from the window.</string>
+    <string name="wizard_light_low">Dim</string>
+    <string name="wizard_light_low_hint">Far from a window, or a north-facing room.</string>
     <string name="wizard_shared_place">Changes here also apply to %2$s in %1$s.</string>
 
     <!-- What the picked plant needs from its spot, from the care data, and where the chosen spot falls short (D88). -->

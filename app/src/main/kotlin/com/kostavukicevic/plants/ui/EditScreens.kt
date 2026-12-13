@@ -50,13 +50,17 @@ fun EditPlaceScreen(placeId: Long?, onDone: () -> Unit) {
     var searched by remember { mutableStateOf(false) }
     var lat by remember { mutableStateOf("") }
     var lon by remember { mutableStateOf("") }
-    var rain by remember { mutableStateOf("OPEN") }
+    var rain by remember { mutableStateOf("PARTIAL") }
     var wind by remember { mutableStateOf("NORMAL") }
     var outdoor by remember { mutableStateOf(true) }
     var dryAir by remember { mutableStateOf(false) }
     var warmth by remember { mutableStateOf(Warmth.WARM) }
     var light by remember { mutableStateOf(LightClass.MEDIUM) }
     var showErrors by remember { mutableStateOf(false) }
+    val plants by g.garden.plants.collectAsState(emptyList())
+    // Outdoor plants have no light of their own, and an indoor place's plants would silently get Medium; moving them
+    // first lets the wizard ask each plant's light.
+    val blocked = loaded?.outdoor == true && !outdoor && plants.any { it.placeId == loaded?.id }
 
     LaunchedEffect(placeId) {
         val p = placeId?.let { g.garden.place(it) } ?: return@LaunchedEffect
@@ -68,6 +72,7 @@ fun EditPlaceScreen(placeId: Long?, onDone: () -> Unit) {
     Page(stringResource(R.string.edit_place_title), onBack = onDone) {
         OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.field_name)) }, isError = showErrors && name.isBlank(), modifier = Modifier.fillMaxWidth())
         Choice(stringResource(R.string.field_place_kind), listOf(true to stringResource(R.string.place_outdoor), false to stringResource(R.string.place_indoor)), outdoor) { outdoor = it }
+        if (blocked) Text(stringResource(R.string.place_indoor_blocked), color = MaterialTheme.colorScheme.error)
         OutlinedTextField(query, { query = it }, label = { Text(stringResource(R.string.field_city)) }, modifier = Modifier.fillMaxWidth())
         TextButton(onClick = {
             scope.launch {
@@ -90,13 +95,11 @@ fun EditPlaceScreen(placeId: Long?, onDone: () -> Unit) {
         Text(stringResource(if (outdoor) R.string.location_privacy else R.string.location_indoor), style = MaterialTheme.typography.bodySmall)
 
         if (outdoor) {
-            Choice(stringResource(R.string.field_rain), listOf("OPEN" to stringResource(R.string.rain_open), "PARTIAL" to stringResource(R.string.rain_partial), "COVERED" to stringResource(R.string.rain_covered)), rain) { rain = it }
-            Choice(stringResource(R.string.field_wind), listOf("SHELTERED" to stringResource(R.string.wind_sheltered), "NORMAL" to stringResource(R.string.wind_normal), "EXPOSED" to stringResource(R.string.wind_exposed)), wind) { wind = it }
+            RainChoice(rain) { rain = it }
+            WindChoice(wind) { wind = it }
         } else {
-            val names = Warmth.entries.associateWith { stringResource(warmthName(it)) }
-            val hints = Warmth.entries.associateWith { stringResource(warmthHint(it)) }
-            Choice(stringResource(R.string.field_warmth), Warmth.entries.map { it to names.getValue(it) }, warmth, hint = hints::get) { warmth = it }
-            Choice(stringResource(R.string.field_light), LightClass.entries.map { it to stringResource(lightLabel(it)) }, light) { light = it }
+            WarmthChoice(warmth) { warmth = it }
+            LightChoice(light.name) { light = LightClass.valueOf(it) }
             SwitchRow(stringResource(R.string.field_dry_air), dryAir) { dryAir = it }
         }
 
@@ -104,6 +107,7 @@ fun EditPlaceScreen(placeId: Long?, onDone: () -> Unit) {
         val lo = lon.replace(',', '.').toDoubleOrNull()?.takeIf { it in -180.0..180.0 }
         if (showErrors && (la == null || lo == null)) Text(stringResource(R.string.invalid_coordinates), color = MaterialTheme.colorScheme.error)
         Button(onClick = {
+            if (blocked) return@Button
             if (name.isBlank() || la == null || lo == null) { showErrors = true; return@Button }
             val entity = (loaded ?: PlaceEntity(name = "", outdoor = outdoor, latitude = la, longitude = lo))
                 .copy(
@@ -183,14 +187,7 @@ internal fun LightCheck(selected: String, onClass: (LightClass) -> Unit) {
         Text(stringResource(if (checking) R.string.light_checking else R.string.light_check))
     }
     result?.let {
-        val label = stringResource(
-            when (it) {
-                LightClass.LOW -> R.string.light_low
-                LightClass.MEDIUM -> R.string.light_medium
-                LightClass.HIGH -> R.string.light_high
-                LightClass.DIRECT -> R.string.light_direct
-            },
-        )
+        val label = stringResource(lightLabel(it))
         Text(stringResource(R.string.light_check_result, label))
     }
     if (noReading) Text(stringResource(R.string.light_check_none), color = MaterialTheme.colorScheme.error)

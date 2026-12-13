@@ -17,17 +17,30 @@ class LookTest {
 
     @Test
     fun everyShippedArchetypeHasOneLookAndOneGlyphOfItsOwn() {
-        assertEquals(db.archetypes.keys, Look.entries.map { it.archetype }.toSet())
-        assertEquals(Look.entries.size, Look.entries.map { it.archetype }.distinct().size)
+        val archetyped = Look.entries.filter { it != Look.Other }
+        assertEquals(db.archetypes.keys, archetyped.map { it.archetype }.toSet())
+        assertEquals(archetyped.size, archetyped.map { it.archetype }.distinct().size)
         assertEquals(db.archetypes.size, db.archetypes.keys.map(::glyphFor).distinct().size)
-        for (l in Look.entries) assertEquals(l.name, glyphFor(l.archetype), l.glyph)
+        for (l in archetyped) assertEquals(l.name, glyphFor(l.archetype), l.glyph)
+    }
+
+    @Test
+    fun otherIsInBothGroupsAndHasNoArchetypeOrGlyph() {
+        assertNull(Look.Other.archetype)
+        assertNull(Look.Other.glyph)
+        assertTrue(Look.Other.indoor && Look.Other.outdoor)
+        val st = WizardState("2026-12-11")
+        st.pickLook(Look.Fern)
+        st.pickLook(Look.Other)
+        assertNull(st.archetype)
+        assertNull(st.speciesSlug)
     }
 
     @Test
     fun theIndoorGroupHasTheHouseplantLooksAndTheOutdoorGroupTheRest() {
-        assertEquals(listOf(Look.Succulent, Look.Leafy, Look.Fern, Look.Orchid, Look.Herb), Look.entries.filter { it.indoor })
+        assertEquals(listOf(Look.Succulent, Look.Leafy, Look.Fern, Look.Orchid, Look.Herb, Look.Other), Look.entries.filter { it.indoor })
         assertEquals(
-            listOf(Look.Flowers, Look.Geranium, Look.Vegetable, Look.Herb, Look.WoodyHerb, Look.Shrub, Look.Citrus, Look.Conifer),
+            listOf(Look.Flowers, Look.Geranium, Look.Vegetable, Look.Herb, Look.WoodyHerb, Look.Shrub, Look.Citrus, Look.Conifer, Look.Other),
             Look.entries.filter { it.outdoor },
         )
         assertTrue(Look.entries.all { it.indoor || it.outdoor })
