@@ -1274,26 +1274,27 @@ private fun <T> TileGrid(items: List<T>, columns: Int, minHeight: Dp, tile: @Com
     }
 }
 
-/** A choice tile: surface, or moss with a check mark when selected, so the state is not shown by colour alone. */
+/**
+ * A choice tile: surface, or moss with a check mark when selected, so the state is not shown by colour alone. The mark
+ * is drawn over the tile's top corner, so selecting a tile changes neither its height nor where its label sits.
+ */
 @Composable
 private fun Tile(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier, hint: String? = null, art: (@Composable (Color) -> Unit)? = null) {
     val fill = if (selected) StateBlock.Moss.fill else Overgrown.colors.surface
     val text = if (selected) StateBlock.Moss.text else Overgrown.colors.ink
-    Column(
-        modifier.clip(RoundedCornerShape(Radius.card)).background(fill)
-            .selectable(selected, role = Role.RadioButton, onClick = onClick)
-            // Narrow side padding so "Standard" fits a third of the width at 1.3x text.
-            .padding(horizontal = Spacing.grid * 2, vertical = Spacing.grid * 3),
-        verticalArrangement = Arrangement.SpaceBetween,
-    ) {
-        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
+    Box(modifier.clip(RoundedCornerShape(Radius.card)).background(fill).selectable(selected, role = Role.RadioButton, onClick = onClick)) {
+        Column(
+            Modifier.fillMaxSize()
+                // Narrow side padding so "Standard" fits a third of the width at 1.3x text.
+                .padding(horizontal = Spacing.grid * 2, vertical = Spacing.grid * 3),
+            verticalArrangement = if (art == null) Arrangement.Center else Arrangement.SpaceBetween,
+        ) {
             art?.invoke(text)
-            Spacer(Modifier.weight(1f))
-            // The mark's room is kept when not selected, so selecting a tile does not change its height.
-            Box(Modifier.size(CHECK_SIZE)) { if (selected) Check(text) }
+            // Without art the label is the top line, so it leaves the mark's corner clear.
+            Text(label, Modifier.padding(end = if (art == null) CHECK_SIZE + Spacing.grid - Spacing.grid * 2 else 0.dp), style = Type.label, color = text)
+            hint?.let { Text(it, style = Type.secondary, color = text) }
         }
-        Text(label, style = Type.label, color = text)
-        hint?.let { Text(it, style = Type.secondary, color = text) }
+        if (selected) Box(Modifier.align(Alignment.TopEnd).padding(Spacing.grid)) { Check(text) }
     }
 }
 

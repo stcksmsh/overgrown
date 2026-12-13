@@ -28,6 +28,7 @@ import com.kostavukicevic.plants.data.GardenDb
 import com.kostavukicevic.plants.data.PlantEntity
 import com.kostavukicevic.plants.data.WaterBefore
 import com.kostavukicevic.plants.data.WeatherDayEntity
+import com.kostavukicevic.plants.engine.Action
 import com.kostavukicevic.plants.engine.Moisture
 import com.kostavukicevic.plants.ui.theme.OvergrownTheme
 import kotlinx.coroutines.CoroutineScope
@@ -233,6 +234,35 @@ class BeforeYouGoCardTest {
         shown = false
         waitFor("Elsewhere")
         shown = true
+        waitFor(s(R.string.before_ready))
+    }
+
+    @Test
+    fun aPlantHeldForFrostGetsItsOwnLineAndIsNotReadyUntilTicked() {
+        garden()
+        // Boris found bone dry on the balcony with frost from tonight: held today, due again while away.
+        val placeId = runBlocking { g.garden.savePlace(BALCONY.copy(id = 0)) }
+        val days = (0..9).map { n ->
+            WeatherDayEntity(placeId, day(n).toString(), if (n >= 1) -2.0 else 5.0, 8.0, 0.0, provider = "OPEN_METEO", fetchedAtEpochMs = now.toEpochMilliseconds())
+        }
+        runBlocking {
+            db.dao().upsertWeather(days)
+            val boris = g.garden.savePlant(PlantEntity(name = "Boris", placeId = placeId, archetypeId = "hardy-potted-conifer", canopyWidthCm = 30.0, potVolumeL = 2.0, acquiredOn = "2026-01-01"))
+            g.garden.checkIn(boris, "BONE_DRY")
+        }
+        plant(g, "Fern", place(g, "Hall"))
+        trip(TODAY, day(3))
+        val p = plan()!!
+        val reason = p.held.single().reason
+        val held = s(R.string.before_held, "Boris", Texts.action(compose.activity, Action.Hold(reason)))
+        showToday()
+        waitFor(held)
+
+        waterFern()
+        compose.waitUntil(10_000) { waterTicked("Fern") }
+        assertTrue(compose.onAllNodes(hasText(s(R.string.before_ready))).fetchSemanticsNodes().isEmpty())
+
+        compose.onNodeWithContentDescription(s(R.string.before_protect_label, "Boris")).performScrollTo().performClick()
         waitFor(s(R.string.before_ready))
     }
 

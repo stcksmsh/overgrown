@@ -258,6 +258,23 @@ class TenderColdAlertTest {
     }
 
     @Test
+    fun aHardyPlantGetsNoFrostMarkAtTheTenderFrostThreshold() {
+        val (g, db) = fixedClockGraph()
+        val placeId = runBlocking { g.garden.savePlace(BALCONY.copy(id = 0)) }
+        val today = g.garden.today()
+        val days = (0..1).map { n ->
+            WeatherDayEntity(placeId, LocalDate.fromEpochDays(today.toEpochDays() + n).toString(), 2.0, 10.0, 0.0, provider = "OPEN_METEO", fetchedAtEpochMs = PLANT_TEST_NOW.toEpochMilliseconds())
+        }
+        val boris = runBlocking {
+            db.dao().upsertWeather(days)
+            g.garden.savePlant(PlantEntity(name = "Boris", placeId = placeId, archetypeId = "hardy-potted-conifer", canopyWidthCm = 20.0, potVolumeL = 2.0, acquiredOn = "2026-01-01"))
+        }
+        assertEquals(emptyList<AlertEvent>(), runBlocking { g.garden.alertEvents() })
+        val strip = runBlocking { g.garden.outlook(g.garden.status(boris)!!) }
+        assertEquals(listOf(false, false), strip.take(2).map { it.frost })
+    }
+
+    @Test
     fun aFrostGivesBasilAFrostCardAndNotification() {
         val (g, e) = basilAt(-1.0)
         val today = g.garden.today()
@@ -284,7 +301,7 @@ class AlertWordsTest {
             name
         }
         assertEquals(
-            mapOf(AlertType.COLD to "Cold nights", AlertType.ROOT_FREEZE_CAUTION to "Frost", AlertType.ROOT_FREEZE_STRONG to "Frost", AlertType.FROST to "Frost"),
+            mapOf(AlertType.COLD to "Cold nights", AlertType.ROOT_FREEZE_CAUTION to "Frost", AlertType.ROOT_FREEZE_STRONG to "Severe frost", AlertType.FROST to "Frost"),
             names,
         )
     }
@@ -298,7 +315,7 @@ class AlertWordsTest {
         assertEquals("Frost Wed: Boris, Fern and Ivy", Texts.eventTitle(c, three, TODAY))
         assertEquals("Frost Wed. Bring Boris, Fern and Ivy in for the night, or at least against a wall.", Texts.eventCard(c, three, TODAY))
         val strong = event(AlertKind.COLD, AlertType.ROOT_FREEZE_STRONG, 25, 27, "Boris", "Fern")
-        assertEquals("Frost Wed-Fri. Move Boris and Fern somewhere sheltered.", Texts.eventCard(c, strong, TODAY))
+        assertEquals("Severe frost Wed-Fri. Move Boris and Fern somewhere sheltered.", Texts.eventCard(c, strong, TODAY))
     }
 }
 

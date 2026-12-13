@@ -85,14 +85,14 @@ object Texts {
     }
 
     /**
-     * A cold event's one name, by its severity, on the card, the Today line and the notification: frost for any night
-     * at or below freezing for the plant (the tender frost and both root-freeze levels; the advice says how bad), and
-     * cold nights below a plant's own minimum. [title] gives the notification title's form, "Frost Mon-Wed: Boris";
-     * else "Frost Mon-Wed.".
+     * A cold event's one name, by its severity, on the card, the Today line and the notification: severe frost for
+     * roots freezing hard in the pot, frost for a tender plant's frost or the milder root freeze, and cold nights below
+     * a plant's own minimum. [title] gives the notification title's form, "Frost Mon-Wed: Boris"; else "Frost Mon-Wed.".
      */
     @StringRes
     fun coldName(severity: AlertType, title: Boolean = false): Int = when (severity) {
         AlertType.COLD -> if (title) R.string.notif_event_cold else R.string.event_cold_nights
+        AlertType.ROOT_FREEZE_STRONG -> if (title) R.string.notif_event_cold_strong else R.string.event_cold_strong
         else -> if (title) R.string.notif_event_frost else R.string.event_cold
     }
 

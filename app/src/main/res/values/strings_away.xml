@@ -22,6 +22,9 @@
     <string name="before_done">Done</string>
     <string name="before_to_do">Not done yet</string>
     <string name="before_untick">Mark not done</string>
+    <!-- A plant due while away but held today. %1$s is its name, %2$s the hold, e.g. "Due, but wait: frost tonight". -->
+    <string name="before_held">%1$s: %2$s. Check it when you\'re back</string>
+    <string name="before_held_ok">Got it</string>
     <string name="before_fine">Fine until you\'re back: %1$s</string>
     <string name="before_forecast_end">%1$s (forecast covers up to %2$s)</string>
     <string name="before_ready">Ready to go</string>
@@ -33,6 +36,10 @@
     <plurals name="before_notify_protect">
         <item quantity="one">protect %d plant</item>
         <item quantity="other">protect %d plants</item>
+    </plurals>
+    <plurals name="before_notify_held">
+        <item quantity="one">%d plant held for the weather</item>
+        <item quantity="other">%d plants held for the weather</item>
     </plurals>
     <!-- Welcome back: the card on Today on a trip's return day, and its notification that morning. -->
     <plurals name="back_title">

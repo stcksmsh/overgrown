@@ -327,7 +327,7 @@ class TodayTest {
     fun nextToAnAlertTodaySaysNothingToWater() {
         val frost = (25..27).map { Alert(AlertType.ROOT_FREEZE_STRONG, LocalDate(2026, 11, it)) }
         show(listOf(fixture("Boris", alerts = frost, next = LocalDate(2026, 11, 28))))
-        compose.onNodeWithText("${s(R.string.today_nothing_to_water)} Frost Wed-Fri.").assertExists()
+        compose.onNodeWithText("${s(R.string.today_nothing_to_water)} Severe frost Wed-Fri.").assertExists()
         val text = allText()
         for (never in NEVER) assertTrue("\"$never\" on Today: $text", text.none { it.contains(never, ignoreCase = true) })
     }

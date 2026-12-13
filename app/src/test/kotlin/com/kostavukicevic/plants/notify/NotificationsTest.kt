@@ -1042,6 +1042,41 @@ class NotificationsTest {
     }
 
     @Test
+    fun aPlantHeldForFrostCountsAsLeftToDoUntilItsLineIsTicked() {
+        allow()
+        // A hardy plant found bone dry outdoors, with frost tonight and after: held today, due again while away.
+        val db = Garden::class.java.getDeclaredField("db").apply { isAccessible = true }.get(g.garden) as GardenDb
+        val placeId = runBlocking { g.garden.savePlace(BALCONY.copy(id = 0)) }
+        val fetched = Clock.System.now().toEpochMilliseconds()
+        val days = (0..9).map { n -> WeatherDayEntity(placeId, day(n).toString(), if (n >= 1) -2.0 else 5.0, 8.0, 0.0, provider = "OPEN_METEO", fetchedAtEpochMs = fetched) }
+        val boris = runBlocking {
+            g.settings.clearAway()
+            db.dao().upsertWeather(days)
+            val id = g.garden.savePlant(PlantEntity(name = "Boris", placeId = placeId, archetypeId = "hardy-potted-conifer", canopyWidthCm = 30.0, potVolumeL = 2.0, acquiredOn = "2026-01-01"))
+            g.garden.checkIn(id, "BONE_DRY")
+            g.settings.setReminderTime(hoursAgo(1))
+            g.garden.setAway(AwayPeriod(day(0), day(3)))
+            g.scheduler.reschedule()
+            id
+        }
+        val plan = runBlocking { g.garden.statuses().let { g.garden.beforeYouGo(it, g.garden.alertEvents(it)) } }!!
+        assertEquals(listOf("held-$boris"), plan.lines)
+        assertNotNull(jobAt("before"))
+        assertTrue(runBlocking { g.scheduler.runBefore() })
+        val held = app.getString(R.string.before_notify, app.resources.getQuantityString(R.plurals.before_notify_held, 1, 1))
+        assertEquals(held, before()!!.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
+
+        // Ticked on Today, nothing is left: a new trip arms no notification.
+        runBlocking {
+            g.settings.clearAway()
+            g.garden.setAway(AwayPeriod(day(0), day(2)))
+            g.garden.tickBefore("held-$boris")
+            g.scheduler.reschedule()
+        }
+        assertNull(jobAt("before"))
+    }
+
+    @Test
     fun imBackTakesBeforeYouGoDownAndANewTripPostsItsOwn() {
         allow()
         runBlocking { g.settings.clearAway() }

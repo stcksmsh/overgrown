@@ -12,6 +12,8 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.room.immediateTransaction
 import androidx.room.useWriterConnection
 import com.kostavukicevic.plants.caredb.CareDb
+import com.kostavukicevic.plants.engine.AlertType
+import com.kostavukicevic.plants.engine.Alerts
 import com.kostavukicevic.plants.engine.Coefficients
 import com.kostavukicevic.plants.engine.Engine
 import com.kostavukicevic.plants.engine.LightClass
@@ -371,7 +373,8 @@ class Garden(
     /**
      * The next [Planner.FORECAST_DAYS] days from today if nothing more is logged: water left at the
      * start of each day, and frost, rain and heat marks from a fetched forecast only, so none
-     * indoors, for a plant brought inside, or on days filled from climatology.
+     * indoors, for a plant brought inside, or on days filled from climatology. Frost is marked on the days
+     * the plant gets a cold alert named frost (frost or root freeze), so never where the alert says nothing.
      */
     suspend fun outlook(status: PlantStatus): List<OutlookDay> {
         val today = today()
@@ -380,12 +383,13 @@ class Garden(
         val outside = place.outdoor && status.inside == null
         val days = if (outside) outdoorDays(place.id, today, end) else Planner.indoorDays(today, end)
         var state = status.state
+        val frostNamed = setOf(AlertType.FROST, AlertType.ROOT_FREEZE_CAUTION, AlertType.ROOT_FREEZE_STRONG)
         return days.map { day ->
             val forecast = outside && day.quality == WeatherQuality.FORECAST
             OutlookDay(
                 date = day.date,
                 waterLeft = 1 - state.depletion,
-                frost = forecast && day.tMinC <= Coefficients.FROST_ALERT_C,
+                frost = forecast && Alerts.forecastAlerts(status.engine, listOf(day)).any { it.type in frostNamed },
                 rain = forecast && day.precipitationMm >= Coefficients.RAIN_MIN_MM,
                 heat = forecast && day.tMaxC >= Coefficients.HEAT_ALERT_MAX_C,
             ).also { state = Engine.advance(status.engine, state, day) }

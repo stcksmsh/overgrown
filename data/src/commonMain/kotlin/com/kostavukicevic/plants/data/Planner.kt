@@ -13,6 +13,7 @@ import com.kostavukicevic.plants.engine.Coefficients
 import com.kostavukicevic.plants.engine.Engine
 import com.kostavukicevic.plants.engine.EngineState
 import com.kostavukicevic.plants.engine.Event
+import com.kostavukicevic.plants.engine.HoldReason
 import com.kostavukicevic.plants.engine.LightClass
 import com.kostavukicevic.plants.engine.Moisture
 import com.kostavukicevic.plants.engine.Place
@@ -333,6 +334,14 @@ data class ProtectBefore(val event: AlertEvent) {
     val tick: String get() = "protect-${event.kind}-${event.plants.map { it.id }.sorted().joinToString(",")}"
 }
 
+/**
+ * A plant whose watering or soil check falls due while away but is held today ([reason]): it is checked on the
+ * return, so the line says why it waits.
+ */
+data class HeldBefore(val status: PlantStatus, val reason: HoldReason) {
+    val tick: String get() = "held-${status.plant.id}"
+}
+
 /** The tick of [plantId]'s watering before a trip. */
 fun waterTick(plantId: Long) = "water-$plantId"
 
@@ -354,6 +363,7 @@ data class BeforeYouGo(
     val trip: AwayPeriod,
     val water: List<WaterBefore>,
     val protect: List<ProtectBefore>,
+    val held: List<HeldBefore>,
     val fine: List<PlantEntity>,
     val forecastEnd: LocalDate?,
     val ticks: Set<String>,
@@ -365,14 +375,20 @@ data class BeforeYouGo(
 
     /** Plants still to protect, over the lines not yet ticked. */
     val protectLeft: Int get() = protect.filter { it.tick !in ticks }.sumOf { it.event.plants.size }
+
+    /** Held plants whose line is not yet ticked. */
+    val heldLeft: Int get() = held.count { it.tick !in ticks }
+
+    /** Every line's tick, in the card's order. */
+    val lines: List<String> get() = water.map { it.tick } + protect.map { it.tick } + held.map { it.tick }
 }
 
 /**
  * The plan for [trip] seen on [today], or null after its leave day or with no plants. [stored] are [tickedOn] values.
  *
  * A plant is to be watered when the planner's next prompt falls before [AwayPeriod.back], unless it was watered today
- * or today's action holds watering (frost, cold); a ticked one stays listed. A held plant due before the return is
- * not listed as fine. A watering ticked before the day before leaving has dried out by then and does not count,
+ * or today's action holds watering (frost, cold); a ticked one stays listed. A held plant due before the return gets
+ * a held line instead, saying why it waits. A watering ticked before the day before leaving has dried out by then and does not count,
  * except on the day it was ticked, so a line does not untick itself as soon as it is ticked. Outdoor cold alerts
  * count for the nights away (a cold day is the night that ends on it, so the days after [AwayPeriod.leave] up to [AwayPeriod.back]), heat alerts for the days from
  * leave to back. Only events with a "What to do" page among [visible] count, since the line opens it.
@@ -401,10 +417,11 @@ fun beforeYouGo(statuses: List<PlantStatus>, visible: List<AlertEvent>, trip: Aw
         })
     }
     val protect = alertEvents(away, today).filter { eventFor(visible, it.kind, it.start, today) != null }.map(::ProtectBefore)
-    // A plant held today gets no water line, but with a check or watering due before the return it is not fine either.
-    val held = statuses.filter { it.today is Action.Hold && dueBeforeBack(it) }.map { it.plant.id }
-    val busy = water.map { it.status.plant.id }.toSet() + protect.flatMap { p -> p.event.plants.map { it.id } } + held
+    // A plant held today gets no water line; with a check or watering due before the return it gets a held line.
+    val held = statuses.filter { it.today is Action.Hold && dueBeforeBack(it) }.sortedWith(compareBy({ it.plant.name }, { it.plant.id }))
+        .map { HeldBefore(it, (it.today as Action.Hold).reason) }
+    val busy = (water.map { it.status } + held.map { it.status }).map { it.plant.id }.toSet() + protect.flatMap { p -> p.event.plants.map { it.id } }
     val fine = statuses.map { it.plant }.filter { it.id !in busy }.sortedWith(compareBy({ it.name }, { it.id }))
     val end = today.plus(DatePeriod(days = Planner.FORECAST_DAYS - 1))
-    return BeforeYouGo(trip, water, protect, fine, end.takeIf { trip.back > it.plus(DatePeriod(days = 1)) }, ticks, checked)
+    return BeforeYouGo(trip, water, protect, held, fine, end.takeIf { trip.back > it.plus(DatePeriod(days = 1)) }, ticks, checked)
 }

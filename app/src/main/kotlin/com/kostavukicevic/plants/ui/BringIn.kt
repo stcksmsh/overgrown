@@ -240,7 +240,7 @@ internal fun BringInChooser(
 }
 
 /**
- * A spot's warmth and light in words, named as in the pickers: "Cool spot · Medium". A spot with no light set reads as
+ * A spot's warmth and light in words, named as in the pickers: "Cool spot · Medium light". A spot with no light set reads as
  * the light used for it.
  */
 internal fun spotWords(c: Context, p: PlaceEntity): String {

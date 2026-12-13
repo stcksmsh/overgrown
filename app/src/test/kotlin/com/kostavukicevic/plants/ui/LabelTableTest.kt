@@ -3,25 +3,37 @@ package com.kostavukicevic.plants.ui
 
 import android.app.Application
 import androidx.test.core.app.ApplicationProvider
+import com.kostavukicevic.plants.R
 import com.kostavukicevic.plants.Texts
+import com.kostavukicevic.plants.data.AlertEvent
+import com.kostavukicevic.plants.data.AlertKind
 import com.kostavukicevic.plants.data.PlaceEntity
+import com.kostavukicevic.plants.data.PlantEntity
 import com.kostavukicevic.plants.data.Warmth
+import com.kostavukicevic.plants.engine.Action
+import com.kostavukicevic.plants.engine.Alert
 import com.kostavukicevic.plants.engine.AlertType
-import com.kostavukicevic.plants.engine.LightClass
+import com.kostavukicevic.plants.engine.HoldReason
 import com.kostavukicevic.plants.engine.Learning
+import com.kostavukicevic.plants.engine.LightClass
 import com.kostavukicevic.plants.engine.Moisture
 import com.kostavukicevic.plants.engine.RainExposure
 import com.kostavukicevic.plants.engine.WaterStrategy
 import com.kostavukicevic.plants.engine.WindExposure
+import kotlinx.datetime.DatePeriod
+import kotlinx.datetime.plus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import java.io.File
 
 /**
  * Every value a person picks or reads has words, no two values shown together read the same, and each surface that
- * names a value uses the one label for it. A new enum value, a copied string or a surface with its own words fails here.
+ * names a value uses the one label for it: the label strings are read only through their label function, and a
+ * value named on several surfaces reads alike on each. A new enum value, a copied string or a surface with its own
+ * words fails here.
  */
 @RunWith(RobolectricTestRunner::class)
 class LabelTableTest {
@@ -68,20 +80,61 @@ class LabelTableTest {
             val spot = PlaceEntity(name = "Spot", outdoor = false, latitude = 0.0, longitude = 0.0, warmth = w.name, lightClass = l.name)
             assertEquals("${c.getString(warmthName(w))} · ${c.getString(lightLabel(l))}", spotWords(c, spot))
         }
+        // The light says it is light, not only "Medium".
+        val cool = PlaceEntity(name = "Spot", outdoor = false, latitude = 0.0, longitude = 0.0, warmth = Warmth.COOL_SPOT.name, lightClass = LightClass.MEDIUM.name)
+        assertEquals("Cool spot · Medium light", spotWords(c, cool))
     }
 
     @Test
-    fun coldEventsHaveOneNameEachForTheirTwoKindsOnCardAndNotification() {
-        val frost = listOf(AlertType.FROST, AlertType.ROOT_FREEZE_CAUTION, AlertType.ROOT_FREEZE_STRONG)
-        val cold = listOf(AlertType.COLD) + frost
-        val card = cold.associateWith { c.getString(Texts.coldName(it), "Wed") }
-        val title = cold.associateWith { c.getString(Texts.coldName(it, title = true), "Wed", "Boris") }
-        for (t in cold) {
-            assertTrue("$t has no name", card.getValue(t).isNotBlank())
-            assertEquals("$t: the notification names it as the card does", card.getValue(t).removeSuffix("."), title.getValue(t).removeSuffix(": Boris"))
+    fun eachHoldReasonHasItsOwnWordsAndTheDayStripNamesFrostAsTheAlertDoes() {
+        distinct("hold reason", HoldReason.entries.associateWith { Texts.action(c, Action.Hold(it)) })
+        val frost = c.getString(Texts.coldName(AlertType.FROST), "").trim().removeSuffix(".").trim()
+        assertEquals(frost.lowercase(), c.getString(R.string.plant_strip_frost))
+    }
+
+    @Test
+    fun aLabelStringIsOnlyUsedThroughItsLabelFunction() {
+        val sources = File("src/main/kotlin").walk().filter { it.extension == "kt" }.associateWith { it.readLines() }
+        val labelFunctions = listOf(
+            "lightLabel", "lightHint", "rainLabel", "rainHint", "windLabel", "windHint", "warmthName", "warmthHint",
+            "materialLabel", "soilWords", "coldName", "action",
+        )
+        val id = Regex("""R\.string\.(\w+)""")
+        for (name in labelFunctions) {
+            // The function's lines: from its declaration to the closing brace at its own indent.
+            val (file, lines) = sources.entries.single { (_, l) -> l.any { it.contains(Regex("""fun $name\(""")) } }
+            val start = lines.indexOfFirst { it.contains(Regex("""fun $name\(""")) }
+            val indent = lines[start].takeWhile { it == ' ' }
+            val end = (start + 1 until lines.size).first { lines[it] == "$indent}" }
+            val ids = (start..end).flatMap { id.findAll(lines[it]).map { m -> m.groupValues[1] }.toList() }.toSet()
+                // action also words the watering and soil check; only its hold reasons are labels.
+                .filter { name != "action" || it.startsWith("action_hold_") }
+            assertTrue("$name has no label strings", ids.isNotEmpty())
+            for ((other, otherLines) in sources) for ((i, line) in otherLines.withIndex()) {
+                if (other == file && i in start..end) continue
+                for (m in id.findAll(line)) {
+                    assertTrue("${other.name}:${i + 1} uses ${m.value}, a label of $name; call $name instead", m.groupValues[1] !in ids)
+                }
+            }
         }
-        // Every frost reads alike; a night below the plant's minimum reads differently.
-        assertEquals(1, frost.map { card.getValue(it) }.toSet().size)
-        distinct("cold event", mapOf("frost" to card.getValue(AlertType.FROST), "cold" to card.getValue(AlertType.COLD)))
+    }
+
+    @Test
+    fun eachColdSeverityHasOneNameOnCardTodayLineAndNotification() {
+        val cold = listOf(AlertType.COLD, AlertType.FROST, AlertType.ROOT_FREEZE_CAUTION, AlertType.ROOT_FREEZE_STRONG)
+        val wed = TODAY.plus(DatePeriod(days = 1))
+        val boris = PlantEntity(id = 1, name = "Boris", placeId = BALCONY.id, canopyWidthCm = 20.0, potVolumeL = 2.0, acquiredOn = "2026-01-01")
+        val names = cold.associateWith { t ->
+            val e = AlertEvent(AlertKind.COLD, wed, wed, t, listOf(boris))
+            val card = Texts.eventWhat(c, e, TODAY).removeSuffix(".")
+            val line = Texts.alertSummary(c, listOf(Alert(t, wed)), TODAY).removeSuffix(".")
+            val title = Texts.eventTitle(c, e, TODAY).removeSuffix(": Boris")
+            assertEquals("$t: the Today line names it as the card does", card, line)
+            assertEquals("$t: the notification names it as the card does", card, title)
+            card
+        }
+        // Both milder frosts read "Frost"; severe frost and a night below the plant's minimum each have their own name.
+        assertEquals(names.getValue(AlertType.FROST), names.getValue(AlertType.ROOT_FREEZE_CAUTION))
+        distinct("cold severity", names.filterKeys { it != AlertType.ROOT_FREEZE_CAUTION })
     }
 }
