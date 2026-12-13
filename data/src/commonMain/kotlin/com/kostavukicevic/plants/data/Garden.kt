@@ -72,8 +72,8 @@ class EventDateFuture(date: LocalDate) : IllegalArgumentException("date is in th
 class EventDateBeforeAcquired(date: LocalDate, val acquiredOn: LocalDate) :
     IllegalArgumentException("date $date is before the plant was acquired on $acquiredOn")
 
-/** One day of the plant screen's strip; [waterLeft] is 0..1 at the start of the day. */
-data class OutlookDay(val date: LocalDate, val waterLeft: Double, val frost: Boolean, val rain: Boolean, val heat: Boolean)
+/** One day of the plant screen's strip; [waterLeft] is 0..1 at the start of the day. [strong] marks a frost day whose root freeze is the severe kind. */
+data class OutlookDay(val date: LocalDate, val waterLeft: Double, val frost: Boolean, val rain: Boolean, val heat: Boolean, val strong: Boolean = false)
 
 /**
  * An outdoor plant brought into [inside] while a cold event named it, by the BROUGHT_IN [event]. It may go back to
@@ -386,12 +386,14 @@ class Garden(
         val frostNamed = setOf(AlertType.FROST, AlertType.ROOT_FREEZE_CAUTION, AlertType.ROOT_FREEZE_STRONG)
         return days.map { day ->
             val forecast = outside && day.quality == WeatherQuality.FORECAST
+            val alerts = if (forecast) Alerts.forecastAlerts(status.engine, listOf(day)) else emptyList()
             OutlookDay(
                 date = day.date,
                 waterLeft = 1 - state.depletion,
-                frost = forecast && Alerts.forecastAlerts(status.engine, listOf(day)).any { it.type in frostNamed },
+                frost = alerts.any { it.type in frostNamed },
                 rain = forecast && day.precipitationMm >= Coefficients.RAIN_MIN_MM,
                 heat = forecast && day.tMaxC >= Coefficients.HEAT_ALERT_MAX_C,
+                strong = alerts.any { it.type == AlertType.ROOT_FREEZE_STRONG },
             ).also { state = Engine.advance(status.engine, state, day) }
         }
     }

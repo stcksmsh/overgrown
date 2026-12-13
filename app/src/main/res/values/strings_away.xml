@@ -23,7 +23,7 @@
     <string name="before_to_do">Not done yet</string>
     <string name="before_untick">Mark not done</string>
     <!-- A plant due while away but held today. %1$s is its name, %2$s the hold, e.g. "Due, but wait: frost tonight". -->
-    <string name="before_held">%1$s: %2$s. Check it when you\'re back</string>
+    <string name="before_held">%1$s. %2$s. Check it when you\'re back</string>
     <string name="before_held_ok">Got it</string>
     <string name="before_fine">Fine until you\'re back: %1$s</string>
     <string name="before_forecast_end">%1$s (forecast covers up to %2$s)</string>

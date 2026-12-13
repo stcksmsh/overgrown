@@ -7,6 +7,7 @@ import com.kostavukicevic.plants.R
 import com.kostavukicevic.plants.Texts
 import com.kostavukicevic.plants.data.AlertEvent
 import com.kostavukicevic.plants.data.AlertKind
+import com.kostavukicevic.plants.data.OutlookDay
 import com.kostavukicevic.plants.data.PlaceEntity
 import com.kostavukicevic.plants.data.PlantEntity
 import com.kostavukicevic.plants.data.Warmth
@@ -90,6 +91,16 @@ class LabelTableTest {
         distinct("hold reason", HoldReason.entries.associateWith { Texts.action(c, Action.Hold(it)) })
         val frost = c.getString(Texts.coldName(AlertType.FROST), "").trim().removeSuffix(".").trim()
         assertEquals(frost.lowercase(), c.getString(R.string.plant_strip_frost))
+    }
+
+    @Test
+    fun theDayStripNamesEachFrostKindAsTheColdTableDoes() {
+        val wed = TODAY.plus(DatePeriod(days = 1))
+        val word = { t: AlertType -> c.getString(Texts.coldName(t), "").trim().removeSuffix(".").trim().lowercase() }
+        val day = { strong: Boolean -> OutlookDay(wed, 0.5, frost = true, rain = false, heat = false, strong = strong) }
+        assertEquals(word(AlertType.FROST), stripFrost(c.resources, day(false)))
+        assertEquals(word(AlertType.ROOT_FREEZE_STRONG), stripFrost(c.resources, day(true)))
+        assertEquals("severe frost", stripFrost(c.resources, day(true)))
     }
 
     @Test
