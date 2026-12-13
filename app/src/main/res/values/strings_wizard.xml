@@ -6,7 +6,8 @@
     <string name="wizard_progress_description">Step %1$d of %2$d</string>
     <string name="wizard_next_where">Next: where it lives</string>
     <string name="wizard_next_pot">Next: the pot</string>
-    <string name="wizard_next_exposure">Next: sun and rain</string>
+    <string name="wizard_next_light">Next: light</string>
+    <string name="wizard_next_weather">Next: rain and wind</string>
     <string name="wizard_fix_above">Check the answers above.</string>
     <string name="wizard_save_failed">Could not save the plant. Try again.</string>
 

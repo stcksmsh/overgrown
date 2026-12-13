@@ -286,7 +286,7 @@ class AccessibilityTest(private val fontScale: Float) {
         cancel()
         field(R.string.wizard_pot_width).performTextInput("20")
         field(R.string.wizard_plant_width).performTextInput("30")
-        press(R.string.wizard_next_exposure)
+        press(R.string.wizard_next_weather)
 
         waitForText(s(R.string.wizard_rain))
         audit("Wizard step 4", s(R.string.wizard_exposure_outdoor_title))

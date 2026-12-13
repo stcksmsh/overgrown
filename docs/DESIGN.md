@@ -97,7 +97,7 @@ Mocked: Today, Plant, Add plant step 1 (name search + pick by look).
 Not mocked yet; build to the rules above and submit screenshots for review:
 - **Add plant 2: where.** Indoors / outdoors as two large tiles; existing places as tiles; new place asks only a name and a city (search, or "Use my location": approximate-location permission only, requested on tap, coordinates rounded to about 1 km; nearest city name from a bundled offline list). No coordinates unless "Advanced" is opened.
 - **Add plant 3: pot.** Width across the top in cm, shape (shallow / standard / tall) as drawn tiles, material, drainage holes. Volume is computed; litres only under "Advanced".
-- **Add plant 4: exposure.** Outdoors: "When it rains, does the soil get wet?" Yes / A little / No / Not sure; "Is it windy where the pot stands?" Indoors: "Does sun fall on the leaves?" and the light check. "Not sure" stores rain = partly, wind = normal, and is recorded so a later version can ask after rain.
+- **Add plant 4: exposure (D121).** Outdoors: "How much rain reaches the pot?" Fully open / Partly covered / Fully covered (Partly covered selected), and "How windy is it where the pot stands?" Sheltered / Normal / Exposed (Normal selected). Indoors: one light question, Direct sun / Bright, no direct sun / Medium / Dim (Medium selected), and the light check. Every answer has a one-line hint, the default says "Default", and the selected answer carries a check mark. No "Not sure": an unanswered question keeps its default. The place editor asks the same rain, wind, light and warmth questions in the same words. A new indoor spot made in the wizard also asks how warm it is and whether the air is dry. The button into this step reads "Next: rain and wind" outdoors and "Next: light" indoors.
 - **Empty Today.** One sentence on what the app does, one button "Add your first plant". No weather controls before a place exists.
 - **Navigation:** two bottom tabs, Today and Plants; Places and Settings open from an icon in the top bar.
 - **Plants list, Places list** (edit, delete with Undo).
@@ -133,7 +133,7 @@ Sentences are short, sentence case, no exclamation marks, no emoji.
 3. Two tabs: Today, Plants. Places and Settings behind a top-bar icon.
 4. Soil answers: Wet / OK / Dry on Today cards and notifications; "Bone dry" also offered on the plant screen. Before building, confirm the learning rule (D18) handles the three-answer path: "Dry" from a quick answer covers the Dry and Bone dry bands together.
 5. Pot size asked as width across the top + shape; litres computed, editable under "Advanced".
-6. "Not sure" on rain and wind = partly / normal for now; learning exposure from answers after rain is post-V1.
+6. Rain and wind default to partly covered / normal when the person does not change them (D121); learning exposure from answers after rain is post-V1.
 7. Glyphs on cards; a plant's chosen picture replaces its glyph everywhere, round.
 8. Resting tiles are surface with a moss chip.
 9. Indoor plants are in V1.

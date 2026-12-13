@@ -72,7 +72,7 @@ class PlaceEditorTest {
         compose.waitUntil(5_000) { compose.onAllNodes(hasText("Living room")).fetchSemanticsNodes().isNotEmpty() }
 
         compose.onNodeWithText(s(R.string.light_check)).assertDoesNotExist()
-        compose.onNodeWithText(s(R.string.light_high)).assertIsSelected()
+        compose.onNodeWithText(s(R.string.wizard_light_high)).assertIsSelected()
         compose.onNodeWithContentDescription(s(R.string.field_dry_air)).assertExists()
         captureScreenRoboImage(
             "src/test/snapshots/place_editor_indoor_light_1.0x.png",
@@ -95,8 +95,8 @@ class PlaceEditorTest {
         val id = runBlocking { g.garden.savePlace(PlaceEntity(name = "Shelf", outdoor = false, latitude = 44.8, longitude = 20.5, lightClass = "MEDIUM")) }
         compose.setContent { OvergrownTheme { EditPlaceScreen(id, onDone = { done = true }) } }
         compose.waitUntil(5_000) { compose.onAllNodes(hasText("Shelf")).fetchSemanticsNodes().isNotEmpty() }
-        compose.waitUntil(5_000) { runCatching { compose.onNodeWithText(s(R.string.light_medium)).assertIsSelected() }.isSuccess }
-        compose.onNodeWithText(s(R.string.light_low)).performScrollTo().performClick()
+        compose.waitUntil(5_000) { runCatching { compose.onNodeWithText(s(R.string.wizard_light_medium)).assertIsSelected() }.isSuccess }
+        compose.onNodeWithText(s(R.string.wizard_light_low)).performScrollTo().performClick()
         compose.onNodeWithText(s(R.string.save)).performScrollTo().performClick()
         compose.waitUntil(5_000) { done }
         assertEquals("LOW", runBlocking { g.garden.place(id) }!!.lightClass)
@@ -107,7 +107,7 @@ class PlaceEditorTest {
         val id = runBlocking { g.garden.savePlace(PlaceEntity(name = "Shelf", outdoor = false, latitude = 44.8, longitude = 20.5)) }
         compose.setContent { OvergrownTheme { EditPlaceScreen(id, onDone = { done = true }) } }
         compose.waitUntil(5_000) { compose.onAllNodes(hasText("Shelf")).fetchSemanticsNodes().isNotEmpty() }
-        compose.waitUntil(5_000) { runCatching { compose.onNodeWithText(s(R.string.light_medium)).assertIsSelected() }.isSuccess }
+        compose.waitUntil(5_000) { runCatching { compose.onNodeWithText(s(R.string.wizard_light_medium)).assertIsSelected() }.isSuccess }
         compose.onNodeWithText(s(R.string.save)).performScrollTo().performClick()
         compose.waitUntil(5_000) { done }
         assertEquals("MEDIUM", runBlocking { g.garden.place(id) }!!.lightClass)

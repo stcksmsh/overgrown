@@ -167,6 +167,18 @@ class WizardScreenshotTest(private val dark: Boolean, private val fontScale: Flo
         capture("step1_outdoor_looks")
     }
 
+    /** Other / not sure at the end of the outdoor look tiles, picked (D118). */
+    @Test
+    fun step1OutdoorLooksOther() {
+        start()
+        type(R.string.wizard_name, "Zzplant")
+        tap(R.string.wizard_looks_outdoor)
+        tap(R.string.look_other)
+        unfocus()
+        compose.onNodeWithText(s(R.string.look_other)).performScrollTo()
+        capture("step1_outdoor_looks_other")
+    }
+
     @Test
     fun step1NoMatch() {
         start()
@@ -192,7 +204,7 @@ class WizardScreenshotTest(private val dark: Boolean, private val fontScale: Flo
         unfocus()
         compose.onNodeWithText(s(R.string.wizard_pot_title)).performScrollTo()
         capture("step3")
-        next(R.string.wizard_next_exposure)
+        next(R.string.wizard_next_light)
         tap(R.string.wizard_light_high)
         compose.onAllNodesWithText(s(R.string.wizard_exposure_indoor_title))[0].performScrollTo()
         capture("step4")
@@ -217,7 +229,7 @@ class WizardScreenshotTest(private val dark: Boolean, private val fontScale: Flo
         }
         next(R.string.wizard_next_where)
         next(R.string.wizard_next_pot)
-        next(R.string.wizard_next_exposure)
+        next(R.string.wizard_next_light)
         compose.onAllNodesWithText(s(R.string.wizard_exposure_indoor_title))[0].performScrollTo()
         capture("step4_editing")
     }
@@ -257,6 +269,55 @@ class WizardScreenshotTest(private val dark: Boolean, private val fontScale: Flo
         capture("step2_new_outdoor")
     }
 
+    /** A new indoor spot: warmth and dry air are asked on the place step, as in the place editor. */
+    @Test
+    fun step2NewIndoorSpot() {
+        start()
+        type(R.string.wizard_name, "Zzplant")
+        tap(R.string.look_leafy)
+        next(R.string.wizard_next_where)
+        tap(R.string.place_indoor)
+        tap(R.string.wizard_new_place)
+        unfocus()
+        compose.onNodeWithText(s(R.string.field_dry_air)).performScrollTo()
+        capture("step2_new_indoor")
+    }
+
+    /** The pot step with the Porous material picked. */
+    @Test
+    fun step3Porous() {
+        start()
+        type(R.string.wizard_name, "Zzplant")
+        tap(R.string.look_leafy)
+        next(R.string.wizard_next_where)
+        tap(R.string.place_indoor)
+        compose.onNodeWithText("Kitchen").performClick()
+        next(R.string.wizard_next_pot)
+        tap(R.string.material_porous)
+        unfocus()
+        compose.onNodeWithText(s(R.string.material_porous)).performScrollTo()
+        capture("step3_porous")
+    }
+
+    /** An outdoor plant's last step: rain and wind, each answer with its hint and the defaults marked. */
+    @Test
+    fun step4Outdoor() {
+        start()
+        type(R.string.wizard_name, "Zzplant")
+        tap(R.string.wizard_looks_outdoor)
+        tap(R.string.look_vegetable)
+        next(R.string.wizard_next_where)
+        tap(R.string.place_outdoor)
+        compose.onNodeWithText("Balcony").performClick()
+        next(R.string.wizard_next_pot)
+        type(R.string.wizard_pot_width, "20")
+        type(R.string.wizard_plant_width, "30")
+        unfocus()
+        next(R.string.wizard_next_weather)
+        compose.onNodeWithText(s(R.string.wizard_rain)).performScrollTo()
+        capture("step4_outdoor")
+    }
+
     /** Snake plant (high light in the shipped care data) in the kitchen, at the light step with [light] chosen. */
     private fun snakePlantWith(light: Int) {
         start(g.careDb!!)
@@ -269,7 +330,7 @@ class WizardScreenshotTest(private val dark: Boolean, private val fontScale: Flo
         type(R.string.wizard_pot_width, "14")
         type(R.string.wizard_plant_width, "20")
         unfocus()
-        next(R.string.wizard_next_exposure)
+        next(R.string.wizard_next_light)
         compose.onNodeWithText(s(light)).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         compose.onNodeWithText(s(R.string.needs_title)).performScrollTo()
     }
@@ -303,7 +364,7 @@ class WizardScreenshotTest(private val dark: Boolean, private val fontScale: Flo
         type(R.string.wizard_pot_width, "14")
         type(R.string.wizard_plant_width, "20")
         unfocus()
-        next(R.string.wizard_next_exposure)
+        next(R.string.wizard_next_light)
         compose.onNodeWithText(s(R.string.wizard_light_medium)).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         compose.waitUntil(5_000) { compose.onAllNodesWithText(s(R.string.needs_humid_dry_air)).fetchSemanticsNodes().isNotEmpty() }
         toTheEnd()

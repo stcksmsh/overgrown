@@ -144,7 +144,7 @@ class BringInTest {
         compose.onAllNodesWithText(s(R.string.spot_change)).assertCountEquals(0)
         compose.onNodeWithText(s(R.string.spot_new)).performClick()
         compose.onNodeWithText(s(R.string.warmth_cold_room)).performScrollTo().performClick()
-        compose.onNodeWithText(s(R.string.light_low)).performScrollTo().performClick()
+        compose.onNodeWithText(s(R.string.wizard_light_low)).performScrollTo().performClick()
         compose.onNodeWithText(s(R.string.spot_put_here)).performScrollTo().performClick()
         compose.waitUntilRead { g.garden.status(id)?.inside != null }
         val spot = runBlocking { g.garden.status(id) }!!.inside!!

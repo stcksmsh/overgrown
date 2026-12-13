@@ -460,7 +460,8 @@ fun AddPlantWizard(plantId: Long?, onDone: () -> Unit, careDb: CareDb? = remembe
         st.speciesLabel = p.speciesSlug?.let { careDb?.species(it) }?.let { it.commonNames["en"]?.firstOrNull()?.name ?: it.taxon.acceptedName }
             // A species this build's database lacks keeps its stored name rather than searching again.
             ?: p.speciesSlug?.let { p.name }
-        if (p.speciesSlug == null) st.look = Look.entries.firstOrNull { it.archetype == p.archetypeId }
+        // Other has no archetype, so a plant saved with only a name cannot be told from one picked as Other: neither reopens with a look selected.
+        if (p.speciesSlug == null) st.look = Look.entries.firstOrNull { it.archetype != null && it.archetype == p.archetypeId }
         if (place != null) { st.outdoor = place.outdoor; st.pickPlace(place, p.lightClass) }
         st.material = p.potMaterial; st.drainage = p.drainageHoles; st.nursery = p.inNurseryPot
         st.canopy = plain(p.canopyWidthCm); st.acquiredOn = p.acquiredOn
@@ -517,6 +518,7 @@ fun AddPlantWizard(plantId: Long?, onDone: () -> Unit, careDb: CareDb? = remembe
         bottomBar = {
             WizardBottom(
                 step = st.step,
+                outdoor = st.outdoor == true,
                 editing = plantId != null,
                 enabled = !saving && (plantId == null || st.loaded) && places != null,
                 onNext = { st.leaveHeight(); if (st.valid(st.step, known)) { st.step++; st.showErrors = false } else st.showErrors = true },
@@ -653,7 +655,7 @@ private fun WizardTop(step: Int, onBack: () -> Unit) {
 }
 
 @Composable
-private fun WizardBottom(step: Int, editing: Boolean, enabled: Boolean, onNext: () -> Unit, onSave: () -> Unit) {
+private fun WizardBottom(step: Int, editing: Boolean, outdoor: Boolean, enabled: Boolean, onNext: () -> Unit, onSave: () -> Unit) {
     val c = Overgrown.colors
     val primary = ButtonDefaults.buttonColors(containerColor = c.ink, contentColor = c.onInk)
     Row(
@@ -664,7 +666,7 @@ private fun WizardBottom(step: Int, editing: Boolean, enabled: Boolean, onNext: 
         val next = when (step) {
             1 -> R.string.wizard_next_where
             2 -> R.string.wizard_next_pot
-            3 -> R.string.wizard_next_exposure
+            3 -> if (outdoor) R.string.wizard_next_weather else R.string.wizard_next_light
             else -> null
         }
         if (editing && next != null) {
@@ -853,9 +855,7 @@ private fun WhereStep(st: WizardState, places: List<PlaceEntity>, plants: List<P
     Text(stringResource(if (outdoor) R.string.location_privacy else R.string.location_indoor), style = Type.secondary, color = c.muted)
     // Same questions and defaults as the place editor: a place made here is not left on Warm with moist air unasked.
     if (!outdoor) {
-        val names = Warmth.entries.associateWith { stringResource(warmthName(it)) }
-        val hints = Warmth.entries.associateWith { stringResource(warmthHint(it)) }
-        Choice(stringResource(R.string.field_warmth), Warmth.entries.map { it.name to names.getValue(it) }, st.warmth, hint = { hints[Warmth.of(it)] }) { st.warmth = it }
+        WarmthChoice(Warmth.of(st.warmth)) { st.warmth = it.name }
         SwitchRow(stringResource(R.string.field_dry_air), st.dryAir) { st.dryAir = it }
     }
 }
@@ -1037,39 +1037,10 @@ private fun ExposureStep(st: WizardState, places: List<PlaceEntity>, plants: Lis
         }
     }
     if (outdoor) {
-        val rainHints = mapOf(
-            "OPEN" to stringResource(R.string.rain_open_hint),
-            "PARTIAL" to stringResource(R.string.rain_partial_hint),
-            "COVERED" to stringResource(R.string.rain_covered_hint),
-        )
-        Choice(
-            stringResource(R.string.wizard_rain),
-            listOf("OPEN" to stringResource(R.string.rain_wizard_open), "PARTIAL" to stringResource(R.string.rain_wizard_partial), "COVERED" to stringResource(R.string.rain_wizard_covered)),
-            st.rain, hint = rainHints::get,
-        ) { st.rain = it }
-        val windHints = mapOf(
-            "SHELTERED" to stringResource(R.string.wind_sheltered_hint),
-            "NORMAL" to stringResource(R.string.wind_normal_hint),
-            "EXPOSED" to stringResource(R.string.wind_exposed_hint),
-        )
-        Choice(
-            stringResource(R.string.wizard_wind),
-            listOf("SHELTERED" to stringResource(R.string.wind_sheltered), "NORMAL" to stringResource(R.string.wind_normal), "EXPOSED" to stringResource(R.string.wind_exposed)),
-            st.wind, hint = windHints::get,
-        ) { st.wind = it }
+        RainChoice(st.rain) { st.rain = it }
+        WindChoice(st.wind) { st.wind = it }
     } else {
-        val lights = listOf(LightClass.DIRECT, LightClass.HIGH, LightClass.MEDIUM, LightClass.LOW)
-        val lightHints = mapOf(
-            LightClass.DIRECT to stringResource(R.string.wizard_light_direct_hint),
-            LightClass.HIGH to stringResource(R.string.wizard_light_high_hint),
-            LightClass.MEDIUM to stringResource(R.string.wizard_light_medium_hint),
-            LightClass.LOW to stringResource(R.string.wizard_light_low_hint),
-        )
-        Choice(
-            stringResource(R.string.wizard_light),
-            lights.map { it.name to stringResource(wizardLightLabel(it)) },
-            st.light, hint = { lightHints[LightClass.valueOf(it)] },
-        ) { st.light = it }
+        LightChoice(st.light) { st.light = it }
         LightCheck(st.light) { st.light = it.name }
         // A place made in this wizard has the dry-air answer given on the place step.
         val dryAir = if (st.creating(places)) st.dryAir else places.firstOrNull { it.id == st.placeId }?.dryAir == true
@@ -1080,22 +1051,71 @@ private fun ExposureStep(st: WizardState, places: List<PlaceEntity>, plants: Lis
     }
 }
 
+/** The light classes in the order every screen lists them, brightest first. */
+internal val lightOrder = listOf(LightClass.DIRECT, LightClass.HIGH, LightClass.MEDIUM, LightClass.LOW)
+
 @StringRes
 internal fun lightLabel(c: LightClass) = when (c) {
-    LightClass.LOW -> R.string.light_low
-    LightClass.MEDIUM -> R.string.light_medium
-    LightClass.HIGH -> R.string.light_high
-    LightClass.DIRECT -> R.string.light_direct
-}
-
-/** The wizard's short light labels; the hint under each says what the spot looks like. */
-@StringRes
-private fun wizardLightLabel(c: LightClass) = when (c) {
     LightClass.LOW -> R.string.wizard_light_low
     LightClass.MEDIUM -> R.string.wizard_light_medium
     LightClass.HIGH -> R.string.wizard_light_high
     LightClass.DIRECT -> R.string.wizard_light_direct
 }
+
+@StringRes
+private fun lightHint(c: LightClass) = when (c) {
+    LightClass.LOW -> R.string.wizard_light_low_hint
+    LightClass.MEDIUM -> R.string.wizard_light_medium_hint
+    LightClass.HIGH -> R.string.wizard_light_high_hint
+    LightClass.DIRECT -> R.string.wizard_light_direct_hint
+}
+
+/** One question with its answers as tiles, so the chosen answer carries a check mark and not only a fill. */
+@Composable
+internal fun <T> TileChoice(label: String, options: List<Triple<T, String, String?>>, selected: T, onSelect: (T) -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.grid)) {
+        Text(label, style = Type.label, color = Overgrown.colors.ink)
+        TileGrid(options, columns = 1, minHeight = 56.dp) { (value, text, hint), m ->
+            Tile(text, value == selected, { onSelect(value) }, m, hint)
+        }
+    }
+}
+
+@Composable
+internal fun LightChoice(value: String, onSelect: (String) -> Unit) = TileChoice(
+    stringResource(R.string.wizard_light),
+    lightOrder.map { Triple(it.name, stringResource(lightLabel(it)), stringResource(lightHint(it))) },
+    value, onSelect,
+)
+
+@Composable
+internal fun RainChoice(value: String, onSelect: (String) -> Unit) = TileChoice(
+    stringResource(R.string.wizard_rain),
+    listOf(
+        Triple("OPEN", stringResource(R.string.rain_wizard_open), stringResource(R.string.rain_open_hint)),
+        Triple("PARTIAL", stringResource(R.string.rain_wizard_partial), stringResource(R.string.rain_partial_hint)),
+        Triple("COVERED", stringResource(R.string.rain_wizard_covered), stringResource(R.string.rain_covered_hint)),
+    ),
+    value, onSelect,
+)
+
+@Composable
+internal fun WindChoice(value: String, onSelect: (String) -> Unit) = TileChoice(
+    stringResource(R.string.wizard_wind),
+    listOf(
+        Triple("SHELTERED", stringResource(R.string.wind_sheltered), stringResource(R.string.wind_sheltered_hint)),
+        Triple("NORMAL", stringResource(R.string.wind_normal), stringResource(R.string.wind_normal_hint)),
+        Triple("EXPOSED", stringResource(R.string.wind_exposed), stringResource(R.string.wind_exposed_hint)),
+    ),
+    value, onSelect,
+)
+
+@Composable
+internal fun WarmthChoice(value: Warmth, onSelect: (Warmth) -> Unit) = TileChoice(
+    stringResource(R.string.field_warmth),
+    Warmth.entries.map { Triple(it, stringResource(warmthName(it)), stringResource(warmthHint(it))) },
+    value, onSelect,
+)
 
 // The labels above describe a room; outdoors the class is named without them.
 @StringRes
