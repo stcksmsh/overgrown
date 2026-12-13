@@ -100,7 +100,7 @@ class TodayTest {
 
     private fun s(id: Int, vararg args: Any) = compose.activity.getString(id, *args)
 
-    private fun show(list: List<PlantStatus>, onWatered: (PlantStatus) -> Unit = {}, onAnswer: (PlantStatus, Moisture) -> Unit = { _, _ -> }) =
+    private fun show(list: List<PlantStatus>, onWatered: (PlantStatus, Boolean) -> Unit = { _, _ -> }, onAnswer: (PlantStatus, Moisture) -> Unit = { _, _ -> }) =
         compose.setContent {
             OvergrownTheme {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
@@ -149,21 +149,86 @@ class TodayTest {
         }
     }
 
-    @Test
-    fun waterCardShowsLevelDoseAndRecordsWatering() {
+    /** A water card for [p], whose Watered stores through [waterFromToday] as the real Today does. */
+    private fun showWaterCard(p: PlantEntity) =
+        show(
+            listOf(fixture(p.name, Action.WaterNow(437, PromptReason.DRY_BY_MODEL), depletion = 0.8, plant = p)),
+            onWatered = { s, ran -> runBlocking { waterFromToday(g.garden, s.plant, ran) } },
+        )
+
+    private fun waterings(p: PlantEntity) = events(p).filter { it.type == "WATERED" }
+
+    /** Taps Watered on a pot with holes and answers [answer] to whether water ran out; returns what was stored. */
+    private fun waterAndAnswer(answer: Int): List<EventEntity> {
         val p = stored("Pothos")
-        show(listOf(fixture("Pothos", Action.WaterNow(437, PromptReason.DRY_BY_MODEL), depletion = 0.8, plant = p)), onWatered = { runBlocking { waterFromToday(g.garden, it.plant) } })
+        showWaterCard(p)
+        compose.onNodeWithText(s(R.string.plant_watered)).performClick()
+        compose.onNodeWithText(s(R.string.plant_watered_question)).assertExists()
+        // Asked, not yet stored.
+        assertTrue(waterings(p).isEmpty())
+        compose.onNode(hasText(s(answer)) and hasClickAction()).performClick()
+        compose.waitUntil(10_000) { waterings(p).isNotEmpty() }
+        compose.onNodeWithText(s(R.string.plant_watered_question)).assertDoesNotExist()
+        return waterings(p)
+    }
+
+    @Test
+    fun waterCardShowsLevelAndDose() {
+        showWaterCard(stored("Pothos"))
         compose.onNodeWithText(s(R.string.today_level, s(R.string.level_getting_dry), 20)).assertExists()
         compose.onNodeWithText(s(R.string.today_water_dose, 450)).assertExists()
         compose.onNodeWithContentDescription(s(R.string.pot_gauge_description, 20)).assertExists()
-        assertTrue(events(p).none { it.type == "WATERED" })
+    }
 
-        compose.onNodeWithText(s(R.string.plant_watered)).performClick()
-        compose.waitForIdle()
-        val watered = events(p).filter { it.type == "WATERED" }
+    @Test
+    fun wateredAnsweredNoStoresNotRunOut() {
+        val watered = waterAndAnswer(R.string.no)
         assertEquals(1, watered.size)
-        // The test plant has drainage holes, so a one-tap watering counts as run through, as from a notification.
+        assertEquals(false, watered.single().ranOutOfBottom)
+    }
+
+    @Test
+    fun wateredAnsweredALittleStoresRunOut() {
+        val watered = waterAndAnswer(R.string.ran_out_little)
+        assertEquals(1, watered.size)
         assertEquals(true, watered.single().ranOutOfBottom)
+    }
+
+    @Test
+    fun wateredAnsweredYesStoresRunOut() {
+        assertEquals(true, waterAndAnswer(R.string.ran_out_yes).single().ranOutOfBottom)
+    }
+
+    @Test
+    fun cancellingTheQuestionStoresNothing() {
+        val p = stored("Pothos")
+        showWaterCard(p)
+        compose.onNodeWithText(s(R.string.plant_watered)).performClick()
+        compose.onNode(hasText(s(R.string.cancel)) and hasClickAction()).performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText(s(R.string.plant_watered_question)).assertDoesNotExist()
+        assertTrue(waterings(p).isEmpty())
+    }
+
+    @Test
+    fun eachTapAsksAgainAndStoresOneWatering() {
+        val p = stored("Pothos")
+        showWaterCard(p)
+        for (n in 1..2) {
+            compose.onNodeWithText(s(R.string.plant_watered)).performClick()
+            compose.onNode(hasText(s(R.string.no)) and hasClickAction()).performClick()
+            compose.waitUntil(10_000) { waterings(p).size == n }
+        }
+    }
+
+    @Test
+    fun aPotWithoutHolesIsNotAsked() {
+        val p = runBlocking { g.garden.plant(g.garden.savePlant(stored("Pothos").copy(id = 0, name = "Basil", drainageHoles = false)))!! }
+        showWaterCard(p)
+        compose.onNodeWithText(s(R.string.plant_watered)).performClick()
+        compose.waitUntil(10_000) { waterings(p).isNotEmpty() }
+        compose.onNodeWithText(s(R.string.plant_watered_question)).assertDoesNotExist()
+        assertEquals(false, waterings(p).single().ranOutOfBottom)
     }
 
     @Test
@@ -307,11 +372,12 @@ class TodayTest {
         val before = eventsOf(pothos).count { it.type == "WATERED" }
         // A tap is a real touch at the node's place, so the button must be on screen first.
         compose.onNodeWithText(s(R.string.plant_watered)).performScrollTo().performClick()
+        compose.onNode(hasText(s(R.string.ran_out_yes)) and hasClickAction()).performScrollTo().performClick()
         compose.waitUntil(10_000) { eventsOf(pothos).count { it.type == "WATERED" } == before + 1 }
         showsStored()
         val watered = eventsOf(pothos).filter { it.type == "WATERED" }.maxBy { it.id }
         assertEquals(g.garden.today().toString(), watered.date)
-        assertEquals(runBlocking { g.garden.plant(pothos)!!.drainageHoles }, watered.ranOutOfBottom)
+        assertEquals(true, watered.ranOutOfBottom)
 
         val expected = listOf(R.string.answer_top_dry to Moisture.OK, R.string.answer_dry_deeper to Moisture.DRY, R.string.answer_dry_all_the_way to Moisture.BONE_DRY)
         fun answers() = asked.flatMap { eventsOf(it) }.filter { it.type == "CHECK_IN" }.sortedBy { it.id }

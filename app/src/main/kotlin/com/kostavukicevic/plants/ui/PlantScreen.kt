@@ -91,6 +91,10 @@ fun PlantScreen(
     onWeighingHelp: () -> Unit = {},
     /** Opens the new place form, when there is no indoor place to bring the plant into. */
     onAddPlace: () -> Unit = {},
+    /** Opens on "Did water run out of the bottom?", as Watered on a notification for a pot with holes does. */
+    askWatered: Boolean = false,
+    /** Changes when the question is asked again while this screen is already shown. */
+    asked: Int = 0,
 ) {
     val g = rememberGraph()
     val c = LocalContext.current
@@ -112,7 +116,7 @@ fun PlantScreen(
     val snackbar = remember { SnackbarHostState() }
     // Its own snackbar: deleting a history entry offers Undo on this screen.
     val undo = remember { UndoDelete(snackbar, scope) }
-    var askRanOut by remember { mutableStateOf(false) }
+    var askRanOut by remember(asked) { mutableStateOf(askWatered) }
     val photos by g.garden.photos(plantId).collectAsState(emptyList())
     var askPhotoSource by remember { mutableStateOf(false) }
     var deletePhoto by remember { mutableStateOf<PhotoEntity?>(null) }
@@ -219,8 +223,9 @@ fun PlantScreen(
 
             LearningDots(
                 name = s.plant.name,
-                // The engine keeps no answer count; every soil answer logged where the plant is now is one (check-ins and answers
-                // given when watering). Inside for a while it learns a K of its own (D116), so only answers given inside count there.
+                // The engine keeps no answer count; every soil check-in logged where the plant is now is one. No screen asks for
+                // an answer with a watering, so those are check-ins only. Inside for a while it learns a K of its own (D116), so
+                // only answers given inside count there.
                 // Entries waiting out a delete's Undo no longer count.
                 answers = log.count { it.id in s.answersHere && "event:${it.id}" !in undo.hidden },
                 learned = s.state.belief.sd < Coefficients.CONFIDENT_SD,
@@ -353,8 +358,14 @@ fun PlantScreen(
         AlertDialog(
             onDismissRequest = { askRanOut = false },
             title = { Text(stringResource(R.string.plant_watered_question), Modifier.semantics { heading() }) },
-            confirmButton = { TextButton(onClick = { askRanOut = false; act { g.garden.watered(plantId, ranOutOfBottom = true) } }) { Text(stringResource(R.string.yes)) } },
-            dismissButton = { TextButton(onClick = { askRanOut = false; act { g.garden.watered(plantId, ranOutOfBottom = false) } }) { Text(stringResource(R.string.no)) } },
+            // Three answers, so they stand in one column at the end, where the dialog's own buttons stand.
+            confirmButton = {
+                Column(horizontalAlignment = Alignment.End) {
+                    for ((label, ran) in ranOutAnswers) {
+                        TextButton(onClick = { askRanOut = false; act { g.garden.watered(plantId, ranOutOfBottom = ran) } }) { Text(stringResource(label)) }
+                    }
+                }
+            },
         )
     }
 

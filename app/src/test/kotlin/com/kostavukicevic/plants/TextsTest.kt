@@ -27,6 +27,20 @@ class TextsTest {
     )
 
     @Test
+    fun smallDosesRoundToTenMillilitres() {
+        assertEquals(20, Texts.roundDose(15))
+        assertEquals(40, Texts.roundDose(44))
+        assertEquals(10, Texts.roundDose(1))
+        assertEquals(90, Texts.roundDose(94))
+        assertEquals(100, Texts.roundDose(97))
+        // From 100 ml up, still to the nearest 50 ml.
+        assertEquals(100, Texts.roundDose(100))
+        assertEquals(100, Texts.roundDose(124))
+        assertEquals(150, Texts.roundDose(125))
+        assertEquals(450, Texts.roundDose(437))
+    }
+
+    @Test
     fun smallPotAtRootFreezeCautionIsBroughtIn() =
         assertEquals("Bring Boris in for the night, or at least against a wall.", advice(AlertType.ROOT_FREEZE_CAUTION, "Boris" to 0.5))
 

@@ -615,6 +615,8 @@ class Garden(
             deleteFiles(copied)
             throw t
         }
+        // Both hold event ids, which now name the imported events: an untick or a stay's end would touch the wrong one.
+        settings.forgetEventIds()
         deleteFiles(old - photos.map { it.file }.toSet())
         return missing.size
     }
@@ -860,6 +862,14 @@ class Settings(private val store: DataStore<Preferences>) : FallbackState {
         store.edit { p ->
             val kept = p[coldStaysKey].orEmpty().filter { it.toLongOrNull() in events }.toSet()
             if (kept != p[coldStaysKey].orEmpty()) p[coldStaysKey] = kept
+        }
+    }
+
+    /** Forgets the ticks and cold stays, which name events by id, when the events are replaced. */
+    suspend fun forgetEventIds() {
+        store.edit {
+            it.remove(awayTicksKey)
+            it.remove(coldStaysKey)
         }
     }
 

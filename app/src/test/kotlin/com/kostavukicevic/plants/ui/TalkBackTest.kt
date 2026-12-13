@@ -143,7 +143,7 @@ class TalkBackTest {
             OvergrownTheme {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     // An alert, a water card, a soil card and resting tiles, with the weather lines under them.
-                    TodayContent(fullToday(), TODAY, onPlant = {}, onAdd = {}, onWatered = {}, onAnswer = { _, _ -> }) { FixedWeather() }
+                    TodayContent(fullToday(), TODAY, onPlant = {}, onAdd = {}, onWatered = { _, _ -> }, onAnswer = { _, _ -> }) { FixedWeather() }
                     EmptyToday(onAdd = {})
                 }
             }

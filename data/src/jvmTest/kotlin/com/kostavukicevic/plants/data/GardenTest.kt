@@ -330,6 +330,30 @@ class GardenTest {
     }
 
     @Test
+    fun aSoilAnswerEndsASnooze() = runTest {
+        val g = garden("snooze-answer")
+        val plantId = g.seed()
+        g.snooze(plantId)
+        assertNotNull(g.status(plantId)!!.snoozedUntil)
+        g.checkIn(plantId, "TOO_WET")
+        assertNull(g.status(plantId)!!.snoozedUntil)
+    }
+
+    @Test
+    fun importForgetsTicksAndColdStays() = runTest {
+        val g = garden("import-ids")
+        val plantId = g.seed()
+        val settings = Garden::class.java.getDeclaredField("settings").apply { isAccessible = true }.get(g) as Settings
+        g.tickBefore(waterTick(plantId), g.watered(plantId, ranOutOfBottom = false))
+        settings.addColdStay(41)
+        assertTrue(settings.awayTicks.first().isNotEmpty())
+        // A file with no events still clears both: the ids named the events the import replaced.
+        g.importJson(garden("import-ids-empty").exportJson("x"))
+        assertEquals(emptySet(), settings.awayTicks.first())
+        assertEquals(emptySet(), settings.coldStays.first())
+    }
+
+    @Test
     fun aBadImportChangesNothing() = runTest {
         val g = garden("h")
         val plantId = g.seed()

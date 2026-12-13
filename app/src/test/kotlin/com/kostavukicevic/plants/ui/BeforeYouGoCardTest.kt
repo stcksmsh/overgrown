@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.ComposeTestRule
@@ -34,7 +35,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.future.future
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
@@ -87,13 +87,20 @@ class BeforeYouGoCardTest {
         }
     }
 
-    private fun trip(leave: LocalDate, back: LocalDate) = runBlocking { g.garden.setAway(AwayPeriod(leave, back)) }
+    private fun trip(leave: LocalDate, back: LocalDate) = read { g.garden.setAway(AwayPeriod(leave, back)) }
 
     /** The plan as Today reads it; off the main thread, which the screen's own DataStore reads may be waiting for. */
     private suspend fun readPlan(): BeforeYouGo? =
         withContext(Dispatchers.IO) { g.garden.statuses().let { g.garden.beforeYouGo(it, g.garden.alertEvents(it)) } }
 
-    private fun plan(): BeforeYouGo? = runBlocking { readPlan() }
+    /** Reads [block] off the main thread while the rule keeps the main looper running, so a shown screen cannot deadlock it. */
+    private fun <T> read(block: suspend () -> T): T {
+        val f = CoroutineScope(Dispatchers.IO).future { block() }
+        compose.waitUntil(10_000) { f.isDone }
+        return f.get()
+    }
+
+    private fun plan(): BeforeYouGo? = read { readPlan() }
 
     private fun showToday() = compose.setContent {
         OvergrownTheme { if (shown) TodayScreen(onPlant = {}, onAdd = {}, onPlaces = {}, onSettings = {}) else Text("Elsewhere") }
@@ -116,7 +123,7 @@ class BeforeYouGoCardTest {
     private suspend fun readLogged(plantId: Long, type: String) =
         withContext(Dispatchers.IO) { g.garden.events(plantId).first() }.filter { it.type == type }
 
-    private fun logged(plantId: Long, type: String) = runBlocking { withTimeout(10_000) { readLogged(plantId, type) } }
+    private fun logged(plantId: Long, type: String) = read { readLogged(plantId, type) }
 
     private suspend fun waterings(plantId: Long) = readLogged(plantId, "WATERED").size
 
@@ -127,6 +134,13 @@ class BeforeYouGoCardTest {
 
     private fun untickWater(name: String) =
         compose.onNode(hasText(name, substring = true) and clickLabel(s(R.string.before_untick))).performScrollTo().performClick()
+
+    /** Watered on Fern's line, then [answer] to whether water ran out: Fern's pot has holes, so the line asks. */
+    private fun waterFern(answer: Int = R.string.no) {
+        compose.onNodeWithContentDescription(s(R.string.before_watered_label, "Fern")).performScrollTo().performClick()
+        waitFor(s(R.string.plant_watered_question))
+        compose.onNode(hasText(s(answer)) and hasClickAction()).performScrollTo().performClick()
+    }
 
     @Test
     fun theWaterLineNamesThePlantAndDoseAndWateredLogsAWatering() {
@@ -140,10 +154,29 @@ class BeforeYouGoCardTest {
         showToday()
         waitFor(s(R.string.before_title))
         waitFor(line)
-        compose.onNodeWithContentDescription(s(R.string.before_watered_label, "Fern")).performScrollTo().performClick()
+        waterFern(R.string.ran_out_little)
         compose.waitUntilRead { waterings(fern) == 1 }
+        // "A little" still wetted the pot through.
+        assertEquals(true, logged(fern, "WATERED").single().ranOutOfBottom)
         // Its only line done, the card is ready.
         waitFor(s(R.string.before_ready))
+    }
+
+    @Test
+    fun cancellingTheRunOutQuestionLogsNothing() {
+        garden()
+        val fern = plant(g, "Fern", place(g, "Hall"))
+        trip(TODAY, day(3))
+        val line = line(plan()!!.water.single())
+        showToday()
+        waitFor(line)
+        compose.onNodeWithContentDescription(s(R.string.before_watered_label, "Fern")).performScrollTo().performClick()
+        waitFor(s(R.string.plant_watered_question))
+        compose.onNode(hasText(s(R.string.cancel)) and hasClickAction()).performScrollTo().performClick()
+        waitGone(s(R.string.plant_watered_question))
+        compose.waitForIdle()
+        assertEquals(0, read { waterings(fern) })
+        assertTrue(!waterTicked("Fern"))
     }
 
     @Test
@@ -194,7 +227,7 @@ class BeforeYouGoCardTest {
         compose.waitUntil(10_000) { ticked(protect) }
         assertTrue(!ticked(water))
 
-        compose.onNodeWithContentDescription(s(R.string.before_watered_label, "Fern")).performScrollTo().performClick()
+        waterFern()
         waitFor(s(R.string.before_ready))
         waitGone(protect)
         shown = false
@@ -215,7 +248,8 @@ class BeforeYouGoCardTest {
         // Its only line done, the card is ready; ticked in a second line it would read done and offer to undo.
         waitFor(s(R.string.before_ready))
 
-        plant(g, "Fern", place(g, "Hall"))
+        // Saved through read: a bare runBlocking here would block the main looper that Today is composed on.
+        read { g.garden.savePlant(PlantEntity(name = "Fern", placeId = place(g, "Hall"), canopyWidthCm = 27.0, potVolumeL = 2.0, acquiredOn = "2026-01-01")) }
         g.changed()
         waitFor(protect)
         compose.waitUntil(10_000) { ticked(protect) }
@@ -235,8 +269,9 @@ class BeforeYouGoCardTest {
         assertTrue("Fern" in plan()!!.water.map { it.status.plant.name })
         showToday()
         waitFor(s(R.string.before_title))
-        compose.onNodeWithContentDescription(s(R.string.before_watered_label, "Fern")).performScrollTo().performClick()
+        waterFern()
         compose.waitUntilRead { waterings(fern) == 1 }
+        assertEquals(false, logged(fern, "WATERED").single().ranOutOfBottom)
         compose.waitUntil(10_000) { waterTicked("Fern") }
         compose.waitUntilRead { readPlan()!!.ticks.isNotEmpty() }
         assertTrue(waterTicked("Fern"))
@@ -313,7 +348,7 @@ class BeforeYouGoCardTest {
         val line = line(plan()!!.water.single())
         showToday()
         waitFor(line)
-        compose.onNodeWithContentDescription(s(R.string.before_watered_label, "Fern")).performScrollTo().performClick()
+        waterFern()
         waitFor(s(R.string.before_ready))
         // The card ticks the line at the tap and stores the tick after it; a new trip saved before that lands gets it.
         compose.waitUntilRead { readPlan()!!.ticks.isNotEmpty() }
@@ -323,7 +358,7 @@ class BeforeYouGoCardTest {
         g.changed()
         waitGone(s(R.string.before_ready))
         waitFor(s(R.string.before_fine, "Fern"))
-        assertTrue(runBlocking { withContext(Dispatchers.IO) { g.settings.awayTicks.first() } }.isEmpty())
+        assertTrue(read { g.settings.awayTicks.first() }.isEmpty())
 
         compose.onNodeWithText(s(R.string.away_im_back)).performScrollTo().performClick()
         waitGone(s(R.string.before_title))
