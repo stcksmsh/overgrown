@@ -425,4 +425,13 @@ class TalkBackTest {
         assertTrue(second, second.contains(s(R.string.plant_strip_day, "Tue", 20)))
         assertTrue(second, second.contains("${s(R.string.plant_strip_day, "Wed", 20)}, ${s(R.string.plant_strip_frost)}"))
     }
+
+    @Test
+    fun theDayStripCallsAStrongRootFreezeSevereFrost() {
+        val days = (0 until 10).map { i -> OutlookDay(TODAY.plus(DatePeriod(days = i)), 0.5, frost = i == 1, rain = false, heat = false, strong = i == 1) }
+        compose.setContent { OvergrownTheme { DayStrip(days, next = null) } }
+        val text = node(hasContentDescription(s(R.string.plant_next_days), substring = true)).config[SemanticsProperties.ContentDescription].single()
+        assertTrue(text, text.contains("${s(R.string.plant_strip_day, "Wed", 50)}, severe frost"))
+        assertFalse(text, text.contains("${s(R.string.plant_strip_day, "Wed", 50)}, frost"))
+    }
 }

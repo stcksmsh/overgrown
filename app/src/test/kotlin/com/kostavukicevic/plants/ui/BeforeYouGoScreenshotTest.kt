@@ -16,6 +16,7 @@ import com.kostavukicevic.plants.data.alertEvents
 import com.kostavukicevic.plants.data.beforeYouGo
 import com.kostavukicevic.plants.data.tickedOn
 import com.kostavukicevic.plants.engine.Action
+import com.kostavukicevic.plants.engine.HoldReason
 import com.kostavukicevic.plants.engine.PromptReason
 import com.kostavukicevic.plants.ui.theme.Overgrown
 import com.kostavukicevic.plants.ui.theme.OvergrownTheme
@@ -28,7 +29,7 @@ import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** Golden images of "Before you go", light and dark, at 1.0x and 2.0x font scale: nothing ticked, partly ticked, and ready. */
+/** Golden images of "Before you go", light and dark, at 1.0x and 2.0x font scale: nothing ticked, partly ticked, ready, and a plant held for frost. */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w400dp-h1600dp-xhdpi")
@@ -69,6 +70,13 @@ class BeforeYouGoScreenshotTest(private val dark: Boolean, private val fontScale
         capture("ready", tripPlan((all.water.map { it.tick } + all.protect.map { it.tick }).toSet()))
     }
 
+    @Test
+    fun heldForFrost() {
+        val held = tripPlan(emptySet(), heldFern = true)
+        assertEquals(listOf("Fern"), held.held.map { it.status.plant.name })
+        capture("held", held)
+    }
+
     companion object {
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "dark={0} fontScale={1}")
@@ -77,11 +85,12 @@ class BeforeYouGoScreenshotTest(private val dark: Boolean, private val fontScale
 }
 
 /** Leaving today, back Friday: two plants to water, Boris to protect from a cold night, two fine. */
-internal fun tripPlan(ticks: Set<String>): BeforeYouGo {
+internal fun tripPlan(ticks: Set<String>, heldFern: Boolean = false): BeforeYouGo {
     val statuses = fullToday().map { s ->
         when (s.plant.name) {
             "Pothos", "Snake plant" -> s.copy(nextPrompt = TODAY to Action.CheckSoil(PromptReason.DRY_BY_MODEL))
             "Boris" -> s.copy(nextPrompt = null)
+            "Fern" -> if (heldFern) s.copy(today = Action.Hold(HoldReason.FROST), nextPrompt = LocalDate(2026, 11, 26) to Action.CheckSoil(PromptReason.DRY_BY_MODEL)) else s
             else -> s
         }
     }
