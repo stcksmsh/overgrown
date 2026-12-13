@@ -5,6 +5,9 @@ import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.Month
 import kotlinx.datetime.plus
+import kotlin.math.abs
+import kotlin.math.min
+import kotlin.math.pow
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -19,6 +22,7 @@ class PostWateringExcessTest {
     private val outdoor = Plant(CareProfile(WaterStrategy.EVENLY_MOIST), 30.0, pot, Place.Outdoor(44.8, RainExposure.OPEN))
     private val moist = EngineState(depletion = 0.3, surfaceDepletion = 0.5)
     private val full = 1500 * Coefficients.EXCESS_WATER_SHARE
+    private val fromMoist = full * (1 - (1 - Coefficients.EXCESS_SHARE_WHEN_DRY) * moist.depletion)
 
     private fun days(n: Int) = (0 until n).map { indoorDay.copy(date = dec1.plus(DatePeriod(days = it))) }
 
@@ -26,14 +30,14 @@ class PostWateringExcessTest {
     @Test
     fun aDrainedWateringLeavesAnExcessThatIsGoneWithinDays() {
         var s = Engine.apply(indoor, moist, Event.Watered(dec1, ranOutOfBottom = true))
-        assertEquals(full, s.excessMl, 1e-9)
+        assertEquals(fromMoist, s.excessMl, 1e-9)
         assertEquals(0.0, s.depletion, 1e-12)
         val demand = Engine.predictedUseMl(indoor, s, indoorDay)
-        assertTrue(demand < full, "demand $demand, excess $full")
+        assertTrue(demand < fromMoist, "demand $demand, excess $fromMoist")
 
         s = Engine.advance(indoor, s, indoorDay)
         assertEquals(0.0, s.depletion, 1e-12)
-        assertEquals((full - demand) * (1 - Coefficients.EXCESS_DRAIN_PER_DAY), s.excessMl, 1e-9)
+        assertEquals(WaterBalance.drainExcess(fromMoist, demand).second, s.excessMl, 1e-9)
 
         val excess = mutableListOf(s.excessMl)
         for (day in days(6).drop(1)) {
@@ -52,18 +56,51 @@ class PostWateringExcessTest {
         // Without holes nothing drains, so nothing sits above the settled weight.
         val noHoles = indoor.copy(pot = pot.copy(drainageHoles = false))
         assertEquals(0.0, Engine.apply(noHoles, moist, Event.Watered(dec1, ranOutOfBottom = true)).excessMl)
-        // An indoor plant left to dry keeps none: its dried mix re-wets only in part and the pour runs through (D112).
-        val succulent = indoor.copy(profile = CareProfile(WaterStrategy.DRY_OUT_FULLY))
-        assertEquals(0.0, Engine.apply(succulent, moist, Event.Watered(dec1, ranOutOfBottom = true)).excessMl)
     }
 
-    /** How dry the pot was before does not matter: a bone-dry pot that drains keeps the excess too. */
+    /** The excess depends on the pot's moisture when watered, not on where it stands or how it is kept. */
     @Test
-    fun aDrainedWateringOfADryPotStillLeavesAnExcess() {
-        val boneDry = EngineState(depletion = 1.0, surfaceDepletion = 1.0)
-        assertEquals(full, Engine.apply(indoor, boneDry, Event.Watered(dec1, ranOutOfBottom = true)).excessMl, 1e-9)
-        val answered = Engine.apply(indoor, boneDry, Event.Watered(dec1, ranOutOfBottom = true, moisture = Moisture.BONE_DRY))
-        assertEquals(full, answered.excessMl, 1e-9)
+    fun theSamePotWateredAtTheSameDepletionFormsTheSameExcessAnywhere() {
+        for (depletion in listOf(0.0, 0.3, 0.7, 1.0)) {
+            val state = EngineState(depletion = depletion, surfaceDepletion = 1.0)
+            val excesses = WaterStrategy.entries.flatMap { strategy ->
+                listOf(indoor, outdoor).map { plant ->
+                    Engine.apply(plant.copy(profile = CareProfile(strategy)), state, Event.Watered(dec1, ranOutOfBottom = true)).excessMl
+                }
+            }
+            assertTrue(excesses.all { abs(it - excesses.first()) < 1e-9 }, "at $depletion: $excesses")
+        }
+    }
+
+    /** A dried mix takes up less of the water poured through it, so the excess falls smoothly as the pot dries. */
+    @Test
+    fun aDrierPotKeepsLessExcess() {
+        val excess = (0..10).map { i ->
+            Engine.apply(indoor, EngineState(depletion = i / 10.0, surfaceDepletion = 1.0), Event.Watered(dec1, ranOutOfBottom = true)).excessMl
+        }
+        assertEquals(full, excess.first(), 1e-9)
+        assertEquals(full * Coefficients.EXCESS_SHARE_WHEN_DRY, excess.last(), 1e-9)
+        assertTrue(excess.zipWithNext().all { (a, b) -> b < a }, "excess by depletion $excess")
+        val steps = excess.zipWithNext { a, b -> a - b }
+        assertTrue(steps.all { abs(it - steps.first()) < 1e-9 }, "steps $steps")
+    }
+
+    /** The excess drains while it meets demand, as the truth's hour-by-hour day does; not before it or after it. */
+    @Test
+    fun theExcessDrainsWhileItMeetsTheDaysDemand() {
+        val hourlyRate = 1 - (1 - Coefficients.EXCESS_DRAIN_PER_DAY).pow(1.0 / 2400)
+        for ((excess, demand) in listOf(150.0 to 20.0, 150.0 to 0.0, 30.0 to 60.0, 10.0 to 200.0)) {
+            var e = excess
+            var met = 0.0
+            repeat(2400) {
+                val take = min(e, demand / 2400)
+                met += take
+                e = (e - take) * (1 - hourlyRate)
+            }
+            val (fromExcess, left) = WaterBalance.drainExcess(excess, demand)
+            assertEquals(met, fromExcess, 0.05, "met from $excess against $demand")
+            assertEquals(e, left, 0.05, "left from $excess against $demand")
+        }
     }
 
     /** A soil answer stays consistent with the excess: a pot that feels dry holds none, a wet one keeps it. */
@@ -74,7 +111,7 @@ class PostWateringExcessTest {
         for (dry in listOf(Moisture.DRY, Moisture.BONE_DRY, Moisture.DRY_OR_BONE_DRY)) {
             assertEquals(0.0, Engine.apply(indoor, watered, Event.CheckIn(next, dry)).excessMl, "$dry")
         }
-        assertEquals(full, Engine.apply(indoor, watered, Event.CheckIn(next, Moisture.TOO_WET)).excessMl, 1e-9)
+        assertEquals(fromMoist, Engine.apply(indoor, watered, Event.CheckIn(next, Moisture.TOO_WET)).excessMl, 1e-9)
     }
 
     @Test

@@ -11,6 +11,7 @@ import kotlinx.datetime.LocalDate
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.exp
+import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.pow
 import kotlin.math.sin
@@ -67,13 +68,24 @@ data class TruthPlant(
     val surfaceShadeMax: Double,
     /** FAO-56 Kc max, outdoor pots. */
     val kcMax: Double,
-    /** Water above the settled full weight a drained watering leaves, share of the substrate volume. */
+    /** Water above the settled full weight a drained watering of a moist pot leaves, share of the substrate volume. */
     val excessShare: Double,
     /** Share of the excess, after the day's demand, that drains or evaporates each day. */
     val excessDrainPerDay: Double,
+    /** Share of [excessShare] the mix takes up when watered dry; it re-wets poorly once dry. */
+    val excessShareWhenDry: Double,
+    /** How sharply the taken-up excess falls as the mix dries; 1 is linear in depletion. */
+    val excessDryingExponent: Double,
 ) {
-    /** Water above the settled full weight just after a drained watering, ml; none without drainage holes. */
-    val excessMl: Double get() = if (plant.pot.drainageHoles) plant.pot.substrateVolumeL * 1000 * excessShare else 0.0
+    /**
+     * Water above the settled full weight just after a drained watering of the pot at [depletionBefore], ml; none
+     * without drainage holes. A drier mix holds less of the water poured through it.
+     */
+    fun excessMl(depletionBefore: Double): Double {
+        if (!plant.pot.drainageHoles) return 0.0
+        val taken = excessShareWhenDry + (1 - excessShareWhenDry) * (1 - depletionBefore.coerceIn(0.0, 1.0)).pow(excessDryingExponent)
+        return plant.pot.substrateVolumeL * 1000 * excessShare * taken
+    }
 
     val capacityMl: Double get() = plant.pot.substrateVolumeL * 1000 * availableWaterFraction * rewettingShare
 
@@ -125,11 +137,14 @@ data class TruthPlant(
                 surfaceIndoorMm = rng.uniform(1.0, 4.0),
                 surfaceShadeMax = rng.uniform(0.25, 0.75),
                 kcMax = rng.uniform(1.05, 1.3),
-                // Sim assumptions around the engine's PRIORs (D120), drawn after every older draw. The excess share
-                // spans 0.05-0.25 of the volume (engine 0.15); a plant left to dry indoors keeps 0-0.05 (engine none),
-                // as its dried mix re-wets only in part. The drain share spans 0.3-0.7 a day (engine 0.5).
-                excessShare = if (dries) rng.uniform(0.0, 0.05) else rng.uniform(0.05, 0.25),
+                // Sim assumptions around the engine's PRIORs (D120), drawn after every older draw. The excess share of
+                // a moist pot spans 0.05-0.25 of the volume (engine 0.15) and drains 0.3-0.7 of itself a day (engine
+                // 0.5). A pot watered dry takes up 0.1-0.6 of that (engine 0.3), falling with depletion along a curve
+                // between square root and square (engine linear): the mix varies, the place and strategy do not.
+                excessShare = rng.uniform(0.05, 0.25),
                 excessDrainPerDay = rng.uniform(0.3, 0.7),
+                excessShareWhenDry = rng.uniform(0.1, 0.6),
+                excessDryingExponent = exp(rng.uniform(ln(0.5), ln(2.0))),
             )
         }
     }
@@ -241,7 +256,7 @@ object Truth {
             if (h == rainAt && rainMl > 0) {
                 // Rain beyond what fills the pot runs through it as a watering does.
                 val overflow = rainMl - d * tp.capacityMl
-                if (overflow > 0) excess = max(excess, kotlin.math.min(overflow, tp.excessMl))
+                if (overflow > 0) excess = max(excess, kotlin.math.min(overflow, tp.excessMl(d)))
                 d = max(0.0, d - rainMl / tp.capacityMl)
                 s = if (layer > 0) max(0.0, s - rainMl / layer) else 1.0
             }

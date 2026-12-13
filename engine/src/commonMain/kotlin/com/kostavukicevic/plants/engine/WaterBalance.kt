@@ -4,6 +4,7 @@ package com.kostavukicevic.plants.engine
 import com.kostavukicevic.plants.engine.Coefficients as C
 import kotlin.math.PI
 import kotlin.math.exp
+import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
@@ -258,15 +259,33 @@ object WaterBalance {
     }
 
     /**
-     * Water a drained pot holds above its settled full weight just after it is filled, ml (D120). A pot without
-     * drainage holes keeps none: nothing runs out, so nothing waits to drain. Neither does the mix of an indoor plant
-     * left to dry ([dryingShare] below 1, D112): Fields, Fonteno and Jackson (2014), "Hydration Efficiency of
-     * Traditional and Alternative Greenhouse Substrate Components", HortScience 49(3):336-342: peat at low initial
-     * moisture "captured much less water" because "strong hydrophobic forces prevented water absorption", and
-     * "initial moisture was the predominant effect". One pour runs through such a mix and out.
+     * Water a drained pot holds above its settled full weight just after it is filled from [depletionBefore], ml
+     * (D120). A pot without drainage holes keeps none: nothing runs out, so nothing waits to drain. A drier mix takes
+     * up less of one pour and the rest runs out ([Coefficients.EXCESS_SHARE_WHEN_DRY]), so the excess falls
+     * linearly from a full pot's to that share at depletion 1. It depends on the pot and its moisture only, never on
+     * where the plant stands or how it is watered.
      */
-    fun excessMl(plant: Plant): Double =
-        if (plant.pot.drainageHoles && dryingShare(plant) == 1.0) plant.pot.substrateVolumeL * 1000 * C.EXCESS_WATER_SHARE else 0.0
+    fun excessMl(plant: Plant, depletionBefore: Double): Double {
+        if (!plant.pot.drainageHoles) return 0.0
+        val taken = 1 - (1 - C.EXCESS_SHARE_WHEN_DRY) * depletionBefore.coerceIn(0.0, 1.0)
+        return plant.pot.substrateVolumeL * 1000 * C.EXCESS_WATER_SHARE * taken
+    }
+
+    /**
+     * One day of the excess, [excessMl] at the start, meeting a steady [demandMl] while it drains at the steady rate
+     * that leaves 1 - [Coefficients.EXCESS_DRAIN_PER_DAY] of it after a day with no demand: dE/dt = -rE - demand.
+     * Returns the ml of the demand it met and the ml left at the end of the day.
+     */
+    fun drainExcess(excessMl: Double, demandMl: Double): Pair<Double, Double> {
+        if (excessMl <= 0.0) return 0.0 to 0.0
+        val r = -ln(1 - C.EXCESS_DRAIN_PER_DAY)
+        if (demandMl <= 0.0) return 0.0 to excessMl * (1 - C.EXCESS_DRAIN_PER_DAY)
+        val q = demandMl / r
+        val end = (excessMl + q) * exp(-r) - q
+        if (end >= 0.0) return demandMl to end
+        // Gone before the day ends: it met the demand until then.
+        return demandMl * ln(1 + excessMl / q) / r to 0.0
+    }
 
     /** Dose to bring the pot back to full: more if it drains so some runs through, less if it has no holes. */
     fun doseMl(depletion: Double, plant: Plant): Double {

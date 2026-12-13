@@ -32,9 +32,9 @@ class IndoorCalibrationTest {
     private val latitude = 44.8
 
     /**
-     * The field pots were watered from the state the person judged dry. P and S are left to dry indoors and keep no
-     * water above their settled full weight after a drained watering (D120). F does, and its loss in the days after
-     * the watering is weight, so the replays below count the excess draining as well as the bucket's draw.
+     * The field pots were watered from the state the person judged dry. A drained watering of a dry pot leaves a small
+     * excess above the settled full weight (D120), and the loss in the days after it is weight, so the replays below
+     * count the excess draining as well as the bucket's draw.
      */
     private val driedPot = EngineState(depletion = 1.0)
 
@@ -59,13 +59,24 @@ class IndoorCalibrationTest {
     )
 
     /**
-     * One day of the engine from a full pot, its top wet or dry: the ml it draws, at K = 1. No water above the full
-     * weight: P and S keep none, and F's watering before this window held only about a third of what fills it.
+     * The weight the engine has the pot lose per day over the two days a weighing window spans, at K = 1. A pot
+     * weighed with a wet top starts from a drained watering of the dried pot, so the excess that watering leaves
+     * (D120) drains in the window as well. One weighed with a dry top was not watered before its window and starts
+     * full with no excess.
      */
+    private fun anchorStart(plant: Plant, surfaceWet: Boolean) = if (surfaceWet) {
+        Engine.apply(plant, driedPot, Event.Watered(earlyDecember, ranOutOfBottom = true))
+    } else {
+        EngineState(depletion = 0.0, surfaceDepletion = 1.0)
+    }
+
     private fun replayedUseMl(plant: Plant, surfaceWet: Boolean = true): Double {
-        val watered = Engine.apply(plant, driedPot, Event.Watered(earlyDecember, ranOutOfBottom = true))
-            .let { if (surfaceWet) it.copy(excessMl = 0.0) else it.copy(surfaceDepletion = 1.0, excessMl = 0.0) }
-        return Engine.advance(plant, watered, indoorDay).depletion * WaterBalance.capacityMl(plant)
+        var s = anchorStart(plant, surfaceWet)
+        return (1..2).map {
+            val before = s
+            s = Engine.advance(plant, s, indoorDay)
+            weightLossG(plant, before, s)
+        }.average()
     }
 
     private fun replayedUseMl(a: Anchor) = replayedUseMl(a.plant, a.surfaceWet)
@@ -104,14 +115,13 @@ class IndoorCalibrationTest {
     @Test
     fun replayOfPSlowsAsThePotDries() {
         val p = anchors.first { it.name == "P" }
-        val capacity = WaterBalance.capacityMl(p.plant)
         var s = Engine.apply(p.plant, driedPot, Event.Watered(earlyDecember, ranOutOfBottom = true))
         val useByDay = (1..8).map {
-            val before = s.depletion
+            val before = s
             s = Engine.advance(p.plant, s, indoorDay)
-            (s.depletion - before) * capacity
+            weightLossG(p.plant, before, s)
         }
-        println("P replay, ml/day by day: ${useByDay.map { f(it, 1) }}")
+        println("P replay, g/day by day: ${useByDay.map { f(it, 1) }}")
         val wet = useByDay.take(2)
         for ((i, use) in wet.withIndex()) assertWithinFactorTwo(use, p.measuredUseG, "P use day ${i + 1}")
         val dryAverage = useByDay.subList(3, 8).average()
@@ -161,7 +171,8 @@ class IndoorCalibrationTest {
             val product = Coefficients.INDOOR_REFERENCE_USE_ML * canopy * light * temp * humidity * material * WaterBalance.dryingUseShare(a.plant)
             val surface = if (a.surfaceWet) WaterBalance.surfaceStageOneMl(a.plant, indoorDay) else 0.0
             val replayed = replayedUseMl(a)
-            assertTrue(abs(product + surface - replayed) < 1e-6, "${a.name}: terms $product + surface $surface, replay $replayed")
+            val demand = Engine.predictedUseMl(a.plant, anchorStart(a.plant, a.surfaceWet), indoorDay)
+            assertTrue(abs(product + surface - demand) < 1e-6, "${a.name}: terms $product + surface $surface, engine $demand")
             val capacity = WaterBalance.capacityMl(a.plant)
             val refill = WaterBalance.dryFraction(a.plant.profile) * capacity
             listOf(
@@ -226,11 +237,14 @@ class IndoorCalibrationTest {
 
     private class Replay(val capacity: Double, val wetUse: Double, val dryUse: Double, val dryDays: IntRange, val daysToPrompt: Int)
 
-    /** The engine from a full pot at K = 1: wet and dry-end use, ml/day, and the first day it would prompt. */
-    private fun replay(a: FieldAnchor): Replay {
+    /**
+     * The engine at K = 1 from [start], by default a drained watering of the dried pot: wet and dry-end weight loss,
+     * g/day, and the first day it would prompt.
+     */
+    private fun replay(a: FieldAnchor, start: EngineState = Engine.apply(a.plant, driedPot, Event.Watered(earlyDecember, ranOutOfBottom = true))): Replay {
         val capacity = WaterBalance.capacityMl(a.plant)
         val dry = WaterBalance.dryFraction(a.plant.profile)
-        var s = Engine.apply(a.plant, driedPot, Event.Watered(earlyDecember, ranOutOfBottom = true))
+        var s = start
         var prompt: Int? = null
         val use = (1..120).map { day ->
             val before = s
@@ -274,10 +288,15 @@ class IndoorCalibrationTest {
         }
     }
 
+    /**
+     * Timing from a pot at its settled full weight, the state the days before D112 were counted from. A fresh drained
+     * watering adds the excess on top (D120), which delays the prompt further; that is printed, not held to the band.
+     */
     @Test
     fun daysFromFullToPromptMoveNoMoreThanThirtyPercent() {
         for (a in fieldAnchors) {
-            val days = replay(a).daysToPrompt
+            println("${a.name}: ${replay(a).daysToPrompt} days to prompt from a fresh drained watering")
+            val days = replay(a, EngineState(depletion = 0.0)).daysToPrompt
             assertTrue(abs(days.toDouble() / a.daysToPromptBefore - 1) <= 0.3, "${a.name}: $days days, before ${a.daysToPromptBefore}")
         }
     }
