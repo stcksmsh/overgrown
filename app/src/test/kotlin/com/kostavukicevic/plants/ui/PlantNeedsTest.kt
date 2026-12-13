@@ -104,12 +104,12 @@ class PlantNeedsTest {
         shows(s(R.string.needs_title))
         shows(s(R.string.needs_light, s(R.string.light_high)))
         shows(s(R.string.needs_min_temp, lowest(4.4)))
-        absent(s(R.string.needs_more_light))
-        tap(R.string.light_medium)
         shows(s(R.string.needs_more_light))
-        tap(R.string.light_high)
+        tap(R.string.wizard_light_high)
         absent(s(R.string.needs_more_light))
-        tap(R.string.light_direct)
+        tap(R.string.wizard_light_medium)
+        shows(s(R.string.needs_more_light))
+        tap(R.string.wizard_light_direct)
         absent(s(R.string.needs_more_light))
     }
 
@@ -197,7 +197,7 @@ class PlantNeedsTest {
         shows(s(R.string.needs_title))
         shows(s(R.string.needs_light, s(R.string.light_high)))
         shows(s(R.string.needs_more_light))
-        tap(R.string.light_high)
+        tap(R.string.wizard_light_high)
         absent(s(R.string.needs_more_light))
     }
 

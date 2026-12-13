@@ -87,6 +87,7 @@ import com.kostavukicevic.plants.caredb.hintFor
 import com.kostavukicevic.plants.data.PlaceEntity
 import com.kostavukicevic.plants.data.PlantEntity
 import com.kostavukicevic.plants.data.Planner
+import com.kostavukicevic.plants.data.Warmth
 import com.kostavukicevic.plants.engine.LightClass
 import com.kostavukicevic.plants.ui.theme.Overgrown
 import com.kostavukicevic.plants.ui.theme.Radius
@@ -199,7 +200,7 @@ internal fun storedPot(p: PlantEntity): Triple<String, String, String> {
  * The add-plant picker's looks, one per archetype (D118), shown in an indoor and an outdoor group in this order.
  * Leafy herb is in both: parsley or basil grows on a windowsill as well as on a balcony.
  */
-enum class Look(val glyph: GlyphKind, val archetype: String, @StringRes val label: Int, val indoor: Boolean, val outdoor: Boolean) {
+enum class Look(val glyph: GlyphKind?, val archetype: String?, @StringRes val label: Int, val indoor: Boolean, val outdoor: Boolean) {
     Succulent(GlyphKind.Succulent, "indoor-succulent", R.string.look_succulent, indoor = true, outdoor = false),
     Leafy(GlyphKind.Leafy, "indoor-tropical-foliage", R.string.look_leafy, indoor = true, outdoor = false),
     Fern(GlyphKind.Fern, "indoor-moisture-loving", R.string.look_fern, indoor = true, outdoor = false),
@@ -212,18 +213,23 @@ enum class Look(val glyph: GlyphKind, val archetype: String, @StringRes val labe
     Shrub(GlyphKind.Shrub, "outdoor-hardy-flowering-shrub", R.string.look_shrub, indoor = false, outdoor = true),
     Citrus(GlyphKind.Tree, "outdoor-tender-evergreen", R.string.look_citrus, indoor = false, outdoor = true),
     Conifer(GlyphKind.Conifer, "hardy-potted-conifer", R.string.look_conifer, indoor = false, outdoor = true),
+    /** No archetype: the plant gets the general rules a name-only plant gets, and says so. */
+    Other(null, null, R.string.look_other, indoor = true, outdoor = true),
 }
 
-enum class Answer(@StringRes val label: Int) { YES(R.string.answer_yes), LITTLE(R.string.answer_little), NO(R.string.answer_no), UNSURE(R.string.answer_unsure) }
+/** What a wizard question starts on, shown selected and marked as the default; the place editor's own defaults are its own. */
+private const val DEFAULT_RAIN = "PARTIAL"
+private const val DEFAULT_WIND = "NORMAL"
+private const val DEFAULT_LIGHT = "MEDIUM"
 
-/** "Not sure" stores partly and normal (DESIGN.md section 9, item 6). */
-internal fun rainOf(a: Answer) = when (a) { Answer.YES -> "OPEN"; Answer.LITTLE, Answer.UNSURE -> "PARTIAL"; Answer.NO -> "COVERED" }
-internal fun windOf(a: Answer) = when (a) { Answer.YES -> "EXPOSED"; Answer.NO -> "SHELTERED"; Answer.LITTLE, Answer.UNSURE -> "NORMAL" }
-internal fun lightOf(a: Answer) = when (a) { Answer.YES -> "DIRECT"; Answer.LITTLE -> "HIGH"; Answer.NO, Answer.UNSURE -> "MEDIUM" }
+/** The wizard's pot-material entry for concrete, fabric and wood; the engine has no such material. */
+internal const val POROUS = "POROUS"
 
-private fun rainAnswer(rain: String) = when (rain) { "OPEN" -> Answer.YES; "COVERED" -> Answer.NO; else -> Answer.LITTLE }
-private fun windAnswer(wind: String) = when (wind) { "EXPOSED" -> Answer.YES; "SHELTERED" -> Answer.NO; else -> Answer.UNSURE }
-private fun sunAnswer(light: String?) = when (light) { "DIRECT" -> Answer.YES; "HIGH" -> Answer.LITTLE; null -> null; else -> Answer.NO }
+/**
+ * The material stored for a wizard choice. Concrete, fabric and wood lose water through the pot wall like unglazed
+ * terracotta, and the engine has no separate factor for them, so porous is stored as terracotta.
+ */
+internal fun storedMaterial(choice: String) = if (choice == POROUS) "UNGLAZED_TERRACOTTA" else choice
 
 // ---- State --------------------------------------------------------------------------------
 
@@ -266,10 +272,14 @@ internal class WizardState(acquiredOn: String) {
     var potAdvanced by mutableStateOf(false)
     var acquiredOn by mutableStateOf(acquiredOn)
 
-    var rain by mutableStateOf<Answer?>(null)
-    var wind by mutableStateOf<Answer?>(null)
-    var sun by mutableStateOf<Answer?>(null)
-    var light by mutableStateOf<String?>(null)
+    // Each starts on its default, which is shown selected: nobody is asked "not sure", the default is the answer.
+    var rain by mutableStateOf(DEFAULT_RAIN)
+    var wind by mutableStateOf(DEFAULT_WIND)
+    var light by mutableStateOf(DEFAULT_LIGHT)
+
+    /** A new indoor place's answers, which the place editor asks too. */
+    var warmth by mutableStateOf(Warmth.WARM.name)
+    var dryAir by mutableStateOf(false)
 
     /** The plant this wizard has written, so a second Save updates it instead of adding another. */
     var savedPlantId by mutableStateOf<Long?>(null)
@@ -277,7 +287,7 @@ internal class WizardState(acquiredOn: String) {
     /** Every answer, so a change to any of them can be noticed. */
     val answers get() = listOf(
         name, speciesSlug, archetype, look, outdoor, placeId, newPlace, placeName, cityQuery, cityPicked, lat, lon,
-        potWidth, potHeight, shape, material, drainage, nursery, canopy, volumeOverride, acquiredOn, rain, wind, sun, light,
+        potWidth, potHeight, shape, material, drainage, nursery, canopy, volumeOverride, acquiredOn, rain, wind, light, warmth, dryAir,
     )
 
     /** The plant goes to a place this wizard creates: chosen, or no place of the kind exists yet. */
@@ -314,18 +324,18 @@ internal class WizardState(acquiredOn: String) {
     fun looksOutdoor(): Boolean = lookGroupOutdoor ?: look?.takeIf { it.indoor != it.outdoor }?.outdoor ?: (outdoor == true)
 
     fun pickKind(out: Boolean) {
-        if (outdoor != out) { placeId = null; newPlace = false; rain = null; wind = null; sun = null; light = null }
+        if (outdoor != out) { placeId = null; newPlace = false; rain = DEFAULT_RAIN; wind = DEFAULT_WIND; light = DEFAULT_LIGHT }
         outdoor = out
     }
 
     /** [plantLight] is the light at the plant's spot: its own when editing, else a guess from its neighbours. */
     fun pickPlace(p: PlaceEntity, plantLight: String?) {
         placeId = p.id; newPlace = false
-        rain = rainAnswer(p.rainExposure); wind = windAnswer(p.windExposure); light = plantLight; sun = sunAnswer(plantLight)
+        rain = p.rainExposure; wind = p.windExposure; light = plantLight ?: DEFAULT_LIGHT
     }
 
     fun pickNewPlace() {
-        newPlace = true; placeId = null; rain = null; wind = null; sun = null; light = null
+        newPlace = true; placeId = null; rain = DEFAULT_RAIN; wind = DEFAULT_WIND; light = DEFAULT_LIGHT
     }
 
     /** A location fix: rounded before it is kept, labelled by the nearest city; a typed place name stays. */
@@ -384,7 +394,7 @@ internal class WizardState(acquiredOn: String) {
         }
         3 -> potWidthValue() != null && (shape != null || potHeightValue() != null) && width(canopy) != null &&
             volumeL() != null && acquiredOn.isNotEmpty()
-        else -> if (outdoor == true) rain != null && wind != null else light != null
+        else -> true
     }
 
     companion object {
@@ -394,7 +404,7 @@ internal class WizardState(acquiredOn: String) {
                     s.step, s.loaded, s.showErrors, s.name, s.speciesSlug, s.speciesLabel, s.archetype, s.look?.ordinal, s.lookGroupOutdoor,
                     s.outdoor, s.placeId, s.newPlace, s.placeName, s.cityQuery, s.cityPicked, s.lat, s.lon, s.placeAdvanced,
                     s.potWidth, s.storedPotWidth, s.potHeight, s.shape, s.material, s.drainage, s.nursery, s.canopy, s.volumeOverride, s.potAdvanced, s.acquiredOn,
-                    s.rain?.ordinal, s.wind?.ordinal, s.sun?.ordinal, s.light, s.savedPlantId, s.heightBeforeClear,
+                    s.rain, s.wind, s.light, s.warmth, s.dryAir, s.savedPlantId, s.heightBeforeClear,
                 )
             },
             restore = { saved ->
@@ -403,7 +413,6 @@ internal class WizardState(acquiredOn: String) {
                 fun bool() = v.next() as Boolean
                 fun str() = v.next() as String
                 fun strOrNull() = v.next() as String?
-                fun answer() = (v.next() as Int?)?.let(Answer.entries::get)
                 WizardState("").apply {
                     step = int(); loaded = bool(); showErrors = bool(); name = str(); speciesSlug = strOrNull(); speciesLabel = strOrNull()
                     archetype = strOrNull(); look = (v.next() as Int?)?.let(Look.entries::get); lookGroupOutdoor = v.next() as Boolean?
@@ -411,7 +420,7 @@ internal class WizardState(acquiredOn: String) {
                     cityPicked = strOrNull(); lat = str(); lon = str(); placeAdvanced = bool()
                     potWidth = str(); storedPotWidth = strOrNull(); potHeight = str(); shape = strOrNull(); material = str(); drainage = bool(); nursery = bool(); canopy = str()
                     volumeOverride = str(); potAdvanced = bool(); acquiredOn = str()
-                    rain = answer(); wind = answer(); sun = answer(); light = strOrNull(); savedPlantId = v.next() as Long?
+                    rain = str(); wind = str(); light = str(); warmth = str(); dryAir = bool(); savedPlantId = v.next() as Long?
                     heightBeforeClear = v.next() as Double?
                     // The field is not focused after a restore, so a cleared height counts as left.
                     leaveHeight()
@@ -548,8 +557,8 @@ private suspend fun refreshAfterSave(g: Graph) {
 /** Writes the answers; true when it created an outdoor place. */
 private suspend fun savePlantAndPlace(g: Graph, st: WizardState, plantId: Long?, places: List<PlaceEntity>): Boolean {
     val outdoor = st.outdoor == true
-    val rain = st.rain?.let(::rainOf) ?: "PARTIAL"
-    val wind = st.wind?.let(::windOf) ?: "NORMAL"
+    val rain = st.rain
+    val wind = st.wind
     val creating = st.creating(places)
     // save() checked every step before calling this, so none of these returns is taken.
     val volume = st.volumeL() ?: return false
@@ -562,6 +571,7 @@ private suspend fun savePlantAndPlace(g: Graph, st: WizardState, plantId: Long?,
             PlaceEntity(
                 name = st.placeName.trim(), outdoor = outdoor, latitude = lat, longitude = lon,
                 rainExposure = if (outdoor) rain else "OPEN", windExposure = if (outdoor) wind else "NORMAL",
+                warmth = if (outdoor) Warmth.WARM.name else st.warmth, dryAir = !outdoor && st.dryAir,
             ),
         ).also {
             // From here on the wizard points at the place it made, so a second Save does not make another.
@@ -589,7 +599,7 @@ private suspend fun savePlantAndPlace(g: Graph, st: WizardState, plantId: Long?,
             potVolumeL = if (potKept) base.potVolumeL else volume,
             potHeightCm = if (potKept) base.potHeightCm else st.potHeightValue() ?: (potWidth * heightToWidth(shape)),
             potWidthCm = if (potKept) base.potWidthCm else potWidth,
-            potShape = if (potKept) base.potShape else shape, potMaterial = st.material, drainageHoles = st.drainage, inNurseryPot = st.nursery,
+            potShape = if (potKept) base.potShape else shape, potMaterial = storedMaterial(st.material), drainageHoles = st.drainage, inNurseryPot = st.nursery,
             acquiredOn = st.acquiredOn,
             lightClass = if (outdoor) null else st.light,
             // A stored lux wins over the class in WaterBalance, so a changed class clears it (D28).
@@ -746,7 +756,7 @@ private fun PlantStep(st: WizardState, db: CareDb?) {
         Tile(stringResource(if (out) R.string.wizard_looks_outdoor else R.string.wizard_looks_indoor), outdoorLooks == out, { st.pickLookGroup(out) }, m)
     }
     TileGrid(Look.entries.filter { if (outdoorLooks) it.outdoor else it.indoor }, columns = 2, minHeight = 122.dp) { l, m ->
-        Tile(stringResource(l.label), st.look == l, { st.pickLook(l) }, m) { color -> Glyph(l.glyph, color, null, size = 40.dp) }
+        Tile(stringResource(l.label), st.look == l, { st.pickLook(l) }, m) { color -> l.glyph?.let { Glyph(it, color, null, size = 40.dp) } }
     }
     if (st.archetype == null) Text(stringResource(R.string.wizard_general_rules), style = Type.secondary, color = c.muted)
 }
@@ -841,6 +851,13 @@ private fun WhereStep(st: WizardState, places: List<PlaceEntity>, plants: List<P
         DecimalField(stringResource(R.string.field_longitude), st.lon, st.showErrors && st.longitude() == null) { st.lon = it; st.cityPicked = null }
     }
     Text(stringResource(if (outdoor) R.string.location_privacy else R.string.location_indoor), style = Type.secondary, color = c.muted)
+    // Same questions and defaults as the place editor: a place made here is not left on Warm with moist air unasked.
+    if (!outdoor) {
+        val names = Warmth.entries.associateWith { stringResource(warmthName(it)) }
+        val hints = Warmth.entries.associateWith { stringResource(warmthHint(it)) }
+        Choice(stringResource(R.string.field_warmth), Warmth.entries.map { it.name to names.getValue(it) }, st.warmth, hint = { hints[Warmth.of(it)] }) { st.warmth = it }
+        SwitchRow(stringResource(R.string.field_dry_air), st.dryAir) { st.dryAir = it }
+    }
 }
 
 /** Asks for approximate location only on tap, takes one fix and fills the coordinates and city; any failure leaves the fields as they were. */
@@ -902,7 +919,12 @@ private fun PotStep(st: WizardState) {
             "TALL" -> R.string.shape_tall
             else -> R.string.shape_standard
         }
-        Tile(stringResource(label), st.shape == shape, { st.pickShape(shape) }, m) { color -> PotOutline(shape, color) }
+        val hint = when (shape) {
+            "SHALLOW" -> R.string.shape_shallow_hint
+            "TALL" -> R.string.shape_tall_hint
+            else -> R.string.shape_standard_hint
+        }
+        Tile(stringResource(label), st.shape == shape, { st.pickShape(shape) }, m, hint = stringResource(hint)) { color -> PotOutline(shape, color) }
     }
     Choice(
         stringResource(R.string.field_pot_material),
@@ -910,6 +932,7 @@ private fun PotStep(st: WizardState) {
             "PLASTIC" to stringResource(R.string.material_plastic),
             "GLAZED_CERAMIC" to stringResource(R.string.material_glazed),
             "UNGLAZED_TERRACOTTA" to stringResource(R.string.material_terracotta),
+            POROUS to stringResource(R.string.material_porous),
         ),
         st.material,
     ) { st.material = it }
@@ -1014,20 +1037,42 @@ private fun ExposureStep(st: WizardState, places: List<PlaceEntity>, plants: Lis
         }
     }
     if (outdoor) {
-        Question(stringResource(R.string.wizard_rain), Answer.entries, st.rain, st.showErrors) { st.rain = it }
-        Question(stringResource(R.string.wizard_wind), listOf(Answer.YES, Answer.NO, Answer.UNSURE), st.wind, st.showErrors) { st.wind = it }
-    } else {
-        Question(stringResource(R.string.wizard_sun), Answer.entries, st.sun, st.showErrors && st.light == null) {
-            st.sun = it; st.light = lightOf(it)
-        }
+        val rainHints = mapOf(
+            "OPEN" to stringResource(R.string.rain_open_hint),
+            "PARTIAL" to stringResource(R.string.rain_partial_hint),
+            "COVERED" to stringResource(R.string.rain_covered_hint),
+        )
         Choice(
-            stringResource(R.string.field_light),
-            LightClass.entries.map { it.name to stringResource(lightLabel(it)) },
-            st.light,
+            stringResource(R.string.wizard_rain),
+            listOf("OPEN" to stringResource(R.string.rain_wizard_open), "PARTIAL" to stringResource(R.string.rain_wizard_partial), "COVERED" to stringResource(R.string.rain_wizard_covered)),
+            st.rain, hint = rainHints::get,
+        ) { st.rain = it }
+        val windHints = mapOf(
+            "SHELTERED" to stringResource(R.string.wind_sheltered_hint),
+            "NORMAL" to stringResource(R.string.wind_normal_hint),
+            "EXPOSED" to stringResource(R.string.wind_exposed_hint),
+        )
+        Choice(
+            stringResource(R.string.wizard_wind),
+            listOf("SHELTERED" to stringResource(R.string.wind_sheltered), "NORMAL" to stringResource(R.string.wind_normal), "EXPOSED" to stringResource(R.string.wind_exposed)),
+            st.wind, hint = windHints::get,
+        ) { st.wind = it }
+    } else {
+        val lights = listOf(LightClass.DIRECT, LightClass.HIGH, LightClass.MEDIUM, LightClass.LOW)
+        val lightHints = mapOf(
+            LightClass.DIRECT to stringResource(R.string.wizard_light_direct_hint),
+            LightClass.HIGH to stringResource(R.string.wizard_light_high_hint),
+            LightClass.MEDIUM to stringResource(R.string.wizard_light_medium_hint),
+            LightClass.LOW to stringResource(R.string.wizard_light_low_hint),
+        )
+        Choice(
+            stringResource(R.string.wizard_light),
+            lights.map { it.name to stringResource(wizardLightLabel(it)) },
+            st.light, hint = { lightHints[LightClass.valueOf(it)] },
         ) { st.light = it }
-        LightCheck(st.light ?: "") { st.light = it.name }
-        // A place made in this wizard has no dry-air answer yet.
-        val dryAir = !st.creating(places) && places.firstOrNull { it.id == st.placeId }?.dryAir == true
+        LightCheck(st.light) { st.light = it.name }
+        // A place made in this wizard has the dry-air answer given on the place step.
+        val dryAir = if (st.creating(places)) st.dryAir else places.firstOrNull { it.id == st.placeId }?.dryAir == true
         PlantNeeds(
             Planner.careGroups(st.speciesSlug, st.archetype, outdoor = false, db = careDb), outdoor = false, light = st.light,
             dryAir = dryAir, forecastRead = false, forecastMinC = null,
@@ -1041,6 +1086,15 @@ internal fun lightLabel(c: LightClass) = when (c) {
     LightClass.MEDIUM -> R.string.light_medium
     LightClass.HIGH -> R.string.light_high
     LightClass.DIRECT -> R.string.light_direct
+}
+
+/** The wizard's short light labels; the hint under each says what the spot looks like. */
+@StringRes
+private fun wizardLightLabel(c: LightClass) = when (c) {
+    LightClass.LOW -> R.string.wizard_light_low
+    LightClass.MEDIUM -> R.string.wizard_light_medium
+    LightClass.HIGH -> R.string.wizard_light_high
+    LightClass.DIRECT -> R.string.wizard_light_direct
 }
 
 // The labels above describe a room; outdoors the class is named without them.
@@ -1123,15 +1177,6 @@ private fun PlantNeeds(care: CareGroups?, outdoor: Boolean, light: String?, dryA
     }
 }
 
-@Composable
-private fun Question(text: String, options: List<Answer>, selected: Answer?, showError: Boolean, onPick: (Answer) -> Unit) {
-    Text(text, style = Type.label, color = Overgrown.colors.ink)
-    TileGrid(options, columns = 2, minHeight = Spacing.minTouchTarget + Spacing.grid * 4) { a, m ->
-        Tile(stringResource(a.label), selected == a, { onPick(a) }, m)
-    }
-    if (showError && selected == null) ErrorText(stringResource(R.string.wizard_answer_needed))
-}
-
 // ---- Parts --------------------------------------------------------------------------------
 
 @Composable
@@ -1186,7 +1231,7 @@ private fun <T> TileGrid(items: List<T>, columns: Int, minHeight: Dp, tile: @Com
 
 /** A choice tile: surface, or moss with a check mark when selected, so the state is not shown by colour alone. */
 @Composable
-private fun Tile(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier, art: (@Composable (Color) -> Unit)? = null) {
+private fun Tile(label: String, selected: Boolean, onClick: () -> Unit, modifier: Modifier, hint: String? = null, art: (@Composable (Color) -> Unit)? = null) {
     val fill = if (selected) StateBlock.Moss.fill else Overgrown.colors.surface
     val text = if (selected) StateBlock.Moss.text else Overgrown.colors.ink
     Column(
@@ -1202,6 +1247,7 @@ private fun Tile(label: String, selected: Boolean, onClick: () -> Unit, modifier
             if (selected) Check(text)
         }
         Text(label, style = Type.label, color = text)
+        hint?.let { Text(it, style = Type.secondary, color = text) }
     }
 }
 

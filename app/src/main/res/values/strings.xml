@@ -209,10 +209,14 @@
     <string name="shape_shallow">Shallow</string>
     <string name="shape_standard">Standard</string>
     <string name="shape_tall">Tall</string>
+    <string name="shape_shallow_hint">Wider than tall</string>
+    <string name="shape_standard_hint">About as tall as wide</string>
+    <string name="shape_tall_hint">Taller than wide</string>
     <string name="field_pot_material">Pot material</string>
     <string name="material_plastic">Plastic</string>
     <string name="material_glazed">Glazed ceramic</string>
     <string name="material_terracotta">Unglazed terracotta</string>
+    <string name="material_porous">Porous: concrete, fabric, wood</string>
     <string name="field_drainage">Drainage holes</string>
     <string name="field_nursery_pot">Still in its nursery pot</string>
     <string name="invalid_number">Enter a number above zero.</string>
@@ -229,6 +233,7 @@
     <string name="field_latitude">Latitude</string>
     <string name="field_longitude">Longitude</string>
     <string name="location_privacy">Only a rounded location (about 1 km) is sent to the weather provider.</string>
+    <string name="place_indoor_blocked">This place has plants, and indoors each one needs its own light. Move them to another place first.</string>
     <string name="field_rain">Rain reaches the pot</string>
     <string name="rain_open">Fully (open sky)</string>
     <string name="rain_partial">Partly (overhang)</string>

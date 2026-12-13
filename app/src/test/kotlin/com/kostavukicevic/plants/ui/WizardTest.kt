@@ -153,8 +153,6 @@ class WizardTest {
         field(R.string.wizard_pot_width).performTextInput("20")
         field(R.string.wizard_plant_width).performTextInput("20")
         press(R.string.wizard_next_exposure)
-        compose.onAllNodesWithText(s(R.string.answer_unsure))[0].performScrollTo().performClick()
-        compose.onAllNodesWithText(s(R.string.answer_unsure))[1].performScrollTo().performClick()
         saveAndWait()
 
         val p = plants().single()
@@ -187,7 +185,7 @@ class WizardTest {
         press(R.string.wizard_next_exposure)
 
         assertStep(4)
-        tap(R.string.answer_little)
+        tap(R.string.wizard_light_high)
         saveAndWait()
 
         val p = plants().single()
@@ -242,8 +240,6 @@ class WizardTest {
         field(R.string.wizard_pot_width).performTextInput("20")
         field(R.string.wizard_plant_width).performTextInput("20")
         press(R.string.wizard_next_exposure)
-        compose.onAllNodesWithText(s(R.string.answer_unsure))[0].performScrollTo().performClick()
-        compose.onAllNodesWithText(s(R.string.answer_unsure))[1].performScrollTo().performClick()
         press(R.string.save)
         assertTrue(reached.await(5, java.util.concurrent.TimeUnit.SECONDS))
 
@@ -291,8 +287,6 @@ class WizardTest {
         field(R.string.wizard_pot_width).performTextInput("20")
         field(R.string.wizard_plant_width).performTextInput("20")
         press(R.string.wizard_next_exposure)
-        compose.onAllNodesWithText(s(R.string.answer_unsure))[0].performScrollTo().performClick()
-        compose.onAllNodesWithText(s(R.string.answer_unsure))[1].performScrollTo().performClick()
         saveAndWait()
 
         val p = plants().single()
@@ -466,8 +460,6 @@ class WizardTest {
         field(R.string.wizard_pot_width).performTextInput("20")
         field(R.string.wizard_plant_width).performTextInput("20")
         press(R.string.wizard_next_exposure)
-        compose.onAllNodesWithText(s(R.string.answer_unsure))[0].performScrollTo().performClick()
-        compose.onAllNodesWithText(s(R.string.answer_unsure))[1].performScrollTo().performClick()
         saveAndWait()
 
         val p = plants().single()
@@ -500,9 +492,8 @@ class WizardTest {
 
         // The place is shared with Boris, and the screen says so.
         compose.onNodeWithText(s(R.string.wizard_shared_place, "Balcony", "Boris")).assertExists()
-        // Rain is asked first: No, then wind: Yes.
-        compose.onAllNodesWithText(s(R.string.answer_no))[0].performScrollTo().performClick()
-        compose.onAllNodesWithText(s(R.string.answer_yes))[1].performScrollTo().performClick()
+        tap(R.string.rain_wizard_covered)
+        tap(R.string.wind_exposed)
         saveAndWait()
 
         val p = plants().single { it.name == "Spiky" }
@@ -516,28 +507,162 @@ class WizardTest {
         assertEquals("EXPOSED", place.windExposure)
     }
 
+    /** Name, a new indoor place called Kitchen, and the pot, up to the light step. */
+    private fun indoorToStep4(vararg looks: Int) {
+        start()
+        field(R.string.wizard_name).performTextInput("Zzplant")
+        looks.forEach { tap(it) }
+        press(R.string.wizard_next_where)
+        tap(R.string.place_indoor)
+        field(R.string.wizard_place_name).performTextInput("Kitchen")
+        tap(R.string.wizard_advanced)
+        field(R.string.field_latitude).performTextInput("44.8")
+        field(R.string.field_longitude).performTextInput("20.5")
+    }
+
+    private fun potToStep4() {
+        press(R.string.wizard_next_pot)
+        field(R.string.wizard_pot_width).performTextInput("20")
+        field(R.string.wizard_plant_width).performTextInput("20")
+        press(R.string.wizard_next_exposure)
+    }
+
     @Test
-    fun notSureStoresPartlyAndNormal() {
-        val balcony = runBlocking { g.garden.savePlace(PlaceEntity(name = "Balcony", outdoor = true, latitude = 44.8, longitude = 20.5, windExposure = "EXPOSED")) }
+    fun aDimSpotStoresLowAndTheSunQuestionIsGone() {
+        indoorToStep4()
+        potToStep4()
+        compose.onNodeWithText("Does sun fall on the leaves?").assertDoesNotExist()
+        // Medium is the marked default until something else is picked.
+        compose.onNodeWithText(s(R.string.wizard_light_medium)).assertIsSelected()
+        compose.onNodeWithText(s(R.string.wizard_light_medium_hint)).assertExists()
+        for (hint in listOf(R.string.wizard_light_direct_hint, R.string.wizard_light_high_hint, R.string.wizard_light_low_hint)) {
+            compose.onNodeWithText(s(hint)).assertExists()
+        }
+        tap(R.string.wizard_light_low)
+        saveAndWait()
+        assertEquals("LOW", plants().single().lightClass)
+    }
+
+    @Test
+    fun leavingTheLightOnItsDefaultStoresMedium() {
+        indoorToStep4()
+        potToStep4()
+        saveAndWait()
+        assertEquals("MEDIUM", plants().single().lightClass)
+    }
+
+    @Test
+    fun normalWindAndPartlyCoveredRainCanBePickedOnPurposeAndAreStored() {
+        val balcony = runBlocking {
+            g.garden.savePlace(PlaceEntity(name = "Balcony", outdoor = true, latitude = 44.8, longitude = 20.5, rainExposure = "OPEN", windExposure = "EXPOSED"))
+        }
         start()
         field(R.string.wizard_name).performTextInput("Zzplant")
         press(R.string.wizard_next_where)
         tap(R.string.place_outdoor)
         tap("Balcony")
-        press(R.string.wizard_next_pot)
-        field(R.string.wizard_pot_width).performTextInput("20")
-        field(R.string.wizard_plant_width).performTextInput("20")
-        press(R.string.wizard_next_exposure)
-        compose.onAllNodesWithText(s(R.string.answer_unsure))[0].performScrollTo().performClick()
-        compose.onAllNodesWithText(s(R.string.answer_unsure))[1].performScrollTo().performClick()
+        potToStep4()
+        // The place's own answers are shown selected; Normal and Partly covered are choosable.
+        compose.onNodeWithText(s(R.string.rain_wizard_open)).assertIsSelected()
+        compose.onNodeWithText(s(R.string.wind_exposed)).assertIsSelected()
+        tap(R.string.rain_wizard_partial)
+        tap(R.string.wind_normal)
         saveAndWait()
 
-        val p = plants().single()
-        assertEquals("Zzplant", p.name)
-        assertNull(p.archetypeId)
         val place = places().single { it.id == balcony }
         assertEquals("PARTIAL", place.rainExposure)
         assertEquals("NORMAL", place.windExposure)
+    }
+
+    @Test
+    fun aNewOutdoorPlaceStartsOnPartlyCoveredAndNormalShownSelected() {
+        start()
+        field(R.string.wizard_name).performTextInput("Zzplant")
+        press(R.string.wizard_next_where)
+        tap(R.string.place_outdoor)
+        field(R.string.wizard_place_name).performTextInput("Terrace")
+        tap(R.string.wizard_advanced)
+        field(R.string.field_latitude).performTextInput("44.8")
+        field(R.string.field_longitude).performTextInput("20.5")
+        potToStep4()
+        compose.onNodeWithText(s(R.string.rain_wizard_partial)).assertIsSelected()
+        compose.onNodeWithText(s(R.string.wind_normal)).assertIsSelected()
+        // Rain and wind each have three answers and none of them is "Not sure".
+        compose.onNodeWithText("Not sure").assertDoesNotExist()
+        compose.onNodeWithText("Yes").assertDoesNotExist()
+    }
+
+    @Test
+    fun noLightQuestionOffersNotSure() {
+        indoorToStep4()
+        potToStep4()
+        compose.onNodeWithText(s(R.string.wizard_light_medium)).assertExists()
+        compose.onNodeWithText("Not sure").assertDoesNotExist()
+    }
+
+    @Test
+    fun aNewIndoorSpotAsksWarmthAndDryAirAndStoresThem() {
+        indoorToStep4()
+        // The place editor's defaults: Warm, dry air off.
+        compose.onNodeWithText(s(R.string.warmth_warm)).performScrollTo().assertIsSelected()
+        for (hint in listOf(R.string.warmth_warm_hint, R.string.warmth_cool_spot_hint, R.string.warmth_cold_room_hint, R.string.warmth_by_heater_hint)) {
+            compose.onNodeWithText(s(hint)).assertExists()
+        }
+        tap(R.string.warmth_cool_spot)
+        compose.onNodeWithContentDescription(s(R.string.field_dry_air)).performScrollTo().performClick()
+        potToStep4()
+        saveAndWait()
+
+        val place = places().single()
+        assertEquals("COOL_SPOT", place.warmth)
+        assertTrue(place.dryAir)
+    }
+
+    @Test
+    fun anExistingIndoorSpotIsNotAskedItsWarmth() {
+        runBlocking { g.garden.savePlace(PlaceEntity(name = "Study", outdoor = false, latitude = 44.8, longitude = 20.5, warmth = "COLD_ROOM", dryAir = true)) }
+        start()
+        field(R.string.wizard_name).performTextInput("Zzplant")
+        press(R.string.wizard_next_where)
+        tap(R.string.place_indoor)
+        tap("Study")
+        compose.onNodeWithText(s(R.string.field_warmth)).assertDoesNotExist()
+        compose.onNodeWithContentDescription(s(R.string.field_dry_air)).assertDoesNotExist()
+        potToStep4()
+        saveAndWait()
+        val place = places().single()
+        assertEquals("COLD_ROOM", place.warmth)
+        assertTrue(place.dryAir)
+    }
+
+    @Test
+    fun anOldPlantsStoredLightShowsSelectedWhenEditing() {
+        val kitchen = runBlocking { g.garden.savePlace(PlaceEntity(name = "Kitchen", outdoor = false, latitude = 44.8, longitude = 20.5)) }
+        val id = runBlocking {
+            g.garden.savePlant(PlantEntity(name = "Old", placeId = kitchen, canopyWidthCm = 20.0, potVolumeL = 2.0, acquiredOn = "2026-01-01", lightClass = "HIGH"))
+        }
+        startEditing(id, "Old")
+        press(R.string.wizard_next_where)
+        press(R.string.wizard_next_pot)
+        press(R.string.wizard_next_exposure)
+        compose.onNodeWithText(s(R.string.wizard_light_high)).assertIsSelected()
+    }
+
+    @Test
+    fun porousStoresTheTerracottaMaterialAndOtherStoresNoArchetype() {
+        // A look picked and then swapped for Other leaves no archetype: the general rules a name-only plant gets.
+        indoorToStep4(R.string.look_fern, R.string.look_other)
+        press(R.string.wizard_next_pot)
+        tap(R.string.material_porous)
+        field(R.string.wizard_pot_width).performTextInput("20")
+        field(R.string.wizard_plant_width).performTextInput("20")
+        press(R.string.wizard_next_exposure)
+        saveAndWait()
+
+        val p = plants().single()
+        assertNull(p.archetypeId)
+        assertNull(p.speciesSlug)
+        assertEquals("UNGLAZED_TERRACOTTA", p.potMaterial)
     }
 
     @Test
@@ -613,7 +738,7 @@ class WizardTest {
         tap(R.string.wizard_advanced)
         compose.onNodeWithText(s(R.string.wizard_volume_computed_height, oneDecimal(potVolumeL(14.0, 13.0)))).assertExists()
         press(R.string.wizard_next_exposure)
-        tap(R.string.light_low)
+        tap(R.string.wizard_light_low)
         saveAndWait()
 
         val p = plants().single()
@@ -729,7 +854,7 @@ class WizardTest {
         field(R.string.wizard_pot_height).performTextClearance()
         press(R.string.wizard_next_exposure)
         assertStep(4)
-        tap(R.string.light_low)
+        tap(R.string.wizard_light_low)
         saveAndWait()
         // 6 / 10 is nearest Shallow's 0.5, so the pot is Shallow and 0.5 * 10 high.
         val p = plants().single()
@@ -863,7 +988,7 @@ class WizardTest {
         field(R.string.field_pot_volume).performTextInput("3.5")
         press(R.string.wizard_next_exposure)
         // A new plant starts with the light of the plant added to the place last.
-        compose.onNodeWithText(s(R.string.light_low)).assertIsSelected()
+        compose.onNodeWithText(s(R.string.wizard_light_low)).assertIsSelected()
         saveAndWait()
 
         val p = plants().single { it.name == "Zzplant" }
@@ -1049,7 +1174,7 @@ class WizardTest {
         field(R.string.wizard_pot_width).performTextInput("20")
         field(R.string.wizard_plant_width).performTextInput("30")
         press(R.string.wizard_next_exposure)
-        tap(R.string.answer_little)
+        tap(R.string.wizard_light_high)
         saveAndWait()
 
         tester.emulateSavedInstanceStateRestore()
@@ -1113,14 +1238,14 @@ class WizardTest {
         field(R.string.wizard_pot_width).performTextInput("20")
         field(R.string.wizard_plant_width).performTextInput("30")
         press(R.string.wizard_next_exposure)
-        tap(R.string.answer_little)
+        tap(R.string.wizard_light_high)
         press(R.string.save)
         compose.waitUntil(5_000) { compose.onAllNodesWithText(s(R.string.wizard_save_failed)).fetchSemanticsNodes().isNotEmpty() }
         // The place was written before the plant failed; that must not count as a change.
         assertEquals(1, places().size)
         compose.waitForIdle()
         compose.onNodeWithText(s(R.string.wizard_save_failed)).assertExists()
-        tap(R.string.answer_no)
+        tap(R.string.wizard_light_low)
         compose.waitForIdle()
         compose.onNodeWithText(s(R.string.wizard_save_failed)).assertDoesNotExist()
     }
@@ -1153,7 +1278,7 @@ class WizardTest {
         field(R.string.wizard_pot_width).performTextInput("20")
         field(R.string.wizard_plant_width).performTextInput("30")
         press(R.string.wizard_next_exposure)
-        tap(R.string.answer_little)
+        tap(R.string.wizard_light_high)
         compose.waitUntil(5_000) { compose.onAllNodes(hasText(s(R.string.save)) and isEnabled()).fetchSemanticsNodes().isNotEmpty() }
         val click = compose.onAllNodes(hasText(s(R.string.save)) and isEnabled())[0].fetchSemanticsNode().config[SemanticsActions.OnClick].action!!
         // Both taps in one frame, before the disabled button is drawn.
@@ -1403,7 +1528,7 @@ class WizardTest {
         field(R.string.wizard_pot_width).performTextInput("20")
         field(R.string.wizard_plant_width).performTextInput("20")
         press(R.string.wizard_next_exposure)
-        compose.onNodeWithText(s(R.string.light_medium)).assertExists()
+        compose.onNodeWithText(s(R.string.wizard_light_medium)).assertExists()
         compose.onNodeWithText(s(R.string.light_check)).assertExists()
 
         compose.onNodeWithText(s(R.string.back)).performClick()
@@ -1414,7 +1539,7 @@ class WizardTest {
         press(R.string.wizard_next_pot)
         press(R.string.wizard_next_exposure)
         compose.onNodeWithText(s(R.string.wizard_rain)).assertExists()
-        compose.onNodeWithText(s(R.string.light_medium)).assertDoesNotExist()
+        compose.onNodeWithText(s(R.string.wizard_light_medium)).assertDoesNotExist()
         compose.onNodeWithText(s(R.string.light_check)).assertDoesNotExist()
     }
 
@@ -1430,7 +1555,7 @@ class WizardTest {
         field(R.string.wizard_pot_width).performTextInput("20")
         field(R.string.wizard_plant_width).performTextInput("20")
         press(R.string.wizard_next_exposure)
-        compose.onNodeWithText(s(R.string.light_direct)).assertIsSelected()
+        compose.onNodeWithText(s(R.string.wizard_light_direct)).assertIsSelected()
         saveAndWait()
         val p = plants().single()
         assertEquals("DIRECT", p.lightClass)
@@ -1451,7 +1576,7 @@ class WizardTest {
         tap("Study")
         press(R.string.wizard_next_pot)
         press(R.string.wizard_next_exposure)
-        compose.onNodeWithText(s(R.string.light_high)).assertIsSelected()
+        compose.onNodeWithText(s(R.string.wizard_light_high)).assertIsSelected()
         saveAndWait()
         val p = plants().single { it.id == id }
         assertEquals(study, p.placeId)
@@ -1464,9 +1589,9 @@ class WizardTest {
         addLightSensor()
         val id = litPlant(litRoom, "HIGH")
         editToExposure(id)
-        compose.onNodeWithText(s(R.string.light_high)).assertIsSelected()
+        compose.onNodeWithText(s(R.string.wizard_light_high)).assertIsSelected()
         compose.onNodeWithText(s(R.string.light_check)).assertExists()
-        tap(R.string.light_low)
+        tap(R.string.wizard_light_low)
         saveAndWait()
         assertEquals("LOW", plants().single().lightClass)
         assertNull(places().single().lightClass)
@@ -1478,7 +1603,7 @@ class WizardTest {
         val id = litPlant(litBalcony, null)
         editToExposure(id)
         compose.onNodeWithText(s(R.string.wizard_rain)).assertExists()
-        compose.onNodeWithText(s(R.string.light_medium)).assertDoesNotExist()
+        compose.onNodeWithText(s(R.string.wizard_light_medium)).assertDoesNotExist()
         compose.onNodeWithText(s(R.string.light_check)).assertDoesNotExist()
     }
 
@@ -1488,7 +1613,7 @@ class WizardTest {
         val sensor = addLightSensor()
         val id = litPlant(litRoom, "LOW", lux = 300.0)
         editToExposure(id)
-        compose.onNodeWithText(s(R.string.light_low)).assertIsSelected()
+        compose.onNodeWithText(s(R.string.wizard_light_low)).assertIsSelected()
         val check = compose.onNodeWithText(s(R.string.light_check)).performScrollTo()
         compose.mainClock.autoAdvance = false
         check.performClick()
@@ -1497,7 +1622,7 @@ class WizardTest {
         compose.runOnUiThread { shadowOf(compose.activity.getSystemService(SensorManager::class.java)).sendSensorEventToListeners(reading) }
         compose.mainClock.advanceTimeBy(3_500)
         compose.mainClock.autoAdvance = true
-        compose.onNodeWithText(s(R.string.light_high)).assertIsSelected()
+        compose.onNodeWithText(s(R.string.wizard_light_high)).assertIsSelected()
         saveAndWait()
         val p = plants().single()
         assertEquals("HIGH", p.lightClass)

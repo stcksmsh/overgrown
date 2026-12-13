@@ -193,7 +193,7 @@ class WizardScreenshotTest(private val dark: Boolean, private val fontScale: Flo
         compose.onNodeWithText(s(R.string.wizard_pot_title)).performScrollTo()
         capture("step3")
         next(R.string.wizard_next_exposure)
-        tap(R.string.answer_little)
+        tap(R.string.wizard_light_high)
         compose.onAllNodesWithText(s(R.string.wizard_exposure_indoor_title))[0].performScrollTo()
         capture("step4")
     }
@@ -277,7 +277,7 @@ class WizardScreenshotTest(private val dark: Boolean, private val fontScale: Flo
     /** Medium light for a high-light plant: the "needs more light" line (D88). */
     @Test
     fun step4NeedsMoreLight() {
-        snakePlantWith(R.string.light_medium)
+        snakePlantWith(R.string.wizard_light_medium)
         toTheEnd()
         capture("step4_needs_more_light")
     }
@@ -304,7 +304,7 @@ class WizardScreenshotTest(private val dark: Boolean, private val fontScale: Flo
         type(R.string.wizard_plant_width, "20")
         unfocus()
         next(R.string.wizard_next_exposure)
-        compose.onNodeWithText(s(R.string.light_medium)).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        compose.onNodeWithText(s(R.string.wizard_light_medium)).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         compose.waitUntil(5_000) { compose.onAllNodesWithText(s(R.string.needs_humid_dry_air)).fetchSemanticsNodes().isNotEmpty() }
         toTheEnd()
         capture("step4_needs_humid_air")
@@ -313,7 +313,7 @@ class WizardScreenshotTest(private val dark: Boolean, private val fontScale: Flo
     /** The light it needs: no warning. */
     @Test
     fun step4NeedsMet() {
-        snakePlantWith(R.string.light_high)
+        snakePlantWith(R.string.wizard_light_high)
         compose.onNodeWithText(s(R.string.needs_min_temp, Texts.low(compose.activity, 4.4))).performScrollTo()
         capture("step4_needs_met")
     }
