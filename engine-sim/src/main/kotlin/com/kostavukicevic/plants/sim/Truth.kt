@@ -139,9 +139,10 @@ data class TruthPlant(
                 kcMax = rng.uniform(1.05, 1.3),
                 // Sim assumptions around the engine's PRIORs (D120), drawn after every older draw. The excess share of
                 // a moist pot spans 0.05-0.25 of the volume (engine 0.15) and drains 0.3-0.7 of itself a day (engine
-                // 0.5). A pot watered dry takes up 0.1-0.6 of that (the papers' peat: 0.26 and 0.38), falling with
-                // depletion along a curve from linear to twice as sharp as the one through Schulker et al. (2020)'s
-                // points (exponent 1-8, theirs about 3.9): the mix varies, the place and strategy do not.
+                // 0.5). A pot watered dry takes up 0.1-0.6 of that (the papers' driest peat: 0.26 and 0.38), falling
+                // with depletion along a curve from linear to as sharp as Schulker et al. (2020)'s peat, whose uptake
+                // collapses within the driest part of its range (exponent 1-8). The engine assumes no fall: its bucket
+                // ends wetter than where peat's uptake falls (D120). The mix varies, the place and strategy do not.
                 excessShare = rng.uniform(0.05, 0.25),
                 excessDrainPerDay = rng.uniform(0.3, 0.7),
                 excessShareWhenDry = rng.uniform(0.1, 0.6),

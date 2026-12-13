@@ -109,7 +109,7 @@ object Engine : WateringModel<EngineState> {
         // Rain beyond what fills the bucket runs through the pot as a watering does.
         val overflow = refill - beforeRain * capacity
         var excess = drained
-        if (overflow > 0) excess = max(excess, min(overflow, WaterBalance.excessMl(plant, beforeRain)))
+        if (overflow > 0) excess = max(excess, min(overflow, WaterBalance.excessMl(plant)))
         if (excess < C.EXCESS_GONE_ML) excess = 0.0
         val surface = WaterBalance.stepSurface(state.surface, evaporation, refill, WaterBalance.surfaceLayerMl(plant), depletion)
 
@@ -151,7 +151,7 @@ object Engine : WateringModel<EngineState> {
             checked.copy(
                 depletion = if (event.ranOutOfBottom) 0.0 else C.PARTIAL_WATERING_DEPLETION,
                 surfaceDepletion = 0.0,
-                excessMl = if (event.ranOutOfBottom) WaterBalance.excessMl(plant, checked.depletion) else checked.excessMl,
+                excessMl = if (event.ranOutOfBottom) WaterBalance.excessMl(plant) else checked.excessMl,
             )
         }
         // A move changes the demand, not the pot, so it does not repeat the repot advice.

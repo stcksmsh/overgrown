@@ -93,6 +93,17 @@ object Coefficients {
      * evenly moist or outdoors showed 0.10-0.20 of their volume above the settled full weight after the
      * drained watering, gone over 1-4 days; 0.15 is the middle. Share of the substrate volume. It is not
      * plant-available storage, so the bucket's capacity and the dose ignore it.
+     *
+     * It does not depend on how dry the pot was. FACT: peat that is too dry takes up less of a pour, and the rest runs
+     * out (Fields, Fonteno and Jackson 2014, HortScience 49(3):336-342: "initial moisture was the predominant effect").
+     * Schulker, Jackson, Fonteno, Heitman and Albano (2020), Agronomy 10:1389, Table 2: surface-irrigated peat took up
+     * 17.8 %, 21.1 % and 67.6 % by volume in its first irrigation from 33 %, 50 % and 67 % initial moisture by weight,
+     * and "an IMC of 50% (by weight) was actually 12% to 15% v v-1 (moisture) for peat". Moisture by weight m is
+     * m / (1 - m) g of water per g of peat, so the three levels are 0.49, 1.0 and 2.0 times the 13.5 % v/v of the
+     * middle one: 6.6 %, 13.5 % and 27 % v/v. Only below 27 % v/v did peat take up less. PRIOR (the same relation as
+     * [AWF_PER_CM_BELOW_REFERENCE]): container capacity is about twice the available water, so a pot at the end of its
+     * bucket still holds about its available-water fraction, at least 0.30 by volume, above that point. Within the
+     * bucket a drained watering always takes up the full excess.
      */
     const val EXCESS_WATER_SHARE = 0.15
 
@@ -105,23 +116,6 @@ object Coefficients {
 
     /** PRIOR (D120): an excess below this, ml, is gone. A gram scale cannot see it. */
     const val EXCESS_GONE_ML = 1.0
-
-    /**
-     * FACT points, PRIOR mapping (D120): how sharply the excess a drained watering leaves falls as the pot dries.
-     * Schulker, Jackson, Fonteno, Heitman and Albano (2020), "Comparison of Water Capture Efficiency through Two
-     * Irrigation Techniques of Three Common Greenhouse Soilless Substrate Components", Agronomy 10:1389, Table 2:
-     * surface-irrigated peat took up 17.8 %, 21.1 % and 67.6 % by volume in its first irrigation from 33 %, 50 %
-     * and 67 % initial moisture, so 0.263, 0.312 and 1 of the moist figure; Fields, Fonteno and Jackson (2014),
-     * HortScience 49(3):336-342: "initial moisture was the predominant effect". Water the mix does not take up
-     * runs out of the holes and leaves no excess either. The share taken up at depletion d is
-     * w + (1 - w)(1 - d)^n, with w = [EXCESS_SHARE_WHEN_DRY]; n = 3.92 puts it through all three points, 3.9
-     * is that rounded. The PRIOR is the mapping: the paper's wettest level is a full pot (d = 0), its driest a pot with
-     * no available water left (d = 1), linear between.
-     */
-    const val EXCESS_DRYING_EXPONENT = 3.9
-
-    /** FACT (Schulker et al. 2020, Table 2, see [EXCESS_DRYING_EXPONENT]): share of the excess left at depletion 1. */
-    const val EXCESS_SHARE_WHEN_DRY = 17.8 / 67.6
 
     // ---- Pot material -------------------------------------------------------------------
 

@@ -22,8 +22,6 @@ class PostWateringExcessTest {
     private val outdoor = Plant(CareProfile(WaterStrategy.EVENLY_MOIST), 30.0, pot, Place.Outdoor(44.8, RainExposure.OPEN))
     private val moist = EngineState(depletion = 0.3, surfaceDepletion = 0.5)
     private val full = 1500 * Coefficients.EXCESS_WATER_SHARE
-    private val w = Coefficients.EXCESS_SHARE_WHEN_DRY
-    private val fromMoist = full * (w + (1 - w) * (1 - moist.depletion).pow(Coefficients.EXCESS_DRYING_EXPONENT))
 
     private fun days(n: Int) = (0 until n).map { indoorDay.copy(date = dec1.plus(DatePeriod(days = it))) }
 
@@ -31,14 +29,14 @@ class PostWateringExcessTest {
     @Test
     fun aDrainedWateringLeavesAnExcessThatIsGoneWithinDays() {
         var s = Engine.apply(indoor, moist, Event.Watered(dec1, ranOutOfBottom = true))
-        assertEquals(fromMoist, s.excessMl, 1e-9)
+        assertEquals(full, s.excessMl, 1e-9)
         assertEquals(0.0, s.depletion, 1e-12)
         val demand = Engine.predictedUseMl(indoor, s, indoorDay)
-        assertTrue(demand < fromMoist, "demand $demand, excess $fromMoist")
+        assertTrue(demand < full, "demand $demand, excess $full")
 
         s = Engine.advance(indoor, s, indoorDay)
         assertEquals(0.0, s.depletion, 1e-12)
-        assertEquals(WaterBalance.drainExcess(fromMoist, demand).second, s.excessMl, 1e-9)
+        assertEquals(WaterBalance.drainExcess(full, demand).second, s.excessMl, 1e-9)
 
         val excess = mutableListOf(s.excessMl)
         for (day in days(6).drop(1)) {
@@ -74,21 +72,16 @@ class PostWateringExcessTest {
     }
 
     /**
-     * A dried mix takes up less of the water poured through it, so the excess falls as the pot dries: steeply at
-     * first and then levelling off, through Schulker et al. (2020)'s three points (0.263, 0.312 and 1 of the moist
-     * figure at the driest, middle and wettest level).
+     * A pot at the end of its bucket is still wetter than the 27 % by volume below which peat takes up less of a pour
+     * (Schulker et al. 2020), so the excess is the same from any depletion, for a plant that dries fully too.
      */
     @Test
-    fun aDrierPotKeepsLessExcess() {
-        fun excessAt(depletion: Double) =
-            Engine.apply(indoor, EngineState(depletion = depletion, surfaceDepletion = 1.0), Event.Watered(dec1, ranOutOfBottom = true)).excessMl
-        val excess = (0..10).map { excessAt(it / 10.0) }
-        assertEquals(full, excess.first(), 1e-9)
-        assertEquals(full * 0.263, excess.last(), full * 0.001)
-        assertEquals(full * 0.312, excessAt(0.5), full * 0.002)
-        assertTrue(excess.zipWithNext().all { (a, b) -> b < a }, "excess by depletion $excess")
-        val steps = excess.zipWithNext { a, b -> a - b }
-        assertTrue(steps.zipWithNext().all { (a, b) -> b < a }, "steps shrink as the pot dries: $steps")
+    fun aPotAtTheEndOfItsBucketStillTakesUpTheFullExcess() {
+        val succulent = indoor.copy(profile = CareProfile(WaterStrategy.DRY_OUT_FULLY))
+        for (plant in listOf(indoor, succulent)) for (depletion in listOf(0.0, 0.5, 1.0)) {
+            val watered = Engine.apply(plant, EngineState(depletion = depletion, surfaceDepletion = 1.0), Event.Watered(dec1, ranOutOfBottom = true))
+            assertEquals(full, watered.excessMl, 1e-9, "${plant.profile.waterStrategy} at depletion $depletion")
+        }
     }
 
     /** The excess drains while it meets demand, as the truth's hour-by-hour day does; not before it or after it. */
@@ -117,7 +110,7 @@ class PostWateringExcessTest {
         for (dry in listOf(Moisture.DRY, Moisture.BONE_DRY, Moisture.DRY_OR_BONE_DRY)) {
             assertEquals(0.0, Engine.apply(indoor, watered, Event.CheckIn(next, dry)).excessMl, "$dry")
         }
-        assertEquals(fromMoist, Engine.apply(indoor, watered, Event.CheckIn(next, Moisture.TOO_WET)).excessMl, 1e-9)
+        assertEquals(full, Engine.apply(indoor, watered, Event.CheckIn(next, Moisture.TOO_WET)).excessMl, 1e-9)
     }
 
     @Test
