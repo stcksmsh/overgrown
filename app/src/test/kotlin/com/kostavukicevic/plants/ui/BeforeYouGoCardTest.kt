@@ -87,7 +87,7 @@ class BeforeYouGoCardTest {
         }
     }
 
-    private fun trip(leave: LocalDate, back: LocalDate) = runBlocking { g.garden.setAway(AwayPeriod(leave, back)) }
+    private fun trip(leave: LocalDate, back: LocalDate) = read { g.garden.setAway(AwayPeriod(leave, back)) }
 
     /** The plan as Today reads it; off the main thread, which the screen's own DataStore reads may be waiting for. */
     private suspend fun readPlan(): BeforeYouGo? =
@@ -174,7 +174,8 @@ class BeforeYouGoCardTest {
         waitFor(s(R.string.plant_watered_question))
         compose.onNode(hasText(s(R.string.cancel)) and hasClickAction()).performScrollTo().performClick()
         waitGone(s(R.string.plant_watered_question))
-        compose.waitUntilRead { waterings(fern) == 0 }
+        compose.waitForIdle()
+        assertEquals(0, read { waterings(fern) })
         assertTrue(!waterTicked("Fern"))
     }
 
@@ -247,7 +248,8 @@ class BeforeYouGoCardTest {
         // Its only line done, the card is ready; ticked in a second line it would read done and offer to undo.
         waitFor(s(R.string.before_ready))
 
-        plant(g, "Fern", place(g, "Hall"))
+        // Saved through read: a bare runBlocking here would block the main looper that Today is composed on.
+        read { g.garden.savePlant(PlantEntity(name = "Fern", placeId = place(g, "Hall"), canopyWidthCm = 27.0, potVolumeL = 2.0, acquiredOn = "2026-01-01")) }
         g.changed()
         waitFor(protect)
         compose.waitUntil(10_000) { ticked(protect) }
@@ -356,7 +358,7 @@ class BeforeYouGoCardTest {
         g.changed()
         waitGone(s(R.string.before_ready))
         waitFor(s(R.string.before_fine, "Fern"))
-        assertTrue(runBlocking { withContext(Dispatchers.IO) { g.settings.awayTicks.first() } }.isEmpty())
+        assertTrue(read { g.settings.awayTicks.first() }.isEmpty())
 
         compose.onNodeWithText(s(R.string.away_im_back)).performScrollTo().performClick()
         waitGone(s(R.string.before_title))
