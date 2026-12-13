@@ -80,6 +80,9 @@ class BorisScreenshotTest(private val dark: Boolean, private val fontScale: Floa
     @Test
     fun bringInWhy() = capture("why_bring_in") { WhyContent { BringInWhy(BringIn(week.first().plant, BALCONY, frost), TODAY) } }
 
+    @Test
+    fun bringInWhyInBorisVoice() = capture("why_bring_in_boris", boris = true) { WhyContent { BringInWhy(BringIn(week.first().plant, BALCONY, frost), TODAY) } }
+
     companion object {
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "dark={0} scale={1}")
