@@ -238,13 +238,13 @@ class IndoorCalibrationTest {
     private class Replay(val capacity: Double, val wetUse: Double, val dryUse: Double, val dryDays: IntRange, val daysToPrompt: Int)
 
     /**
-     * The engine at K = 1 from [start], by default a drained watering of the dried pot: wet and dry-end weight loss,
-     * g/day, and the first day it would prompt.
+     * The engine at K = 1 from a drained watering of the dried pot: wet and dry-end weight loss, g/day, and the first
+     * day it would prompt.
      */
-    private fun replay(a: FieldAnchor, start: EngineState = Engine.apply(a.plant, driedPot, Event.Watered(earlyDecember, ranOutOfBottom = true))): Replay {
+    private fun replay(a: FieldAnchor): Replay {
         val capacity = WaterBalance.capacityMl(a.plant)
         val dry = WaterBalance.dryFraction(a.plant.profile)
-        var s = start
+        var s = Engine.apply(a.plant, driedPot, Event.Watered(earlyDecember, ranOutOfBottom = true))
         var prompt: Int? = null
         val use = (1..120).map { day ->
             val before = s
@@ -288,15 +288,11 @@ class IndoorCalibrationTest {
         }
     }
 
-    /**
-     * Timing from a pot at its settled full weight, the state the days before D112 were counted from. A fresh drained
-     * watering adds the excess on top (D120), which delays the prompt further; that is printed, not held to the band.
-     */
+    /** Timing from a fresh drained watering of the dried pot, the person's path, excess included (D120). */
     @Test
     fun daysFromFullToPromptMoveNoMoreThanThirtyPercent() {
         for (a in fieldAnchors) {
-            println("${a.name}: ${replay(a).daysToPrompt} days to prompt from a fresh drained watering")
-            val days = replay(a, EngineState(depletion = 0.0)).daysToPrompt
+            val days = replay(a).daysToPrompt
             assertTrue(abs(days.toDouble() / a.daysToPromptBefore - 1) <= 0.3, "${a.name}: $days days, before ${a.daysToPromptBefore}")
         }
     }

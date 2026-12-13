@@ -97,20 +97,6 @@ object Coefficients {
     const val EXCESS_WATER_SHARE = 0.15
 
     /**
-     * PRIOR (D120), from FACT for the size of the drop: share of [EXCESS_WATER_SHARE] a drained watering leaves
-     * in a pot whose available water is all gone (depletion 1). Schulker, Jackson, Fonteno, Heitman and Albano
-     * (2020), "Comparison of Water Capture Efficiency through Two Irrigation Techniques of Three Common
-     * Greenhouse Soilless Substrate Components", Agronomy 10:1389, Table 2: surface-irrigated peat took up
-     * 17.8 %, 21.1 % and 67.6 % by volume in its first irrigation at 33 %, 50 % and 67 % initial moisture, about
-     * 0.3 of the moist figure once dried; Fields, Fonteno and Jackson (2014), HortScience 49(3):336-342: "initial
-     * moisture was the predominant effect". Water the mix does not take up runs out of the holes, so it holds
-     * no excess either. The share falls linearly in depletion from 1 for a full pot to this value: the paper
-     * measured three moisture levels and found the linear term significant; the linear form across the
-     * engine's depletion is the PRIOR.
-     */
-    const val EXCESS_SHARE_WHEN_DRY = 0.3
-
-    /**
      * PRIOR (D120): share of the excess that drains or evaporates in a day with no demand on it. It drains at
      * the matching steady rate while it meets the day's use and evaporation. Field weighings (D120): most of it
      * went in the first day, nearly all by the third.
@@ -119,6 +105,23 @@ object Coefficients {
 
     /** PRIOR (D120): an excess below this, ml, is gone. A gram scale cannot see it. */
     const val EXCESS_GONE_ML = 1.0
+
+    /**
+     * FACT points, PRIOR mapping (D120): how sharply the excess a drained watering leaves falls as the pot dries.
+     * Schulker, Jackson, Fonteno, Heitman and Albano (2020), "Comparison of Water Capture Efficiency through Two
+     * Irrigation Techniques of Three Common Greenhouse Soilless Substrate Components", Agronomy 10:1389, Table 2:
+     * surface-irrigated peat took up 17.8 %, 21.1 % and 67.6 % by volume in its first irrigation from 33 %, 50 %
+     * and 67 % initial moisture, so 0.263, 0.312 and 1 of the moist figure; Fields, Fonteno and Jackson (2014),
+     * HortScience 49(3):336-342: "initial moisture was the predominant effect". Water the mix does not take up
+     * runs out of the holes and leaves no excess either. The share taken up at depletion d is
+     * w + (1 - w)(1 - d)^n, with w = [EXCESS_SHARE_WHEN_DRY]; n = 3.92 puts it through all three points, 3.9
+     * is that rounded. The PRIOR is the mapping: the paper's wettest level is a full pot (d = 0), its driest a pot with
+     * no available water left (d = 1), linear between.
+     */
+    const val EXCESS_DRYING_EXPONENT = 3.9
+
+    /** FACT (Schulker et al. 2020, Table 2, see [EXCESS_DRYING_EXPONENT]): share of the excess left at depletion 1. */
+    const val EXCESS_SHARE_WHEN_DRY = 17.8 / 67.6
 
     // ---- Pot material -------------------------------------------------------------------
 

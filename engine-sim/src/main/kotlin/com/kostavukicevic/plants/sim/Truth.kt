@@ -74,7 +74,7 @@ data class TruthPlant(
     val excessDrainPerDay: Double,
     /** Share of [excessShare] the mix takes up when watered dry; it re-wets poorly once dry. */
     val excessShareWhenDry: Double,
-    /** How sharply the taken-up excess falls as the mix dries; 1 is linear in depletion. */
+    /** How sharply the taken-up excess falls as the mix dries; 1 is linear in depletion, more falls faster at first. */
     val excessDryingExponent: Double,
 ) {
     /**
@@ -139,12 +139,13 @@ data class TruthPlant(
                 kcMax = rng.uniform(1.05, 1.3),
                 // Sim assumptions around the engine's PRIORs (D120), drawn after every older draw. The excess share of
                 // a moist pot spans 0.05-0.25 of the volume (engine 0.15) and drains 0.3-0.7 of itself a day (engine
-                // 0.5). A pot watered dry takes up 0.1-0.6 of that (engine 0.3), falling with depletion along a curve
-                // between square root and square (engine linear): the mix varies, the place and strategy do not.
+                // 0.5). A pot watered dry takes up 0.1-0.6 of that (the papers' peat: 0.26 and 0.38), falling with
+                // depletion along a curve from linear to twice as sharp as the one through Schulker et al. (2020)'s
+                // points (exponent 1-8, theirs about 3.9): the mix varies, the place and strategy do not.
                 excessShare = rng.uniform(0.05, 0.25),
                 excessDrainPerDay = rng.uniform(0.3, 0.7),
                 excessShareWhenDry = rng.uniform(0.1, 0.6),
-                excessDryingExponent = exp(rng.uniform(ln(0.5), ln(2.0))),
+                excessDryingExponent = exp(rng.uniform(0.0, ln(8.0))),
             )
         }
     }

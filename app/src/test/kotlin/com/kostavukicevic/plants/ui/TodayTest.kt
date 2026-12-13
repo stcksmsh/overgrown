@@ -340,15 +340,14 @@ class TodayTest {
         // Three new plants, so a card that goes once answered still leaves one to answer the next.
         val asked = listOf("Fern", "Ivy", "Palm").map { plant(g, it, hall) }
         val pothos = plant(g, "Pothos", hall)
-        // Eight eighteen-day cycles of dry, watered and OK halfway, the last twenty-one days ago: the engine is sure
-        // enough to say water, where a plant with no history only asks for a soil check. Eighteen days is how long the
-        // pot takes to dry with the water it holds above its full weight after each watering (D120).
+        // Eight fourteen-day cycles of dry, watered and OK halfway, the last seventeen days ago: the engine is sure enough
+        // to say water, where a plant with no history only asks for a soil check.
         runBlocking {
             for (k in 9 downTo 1) {
-                val day = 3 + k * 18
+                val day = 3 + k * 14
                 storeEvent(pothos, day, "CHECK_IN", Moisture.DRY_OR_BONE_DRY.name)
                 storeEvent(pothos, day, "WATERED")
-                if (k > 1) storeEvent(pothos, day - 9, "CHECK_IN", Moisture.OK.name)
+                if (k > 1) storeEvent(pothos, day - 7, "CHECK_IN", Moisture.OK.name)
             }
         }
         compose.setContent { OvergrownTheme { TodayScreen(onPlant = {}, onAdd = {}, onPlaces = {}, onSettings = {}) } }

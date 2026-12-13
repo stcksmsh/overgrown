@@ -261,13 +261,14 @@ object WaterBalance {
     /**
      * Water a drained pot holds above its settled full weight just after it is filled from [depletionBefore], ml
      * (D120). A pot without drainage holes keeps none: nothing runs out, so nothing waits to drain. A drier mix takes
-     * up less of one pour and the rest runs out ([Coefficients.EXCESS_SHARE_WHEN_DRY]), so the excess falls
-     * linearly from a full pot's to that share at depletion 1. It depends on the pot and its moisture only, never on
-     * where the plant stands or how it is watered.
+     * up less of one pour and the rest runs out, so the excess falls steeply from a full pot's as the pot dries and
+     * levels off at [Coefficients.EXCESS_SHARE_WHEN_DRY] of it ([Coefficients.EXCESS_DRYING_EXPONENT]). It depends on
+     * the pot and its moisture only, never on where the plant stands or how it is watered.
      */
     fun excessMl(plant: Plant, depletionBefore: Double): Double {
         if (!plant.pot.drainageHoles) return 0.0
-        val taken = 1 - (1 - C.EXCESS_SHARE_WHEN_DRY) * depletionBefore.coerceIn(0.0, 1.0)
+        val moist = (1 - depletionBefore.coerceIn(0.0, 1.0)).pow(C.EXCESS_DRYING_EXPONENT)
+        val taken = C.EXCESS_SHARE_WHEN_DRY + (1 - C.EXCESS_SHARE_WHEN_DRY) * moist
         return plant.pot.substrateVolumeL * 1000 * C.EXCESS_WATER_SHARE * taken
     }
 
