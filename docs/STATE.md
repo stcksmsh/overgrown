@@ -14,11 +14,13 @@ Handover for the next coordinator. Read this, then run `nonslop status` in BOTH 
 
 ## Done (this round)
 
-App #149 (D107, 3abc48d), #150 (D108, 70b84fb), #152 (D109), #153 (D110), #154 (D111), #156 (D112, d9582c0), #158 (D113, 817579a), #160 planner copy fixes (eba174e), #161 Warmth 4 (D114, 85a95ff; main CI green on rerun, flake in D116), #162 bring-in flow (D115, 53a1124), #163 docs (D116), #169 TodayTest pinned to a fixed date (it read the wall clock and failed in December), #165 per-context K (D116 as built, 85b3578), #166 surface evaporation (D117, 94c8a48; one golden now says water for a surface-drying fern), #171 CI flakes and the bring-in chooser race (BringIn.kt closed itself when the status load won; 13ef9d5), #167 name matching and outdoor looks (D118, 0d8e6d6), #168 Boris Today header and Why? sheets (D119, 7a759bc), #172 app test hang guard (25 min timeout, STARTED lines). Last APK built: foss debug at 7a759bc, `.claude/tmp/c31/apk/overgrown-foss-debug-7a759bc.apk`.
+App #149 (D107, 3abc48d), #150 (D108, 70b84fb), #152 (D109), #153 (D110), #154 (D111), #156 (D112, d9582c0), #158 (D113, 817579a), #160 planner copy fixes (eba174e), #161 Warmth 4 (D114, 85a95ff; main CI green on rerun, flake in D116), #162 bring-in flow (D115, 53a1124), #163 docs (D116), #169 TodayTest pinned to a fixed date (it read the wall clock and failed in December), #165 per-context K (D116 as built, 85b3578), #166 surface evaporation (D117, 94c8a48; one golden now says water for a surface-drying fern), #171 CI flakes and the bring-in chooser race (BringIn.kt closed itself when the status load won; 13ef9d5), #167 name matching and outdoor looks (D118, 0d8e6d6), #168 Boris Today header and Why? sheets (D119, 7a759bc), #172 app test hang guard (25 min timeout, STARTED lines). Question audit (owner 13 Dec: "fix all of the questions", audit `.claude/tmp/c31/question-audit.md`): #173 q-spots, #175 q-records (d408007), #176 q-wizard (74d1914), #177 q-labels (f9ade83). Last APK built: foss debug at 7a759bc, `.claude/tmp/c31/apk/overgrown-foss-debug-7a759bc.apk`.
 
 ## In flight
 
-Nothing but this state PR #170 (branch `claude/state-c31`, worktree `.claude/worktrees/coord-main`).
+PARKED 13 Dec by the owner until Wednesday evening (usage): start no builders or reviewers until he resumes.
+- #174 engine-drain-evap: remote head 89edb24 (review must-fix); round-4 work local only, branch drain-r4 at dec96ec in `.claude/worktrees/agent-a2771d5de4343f414` (flat excess 0.15 v/v, Schulker IMC mapping). Fails 4 pot-P anchors: small indoor nursery pots hold 0.09-0.12 of volume full-to-dry vs engine AWF ~0.32. Blocked on owner decisions 1-2 below. Brief `.claude/tmp/c31/briefs/engine-drain-evap.md`.
+- claude/q-label-minors (#177 minors; brief `.claude/tmp/c31/briefs/q-label-minors.md`): builder stopped mid-work; WIP pushed at 876da3b, untested, no PR. Adds an OutlookDay frost severity (Garden.kt) so the strip says "Severe frost"; before_held becomes "%1$s. %2$s. Check it when you're back". Resume: fresh builder on the branch, run tests, add held-line golden, open PR.
 
 ## Next, in order
 
@@ -32,6 +34,8 @@ The owner's order (D114, D116). Cloud-written PRs: the laptop builds each, re-re
 6. The old items. Data docs: D20 rosemary -3.8 stays; D17/PIPELINE WFO-synonym tie, P171 genus names. outdoor-hardy-flowering-shrub min_temp_c still null. Pelargonium 55 F line is generic (data D22). Polish backlog `.claude/tmp/c26/backlog-open.md`. WizardTest split. Owner report 4 (2026-11-29): a walk-through of add-plant and the daily check-in with captures.
 
 ## Waiting on the owner
+
+- Question-audit decisions (full text in the audit file, "Waiting on owner"): 1 #174 root cause (recommend capacity-first slice for small indoor pots); 2 #174 worse sim rows (recommend accept); 3 Porous reopens as Unglazed terracotta (recommend new stored value); 4 medium-light preselect warning (recommend show after seen); 5 more warmth levels; 6 greenhouse/porch kind; 7 away >14 days / later leave date; 8 cold alert "or cover": Covered action or drop copy; D17 place vs plant light source. Then: q-soil-scale, q-engine-defaults (incl. Engine.kt:208 frost hold 1.0 vs alert 2.0, D8 winter hold, D7 wind), q-places-away.
 
 - Check after #166: a week-old evenly-moist fern answered "Surface drying" now gets "Water about 300 ml" (was "Fine. Check Wed."), golden `checkin_fern_after_ok_light`. The reviewer judged it correct for evenly-moist plants.
 
