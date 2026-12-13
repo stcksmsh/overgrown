@@ -40,46 +40,33 @@ class BeforeYouGoScreenshotTest(private val dark: Boolean, private val fontScale
         compareOptions = RoborazziOptions.CompareOptions(changeThreshold = 0f, imageComparator = SimpleImageComparator(maxDistance = 0f)),
     )
 
-    /** Leaving today, back Friday: two plants to water, Boris to protect from a cold night, two fine. */
-    private fun plan(ticks: Set<String>): BeforeYouGo {
-        val statuses = fullToday().map { s ->
-            when (s.plant.name) {
-                "Pothos", "Snake plant" -> s.copy(nextPrompt = TODAY to Action.CheckSoil(PromptReason.DRY_BY_MODEL))
-                "Boris" -> s.copy(nextPrompt = null)
-                else -> s
-            }
-        }
-        val trip = AwayPeriod(TODAY, LocalDate(2026, 11, 27))
-        return beforeYouGo(statuses, alertEvents(statuses, TODAY), trip, TODAY, ticks.map { tickedOn(it, TODAY) }.toSet())!!
-    }
-
     private fun capture(name: String, plan: BeforeYouGo) =
         captureRoboImage("src/test/snapshots/before_${name}_$suffix.png", roborazziOptions = exact) {
             FontScaled(fontScale) {
                 OvergrownTheme(dark = dark) {
                     Box(Modifier.width(400.dp).background(Overgrown.colors.ground).padding(Spacing.screen)) {
-                        BeforeYouGoCard(plan, TODAY, emptyMap(), emptySet(), onWatered = { _, _ -> }, onMoist = { _, _, _ -> }, onTick = {}, onUntick = {}, onOpen = {})
+                        BeforeYouGoCard(plan, TODAY, emptyMap(), emptySet(), onWatered = { _, _, _ -> }, onMoist = { _, _, _ -> }, onTick = {}, onUntick = {}, onOpen = {})
                     }
                 }
             }
         }
 
     @Test
-    fun nothingTicked() = capture("open", plan(emptySet()))
+    fun nothingTicked() = capture("open", tripPlan(emptySet()))
 
     @Test
     fun partlyTicked() {
-        val all = plan(emptySet())
+        val all = tripPlan(emptySet())
         assertEquals(listOf("Pothos", "Snake plant"), all.water.map { it.status.plant.name })
         assertEquals(listOf("Boris"), all.protect.single().event.plants.map { it.name })
         assertEquals(listOf("Fern", "Moth orchid"), all.fine.map { it.name })
-        capture("partly", plan(setOf(all.water.first().tick)))
+        capture("partly", tripPlan(setOf(all.water.first().tick)))
     }
 
     @Test
     fun readyToGo() {
-        val all = plan(emptySet())
-        capture("ready", plan((all.water.map { it.tick } + all.protect.map { it.tick }).toSet()))
+        val all = tripPlan(emptySet())
+        capture("ready", tripPlan((all.water.map { it.tick } + all.protect.map { it.tick }).toSet()))
     }
 
     companion object {
@@ -87,4 +74,17 @@ class BeforeYouGoScreenshotTest(private val dark: Boolean, private val fontScale
         @ParameterizedRobolectricTestRunner.Parameters(name = "dark={0} fontScale={1}")
         fun params() = listOf(1.0f, 2.0f).flatMap { scale -> listOf(arrayOf<Any>(false, scale), arrayOf<Any>(true, scale)) }
     }
+}
+
+/** Leaving today, back Friday: two plants to water, Boris to protect from a cold night, two fine. */
+internal fun tripPlan(ticks: Set<String>): BeforeYouGo {
+    val statuses = fullToday().map { s ->
+        when (s.plant.name) {
+            "Pothos", "Snake plant" -> s.copy(nextPrompt = TODAY to Action.CheckSoil(PromptReason.DRY_BY_MODEL))
+            "Boris" -> s.copy(nextPrompt = null)
+            else -> s
+        }
+    }
+    val trip = AwayPeriod(TODAY, LocalDate(2026, 11, 27))
+    return beforeYouGo(statuses, alertEvents(statuses, TODAY), trip, TODAY, ticks.map { tickedOn(it, TODAY) }.toSet())!!
 }

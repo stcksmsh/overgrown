@@ -136,7 +136,7 @@ class TodayScreenshotTest(private val dark: Boolean, private val fontScale: Floa
 
     @Test
     fun wholeToday() = capture("full") {
-        TodayContent(fullToday(), TODAY, onPlant = {}, onAdd = {}, onWatered = {}, onAnswer = { _, _ -> }) { FixedWeather() }
+        TodayContent(fullToday(), TODAY, onPlant = {}, onAdd = {}, onWatered = { _, _ -> }, onAnswer = { _, _ -> }) { FixedWeather() }
     }
 
     // Laid out as TodayScreen lays it: the line above the cards, a card gap apart.
@@ -144,7 +144,7 @@ class TodayScreenshotTest(private val dark: Boolean, private val fontScale: Floa
     fun remindersOff() = capture("reminders_off") {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.cardGap)) {
             RemindersOffLine(REMINDER_CHANNELS, onDismiss = {})
-            TodayContent(fullToday(), TODAY, onPlant = {}, onAdd = {}, onWatered = {}, onAnswer = { _, _ -> }) { FixedWeather() }
+            TodayContent(fullToday(), TODAY, onPlant = {}, onAdd = {}, onWatered = { _, _ -> }, onAnswer = { _, _ -> }) { FixedWeather() }
         }
     }
 
@@ -153,21 +153,21 @@ class TodayScreenshotTest(private val dark: Boolean, private val fontScale: Floa
 
     @Test
     fun emptyToday() = capture("empty") {
-        TodayContent(emptyList(), TODAY, onPlant = {}, onAdd = {}, onWatered = {}, onAnswer = { _, _ -> }) { FixedWeather() }
+        TodayContent(emptyList(), TODAY, onPlant = {}, onAdd = {}, onWatered = { _, _ -> }, onAnswer = { _, _ -> }) { FixedWeather() }
     }
 
     // The same two screens in Boris's voice; the captures above are the plain voice.
     @Test
     fun wholeTodayInBorisVoice() = capture("full_boris") {
         CompositionLocalProvider(LocalBoris provides true) {
-            TodayContent(fullToday(), TODAY, onPlant = {}, onAdd = {}, onWatered = {}, onAnswer = { _, _ -> }) { FixedWeather() }
+            TodayContent(fullToday(), TODAY, onPlant = {}, onAdd = {}, onWatered = { _, _ -> }, onAnswer = { _, _ -> }) { FixedWeather() }
         }
     }
 
     @Test
     fun emptyTodayInBorisVoice() = capture("empty_boris") {
         CompositionLocalProvider(LocalBoris provides true) {
-            TodayContent(emptyList(), TODAY, onPlant = {}, onAdd = {}, onWatered = {}, onAnswer = { _, _ -> }) { FixedWeather() }
+            TodayContent(emptyList(), TODAY, onPlant = {}, onAdd = {}, onWatered = { _, _ -> }, onAnswer = { _, _ -> }) { FixedWeather() }
         }
     }
 

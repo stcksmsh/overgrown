@@ -74,9 +74,11 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.IntOffset
+import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.kostavukicevic.plants.data.AlertKind
 import com.kostavukicevic.plants.data.ThemeChoice
+import com.kostavukicevic.plants.notify.Notifier
 import com.kostavukicevic.plants.ui.AlertHelpScreen
 import com.kostavukicevic.plants.ui.AddPlantWizard
 import com.kostavukicevic.plants.ui.BringInScreen
@@ -106,21 +108,28 @@ import kotlinx.datetime.LocalDate
 
 class MainActivity : ComponentActivity() {
 
-    /** An alert's notification or its "Brought in" tapped while the app is already open, until App has shown its page. */
+    /** An alert's notification, its "Brought in" or a plant's Watered tapped while the app is open, until App has shown its page. */
     private var newAlert by mutableStateOf<Screen?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        val openPlant = intent.getLongExtra(EXTRA_PLANT, -1L).takeIf { it > 0 }
         val openAlert = notificationScreen(intent)
+        // A plant asked about from a notification is already the screen to open.
+        val openPlant = intent.getLongExtra(EXTRA_PLANT, -1L).takeIf { it > 0 && openAlert !is Screen.Plant }
+        settle(openAlert)
         setContent { ChosenTheme { App(openPlant, openAlert, newAlert, onNewAlertShown = { newAlert = null }) } }
     }
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        notificationScreen(intent)?.let { newAlert = it }
+        notificationScreen(intent)?.let { settle(it); newAlert = it }
+    }
+
+    /** Opened at the run-out question: the prompt's notification is answered here, so it comes down. */
+    private fun settle(screen: Screen?) {
+        if (screen is Screen.Plant) NotificationManagerCompat.from(this).cancel(Notifier.promptId(screen.id))
     }
 
     override fun onResume() {
@@ -142,10 +151,21 @@ class MainActivity : ComponentActivity() {
         const val EXTRA_ALERT_START = "alertStart"
         /** The plants of a cold event whose "Brought in" was tapped on its notification. */
         const val EXTRA_BRING_IN = "bringIn"
+        /** With [EXTRA_PLANT]: Watered was tapped on the plant's notification, so its screen asks whether water ran out. */
+        const val EXTRA_ASK_WATERED = "askWatered"
 
-        /** The screen a notification opens: the spot chooser for "Brought in", else an alert's page, else none. */
+        /**
+         * The screen a notification opens: the spot chooser for "Brought in", else a plant asking whether water ran out,
+         * else an alert's page, else none.
+         */
         internal fun notificationScreen(intent: Intent?): Screen? =
-            intent?.getLongArrayExtra(EXTRA_BRING_IN)?.filter { it > 0 }?.takeIf { it.isNotEmpty() }?.let { Screen.BringIn(it) } ?: alertScreen(intent)
+            intent?.getLongArrayExtra(EXTRA_BRING_IN)?.filter { it > 0 }?.takeIf { it.isNotEmpty() }?.let { Screen.BringIn(it) }
+                ?: askScreen(intent) ?: alertScreen(intent)
+
+        private fun askScreen(intent: Intent?): Screen.Plant? {
+            if (intent?.getBooleanExtra(EXTRA_ASK_WATERED, false) != true) return null
+            return intent.getLongExtra(EXTRA_PLANT, -1L).takeIf { it > 0 }?.let { Screen.Plant(it, askWatered = true) }
+        }
 
         /** The page an alert's notification opens, or null for any other intent or extras that do not parse. */
         internal fun alertScreen(intent: Intent?): Screen.AlertHelp? {
@@ -191,7 +211,8 @@ sealed interface Screen {
     data object Today : Screen
     data object Plants : Screen
     data object Places : Screen
-    data class Plant(val id: Long) : Screen
+    /** [askWatered] opens it at "Did water run out of the bottom?"; not kept across a restore, so it asks once. */
+    data class Plant(val id: Long, val askWatered: Boolean = false) : Screen
     data class EditPlant(val id: Long?) : Screen
     data class EditPlace(val id: Long?) : Screen
     data object Settings : Screen
@@ -264,9 +285,9 @@ sealed interface Screen {
 @Composable
 internal fun App(
     openPlant: Long?,
-    /** The screen a notification opened the app on: an alert's page or the spot chooser. */
+    /** The screen a notification opened the app on: an alert's page, the spot chooser or a plant's run-out question. */
     openAlert: Screen? = null,
-    /** An alert's page or the spot chooser asked for while the app is open; [onNewAlertShown] once it is on top. */
+    /** An alert's page, the spot chooser or a plant's question asked for while the app is open; [onNewAlertShown] once it is on top. */
     newAlert: Screen? = null,
     onNewAlertShown: () -> Unit = {},
 ) {
@@ -302,9 +323,13 @@ internal fun App(
     fun back() { if (stack.size > 1) stack.removeAt(stack.lastIndex); snapIfInstant() }
     fun back(from: Screen) { if (stack.last() == from) back() }
 
+    // Counts questions asked from a notification while the app is open: one for the plant already shown is an equal
+    // screen, so the plant's screen would otherwise keep its earlier, answered state.
+    var asked by remember { mutableIntStateOf(0) }
     // Over Today, as from a cold start, so back from the page and its fallback both land there.
     LaunchedEffect(newAlert) {
         if (newAlert == null) return@LaunchedEffect
+        if ((newAlert as? Screen.Plant)?.askWatered == true) asked++
         stack.removeRange(1, stack.size)
         stack += newAlert
         snapIfInstant()
@@ -363,6 +388,8 @@ internal fun App(
                         onEdit = { go(screen, Screen.EditPlant(screen.id)) },
                         onWeighingHelp = { go(screen, Screen.WeighingHelp) },
                         onAddPlace = { go(screen, Screen.EditPlace(null)) },
+                        askWatered = screen.askWatered,
+                        asked = asked,
                     )
                     is Screen.EditPlant -> AddPlantWizard(screen.id, onDone = { back(screen) })
                     is Screen.EditPlace -> EditPlaceScreen(screen.id, onDone = { back(screen) })

@@ -150,7 +150,7 @@ fun TodayScreen(
                 ticked,
                 unticked,
                 // The tick keeps the event it logged, so unticking deletes that event and the line is to do again.
-                onWatered = { s, t -> ticked += t to false; unticked -= t; act { g.garden.tickBefore(t, waterFromToday(g.garden, s.plant)) } },
+                onWatered = { s, t, ran -> ticked += t to false; unticked -= t; act { g.garden.tickBefore(t, waterFromToday(g.garden, s.plant, ran)) } },
                 onMoist = { s, m, t -> ticked += t to true; unticked -= t; act { g.garden.tickBefore(t, g.garden.checkIn(s.plant.id, m.name), checked = true) } },
                 onTick = { t -> ticked += t to false; unticked -= t; act { g.garden.tickBefore(t) } },
                 onUntick = { t -> ticked -= t; unticked += t; act { g.garden.untickBefore(t) } },
@@ -163,7 +163,7 @@ fun TodayScreen(
             today,
             onPlant = onPlant,
             onAdd = onAdd,
-            onWatered = { s -> act { waterFromToday(g.garden, s.plant) } },
+            onWatered = { s, ran -> act { waterFromToday(g.garden, s.plant, ran) } },
             onAnswer = { s, m -> act { g.garden.checkIn(s.plant.id, m.name) } },
             events = visible,
             onTakenOut = { s -> act { g.garden.takenOut(s.plant.id) } },

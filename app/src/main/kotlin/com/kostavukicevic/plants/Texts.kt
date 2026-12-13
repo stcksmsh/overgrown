@@ -355,6 +355,9 @@ object Texts {
         },
     )
 
-    /** A dose to the nearest 50 ml: nobody measures 437 ml. */
-    fun roundDose(ml: Int): Int = ((ml + 25) / 50 * 50).coerceAtLeast(50)
+    /**
+     * A dose to the nearest 50 ml, nobody measures 437 ml; below 100 ml to the nearest 10 ml, so a small pot's 15 ml
+     * is not shown as 50. Never under 10 ml.
+     */
+    fun roundDose(ml: Int): Int = if (ml < 100) ((ml + 5) / 10 * 10).coerceAtLeast(10) else (ml + 25) / 50 * 50
 }
