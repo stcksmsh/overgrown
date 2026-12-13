@@ -30,7 +30,8 @@ class KMinTest {
     @Test
     fun repeatedAnswersOnASlowPotKeepLoweringK() {
         val timeline = days(nov30, 10)
-        var state = Engine.apply(pachira, Engine.initial(pachira), Event.Watered(nov30, ranOutOfBottom = true))
+        // Watered from dry, so no excess (D120) meets the first days' draw.
+        var state = Engine.apply(pachira, EngineState(depletion = 1.0), Event.Watered(nov30, ranOutOfBottom = true))
         state = Engine.advance(pachira, state, timeline[0])
         val ks = mutableListOf(state.belief.k)
         for (day in timeline.drop(1)) {

@@ -132,11 +132,14 @@ object WaterBalance {
 
     /**
      * Water the top [Coefficients.SURFACE_LAYER_DEPTH_CM] of the pot can lose to evaporation, ml: the
-     * layer's available water, FAO-56's TEW in the bucket's terms. Never more than the plant's bucket.
+     * layer's available water, FAO-56's TEW in the bucket's terms, times
+     * [Coefficients.SURFACE_LAYER_SHARE_DRY_OUT_FULLY] for a dry-out-fully plant's gritty mix. Never more
+     * than the plant's bucket.
      */
     fun surfaceLayerMl(plant: Plant): Double {
         val depthCm = min(C.SURFACE_LAYER_DEPTH_CM, potHeightCm(plant.pot))
-        return min(potTopAreaM2(plant.pot) * 10_000 * depthCm * availableWaterFraction(plant.pot), capacityMl(plant))
+        val mix = if (plant.profile.waterStrategy == WaterStrategy.DRY_OUT_FULLY) C.SURFACE_LAYER_SHARE_DRY_OUT_FULLY else 1.0
+        return min(potTopAreaM2(plant.pot) * 10_000 * depthCm * availableWaterFraction(plant.pot) * mix, capacityMl(plant))
     }
 
     /** Share of the pot top under the canopy, 0 to 1. */
@@ -253,6 +256,19 @@ object WaterBalance {
         val daysAbove = if (d >= p) 1.0 else 1.0 - (p - d) / rate
         return 1 - (1 - start) * exp(-rate * daysAbove / (1 - p))
     }
+
+    /**
+     * Water a drained pot holds above its settled full weight just after it is filled, ml (D120). Only a pot
+     * still moist when filled keeps it: its depletion before was below the plant's dry fraction and below the
+     * "dry" answer band. Mix filled once dry re-wets only in part (D112's hypothesis) and keeps none, and so does
+     * a pot without drainage holes, where nothing runs out.
+     */
+    fun excessMl(plant: Plant, depletionBefore: Double): Double =
+        if (plant.pot.drainageHoles && depletionBefore < min(dryFraction(plant.profile), C.BAND_OK_MAX)) {
+            plant.pot.substrateVolumeL * 1000 * C.EXCESS_WATER_SHARE
+        } else {
+            0.0
+        }
 
     /** Dose to bring the pot back to full: more if it drains so some runs through, less if it has no holes. */
     fun doseMl(depletion: Double, plant: Plant): Double {

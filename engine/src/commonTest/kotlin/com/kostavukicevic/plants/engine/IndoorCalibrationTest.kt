@@ -31,6 +31,12 @@ class IndoorCalibrationTest {
     private val indoorDay = WeatherDay(earlyDecember, Coefficients.INDOOR_TEMP_REFERENCE_C, Coefficients.INDOOR_TEMP_REFERENCE_C, 0.0)
     private val latitude = 44.8
 
+    /**
+     * The field pots were watered from the state the person judged dry. A pot watered while still moist keeps
+     * an excess above its settled weight for a few days (D120), which would meet the first days' draw read here.
+     */
+    private val driedPot = EngineState(depletion = 1.0)
+
     private fun indoor(strategy: WaterStrategy, litres: Double, heightCm: Double, canopyCm: Double) = Plant(
         CareProfile(strategy),
         canopyWidthCm = canopyCm,
@@ -49,7 +55,7 @@ class IndoorCalibrationTest {
 
     /** One day of the engine from a full pot, its top wet or dry: the ml it draws, at K = 1. */
     private fun replayedUseMl(plant: Plant, surfaceWet: Boolean = true): Double {
-        val watered = Engine.apply(plant, Engine.initial(plant), Event.Watered(earlyDecember, ranOutOfBottom = true))
+        val watered = Engine.apply(plant, driedPot, Event.Watered(earlyDecember, ranOutOfBottom = true))
             .let { if (surfaceWet) it else it.copy(surfaceDepletion = 1.0) }
         return Engine.advance(plant, watered, indoorDay).depletion * WaterBalance.capacityMl(plant)
     }
@@ -91,7 +97,7 @@ class IndoorCalibrationTest {
     fun replayOfPSlowsAsThePotDries() {
         val p = anchors.first { it.name == "P" }
         val capacity = WaterBalance.capacityMl(p.plant)
-        var s = Engine.apply(p.plant, Engine.initial(p.plant), Event.Watered(earlyDecember, ranOutOfBottom = true))
+        var s = Engine.apply(p.plant, driedPot, Event.Watered(earlyDecember, ranOutOfBottom = true))
         val useByDay = (1..8).map {
             val before = s.depletion
             s = Engine.advance(p.plant, s, indoorDay)
@@ -216,7 +222,7 @@ class IndoorCalibrationTest {
     private fun replay(a: FieldAnchor): Replay {
         val capacity = WaterBalance.capacityMl(a.plant)
         val dry = WaterBalance.dryFraction(a.plant.profile)
-        var s = Engine.apply(a.plant, Engine.initial(a.plant), Event.Watered(earlyDecember, ranOutOfBottom = true))
+        var s = Engine.apply(a.plant, driedPot, Event.Watered(earlyDecember, ranOutOfBottom = true))
         var prompt: Int? = null
         val use = (1..120).map { day ->
             val before = s.depletion

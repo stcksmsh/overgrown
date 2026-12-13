@@ -85,6 +85,26 @@ object Coefficients {
     /** PRIOR: depletion after a watering where the person did not see water run out. */
     const val PARTIAL_WATERING_DEPLETION = 0.2
 
+    /**
+     * PRIOR (D120), from FACT for the form: FAO-56 chapter 8, https://www.fao.org/4/x0490e/x0490e0e.htm :
+     * "Following heavy rain or irrigation, the soil water content in the root zone might exceed field
+     * capacity", and "the total amount of water above field capacity is assumed to be lost the same day by
+     * deep percolation". A pot drains more slowly than that: field weighings (D120) of pots whose mix was
+     * still moist when watered showed 0.10-0.20 of their volume above the settled full weight after the
+     * drained watering, gone over 1-4 days; 0.15 is the middle. Share of the substrate volume. It is not
+     * plant-available storage, so the bucket's capacity and the dose ignore it.
+     */
+    const val EXCESS_WATER_SHARE = 0.15
+
+    /**
+     * PRIOR (D120): share of the excess, after it has met the day's use and evaporation, that drains or
+     * evaporates each day. Field weighings (D120): most of it went in the first day, nearly all by the third.
+     */
+    const val EXCESS_DRAIN_PER_DAY = 0.5
+
+    /** PRIOR (D120): an excess below this, ml, is gone. A gram scale cannot see it. */
+    const val EXCESS_GONE_ML = 1.0
+
     // ---- Pot material -------------------------------------------------------------------
 
     /** PRIOR: unglazed terracotta loses water through its walls. No measured ratio found. */
@@ -181,6 +201,16 @@ object Coefficients {
      * field soils; a pot is shallow and dries from the top, so the planner set 2 cm.
      */
     const val SURFACE_LAYER_DEPTH_CM = 2.0
+
+    /**
+     * PRIOR (D120), from FACT: share of the top layer's water a dry-out-fully plant's gritty mix holds.
+     * Clemson HGIC, Indoor Cacti, https://hgic.clemson.edu/factsheet/indoor-cacti/ : "Their soil must be
+     * very well-drained."; a mix can be made "by combining equal volumes of peat-based potting soil and very
+     * coarse sand or grit." FAO-56 Table 19, https://www.fao.org/4/x0490e/x0490e0c.htm , gives TEW for a
+     * 0.10 m layer of 6-12 mm in sand against 16-22 mm in loam: about half. Field weighings (D120): the
+     * succulent pot lost far less from its top than the 2 cm layer at the full fraction predicted.
+     */
+    const val SURFACE_LAYER_SHARE_DRY_OUT_FULLY = 0.5
 
     /**
      * PRIOR: readily evaporable water as a share of the layer's water (REW / TEW). FAO-56 gives REW as a
