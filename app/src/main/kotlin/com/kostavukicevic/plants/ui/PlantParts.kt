@@ -64,6 +64,7 @@ import com.kostavukicevic.plants.R
 import com.kostavukicevic.plants.Texts
 import com.kostavukicevic.plants.data.EventEntity
 import com.kostavukicevic.plants.data.OutlookDay
+import com.kostavukicevic.plants.engine.AlertType
 import com.kostavukicevic.plants.data.PlaceEntity
 import com.kostavukicevic.plants.data.PlantEntity
 import com.kostavukicevic.plants.engine.Moisture
@@ -223,6 +224,11 @@ fun NameBlock(plant: PlantEntity, typeAndPlace: String, waterLeft: Float, onBack
     }
 }
 
+/** The strip's word for a frost day: the cold-name table's, so a strong root freeze reads "severe frost" as everywhere else. */
+internal fun stripFrost(res: android.content.res.Resources, d: OutlookDay): String =
+    if (d.strong) res.getString(Texts.coldName(AlertType.ROOT_FREEZE_STRONG), "").trim().removeSuffix(".").trim().lowercase()
+    else res.getString(R.string.plant_strip_frost)
+
 /** Ten days of predicted water left with frost, rain and heat marks; the next day with something to do is ink and bold. */
 @Composable
 fun DayStrip(days: List<OutlookDay>, next: LocalDate?) {
@@ -234,7 +240,7 @@ fun DayStrip(days: List<OutlookDay>, next: LocalDate?) {
         for (d in days) {
             val parts = buildList {
                 add(res.getString(R.string.plant_strip_day, dayName(d.date), waterLeftPercent(d.waterLeft.toFloat())))
-                if (d.frost) add(res.getString(R.string.plant_strip_frost))
+                if (d.frost) add(stripFrost(res, d))
                 if (d.rain) add(res.getString(R.string.plant_strip_rain))
                 if (d.heat) add(res.getString(R.string.plant_strip_heat))
                 if (d.date == next) add(res.getString(R.string.plant_strip_next))

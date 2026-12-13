@@ -255,6 +255,8 @@ class BeforeYouGoCardTest {
         val p = plan()!!
         val reason = p.held.single().reason
         val held = s(R.string.before_held, "Boris", Texts.action(compose.activity, Action.Hold(reason)))
+        // The line is one sentence with one colon and no capital after it.
+        assertEquals("Boris. Due, but wait: frost tonight. Check it when you're back", held)
         showToday()
         waitFor(held)
 

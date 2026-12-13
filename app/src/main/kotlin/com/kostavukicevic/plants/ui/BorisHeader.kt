@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.kostavukicevic.plants.ui
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -36,7 +37,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.kostavukicevic.plants.LocalBoris
 import com.kostavukicevic.plants.R
 import com.kostavukicevic.plants.Texts
 import com.kostavukicevic.plants.data.AlertEvent
@@ -57,8 +60,8 @@ import kotlinx.datetime.plus
 internal const val WEEK_DAYS = 7
 
 /**
- * The mark's footprint at the start of the header (D114: 44-48 dp). The Boris art, when it comes, takes this slot at
- * this size, so the header's height and the text's place do not change.
+ * The mark's footprint at the start of the header (D114: 44-48 dp). Both marks, [AppMark] and the Boris art, fill
+ * this slot, so the header's height and the text's place are the same in either voice.
  */
 internal val HEADER_MARK = 44.dp
 
@@ -91,7 +94,8 @@ internal fun weekEvents(events: List<AlertEvent>, today: LocalDate): List<AlertE
 /**
  * At the top of Today: a quiet row with the mark and one line on the week, in the chosen voice. A tap opens the
  * "This week" sheet. No card, no fill: it sits on the ground like the page title. [onPlant] opens a plant from the
- * sheet. [mark] is the placeholder until the Boris art exists (no Boris image yet).
+ * sheet. [mark] is the Boris front pose (v3 art, replaced by v4 under the same file name) in the Boris voice and
+ * [AppMark] in the plain voice.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -100,7 +104,7 @@ internal fun BorisHeader(
     events: List<AlertEvent>,
     today: LocalDate,
     onPlant: (Long) -> Unit,
-    mark: @Composable () -> Unit = { AppMark() },
+    mark: @Composable () -> Unit = { if (LocalBoris.current) BorisPose(R.drawable.boris_front, Modifier.fillMaxSize().testTag(BORIS_MARK_TAG)) else AppMark() },
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
     val items = weekItems(list, today)
@@ -129,13 +133,23 @@ internal fun BorisHeader(
     }
 }
 
+/** Test tags of the two header marks. */
+internal const val BORIS_MARK_TAG = "boris-mark"
+internal const val APP_MARK_TAG = "app-mark"
+
+/** A Boris pose, decorative: the text beside it says everything. */
+@Composable
+internal fun BorisPose(@DrawableRes id: Int, modifier: Modifier = Modifier) {
+    Image(painterResource(id), contentDescription = null, modifier)
+}
+
 /**
- * The placeholder mark: the app's own icon, a drop over a leaf on moss, drawn round. Not Boris: there is no Boris
- * image until the art exists. Decorative, as the line beside it says everything.
+ * The plain-voice mark: the app's own icon, a drop over a leaf on moss, drawn round. Not Boris. Decorative, as the
+ * line beside it says everything.
  */
 @Composable
 internal fun AppMark() {
-    Box(Modifier.fillMaxSize().clip(CircleShape).background(StateBlock.Moss.fill)) {
+    Box(Modifier.fillMaxSize().testTag(APP_MARK_TAG).clip(CircleShape).background(StateBlock.Moss.fill)) {
         Image(painterResource(R.drawable.ic_launcher_foreground), contentDescription = null, Modifier.fillMaxSize())
     }
 }
