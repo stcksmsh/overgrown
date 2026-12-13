@@ -85,6 +85,41 @@ object Coefficients {
     /** PRIOR: depletion after a watering where the person did not see water run out. */
     const val PARTIAL_WATERING_DEPLETION = 0.2
 
+    /**
+     * PRIOR (D120), from FACT for the form: FAO-56 chapter 8, https://www.fao.org/4/x0490e/x0490e0e.htm :
+     * "Following heavy rain or irrigation, the soil water content in the root zone might exceed field
+     * capacity", and "the total amount of water above field capacity is assumed to be lost the same day by
+     * deep percolation". A pot drains more slowly than that: field weighings (D120) of drained pots kept
+     * evenly moist or outdoors showed 0.10-0.20 of their volume above the settled full weight after the
+     * drained watering, gone over 1-4 days; 0.15 is the middle. Share of the substrate volume. It is not
+     * plant-available storage, so the bucket's capacity and the dose ignore it.
+     */
+    const val EXCESS_WATER_SHARE = 0.15
+
+    /**
+     * PRIOR (D120), from FACT for the size of the drop: share of [EXCESS_WATER_SHARE] a drained watering leaves
+     * in a pot whose available water is all gone (depletion 1). Schulker, Jackson, Fonteno, Heitman and Albano
+     * (2020), "Comparison of Water Capture Efficiency through Two Irrigation Techniques of Three Common
+     * Greenhouse Soilless Substrate Components", Agronomy 10:1389, Table 2: surface-irrigated peat took up
+     * 17.8 %, 21.1 % and 67.6 % by volume in its first irrigation at 33 %, 50 % and 67 % initial moisture, about
+     * 0.3 of the moist figure once dried; Fields, Fonteno and Jackson (2014), HortScience 49(3):336-342: "initial
+     * moisture was the predominant effect". Water the mix does not take up runs out of the holes, so it holds
+     * no excess either. The share falls linearly in depletion from 1 for a full pot to this value: the paper
+     * measured three moisture levels and found the linear term significant; the linear form across the
+     * engine's depletion is the PRIOR.
+     */
+    const val EXCESS_SHARE_WHEN_DRY = 0.3
+
+    /**
+     * PRIOR (D120): share of the excess that drains or evaporates in a day with no demand on it. It drains at
+     * the matching steady rate while it meets the day's use and evaporation. Field weighings (D120): most of it
+     * went in the first day, nearly all by the third.
+     */
+    const val EXCESS_DRAIN_PER_DAY = 0.5
+
+    /** PRIOR (D120): an excess below this, ml, is gone. A gram scale cannot see it. */
+    const val EXCESS_GONE_ML = 1.0
+
     // ---- Pot material -------------------------------------------------------------------
 
     /** PRIOR: unglazed terracotta loses water through its walls. No measured ratio found. */
@@ -181,6 +216,16 @@ object Coefficients {
      * field soils; a pot is shallow and dries from the top, so the planner set 2 cm.
      */
     const val SURFACE_LAYER_DEPTH_CM = 2.0
+
+    /**
+     * PRIOR (D120), from FACT: share of the top layer's water a dry-out-fully plant's gritty mix holds.
+     * Clemson HGIC, Indoor Cacti, https://hgic.clemson.edu/factsheet/indoor-cacti/ : "Their soil must be
+     * very well-drained."; a mix can be made "by combining equal volumes of peat-based potting soil and very
+     * coarse sand or grit." FAO-56 Table 19, https://www.fao.org/4/x0490e/x0490e0c.htm , gives TEW for a
+     * 0.10 m layer of 6-12 mm in sand against 16-22 mm in loam: about half. Field weighings (D120): the
+     * succulent pot lost far less from its top than the 2 cm layer at the full fraction predicted.
+     */
+    const val SURFACE_LAYER_SHARE_DRY_OUT_FULLY = 0.5
 
     /**
      * PRIOR: readily evaporable water as a share of the layer's water (REW / TEW). FAO-56 gives REW as a
