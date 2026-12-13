@@ -2,7 +2,10 @@
 package com.kostavukicevic.plants.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -20,6 +23,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
@@ -29,6 +35,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import com.kostavukicevic.plants.LocalBoris
 import com.kostavukicevic.plants.R
 import com.kostavukicevic.plants.Texts
 import com.kostavukicevic.plants.engine.Coefficients
@@ -62,7 +69,13 @@ internal fun WhyButton(spoken: String, color: Color, content: @Composable Column
     }
 }
 
-/** A Why sheet's body: the heading and [content], on the ground colour. */
+/** Test tag of the pose beside a Why heading. */
+internal const val WHY_POSE_TAG = "why-pose"
+
+/** The size of the pose beside a Why heading: fixed in dp, so it does not grow with the font scale and crowd the heading. */
+private val WHY_POSE = 40.dp
+
+/** A Why sheet's body: [content], which starts with its [WhyHeading], on the ground colour. */
 @Composable
 internal fun WhyContent(content: @Composable ColumnScope.() -> Unit) {
     // Scrolls at large text sizes.
@@ -71,8 +84,19 @@ internal fun WhyContent(content: @Composable ColumnScope.() -> Unit) {
             .padding(start = Spacing.screen, end = Spacing.screen, bottom = Spacing.screen),
         verticalArrangement = Arrangement.spacedBy(Spacing.grid * 3),
     ) {
-        Text(stringResource(R.string.help_why), Modifier.semantics { heading() }, style = Type.cardTitle, color = Overgrown.colors.ink)
         content()
+    }
+}
+
+/**
+ * The heading of a Why sheet. In the Boris voice the Boris [pose] sits beside it, chosen by the Why that follows;
+ * the plain voice has no pose.
+ */
+@Composable
+private fun WhyHeading(@DrawableRes pose: Int) {
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 3)) {
+        Text(stringResource(R.string.help_why), Modifier.weight(1f).semantics { heading() }, style = Type.cardTitle, color = Overgrown.colors.ink)
+        if (LocalBoris.current) BorisPose(pose, Modifier.size(WHY_POSE).testTag(WHY_POSE_TAG))
     }
 }
 
@@ -82,6 +106,7 @@ internal fun WhyContent(content: @Composable ColumnScope.() -> Unit) {
  */
 @Composable
 internal fun SoilWhy(reason: PromptReason) {
+    WhyHeading(R.drawable.boris_question)
     val ink = Overgrown.colors.ink
     val lead = when (reason) {
         PromptReason.UNCERTAIN -> voicedResource(R.string.why_soil_uncertain)
@@ -103,6 +128,7 @@ internal fun SoilWhy(reason: PromptReason) {
  */
 @Composable
 internal fun BringInWhy(b: BringIn, today: LocalDate) {
+    WhyHeading(R.drawable.boris_explaining)
     val ink = Overgrown.colors.ink
     Text(Texts.eventWhat(LocalContext.current, b.event, today), style = Type.label, color = ink)
     Text(stringResource(helpWhy(b.event.severity)), style = Type.body, color = ink)
