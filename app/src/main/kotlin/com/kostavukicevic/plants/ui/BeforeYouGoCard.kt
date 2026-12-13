@@ -21,6 +21,10 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -54,7 +58,7 @@ import kotlinx.datetime.LocalDate
 /**
  * "Before you go" on Today, from saving a trip to the end of its leave day: the plants to water, the plants to protect
  * from the weather while away, and those fine until the return. Each line is ticked once done, by [onWatered] (which
- * logs a watering), [onMoist] (a soil check line's "Still moist", which logs that answer) or [onTick], and a ticked
+ * logs a watering, with the answer to [ranOutAnswers] for a pot with holes), [onMoist] (a soil check line's "Still moist", which logs that answer) or [onTick], and a ticked
  * line is unticked by tapping it ([onUntick]). [ticked] and [unticked] are the changes not yet stored; [ticked] maps a
  * tick to true when it was "Still moist". A protect line opens its "What to do" page by [onOpen]. All ticked, the card
  * is only "Ready to go".
@@ -65,7 +69,7 @@ internal fun BeforeYouGoCard(
     today: LocalDate,
     ticked: Map<String, Boolean>,
     unticked: Set<String>,
-    onWatered: (PlantStatus, String) -> Unit,
+    onWatered: (PlantStatus, String, ranOutOfBottom: Boolean) -> Unit,
     onMoist: (PlantStatus, Moisture, String) -> Unit,
     onTick: (String) -> Unit,
     onUntick: (String) -> Unit,
@@ -75,6 +79,8 @@ internal fun BeforeYouGoCard(
     val ink = Overgrown.colors.ink
     val done = plan.ticks + ticked.keys - unticked
     val lines = plan.water.map { it.tick } + plan.protect.map { it.tick }
+    // The water line whose Watered was tapped on a pot with holes: it asks whether water ran out before logging.
+    var asking by remember { mutableStateOf<String?>(null) }
     Column(
         Modifier.fillMaxWidth().background(Overgrown.colors.surface, RoundedCornerShape(Radius.card)).padding(Spacing.cardPadding),
         verticalArrangement = Arrangement.spacedBy(Spacing.grid * 2),
@@ -91,7 +97,7 @@ internal fun BeforeYouGoCard(
                 action = stringResource(R.string.plant_watered),
                 actionLabel = stringResource(R.string.before_watered_label, w.status.plant.name),
                 state = stringResource(if (ticked[w.tick] ?: (w.tick in plan.checked)) R.string.before_checked else R.string.plant_watered),
-                onTick = { onWatered(w.status, w.tick) },
+                onTick = { if (w.status.plant.drainageHoles) asking = w.tick else onWatered(w.status, w.tick, false) },
                 onUntick = { onUntick(w.tick) },
                 // The soil check card's wettest answer, logged as that card logs it (D82).
                 second = if (w.checkFirst) {
@@ -102,6 +108,19 @@ internal fun BeforeYouGoCard(
                     null
                 },
             )
+            if (asking == w.tick && w.tick !in done) {
+                Text(stringResource(R.string.plant_watered_question), style = Type.body, color = ink)
+                FlowRow {
+                    for ((label, ran) in ranOutAnswers) {
+                        TextButton(onClick = { asking = null; onWatered(w.status, w.tick, ran) }, modifier = Modifier.heightIn(min = Spacing.minTouchTarget)) {
+                            Text(stringResource(label), style = Type.label, color = ink)
+                        }
+                    }
+                    TextButton(onClick = { asking = null }, modifier = Modifier.heightIn(min = Spacing.minTouchTarget)) {
+                        Text(stringResource(R.string.cancel), style = Type.label, color = ink)
+                    }
+                }
+            }
         }
         for (p in plan.protect) {
             TickLine(

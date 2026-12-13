@@ -126,7 +126,7 @@ class PictureScreenshotTest(private val dark: Boolean) {
                     fixture("Pothos", Action.WaterNow(680, PromptReason.DRY_BY_MODEL), depletion = 0.8, plant = pothos),
                     fixture("Fern", next = LocalDate(2026, 11, 28), depletion = 0.45, plant = fern),
                 ),
-                TODAY, onPlant = {}, onAdd = {}, onWatered = {}, onAnswer = { _, _ -> },
+                TODAY, onPlant = {}, onAdd = {}, onWatered = { _, _ -> }, onAnswer = { _, _ -> },
             ) { FixedWeather() }
         }
         waitFor(hasContentDescription(s(R.string.photo_of_plant, "Pothos")))

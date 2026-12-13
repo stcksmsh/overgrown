@@ -216,6 +216,49 @@ class NotificationsTest {
         assertEquals(listOf(R.string.notif_action_watered, R.string.notif_action_snooze).map { app.getString(it) }, n.actions.map { it.title.toString() })
     }
 
+    private fun waterings(plantId: Long) = runBlocking { g.garden.events(plantId).first() }.filter { it.type == "WATERED" }
+
+    private fun wateredAction(plantId: Long) =
+        nm.getNotification(Notifier.promptId(plantId)).actions.single { it.title.toString() == app.getString(R.string.notif_action_watered) }
+
+    @Test
+    fun wateredOnAPotWithHolesRecordsNothingAndOpensTheQuestion() {
+        allow()
+        val pothos = plant(g, "Pothos", place(g, "Hall"))
+        assertTrue(runBlocking { g.garden.plant(pothos)!!.drainageHoles })
+        assertTrue(Notifier.postPrompt(app, pothos, "Pothos", Action.WaterNow(700, PromptReason.DRY_BY_MODEL), emptyList(), boris = false, drainageHoles = true))
+        val tapped = shadowOf(wateredAction(pothos).actionIntent)
+        // It opens the app, not the receiver, so nothing can be recorded before the person answers.
+        assertTrue(tapped.isActivityIntent)
+        assertEquals(Screen.Plant(pothos, askWatered = true), MainActivity.notificationScreen(tapped.savedIntent))
+        wateredAction(pothos).actionIntent.send()
+        shadowOf(Looper.getMainLooper()).idle()
+        assertTrue(waterings(pothos).isEmpty())
+    }
+
+    @Test
+    fun anOlderWateredBroadcastForAPotWithHolesRecordsNothingAndOpensTheQuestion() {
+        allow()
+        val pothos = plant(g, "Pothos", place(g, "Hall"))
+        val before = g.changes.value
+        app.sendBroadcast(
+            android.content.Intent(app, ActionReceiver::class.java).setAction(ActionReceiver.ACTION_WATERED).putExtra(ActionReceiver.EXTRA_PLANT, pothos),
+        )
+        shadowOf(Looper.getMainLooper()).idle()
+        waitUntil("the receiver to finish") { g.changes.value > before }
+        assertTrue(waterings(pothos).isEmpty())
+        assertEquals(Screen.Plant(pothos, askWatered = true), MainActivity.notificationScreen(shadowOf(app).nextStartedActivity))
+    }
+
+    @Test
+    fun wateredOnAPotWithoutHolesRecordsNotRunOut() {
+        allow()
+        val basil = runBlocking { g.garden.savePlant(g.garden.plant(plant(g, "Basil", place(g, "Hall")))!!.copy(id = 0, drainageHoles = false)) }
+        assertTrue(Notifier.postPrompt(app, basil, "Basil", Action.WaterNow(700, PromptReason.DRY_BY_MODEL), emptyList(), boris = false, drainageHoles = false))
+        tap(wateredAction(basil))
+        assertEquals(listOf(false), waterings(basil).map { it.ranOutOfBottom })
+    }
+
     /** The title and body of the notification [post] puts up under [id], or under [tag] and [id]. */
     private fun posted(id: Int, tag: String? = null, post: () -> Unit): Pair<String, String> {
         app.getSystemService(NotificationManager::class.java).cancelAll()

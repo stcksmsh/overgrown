@@ -351,6 +351,17 @@ class PlantScreenTest {
     }
 
     @Test
+    fun openedFromWateredOnANotificationItAsksAndStoresTheAnswer() {
+        compose.setContent { OvergrownTheme { PlantScreen(plantId, onBack = {}, onEdit = {}, askWatered = true) } }
+        waitFor(s(R.string.plant_watered_question))
+        assertTrue(stored().none { it.type == "WATERED" })
+        compose.onNodeWithText(s(R.string.ran_out_little)).performClick()
+        compose.waitUntil(10_000) { stored().any { it.type == "WATERED" } }
+        // "A little" still wetted the pot through.
+        assertEquals(listOf(true), stored().filter { it.type == "WATERED" }.map { it.ranOutOfBottom })
+    }
+
+    @Test
     fun wateringThenLeavingAtOnceStillRecordsAndReschedules() {
         val onScreen = mutableStateOf(true)
         compose.setContent { OvergrownTheme { if (onScreen.value) PlantScreen(plantId, onBack = {}, onEdit = {}) } }
@@ -362,7 +373,7 @@ class PlantScreenTest {
         work.cancelAllWorkByTag("notify").result.get()
         // Leaving in the frame of the tap, as Back pressed with it: the screen's scope is cancelled before its next frame.
         compose.runOnUiThread {
-            compose.onNodeWithText(s(R.string.yes)).performClick()
+            compose.onNodeWithText(s(R.string.ran_out_yes)).performClick()
             onScreen.value = false
         }
         compose.waitUntil(15_000) {

@@ -25,6 +25,10 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -69,10 +73,17 @@ internal class TodayGroups(list: List<PlantStatus>) {
 private val PlantStatus.waterLeft get() = 1 - state.depletion
 
 /**
- * "Watered" on Today. A notification cannot ask whether water ran out of the pot, and neither does this one-tap
- * button: as from a notification, the dose includes extra to run through a drained pot, and an undrained pot cannot.
+ * "Watered" on Today and on "Before you go", with the answer to [ranOutAnswers]. Only a pot with drainage holes is
+ * asked; one without cannot run out, so it records false.
  */
-internal suspend fun waterFromToday(garden: Garden, plant: PlantEntity) = garden.watered(plant.id, ranOutOfBottom = plant.drainageHoles)
+internal suspend fun waterFromToday(garden: Garden, plant: PlantEntity, ranOutOfBottom: Boolean) = garden.watered(plant.id, ranOutOfBottom = ranOutOfBottom)
+
+/**
+ * The answers to "Did water run out of the bottom?", each with what it records. "A little" records true: any water
+ * at the bottom means the whole pot was wetted through to the holes, which is what a run-through watering tells the
+ * engine. A top-up that wets only the top is "No".
+ */
+internal val ranOutAnswers = listOf(R.string.ran_out_yes to true, R.string.ran_out_little to true, R.string.no to false)
 
 /**
  * The Today screen below its top bar. With no plants, one sentence and one button and nothing else. Otherwise
@@ -85,7 +96,7 @@ internal fun TodayContent(
     today: LocalDate,
     onPlant: (Long) -> Unit,
     onAdd: () -> Unit,
-    onWatered: (PlantStatus) -> Unit,
+    onWatered: (PlantStatus, ranOutOfBottom: Boolean) -> Unit,
     onAnswer: (PlantStatus, Moisture) -> Unit,
     events: List<AlertEvent> = alertEvents(list, today),
     /** An outdoor plant that was brought inside is back out. */
@@ -115,7 +126,7 @@ internal fun TodayContent(
                 color = Overgrown.colors.ink,
             )
         }
-        for (s in groups.doNow) ActionCard(s, onOpen = { onPlant(s.plant.id) }, onWatered = { onWatered(s) }, onAnswer = { onAnswer(s, it) }, onTakenOut = { onTakenOut(s) })
+        for (s in groups.doNow) ActionCard(s, onOpen = { onPlant(s.plant.id) }, onWatered = { onWatered(s, it) }, onAnswer = { onAnswer(s, it) }, onTakenOut = { onTakenOut(s) })
         for (row in groups.fine.chunked(2)) {
             // Tiles in a row share the taller one's height.
             Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Spacing.cardGap)) {
@@ -178,8 +189,10 @@ private val AlertKind.icon get() = when (this) {
 
 /** A "Do now" card: sky when the plant needs water, marigold when the app has a question. */
 @Composable
-internal fun ActionCard(s: PlantStatus, onOpen: () -> Unit, onWatered: () -> Unit, onAnswer: (Moisture) -> Unit, onTakenOut: () -> Unit = {}) {
+internal fun ActionCard(s: PlantStatus, onOpen: () -> Unit, onWatered: (ranOutOfBottom: Boolean) -> Unit, onAnswer: (Moisture) -> Unit, onTakenOut: () -> Unit = {}) {
     val c = LocalContext.current
+    // Watered was tapped on a pot with holes: the card asks whether water ran out before anything is recorded.
+    var asking by remember(s.plant.id) { mutableStateOf(false) }
     val action = s.today
     val block = if (action is Action.WaterNow) StateBlock.Sky else StateBlock.Marigold
     Column(
@@ -216,7 +229,7 @@ internal fun ActionCard(s: PlantStatus, onOpen: () -> Unit, onWatered: () -> Uni
             }) {
                 // Primary on a state block: the block's own ink, the same in both themes like the block itself.
                 Button(
-                    onClick = onWatered,
+                    onClick = { if (s.plant.drainageHoles) asking = true else onWatered(false) },
                     modifier = Modifier.heightIn(min = Spacing.buttonHeight),
                     shape = RoundedCornerShape(Radius.button),
                     colors = ButtonDefaults.buttonColors(containerColor = block.text, contentColor = LightColors.onInk),
@@ -230,6 +243,15 @@ internal fun ActionCard(s: PlantStatus, onOpen: () -> Unit, onWatered: () -> Uni
                 WhyButton(stringResource(R.string.why_soil_spoken, s.plant.name), block.text) { SoilWhy(action.reason) }
             }
             else -> Unit
+        }
+        if (asking && action is Action.WaterNow) {
+            Text(stringResource(R.string.plant_watered_question), style = Type.body, color = block.text)
+            AnswerRows {
+                for ((label, ran) in ranOutAnswers) OnBlockButton(stringResource(label), { asking = false; onWatered(ran) }, textAlign = TextAlign.Center)
+            }
+            TextButton(onClick = { asking = false }, modifier = Modifier.heightIn(min = Spacing.minTouchTarget)) {
+                Text(stringResource(R.string.cancel), style = Type.label, color = block.text)
+            }
         }
         if (s.inside != null) OnBlockButton(stringResource(R.string.inside_taken_out), onTakenOut)
     }

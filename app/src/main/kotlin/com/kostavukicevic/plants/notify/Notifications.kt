@@ -106,6 +106,15 @@ object Notifier {
     )
 
     /**
+     * Watered on a pot with holes: a notification cannot ask whether water ran out, so it opens the plant at that
+     * question and records nothing. Its data URI keeps it apart from the plain open-the-app intent.
+     */
+    internal fun askWatered(c: Context, plantId: Long): Intent =
+        Intent(c, MainActivity::class.java).setData(Uri.parse("overgrown://watered/$plantId"))
+            .putExtra(MainActivity.EXTRA_PLANT, plantId).putExtra(MainActivity.EXTRA_ASK_WATERED, true)
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+
+    /**
      * An alert's notification opens its event's "What to do" page. Its own request code and data URI keep it apart from the plain
      * open-the-app intent and from another event's, which would otherwise share one PendingIntent and its extras.
      */
@@ -153,9 +162,19 @@ object Notifier {
     /**
      * One notification per plant: a watering prompt, the feeding and repotting reminders due today,
      * or both together. True if it was shown. [boris] voices the body; the title is plain in both voices. A soil
-     * check offers [soil]'s answers, the same as the plant's card on Today.
+     * check offers [soil]'s answers, the same as the plant's card on Today. Watered on a pot with [drainageHoles] opens
+     * the app at the run-out question; on one without, it records the watering.
      */
-    fun postPrompt(c: Context, plantId: Long, plantName: String, action: Action, reminders: List<Reminder>, boris: Boolean, soil: Texts.SoilQuestion = Texts.soilQuestion(WaterStrategy.DRY_TOP_PART, CareProfile(WaterStrategy.DRY_TOP_PART))): Boolean {
+    fun postPrompt(
+        c: Context,
+        plantId: Long,
+        plantName: String,
+        action: Action,
+        reminders: List<Reminder>,
+        boris: Boolean,
+        soil: Texts.SoilQuestion = Texts.soilQuestion(WaterStrategy.DRY_TOP_PART, CareProfile(WaterStrategy.DRY_TOP_PART)),
+        drainageHoles: Boolean = false,
+    ): Boolean {
         if (!allowed(c)) return false
         val prompt = action.isPrompt()
         if (!prompt && reminders.isEmpty()) return false
@@ -180,7 +199,12 @@ object Notifier {
                 b.addAction(0, c.getString(answer.first), plantAction(c, ActionReceiver.ACTION_ANSWER, plantId, 2 + i, answer.second))
             }
         } else if (prompt) {
-            b.addAction(0, c.getString(R.string.notif_action_watered), plantAction(c, ActionReceiver.ACTION_WATERED, plantId, 0))
+            val watered = if (drainageHoles) {
+                PendingIntent.getActivity(c, (plantId * 8).toInt(), askWatered(c, plantId), PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+            } else {
+                plantAction(c, ActionReceiver.ACTION_WATERED, plantId, 0)
+            }
+            b.addAction(0, c.getString(R.string.notif_action_watered), watered)
                 .addAction(0, c.getString(R.string.notif_action_snooze), plantAction(c, ActionReceiver.ACTION_SNOOZE, plantId, 1))
         }
         return post(c, promptId(plantId), b.build())
@@ -360,7 +384,7 @@ object Notifier {
 
 /**
  * The actions on a notification: Watered and Snooze, the soil answers, and Done and Dismiss on an alert event.
- * A notification cannot ask whether water ran out; see DECISIONS.
+ * A notification cannot ask whether water ran out, so Watered here records only a pot without holes; see DECISIONS.
  */
 class ActionReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
@@ -385,13 +409,17 @@ class ActionReceiver : BroadcastReceiver() {
                 } else if (plantId != null) {
                     // A plant deleted since the notification was posted takes no answer.
                     val plant = g.garden.plant(plantId)
+                    // A pot with holes is asked whether water ran out, which this broadcast cannot do: one posted before
+                    // Watered opened the app records nothing and opens it at the question, where Android allows it.
+                    val ask = action == ACTION_WATERED && plant?.drainageHoles == true
                     if (plant != null) when (action) {
-                        // The dose includes extra to run through a drained pot; an undrained pot cannot run out.
-                        ACTION_WATERED -> g.garden.watered(plantId, ranOutOfBottom = plant.drainageHoles)
+                        // An undrained pot cannot run out.
+                        ACTION_WATERED -> if (ask) context.startActivity(Notifier.askWatered(context, plantId).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) else g.garden.watered(plantId, ranOutOfBottom = false)
                         ACTION_SNOOZE -> g.garden.snooze(plantId)
                         ACTION_ANSWER -> if (moisture != null) g.garden.checkIn(plantId, moisture.name)
                     }
-                    NotificationManagerCompat.from(context).cancel(Notifier.promptId(plantId))
+                    // The app takes the notification down once it is open at the question.
+                    if (!ask) NotificationManagerCompat.from(context).cancel(Notifier.promptId(plantId))
                 } else if (posted != null) {
                     // A cold spell's notification answers its own night only, so its later evenings and mornings
                     // still come; Done for the whole spell is on its card in the app (D92).
@@ -769,7 +797,7 @@ class Scheduler(private val context: Context, private val graph: Graph) {
             // is out. When it could not be posted, the plant's own prompt is tried as on any other day.
             val trip = graph.homecoming.endedToday()
             val waited = trip != null && graph.homecoming.waitedThrough(plantId) && (runBack() || alertPosted(backKey(trip)))
-            if (!waited && !Notifier.postPrompt(context, plantId, status.plant.name, status.today, status.reminders, graph.settings.borisVoice.first(), Texts.soilQuestion(status))) {
+            if (!waited && !Notifier.postPrompt(context, plantId, status.plant.name, status.today, status.reminders, graph.settings.borisVoice.first(), Texts.soilQuestion(status), status.plant.drainageHoles)) {
                 schedulePrompt(plantId, today.plus(DatePeriod(days = 1)), today)
                 return
             }

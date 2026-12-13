@@ -9,6 +9,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.ComposeTestRule
@@ -128,6 +129,13 @@ class BeforeYouGoCardTest {
     private fun untickWater(name: String) =
         compose.onNode(hasText(name, substring = true) and clickLabel(s(R.string.before_untick))).performScrollTo().performClick()
 
+    /** Watered on Fern's line, then [answer] to whether water ran out: Fern's pot has holes, so the line asks. */
+    private fun waterFern(answer: Int = R.string.no) {
+        compose.onNodeWithContentDescription(s(R.string.before_watered_label, "Fern")).performScrollTo().performClick()
+        waitFor(s(R.string.plant_watered_question))
+        compose.onNode(hasText(s(answer)) and hasClickAction()).performScrollTo().performClick()
+    }
+
     @Test
     fun theWaterLineNamesThePlantAndDoseAndWateredLogsAWatering() {
         garden()
@@ -140,10 +148,27 @@ class BeforeYouGoCardTest {
         showToday()
         waitFor(s(R.string.before_title))
         waitFor(line)
-        compose.onNodeWithContentDescription(s(R.string.before_watered_label, "Fern")).performScrollTo().performClick()
+        waterFern(R.string.ran_out_little)
         compose.waitUntilRead { waterings(fern) == 1 }
+        // "A little" still wetted the pot through.
+        assertEquals(true, logged(fern, "WATERED").single().ranOutOfBottom)
         // Its only line done, the card is ready.
         waitFor(s(R.string.before_ready))
+    }
+
+    @Test
+    fun cancellingTheRunOutQuestionLogsNothing() {
+        garden()
+        val fern = plant(g, "Fern", place(g, "Hall"))
+        trip(TODAY, day(3))
+        showToday()
+        waitFor(line(plan()!!.water.single()))
+        compose.onNodeWithContentDescription(s(R.string.before_watered_label, "Fern")).performScrollTo().performClick()
+        waitFor(s(R.string.plant_watered_question))
+        compose.onNode(hasText(s(R.string.cancel)) and hasClickAction()).performScrollTo().performClick()
+        waitGone(s(R.string.plant_watered_question))
+        assertEquals(0, runBlocking { waterings(fern) })
+        assertTrue(!waterTicked("Fern"))
     }
 
     @Test
@@ -194,7 +219,7 @@ class BeforeYouGoCardTest {
         compose.waitUntil(10_000) { ticked(protect) }
         assertTrue(!ticked(water))
 
-        compose.onNodeWithContentDescription(s(R.string.before_watered_label, "Fern")).performScrollTo().performClick()
+        waterFern()
         waitFor(s(R.string.before_ready))
         waitGone(protect)
         shown = false
@@ -235,8 +260,9 @@ class BeforeYouGoCardTest {
         assertTrue("Fern" in plan()!!.water.map { it.status.plant.name })
         showToday()
         waitFor(s(R.string.before_title))
-        compose.onNodeWithContentDescription(s(R.string.before_watered_label, "Fern")).performScrollTo().performClick()
+        waterFern()
         compose.waitUntilRead { waterings(fern) == 1 }
+        assertEquals(false, logged(fern, "WATERED").single().ranOutOfBottom)
         compose.waitUntil(10_000) { waterTicked("Fern") }
         compose.waitUntilRead { readPlan()!!.ticks.isNotEmpty() }
         assertTrue(waterTicked("Fern"))
@@ -313,7 +339,7 @@ class BeforeYouGoCardTest {
         val line = line(plan()!!.water.single())
         showToday()
         waitFor(line)
-        compose.onNodeWithContentDescription(s(R.string.before_watered_label, "Fern")).performScrollTo().performClick()
+        waterFern()
         waitFor(s(R.string.before_ready))
         // The card ticks the line at the tap and stores the tick after it; a new trip saved before that lands gets it.
         compose.waitUntilRead { readPlan()!!.ticks.isNotEmpty() }

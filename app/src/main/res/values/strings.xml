@@ -85,7 +85,7 @@
         <item quantity="one">%1$d day without rain reaching the pot.</item>
         <item quantity="other">%1$d days without rain reaching the pot.</item>
     </plurals>
-    <string name="snoozed_until">Snoozed: reminders return on %1$s</string>
+    <string name="snoozed_until">Snoozed: watering prompts return on %1$s</string>
     <string name="next_prompt">Next: %1$s on %2$s</string>
     <string name="next_prompt_none">No prompt expected in the next 10 days.</string>
 
@@ -100,6 +100,8 @@
     <!-- Plant -->
     <string name="plant_watered">Watered</string>
     <string name="plant_watered_question">Did water run out of the bottom?</string>
+    <string name="ran_out_yes">Yes, it ran through</string>
+    <string name="ran_out_little">A little</string>
     <string name="plant_check_in">How is the soil?</string>
     <string name="plant_snooze">Snooze a day</string>
     <string name="plant_moved">Moved</string>

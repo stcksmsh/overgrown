@@ -285,10 +285,10 @@ object Planner {
         // The engine keeps one K inside and one outside (D116); the status shows the one for where the plant is today.
         state = Engine.inContext(todayPlant, state)
         val upcoming: List<WeatherDay> = if (inside != null) indoorDays(today, end) else series.filter { it.date >= today }
-        // A snooze holds prompts until the day it names (the day they return); a later watering ends it.
+        // A snooze holds prompts until the day it names (the day they return); a later watering or soil answer ends it.
         val lastSnooze = events.lastOrNull { it.type == "SNOOZED" }
-        val wateredSince = lastSnooze != null && events.any { it.type == "WATERED" && it.id > lastSnooze.id }
-        val snoozedUntil = lastSnooze?.takeIf { !wateredSince }?.snoozedUntil?.let(LocalDate::parse)?.takeIf { it > today }
+        val actedSince = lastSnooze != null && events.any { (it.type == "WATERED" || it.type == "CHECK_IN") && it.id > lastSnooze.id }
+        val snoozedUntil = lastSnooze?.takeIf { !actedSince }?.snoozedUntil?.let(LocalDate::parse)?.takeIf { it > today }
         val rec = if (upcoming.isNotEmpty()) Engine.recommend(todayPlant, state, upcoming) else null
         val todayAction = when {
             rec == null -> Action.None

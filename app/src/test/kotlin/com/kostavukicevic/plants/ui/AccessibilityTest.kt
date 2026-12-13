@@ -116,7 +116,7 @@ class AccessibilityTest(private val fontScale: Float) {
         // Padded as Page pads Today, so the cards get the width they get on a phone.
         show {
             Column(Modifier.padding(horizontal = Spacing.screen)) {
-                TodayContent(fullToday(), TODAY, onPlant = {}, onAdd = {}, onWatered = {}, onAnswer = { _, _ -> }) { FixedWeather() }
+                TodayContent(fullToday(), TODAY, onPlant = {}, onAdd = {}, onWatered = { _, _ -> }, onAnswer = { _, _ -> }) { FixedWeather() }
                 RemindersOffLine(REMINDER_CHANNELS, onDismiss = {})
                 // The longer of the one-channel lines.
                 RemindersOffLine(listOf(Notifier.CHANNEL_ALERTS), onDismiss = {})
