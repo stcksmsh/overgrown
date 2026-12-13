@@ -52,12 +52,29 @@ class PostWateringExcessTest {
         // Without holes nothing drains, so nothing sits above the settled weight.
         val noHoles = indoor.copy(pot = pot.copy(drainageHoles = false))
         assertEquals(0.0, Engine.apply(noHoles, moist, Event.Watered(dec1, ranOutOfBottom = true)).excessMl)
-        // Mix watered once dry re-wets only in part (D112): at the plant's dry fraction, or answered dry, it keeps no excess.
-        val due = EngineState(depletion = WaterBalance.dryFraction(indoor.profile))
-        assertEquals(0.0, Engine.apply(indoor, due, Event.Watered(dec1, ranOutOfBottom = true)).excessMl)
+        // An indoor plant left to dry keeps none: its dried mix re-wets only in part and the pour runs through (D112).
         val succulent = indoor.copy(profile = CareProfile(WaterStrategy.DRY_OUT_FULLY))
-        val answeredDry = Engine.apply(succulent, moist, Event.Watered(dec1, ranOutOfBottom = true, moisture = Moisture.DRY))
-        assertEquals(0.0, answeredDry.excessMl)
+        assertEquals(0.0, Engine.apply(succulent, moist, Event.Watered(dec1, ranOutOfBottom = true)).excessMl)
+    }
+
+    /** How dry the pot was before does not matter: a bone-dry pot that drains keeps the excess too. */
+    @Test
+    fun aDrainedWateringOfADryPotStillLeavesAnExcess() {
+        val boneDry = EngineState(depletion = 1.0, surfaceDepletion = 1.0)
+        assertEquals(full, Engine.apply(indoor, boneDry, Event.Watered(dec1, ranOutOfBottom = true)).excessMl, 1e-9)
+        val answered = Engine.apply(indoor, boneDry, Event.Watered(dec1, ranOutOfBottom = true, moisture = Moisture.BONE_DRY))
+        assertEquals(full, answered.excessMl, 1e-9)
+    }
+
+    /** A soil answer stays consistent with the excess: a pot that feels dry holds none, a wet one keeps it. */
+    @Test
+    fun aDryAnswerClearsTheExcessAndAWetOneKeepsIt() {
+        val watered = Engine.apply(indoor, moist, Event.Watered(dec1, ranOutOfBottom = true))
+        val next = dec1.plus(DatePeriod(days = 1))
+        for (dry in listOf(Moisture.DRY, Moisture.BONE_DRY, Moisture.DRY_OR_BONE_DRY)) {
+            assertEquals(0.0, Engine.apply(indoor, watered, Event.CheckIn(next, dry)).excessMl, "$dry")
+        }
+        assertEquals(full, Engine.apply(indoor, watered, Event.CheckIn(next, Moisture.TOO_WET)).excessMl, 1e-9)
     }
 
     @Test

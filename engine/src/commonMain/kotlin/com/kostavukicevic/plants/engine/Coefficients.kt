@@ -89,8 +89,8 @@ object Coefficients {
      * PRIOR (D120), from FACT for the form: FAO-56 chapter 8, https://www.fao.org/4/x0490e/x0490e0e.htm :
      * "Following heavy rain or irrigation, the soil water content in the root zone might exceed field
      * capacity", and "the total amount of water above field capacity is assumed to be lost the same day by
-     * deep percolation". A pot drains more slowly than that: field weighings (D120) of pots whose mix was
-     * still moist when watered showed 0.10-0.20 of their volume above the settled full weight after the
+     * deep percolation". A pot drains more slowly than that: field weighings (D120) of drained pots kept
+     * evenly moist or outdoors showed 0.10-0.20 of their volume above the settled full weight after the
      * drained watering, gone over 1-4 days; 0.15 is the middle. Share of the substrate volume. It is not
      * plant-available storage, so the bucket's capacity and the dose ignore it.
      */

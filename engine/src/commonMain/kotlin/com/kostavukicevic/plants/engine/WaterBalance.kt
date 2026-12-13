@@ -258,17 +258,15 @@ object WaterBalance {
     }
 
     /**
-     * Water a drained pot holds above its settled full weight just after it is filled, ml (D120). Only a pot
-     * still moist when filled keeps it: its depletion before was below the plant's dry fraction and below the
-     * "dry" answer band. Mix filled once dry re-wets only in part (D112's hypothesis) and keeps none, and so does
-     * a pot without drainage holes, where nothing runs out.
+     * Water a drained pot holds above its settled full weight just after it is filled, ml (D120). A pot without
+     * drainage holes keeps none: nothing runs out, so nothing waits to drain. Neither does the mix of an indoor plant
+     * left to dry ([dryingShare] below 1, D112): Fields, Fonteno and Jackson (2014), "Hydration Efficiency of
+     * Traditional and Alternative Greenhouse Substrate Components", HortScience 49(3):336-342: peat at low initial
+     * moisture "captured much less water" because "strong hydrophobic forces prevented water absorption", and
+     * "initial moisture was the predominant effect". One pour runs through such a mix and out.
      */
-    fun excessMl(plant: Plant, depletionBefore: Double): Double =
-        if (plant.pot.drainageHoles && depletionBefore < min(dryFraction(plant.profile), C.BAND_OK_MAX)) {
-            plant.pot.substrateVolumeL * 1000 * C.EXCESS_WATER_SHARE
-        } else {
-            0.0
-        }
+    fun excessMl(plant: Plant): Double =
+        if (plant.pot.drainageHoles && dryingShare(plant) == 1.0) plant.pot.substrateVolumeL * 1000 * C.EXCESS_WATER_SHARE else 0.0
 
     /** Dose to bring the pot back to full: more if it drains so some runs through, less if it has no holes. */
     fun doseMl(depletion: Double, plant: Plant): Double {

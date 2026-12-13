@@ -32,10 +32,15 @@ class IndoorCalibrationTest {
     private val latitude = 44.8
 
     /**
-     * The field pots were watered from the state the person judged dry. A pot watered while still moist keeps
-     * an excess above its settled weight for a few days (D120), which would meet the first days' draw read here.
+     * The field pots were watered from the state the person judged dry. P and S are left to dry indoors and keep no
+     * water above their settled full weight after a drained watering (D120). F does, and its loss in the days after
+     * the watering is weight, so the replays below count the excess draining as well as the bucket's draw.
      */
     private val driedPot = EngineState(depletion = 1.0)
+
+    /** Weight the pot loses in one day from [s], g: the bucket's draw plus the excess that drained (D120). */
+    private fun weightLossG(plant: Plant, s: EngineState, after: EngineState) =
+        (after.depletion - s.depletion) * WaterBalance.capacityMl(plant) + s.excessMl - after.excessMl
 
     private fun indoor(strategy: WaterStrategy, litres: Double, heightCm: Double, canopyCm: Double) = Plant(
         CareProfile(strategy),
@@ -53,10 +58,13 @@ class IndoorCalibrationTest {
         Anchor("F", indoor(WaterStrategy.EVENLY_MOIST, 0.725, 9.9, 20.0), (366.0 - 311.0) / 51.5 * 24, 463.0 - 289.0),
     )
 
-    /** One day of the engine from a full pot, its top wet or dry: the ml it draws, at K = 1. */
+    /**
+     * One day of the engine from a full pot, its top wet or dry: the ml it draws, at K = 1. No water above the full
+     * weight: P and S keep none, and F's watering before this window held only about a third of what fills it.
+     */
     private fun replayedUseMl(plant: Plant, surfaceWet: Boolean = true): Double {
         val watered = Engine.apply(plant, driedPot, Event.Watered(earlyDecember, ranOutOfBottom = true))
-            .let { if (surfaceWet) it else it.copy(surfaceDepletion = 1.0) }
+            .let { if (surfaceWet) it.copy(excessMl = 0.0) else it.copy(surfaceDepletion = 1.0, excessMl = 0.0) }
         return Engine.advance(plant, watered, indoorDay).depletion * WaterBalance.capacityMl(plant)
     }
 
@@ -225,10 +233,10 @@ class IndoorCalibrationTest {
         var s = Engine.apply(a.plant, driedPot, Event.Watered(earlyDecember, ranOutOfBottom = true))
         var prompt: Int? = null
         val use = (1..120).map { day ->
-            val before = s.depletion
+            val before = s
             s = Engine.advance(a.plant, s, indoorDay)
             if (prompt == null && s.depletion >= dry) prompt = day
-            (s.depletion - before) * capacity
+            weightLossG(a.plant, before, s)
         }
         val p = assertNotNull(prompt, "${a.name} never prompts")
         val wet = if (a.wetAtPrompt) use[p - 1] else use.take(2).average()
@@ -272,6 +280,34 @@ class IndoorCalibrationTest {
             val days = replay(a).daysToPrompt
             assertTrue(abs(days.toDouble() / a.daysToPromptBefore - 1) <= 0.3, "${a.name}: $days days, before ${a.daysToPromptBefore}")
         }
+    }
+
+    /**
+     * F from a fresh drained watering (D120), derived numbers only: watered in the evening, drained overnight, it lost
+     * about 78 g/day over the next 1.4 days, three times the bucket's draw. The excess draining meets that; the
+     * bucket alone does not.
+     */
+    @Test
+    fun freshWateringOfFMeetsItsPostWateringLoss() {
+        val f = fieldAnchors.first { it.name == "F" }
+        val measured = 78.0
+        val start = EngineState(depletion = f.startDepletion)
+        var s = Engine.apply(f.plant, start, Event.Watered(earlyDecember, ranOutOfBottom = true))
+        assertTrue(s.excessMl > 0.0, "F keeps water above its full weight")
+        val loss = (1..2).map {
+            val before = s
+            s = Engine.advance(f.plant, s, indoorDay)
+            weightLossG(f.plant, before, s)
+        }
+        println("F from a fresh watering, g/day: ${loss.map { f(it, 1) }}, measured $measured")
+        assertWithinFactorTwo(loss.average(), measured, "F post-watering loss")
+        var bucketOnly = Engine.apply(f.plant, start, Event.Watered(earlyDecember, ranOutOfBottom = true)).copy(excessMl = 0.0)
+        val bucket = (1..2).map {
+            val before = bucketOnly
+            bucketOnly = Engine.advance(f.plant, bucketOnly, indoorDay)
+            weightLossG(f.plant, before, bucketOnly)
+        }
+        assertTrue(bucket.average() / measured < 0.5, "without the excess F's loss ${bucket.average()} is far below $measured")
     }
 
     @Test

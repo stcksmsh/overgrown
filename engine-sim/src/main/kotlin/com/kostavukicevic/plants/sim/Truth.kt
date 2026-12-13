@@ -38,7 +38,9 @@ data class ObsDay(
  * - uptake that falls as the soil dries (stomata close), with its own threshold and floor;
  * - rain at a random hour, with the first millimetre intercepted by the canopy;
  * - evaporation from the pot top, the engine's FAO-56 form (D117) with every number drawn from a wide range,
- *   hour by hour.
+ *   hour by hour;
+ * - water above the settled full weight after a drained watering or rain on a full pot, which meets the day's
+ *   demand first and drains away hour by hour (D120), its amount and rate drawn from wide ranges.
  */
 data class TruthPlant(
     val plant: Plant,
@@ -65,7 +67,14 @@ data class TruthPlant(
     val surfaceShadeMax: Double,
     /** FAO-56 Kc max, outdoor pots. */
     val kcMax: Double,
+    /** Water above the settled full weight a drained watering leaves, share of the substrate volume. */
+    val excessShare: Double,
+    /** Share of the excess, after the day's demand, that drains or evaporates each day. */
+    val excessDrainPerDay: Double,
 ) {
+    /** Water above the settled full weight just after a drained watering, ml; none without drainage holes. */
+    val excessMl: Double get() = if (plant.pot.drainageHoles) plant.pot.substrateVolumeL * 1000 * excessShare else 0.0
+
     val capacityMl: Double get() = plant.pot.substrateVolumeL * 1000 * availableWaterFraction * rewettingShare
 
     /** Water the top layer can lose to evaporation, ml; never more than the bucket. */
@@ -116,6 +125,11 @@ data class TruthPlant(
                 surfaceIndoorMm = rng.uniform(1.0, 4.0),
                 surfaceShadeMax = rng.uniform(0.25, 0.75),
                 kcMax = rng.uniform(1.05, 1.3),
+                // Sim assumptions around the engine's PRIORs (D120), drawn after every older draw. The excess share
+                // spans 0.05-0.25 of the volume (engine 0.15); a plant left to dry indoors keeps 0-0.05 (engine none),
+                // as its dried mix re-wets only in part. The drain share spans 0.3-0.7 a day (engine 0.5).
+                excessShare = if (dries) rng.uniform(0.0, 0.05) else rng.uniform(0.05, 0.25),
+                excessDrainPerDay = rng.uniform(0.3, 0.7),
             )
         }
     }
@@ -140,8 +154,11 @@ object Truth {
     /** Deterministic per date, so the truth can be run forward to find a future dry-out day. */
     private fun rainHour(date: LocalDate) = ((date.toEpochDays().toLong() * 2654435761L) ushr 7).mod(24L).toInt()
 
-    /** [useMl] is uptake plus surface evaporation; [endSurface] is the top layer's depletion, 0 = wet. */
-    data class DayResult(val endDepletion: Double, val maxDepletion: Double, val useMl: Double, val endSurface: Double)
+    /**
+     * [useMl] is uptake plus surface evaporation; [endSurface] is the top layer's depletion, 0 = wet; [endExcessMl]
+     * the water above the settled full weight.
+     */
+    data class DayResult(val endDepletion: Double, val maxDepletion: Double, val useMl: Double, val endSurface: Double, val endExcessMl: Double = 0.0)
 
     /**
      * Evaporation from the pot top for the day at Kr [kr], ml: the engine's form (FAO-56 eq. 71 outdoors,
@@ -162,10 +179,11 @@ object Truth {
     }
 
     /**
-     * One day, hour by hour, from [startDepletion], with the top layer at [startSurface]. The top is never
-     * wetter than the pot as a whole, so it starts no wetter than [startDepletion].
+     * One day, hour by hour, from [startDepletion], with the top layer at [startSurface] and [startExcessMl] above
+     * the settled full weight. The top is never wetter than the pot as a whole, so it starts no wetter than
+     * [startDepletion]. The excess meets demand before the pot does and drains a share each hour.
      */
-    fun day(tp: TruthPlant, obs: ObsDay, startDepletion: Double, startSurface: Double): DayResult {
+    fun day(tp: TruthPlant, obs: ObsDay, startDepletion: Double, startSurface: Double, startExcessMl: Double = 0.0): DayResult {
         val plant = tp.plant
         val lat = plant.place.latitudeDeg
         val doy = obs.date.dayOfYear
@@ -208,21 +226,28 @@ object Truth {
         var s = max(startSurface, startDepletion)
         var maxD = d
         var used = 0.0
+        var excess = startExcessMl
+        val drainPerHour = 1 - (1 - tp.excessDrainPerDay).pow(1.0 / 24)
         for (h in 0 until 24) {
             val uptake = dailyDemand * weights[h] * stress(d) * tp.plant.profile.waterUseFactor
             val kr = if (s <= tp.surfaceRewShare) 1.0 else (1 - s) / (1 - tp.surfaceRewShare)
             val evaporation = kotlin.math.min(surfaceRateMl(tp, obs, kr) * weights[h], (1 - s) * layer)
             used += uptake + evaporation
-            d = (d + (uptake + evaporation) / tp.capacityMl).coerceIn(0.0, 1.0)
+            val fromExcess = kotlin.math.min(excess, uptake + evaporation)
+            excess = (excess - fromExcess) * (1 - drainPerHour)
+            d = (d + (uptake + evaporation - fromExcess) / tp.capacityMl).coerceIn(0.0, 1.0)
             s = if (layer > 0) (s + evaporation / layer).coerceIn(0.0, 1.0) else 1.0
             maxD = max(maxD, d)
             if (h == rainAt && rainMl > 0) {
+                // Rain beyond what fills the pot runs through it as a watering does.
+                val overflow = rainMl - d * tp.capacityMl
+                if (overflow > 0) excess = max(excess, kotlin.math.min(overflow, tp.excessMl))
                 d = max(0.0, d - rainMl / tp.capacityMl)
                 s = if (layer > 0) max(0.0, s - rainMl / layer) else 1.0
             }
             s = max(s, d)
         }
-        return DayResult(d, maxD, used, s)
+        return DayResult(d, maxD, used, s, excess)
     }
 }
 

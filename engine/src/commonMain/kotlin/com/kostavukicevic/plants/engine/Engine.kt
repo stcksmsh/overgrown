@@ -108,7 +108,7 @@ object Engine : WateringModel<EngineState> {
         // Rain beyond what fills the bucket runs through the pot as a watering does.
         val overflow = refill - beforeRain * capacity
         var excess = (state.excessMl - fromExcess) * (1 - C.EXCESS_DRAIN_PER_DAY)
-        if (overflow > 0) excess = max(excess, min(overflow, WaterBalance.excessMl(plant, state.depletion)))
+        if (overflow > 0) excess = max(excess, min(overflow, WaterBalance.excessMl(plant)))
         if (excess < C.EXCESS_GONE_ML) excess = 0.0
         val surface = WaterBalance.stepSurface(state.surface, evaporation, refill, WaterBalance.surfaceLayerMl(plant), depletion)
 
@@ -146,12 +146,11 @@ object Engine : WateringModel<EngineState> {
             val checked = event.moisture?.let { checkIn(plant, state, it, event.date) } ?: state
             // Water poured on top wets the top layer first. The layer still reads no wetter than the pot as a
             // whole ([EngineState.surface]), so after a partial watering it starts at the pot's depletion.
-            // A drained watering of a still-moist pot leaves water above its settled full weight (D120); a partial
-            // one adds none.
+            // A drained watering leaves water above the settled full weight (D120); a partial one adds none.
             checked.copy(
                 depletion = if (event.ranOutOfBottom) 0.0 else C.PARTIAL_WATERING_DEPLETION,
                 surfaceDepletion = 0.0,
-                excessMl = if (event.ranOutOfBottom) WaterBalance.excessMl(plant, checked.depletion) else checked.excessMl,
+                excessMl = if (event.ranOutOfBottom) WaterBalance.excessMl(plant) else checked.excessMl,
             )
         }
         // A move changes the demand, not the pot, so it does not repeat the repot advice.
@@ -176,7 +175,14 @@ object Engine : WateringModel<EngineState> {
         val update = Learning.update(state.belief, state.depletion, moisture, drySideFast, fast)
         // The answer is read as the pot's depletion. A check-in adds no water, so the top layer keeps its own
         // state (still never read wetter than the pot); wetting it here would add evaporation that is not there.
-        return state.copy(belief = update.belief, depletion = update.depletion, lastSoilCheck = date)
+        // A pot that feels dry holds no water above its full weight (D120); a wet or moist answer leaves the excess.
+        val dry = moisture == Moisture.DRY || moisture == Moisture.BONE_DRY || moisture == Moisture.DRY_OR_BONE_DRY
+        return state.copy(
+            belief = update.belief,
+            depletion = update.depletion,
+            excessMl = if (dry) 0.0 else state.excessMl,
+            lastSoilCheck = date,
+        )
     }
 
     private fun inWinterMode(state: EngineState): Boolean =
