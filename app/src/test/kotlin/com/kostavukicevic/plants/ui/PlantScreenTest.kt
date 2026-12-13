@@ -3,7 +3,9 @@ package com.kostavukicevic.plants.ui
 
 import android.app.Application
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
@@ -16,6 +18,7 @@ import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -27,8 +30,10 @@ import androidx.test.core.app.ApplicationProvider
 import androidx.work.Configuration
 import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import com.kostavukicevic.plants.App
 import com.kostavukicevic.plants.Graph
 import com.kostavukicevic.plants.R
+import com.kostavukicevic.plants.Screen
 import com.kostavukicevic.plants.UrlTransport
 import com.kostavukicevic.plants.caredb.CareDb
 import com.kostavukicevic.plants.data.DbResponseStore
@@ -359,6 +364,23 @@ class PlantScreenTest {
         compose.waitUntil(10_000) { stored().any { it.type == "WATERED" } }
         // "A little" still wetted the pot through.
         assertEquals(listOf(true), stored().filter { it.type == "WATERED" }.map { it.ranOutOfBottom })
+    }
+
+    @Test
+    fun wateredOnANotificationAgainWhileThePlantIsShownAsksAgain() {
+        var tapped by mutableStateOf<Screen?>(null)
+        compose.setContent {
+            OvergrownTheme { App(null, openAlert = Screen.Plant(plantId, askWatered = true), newAlert = tapped, onNewAlertShown = { tapped = null }) }
+        }
+        waitFor(s(R.string.plant_watered_question))
+        compose.onNodeWithText(s(R.string.ran_out_yes)).performClick()
+        compose.waitUntil(10_000) { stored().any { it.type == "WATERED" } && compose.onAllNodesWithText(s(R.string.plant_watered_question)).fetchSemanticsNodes().isEmpty() }
+        // The same plant's screen, already on top, is asked for again.
+        tapped = Screen.Plant(plantId, askWatered = true)
+        waitFor(s(R.string.plant_watered_question))
+        compose.onNodeWithText(s(R.string.no)).performClick()
+        compose.waitUntil(10_000) { stored().count { it.type == "WATERED" } == 2 }
+        assertEquals(listOf(true, false), stored().filter { it.type == "WATERED" }.sortedBy { it.id }.map { it.ranOutOfBottom })
     }
 
     @Test

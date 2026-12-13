@@ -237,9 +237,12 @@ class NotificationsTest {
     }
 
     @Test
-    fun anOlderWateredBroadcastForAPotWithHolesRecordsNothingAndOpensTheQuestion() {
+    fun anOlderWateredBroadcastForAPotWithHolesRecordsNothingAndPostsTheQuestion() {
         allow()
         val pothos = plant(g, "Pothos", place(g, "Hall"))
+        // "Dry" makes today's prompt a watering, as when the old notification was posted.
+        runBlocking { g.garden.checkIn(pothos, "DRY") }
+        assertTrue(runBlocking { g.garden.status(pothos) }!!.today is Action.WaterNow)
         val before = g.changes.value
         app.sendBroadcast(
             android.content.Intent(app, ActionReceiver::class.java).setAction(ActionReceiver.ACTION_WATERED).putExtra(ActionReceiver.EXTRA_PLANT, pothos),
@@ -247,7 +250,10 @@ class NotificationsTest {
         shadowOf(Looper.getMainLooper()).idle()
         waitUntil("the receiver to finish") { g.changes.value > before }
         assertTrue(waterings(pothos).isEmpty())
-        assertEquals(Screen.Plant(pothos, askWatered = true), MainActivity.notificationScreen(shadowOf(app).nextStartedActivity))
+        // Android 10+ does not let a receiver open the app, so the notification comes back with a Watered that does.
+        val tapped = shadowOf(wateredAction(pothos).actionIntent)
+        assertTrue(tapped.isActivityIntent)
+        assertEquals(Screen.Plant(pothos, askWatered = true), MainActivity.notificationScreen(tapped.savedIntent))
     }
 
     @Test

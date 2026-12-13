@@ -174,6 +174,8 @@ object Notifier {
         boris: Boolean,
         soil: Texts.SoilQuestion = Texts.soilQuestion(WaterStrategy.DRY_TOP_PART, CareProfile(WaterStrategy.DRY_TOP_PART)),
         drainageHoles: Boolean = false,
+        /** Replaces the plant's notification without sounding again. */
+        quiet: Boolean = false,
     ): Boolean {
         if (!allowed(c)) return false
         val prompt = action.isPrompt()
@@ -192,6 +194,7 @@ object Notifier {
             .setStyle(NotificationCompat.BigTextStyle().bigText(text))
             .setContentIntent(openApp(c, plantId))
             .setAutoCancel(true)
+            .setSilent(quiet)
         // A soil check is answered with its two or three answers: Android shows at most three actions, so it has no Snooze.
         // Watered and Snooze answer a watering prompt; a reminder alone opens the plant.
         if (action is Action.CheckSoil) {
@@ -409,17 +412,22 @@ class ActionReceiver : BroadcastReceiver() {
                 } else if (plantId != null) {
                     // A plant deleted since the notification was posted takes no answer.
                     val plant = g.garden.plant(plantId)
-                    // A pot with holes is asked whether water ran out, which this broadcast cannot do: one posted before
-                    // Watered opened the app records nothing and opens it at the question, where Android allows it.
+                    // A pot with holes is asked whether water ran out, which this broadcast cannot do, and Android 10+
+                    // does not let a receiver open the app: one posted before Watered opened the app records nothing
+                    // and is posted again, quietly, with the Watered that opens the question.
                     val ask = action == ACTION_WATERED && plant?.drainageHoles == true
+                    val status = if (ask) g.garden.status(plantId) else null
+                    val reposted = status != null && Notifier.postPrompt(
+                        context, plantId, status.plant.name, status.today, status.reminders, g.settings.borisVoice.first(),
+                        Texts.soilQuestion(status), drainageHoles = true, quiet = true,
+                    )
                     if (plant != null) when (action) {
                         // An undrained pot cannot run out.
-                        ACTION_WATERED -> if (ask) context.startActivity(Notifier.askWatered(context, plantId).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) else g.garden.watered(plantId, ranOutOfBottom = false)
+                        ACTION_WATERED -> if (!ask) g.garden.watered(plantId, ranOutOfBottom = false)
                         ACTION_SNOOZE -> g.garden.snooze(plantId)
                         ACTION_ANSWER -> if (moisture != null) g.garden.checkIn(plantId, moisture.name)
                     }
-                    // The app takes the notification down once it is open at the question.
-                    if (!ask) NotificationManagerCompat.from(context).cancel(Notifier.promptId(plantId))
+                    if (!reposted) NotificationManagerCompat.from(context).cancel(Notifier.promptId(plantId))
                 } else if (posted != null) {
                     // A cold spell's notification answers its own night only, so its later evenings and mornings
                     // still come; Done for the whole spell is on its card in the app (D92).

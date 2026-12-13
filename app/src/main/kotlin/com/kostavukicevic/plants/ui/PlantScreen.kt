@@ -93,6 +93,8 @@ fun PlantScreen(
     onAddPlace: () -> Unit = {},
     /** Opens on "Did water run out of the bottom?", as Watered on a notification for a pot with holes does. */
     askWatered: Boolean = false,
+    /** Changes when the question is asked again while this screen is already shown. */
+    asked: Int = 0,
 ) {
     val g = rememberGraph()
     val c = LocalContext.current
@@ -114,7 +116,7 @@ fun PlantScreen(
     val snackbar = remember { SnackbarHostState() }
     // Its own snackbar: deleting a history entry offers Undo on this screen.
     val undo = remember { UndoDelete(snackbar, scope) }
-    var askRanOut by remember { mutableStateOf(askWatered) }
+    var askRanOut by remember(asked) { mutableStateOf(askWatered) }
     val photos by g.garden.photos(plantId).collectAsState(emptyList())
     var askPhotoSource by remember { mutableStateOf(false) }
     var deletePhoto by remember { mutableStateOf<PhotoEntity?>(null) }

@@ -323,9 +323,13 @@ internal fun App(
     fun back() { if (stack.size > 1) stack.removeAt(stack.lastIndex); snapIfInstant() }
     fun back(from: Screen) { if (stack.last() == from) back() }
 
+    // Counts questions asked from a notification while the app is open: one for the plant already shown is an equal
+    // screen, so the plant's screen would otherwise keep its earlier, answered state.
+    var asked by remember { mutableIntStateOf(0) }
     // Over Today, as from a cold start, so back from the page and its fallback both land there.
     LaunchedEffect(newAlert) {
         if (newAlert == null) return@LaunchedEffect
+        if ((newAlert as? Screen.Plant)?.askWatered == true) asked++
         stack.removeRange(1, stack.size)
         stack += newAlert
         snapIfInstant()
@@ -385,6 +389,7 @@ internal fun App(
                         onWeighingHelp = { go(screen, Screen.WeighingHelp) },
                         onAddPlace = { go(screen, Screen.EditPlace(null)) },
                         askWatered = screen.askWatered,
+                        asked = asked,
                     )
                     is Screen.EditPlant -> AddPlantWizard(screen.id, onDone = { back(screen) })
                     is Screen.EditPlace -> EditPlaceScreen(screen.id, onDone = { back(screen) })
