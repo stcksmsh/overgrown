@@ -9,6 +9,8 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.kostavukicevic.plants.LocalBoris
@@ -69,6 +71,46 @@ class BorisHeaderTest {
         // Monday 30 November is the week's last day; Tuesday 1 December is out.
         assertTrue(weekItems(listOf(fixture("Ivy", next = LocalDate(2026, 11, 30))), TODAY).isNotEmpty())
         assertTrue(weekItems(listOf(nextWeek), TODAY).isEmpty())
+    }
+
+    @Test
+    fun theMarkIsBorisInTheBorisVoiceAndTheAppMarkInThePlainVoice() {
+        header(listOf(water), boris = true)
+        compose.onNodeWithTag(BORIS_MARK_TAG, useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag(APP_MARK_TAG, useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun thePlainVoiceKeepsTheAppMark() {
+        header(listOf(water), boris = false)
+        compose.onNodeWithTag(APP_MARK_TAG, useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag(BORIS_MARK_TAG, useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    private fun whySheets(boris: Boolean) {
+        val frost = AlertEvent(AlertKind.COLD, LocalDate(2026, 11, 25), LocalDate(2026, 11, 26), AlertType.FROST, listOf(thursday.plant))
+        compose.setContent {
+            CompositionLocalProvider(LocalBoris provides boris) {
+                OvergrownTheme {
+                    Column {
+                        WhyContent { SoilWhy(PromptReason.UNCERTAIN) }
+                        WhyContent { BringInWhy(BringIn(thursday.plant, BALCONY, frost), TODAY) }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun theWhySheetsShowAPoseBesideTheHeadingInTheBorisVoice() {
+        whySheets(boris = true)
+        compose.onAllNodesWithTag(WHY_POSE_TAG, useUnmergedTree = true).assertCountEquals(2)
+    }
+
+    @Test
+    fun theWhySheetsHaveNoPoseInThePlainVoice() {
+        whySheets(boris = false)
+        compose.onAllNodesWithTag(WHY_POSE_TAG, useUnmergedTree = true).assertCountEquals(0)
     }
 
     @Test
