@@ -197,9 +197,11 @@ fun <T> Choice(label: String, options: List<Pair<T, String>>, selected: T, hint:
         // One answer of several: TalkBack says "radio button, 1 of 3" and "selected", not "checkbox".
         FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(Spacing.grid * 2)) {
             for ((value, text) in options) {
+                // The check mark, so the selection is not shown by the fill alone (I5).
                 FilterChip(
                     selected = value == selected,
                     onClick = { onSelect(value) },
+                    leadingIcon = if (value == selected) { { Check(LocalContentColor.current) } } else null,
                     label = {
                         Column(Modifier.padding(vertical = Spacing.grid * 2)) {
                             Text(text)

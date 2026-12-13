@@ -385,7 +385,7 @@ class Garden(
             OutlookDay(
                 date = day.date,
                 waterLeft = 1 - state.depletion,
-                frost = forecast && day.tMinC <= Coefficients.FROST_HOLD_MIN_C,
+                frost = forecast && day.tMinC <= Coefficients.FROST_ALERT_C,
                 rain = forecast && day.precipitationMm >= Coefficients.RAIN_MIN_MM,
                 heat = forecast && day.tMaxC >= Coefficients.HEAT_ALERT_MAX_C,
             ).also { state = Engine.advance(status.engine, state, day) }

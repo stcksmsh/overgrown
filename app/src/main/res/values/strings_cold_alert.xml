@@ -7,7 +7,7 @@
     <!-- Translators: Boris twin of event_do_tender, a weather alert body. Keep the plain instruction and the plant names (%1$s) first and whole; one dry line after it. -->
     <string name="event_do_tender_boris">Bring %1$s indoors or cover for the night. Tender. Not built for this.</string>
     <!-- The alert notification's title: the event's days, then the plants. -->
-    <string name="notif_event_cold">Cold %1$s: %2$s</string>
+    <string name="notif_event_cold">Cold nights %1$s: %2$s</string>
     <!-- The notification at sunset before each cold night of the event: that night's forecast low, rounded, then the plants. -->
     <string name="notif_night_cold">Tonight about %1$s: %2$s</string>
     <!-- As notif_night_cold, for a night without a fetched forecast. -->

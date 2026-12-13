@@ -9,22 +9,34 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import com.dropbox.differ.SimpleImageComparator
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.kostavukicevic.plants.Graph
 import com.kostavukicevic.plants.R
+import com.kostavukicevic.plants.data.Garden
+import com.kostavukicevic.plants.data.GardenDb
 import com.kostavukicevic.plants.data.PlaceEntity
 import com.kostavukicevic.plants.data.PlantEntity
 import com.kostavukicevic.plants.ui.theme.OvergrownTheme
+import com.kostavukicevic.plants.weather.HttpResponse
+import com.kostavukicevic.plants.weather.HttpTransport
+import com.kostavukicevic.plants.weather.InMemoryResponseStore
+import com.kostavukicevic.plants.weather.MetNorway
+import com.kostavukicevic.plants.weather.OpenMeteo
+import com.kostavukicevic.plants.weather.WeatherService
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.TimeZone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -38,6 +50,8 @@ import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowSensor
+import java.io.File
+import kotlin.time.Clock
 
 /** The place editor: an indoor place's light is a choice again, with no light check; an outdoor place has none. */
 @RunWith(RobolectricTestRunner::class)
@@ -88,6 +102,28 @@ class PlaceEditorTest {
         assertTrue(p.dryAir)
         assertEquals("HIGH", p.lightClass)
         assertEquals(6200.0, p.lux!!, 0.0)
+    }
+
+    @Test
+    fun aNewPlaceSavedWithoutTouchingRainStoresPartlyCovered() {
+        // Weather requests are refused: saving an outdoor place fetches its forecast.
+        val db = Garden::class.java.getDeclaredField("db").apply { isAccessible = true }.get(g.garden) as GardenDb
+        val now = { Clock.System.now() }
+        val http = HttpTransport { _, _ -> HttpResponse(503, emptyMap(), "") }
+        val om = OpenMeteo(http, InMemoryResponseStore(), now)
+        val met = MetNorway(http, InMemoryResponseStore(), now, "test", TimeZone.UTC)
+        val garden = Garden(db, g.settings, WeatherService(om, met, g.settings), om, { null }, now, { TimeZone.currentSystemDefault() }, File(compose.activity.filesDir, "photos"))
+        Graph::class.java.getDeclaredField("garden").apply { isAccessible = true }.set(g, garden)
+        compose.setContent { OvergrownTheme { EditPlaceScreen(null, onDone = { done = true }) } }
+        val field = { label: Int -> compose.onNode(hasSetTextAction() and hasText(s(label))) }
+        field(R.string.field_name).performTextInput("Terrace")
+        field(R.string.field_latitude).performScrollTo().performTextInput("44.8")
+        field(R.string.field_longitude).performScrollTo().performTextInput("20.5")
+        compose.onNodeWithText(s(R.string.save)).performScrollTo().performClick()
+        compose.waitUntil(5_000) { done }
+        val p = runBlocking { g.garden.places.first() }.single()
+        assertTrue(p.outdoor)
+        assertEquals("PARTIAL", p.rainExposure)
     }
 
     @Test

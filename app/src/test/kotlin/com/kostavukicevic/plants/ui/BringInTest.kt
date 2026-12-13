@@ -126,7 +126,7 @@ class BringInTest {
         compose.setContent { OvergrownTheme { App(null, openAlert = Screen.BringIn(listOf(id))) } }
         waitForChooser("Boris")
         // Each saved spot in words; one set has no light yet and reads as the light the engine uses for it.
-        val words = s(R.string.spot_words, s(R.string.warmth_warm), s(R.string.spot_light_medium))
+        val words = s(R.string.spot_words, s(R.string.warmth_warm), s(R.string.wizard_light_medium))
         compose.onAllNodesWithText(words).assertCountEquals(2)
         compose.onAllNodesWithText(s(R.string.spot_change)).assertCountEquals(2)
         compose.onNodeWithText("Kitchen").performScrollTo().performClick()
@@ -174,7 +174,7 @@ class BringInTest {
         val (g, id, _) = boris("Hall", "Kitchen")
         runBlocking { g.garden.savePlace(place(g, "Kitchen").copy(warmth = Warmth.COOL_SPOT.name, lightClass = LightClass.HIGH.name)) }
         compose.setContent { OvergrownTheme { App(null, openAlert = Screen.BringIn(listOf(id))) } }
-        waitFor(s(R.string.spot_words, s(R.string.warmth_cool_spot), s(R.string.spot_light_high)))
+        waitFor(s(R.string.spot_words, s(R.string.warmth_cool_spot), s(R.string.wizard_light_high)))
         // The spots in stored order: the hall's Change first, the kitchen's second.
         compose.onAllNodesWithText(s(R.string.spot_change))[1].performScrollTo().performClick()
         waitFor(s(R.string.edit_place_title))

@@ -290,12 +290,12 @@ class BeforeYouGoCardTest {
         garden()
         val fern = plant(g, "Fern", place(g, "Hall"))
         trip(TODAY, day(3))
-        val earlier = runBlocking { withContext(Dispatchers.IO) { g.garden.watered(fern, ranOutOfBottom = false) } }
+        val earlier = read { g.garden.watered(fern, ranOutOfBottom = false) }
         // Watered today before the card, Fern needs nothing more; a tick of its line logs a second watering.
         assertTrue(plan()!!.water.isEmpty())
-        runBlocking { withContext(Dispatchers.IO) { g.garden.tickBefore("water-$fern", g.garden.watered(fern, ranOutOfBottom = false)) } }
+        read { g.garden.tickBefore("water-$fern", g.garden.watered(fern, ranOutOfBottom = false)) }
         assertEquals(2, logged(fern, "WATERED").size)
-        runBlocking { withContext(Dispatchers.IO) { g.garden.untickBefore("water-$fern") } }
+        read { g.garden.untickBefore("water-$fern") }
         assertEquals(listOf(earlier), logged(fern, "WATERED").map { it.id })
     }
 

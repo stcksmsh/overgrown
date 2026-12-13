@@ -116,11 +116,16 @@ class BeforeYouGoTest {
     }
 
     @Test
-    fun aPlantHeldTodayIsNotWateredBeforeTheTrip() {
+    fun aPlantHeldTodayIsNotWateredBeforeTheTripNorFineWhenDueBeforeTheReturn() {
         val frost = status(1, "Boris", prompt = day(1), action = Action.Hold(HoldReason.FROST))
         val p = plan(frost)!!
         assertTrue(p.water.isEmpty())
-        assertEquals(listOf("Boris"), p.fine.map { it.name })
+        assertTrue(p.fine.isEmpty())
+        // A soil check held for the cold, due while away, is not fine either; one due on the return day is.
+        val check = status(1, "Boris", prompt = day(4), check = true, action = Action.Hold(HoldReason.TOO_COLD))
+        assertTrue(plan(check)!!.fine.isEmpty())
+        val onReturn = status(1, "Boris", prompt = day(5), check = true, action = Action.Hold(HoldReason.TOO_COLD))
+        assertEquals(listOf("Boris"), plan(onReturn)!!.fine.map { it.name })
         // With a protect line instead, it is not also fine.
         val cold = status(1, "Boris", COLD to day(3), prompt = day(1), action = Action.Hold(HoldReason.TOO_COLD))
         assertTrue(plan(cold)!!.fine.isEmpty())

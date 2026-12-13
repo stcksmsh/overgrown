@@ -2,7 +2,6 @@
 package com.kostavukicevic.plants.ui
 
 import android.content.Context
-import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -209,7 +208,7 @@ internal fun BringInChooser(
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.grid)) {
                 Text(p.name, style = Type.label, color = colors.ink)
-                Text(spotWords(p), style = Type.secondary, color = colors.muted)
+                Text(spotWords(LocalContext.current, p), style = Type.secondary, color = colors.muted)
             }
             TextButton(onClick = { onChange(p) }, modifier = Modifier.heightIn(min = Spacing.minTouchTarget)) {
                 Text(stringResource(R.string.spot_change), style = Type.label, color = colors.ink)
@@ -224,11 +223,11 @@ internal fun BringInChooser(
         SecondaryButton(stringResource(R.string.spot_new), onClick = { adding = true })
         return
     }
-    SurfaceCard {
+    // On the page, not in a card: the wizard's tiles are the card colour and would not show on one.
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.cardGap)) {
         Text(stringResource(R.string.spot_new), style = Type.cardTitle, color = colors.ink)
-        val hints = Warmth.entries.associateWith { stringResource(warmthHint(it)) }
-        Choice(stringResource(R.string.field_warmth), Warmth.entries.map { it to stringResource(warmthName(it)) }, warmth, hint = { it?.let(hints::get) }) { warmth = it }
-        Choice(stringResource(R.string.field_light), LightClass.entries.map { it to stringResource(lightLabel(it)) }, light) { light = it }
+        WarmthChoice(warmth) { warmth = it }
+        LightChoice(light.name) { light = LightClass.valueOf(it) }
         OutlinedTextField(
             name, { name = it },
             label = { Text(stringResource(R.string.spot_name_optional)) },
@@ -240,19 +239,13 @@ internal fun BringInChooser(
     }
 }
 
-/** A spot's warmth and light in words: "Cool spot, medium light". A spot with no light set reads as the light used for it. */
-@Composable
-private fun spotWords(p: PlaceEntity): String {
+/**
+ * A spot's warmth and light in words, named as in the pickers: "Cool spot · Medium". A spot with no light set reads as
+ * the light used for it.
+ */
+internal fun spotWords(c: Context, p: PlaceEntity): String {
     val light = p.lightClass?.let { n -> LightClass.entries.find { it.name == n } } ?: LightClass.MEDIUM
-    return stringResource(R.string.spot_words, stringResource(warmthName(Warmth.of(p.warmth))), stringResource(spotLight(light)))
-}
-
-@StringRes
-private fun spotLight(c: LightClass) = when (c) {
-    LightClass.LOW -> R.string.spot_light_low
-    LightClass.MEDIUM -> R.string.spot_light_medium
-    LightClass.HIGH -> R.string.spot_light_high
-    LightClass.DIRECT -> R.string.spot_light_direct
+    return c.getString(R.string.spot_words, c.getString(warmthName(Warmth.of(p.warmth))), c.getString(lightLabel(light)))
 }
 
 /** On Today once the cold has passed: "Take Boris back out to Balcony", with "Taken out" (D110). */

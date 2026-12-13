@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.kostavukicevic.plants.ui
 
+import android.app.Activity
 import android.content.ActivityNotFoundException
 import android.net.Uri
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
@@ -80,7 +82,11 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import java.io.File
 import java.io.IOException
+import java.util.WeakHashMap
 import kotlin.time.Instant
+
+/** The watered questions each activity has put, by plant and ask count; the screen is left and composed again on return. */
+private val askedOnce = WeakHashMap<Activity, MutableSet<Pair<Long, Int>>>()
 
 @Composable
 fun PlantScreen(
@@ -116,7 +122,11 @@ fun PlantScreen(
     val snackbar = remember { SnackbarHostState() }
     // Its own snackbar: deleting a history entry offers Undo on this screen.
     val undo = remember { UndoDelete(snackbar, scope) }
-    var askRanOut by remember(asked) { mutableStateOf(askWatered) }
+    // Asked once per notification tap: coming back from a screen pushed over this one must not ask again.
+    val activity = LocalActivity.current
+    var askRanOut by remember(asked) {
+        mutableStateOf(askWatered && (activity == null || askedOnce.getOrPut(activity) { mutableSetOf() }.add(plantId to asked)))
+    }
     val photos by g.garden.photos(plantId).collectAsState(emptyList())
     var askPhotoSource by remember { mutableStateOf(false) }
     var deletePhoto by remember { mutableStateOf<PhotoEntity?>(null) }

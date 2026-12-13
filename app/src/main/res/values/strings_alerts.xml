@@ -2,9 +2,10 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!-- Weather alert events: the Today card and the alert notification. -->
 <resources>
-    <!-- What the weather does, over the event's days. -->
-    <string name="event_cold">Cold nights %1$s.</string>
-    <string name="event_cold_strong">Severe frost %1$s.</string>
+    <!-- What the weather does, over the event's days; the Today line uses the same words. event_cold is any frost: a
+         tender plant's or roots freezing in the pot. event_cold_nights is a night below the plant's own minimum. -->
+    <string name="event_cold">Frost %1$s.</string>
+    <string name="event_cold_nights">Cold nights %1$s.</string>
     <!-- What to do, naming every plant in the event. -->
     <string name="event_do_cold">Move %1$s against a wall.</string>
     <string name="event_do_cold_small">Bring %1$s in for the night, or at least against a wall.</string>
@@ -15,7 +16,7 @@
     <string name="event_do_waterlogging">Tip the standing water out of %1$s.</string>
     <!-- Plant names: "Boris and Fern"; three or more use today_day_list before the last. -->
     <string name="event_names_last">%1$s and %2$s</string>
-    <!-- Notification titles start with the event: "Frost Mon-Wed: Boris". -->
+    <!-- Notification titles start with the event, named as on the card: "Frost Mon-Wed: Boris". -->
     <string name="notif_event_frost">Frost %1$s: %2$s</string>
     <string name="notif_event_heat">Heat %1$s: %2$s</string>
     <string name="notif_event_heavy_rain">Heavy rain %1$s: %2$s</string>

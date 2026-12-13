@@ -89,6 +89,8 @@ import com.kostavukicevic.plants.data.PlantEntity
 import com.kostavukicevic.plants.data.Planner
 import com.kostavukicevic.plants.data.Warmth
 import com.kostavukicevic.plants.engine.LightClass
+import com.kostavukicevic.plants.engine.RainExposure
+import com.kostavukicevic.plants.engine.WindExposure
 import com.kostavukicevic.plants.ui.theme.Overgrown
 import com.kostavukicevic.plants.ui.theme.Radius
 import com.kostavukicevic.plants.ui.theme.Spacing
@@ -230,6 +232,18 @@ internal const val POROUS = "POROUS"
  * terracotta, and the engine has no separate factor for them, so porous is stored as terracotta.
  */
 internal fun storedMaterial(choice: String) = if (choice == POROUS) "UNGLAZED_TERRACOTTA" else choice
+
+/** The pot-material answers, in the order the wizard lists them. */
+internal val materialChoices = listOf("PLASTIC", "GLAZED_CERAMIC", "UNGLAZED_TERRACOTTA", POROUS)
+
+@StringRes
+internal fun materialLabel(choice: String) = when (choice) {
+    "PLASTIC" -> R.string.material_plastic
+    "GLAZED_CERAMIC" -> R.string.material_glazed
+    "UNGLAZED_TERRACOTTA" -> R.string.material_terracotta
+    POROUS -> R.string.material_porous
+    else -> error("Unknown pot material $choice")
+}
 
 // ---- State --------------------------------------------------------------------------------
 
@@ -926,16 +940,7 @@ private fun PotStep(st: WizardState) {
         }
         Tile(stringResource(label), st.shape == shape, { st.pickShape(shape) }, m, hint = stringResource(hint)) { color -> PotOutline(shape, color) }
     }
-    Choice(
-        stringResource(R.string.field_pot_material),
-        listOf(
-            "PLASTIC" to stringResource(R.string.material_plastic),
-            "GLAZED_CERAMIC" to stringResource(R.string.material_glazed),
-            "UNGLAZED_TERRACOTTA" to stringResource(R.string.material_terracotta),
-            POROUS to stringResource(R.string.material_porous),
-        ),
-        st.material,
-    ) { st.material = it }
+    Choice(stringResource(R.string.field_pot_material), materialChoices.map { it to stringResource(materialLabel(it)) }, st.material) { st.material = it }
     SwitchRow(stringResource(R.string.field_drainage), st.drainage) { st.drainage = it }
     SwitchRow(stringResource(R.string.field_nursery_pot), st.nursery) { st.nursery = it }
     val badCanopy = st.showErrors && width(st.canopy) == null
@@ -1063,7 +1068,7 @@ internal fun lightLabel(c: LightClass) = when (c) {
 }
 
 @StringRes
-private fun lightHint(c: LightClass) = when (c) {
+internal fun lightHint(c: LightClass) = when (c) {
     LightClass.LOW -> R.string.wizard_light_low_hint
     LightClass.MEDIUM -> R.string.wizard_light_medium_hint
     LightClass.HIGH -> R.string.wizard_light_high_hint
@@ -1091,24 +1096,44 @@ internal fun LightChoice(value: String, onSelect: (String) -> Unit) = TileChoice
 @Composable
 internal fun RainChoice(value: String, onSelect: (String) -> Unit) = TileChoice(
     stringResource(R.string.wizard_rain),
-    listOf(
-        Triple("OPEN", stringResource(R.string.rain_wizard_open), stringResource(R.string.rain_open_hint)),
-        Triple("PARTIAL", stringResource(R.string.rain_wizard_partial), stringResource(R.string.rain_partial_hint)),
-        Triple("COVERED", stringResource(R.string.rain_wizard_covered), stringResource(R.string.rain_covered_hint)),
-    ),
+    RainExposure.entries.map { Triple(it.name, stringResource(rainLabel(it)), stringResource(rainHint(it))) },
     value, onSelect,
 )
+
+@StringRes
+internal fun rainLabel(r: RainExposure) = when (r) {
+    RainExposure.OPEN -> R.string.rain_wizard_open
+    RainExposure.PARTIAL -> R.string.rain_wizard_partial
+    RainExposure.COVERED -> R.string.rain_wizard_covered
+}
+
+@StringRes
+internal fun rainHint(r: RainExposure) = when (r) {
+    RainExposure.OPEN -> R.string.rain_open_hint
+    RainExposure.PARTIAL -> R.string.rain_partial_hint
+    RainExposure.COVERED -> R.string.rain_covered_hint
+}
 
 @Composable
 internal fun WindChoice(value: String, onSelect: (String) -> Unit) = TileChoice(
     stringResource(R.string.wizard_wind),
-    listOf(
-        Triple("SHELTERED", stringResource(R.string.wind_sheltered), stringResource(R.string.wind_sheltered_hint)),
-        Triple("NORMAL", stringResource(R.string.wind_normal), stringResource(R.string.wind_normal_hint)),
-        Triple("EXPOSED", stringResource(R.string.wind_exposed), stringResource(R.string.wind_exposed_hint)),
-    ),
+    WindExposure.entries.map { Triple(it.name, stringResource(windLabel(it)), stringResource(windHint(it))) },
     value, onSelect,
 )
+
+@StringRes
+internal fun windLabel(w: WindExposure) = when (w) {
+    WindExposure.SHELTERED -> R.string.wind_sheltered
+    WindExposure.NORMAL -> R.string.wind_normal
+    WindExposure.EXPOSED -> R.string.wind_exposed
+}
+
+@StringRes
+internal fun windHint(w: WindExposure) = when (w) {
+    WindExposure.SHELTERED -> R.string.wind_sheltered_hint
+    WindExposure.NORMAL -> R.string.wind_normal_hint
+    WindExposure.EXPOSED -> R.string.wind_exposed_hint
+}
 
 @Composable
 internal fun WarmthChoice(value: Warmth, onSelect: (Warmth) -> Unit) = TileChoice(
@@ -1264,7 +1289,8 @@ private fun Tile(label: String, selected: Boolean, onClick: () -> Unit, modifier
         Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top) {
             art?.invoke(text)
             Spacer(Modifier.weight(1f))
-            if (selected) Check(text)
+            // The mark's room is kept when not selected, so selecting a tile does not change its height.
+            Box(Modifier.size(CHECK_SIZE)) { if (selected) Check(text) }
         }
         Text(label, style = Type.label, color = text)
         hint?.let { Text(it, style = Type.secondary, color = text) }
@@ -1274,10 +1300,12 @@ private fun Tile(label: String, selected: Boolean, onClick: () -> Unit, modifier
 /** Test tag of [Check], so a test can tell that a selection is marked by more than its fill. */
 internal const val SELECTED_MARK = "selected-mark"
 
+private val CHECK_SIZE = 20.dp
+
 /** The check mark on a selected tile or answer, so the selection is not shown by colour alone. */
 @Composable
 internal fun Check(color: Color) {
-    Canvas(Modifier.size(20.dp).testTag(SELECTED_MARK)) {
+    Canvas(Modifier.size(CHECK_SIZE).testTag(SELECTED_MARK)) {
         val s = size.width
         val path = Path().apply { moveTo(s * 0.18f, s * 0.52f); lineTo(s * 0.42f, s * 0.76f); lineTo(s * 0.84f, s * 0.28f) }
         drawPath(path, color, style = Stroke(width = s * 0.14f, cap = StrokeCap.Round))
