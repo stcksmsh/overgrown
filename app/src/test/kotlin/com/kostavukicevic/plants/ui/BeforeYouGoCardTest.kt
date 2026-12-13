@@ -35,7 +35,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.future.future
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
@@ -94,7 +93,14 @@ class BeforeYouGoCardTest {
     private suspend fun readPlan(): BeforeYouGo? =
         withContext(Dispatchers.IO) { g.garden.statuses().let { g.garden.beforeYouGo(it, g.garden.alertEvents(it)) } }
 
-    private fun plan(): BeforeYouGo? = runBlocking { readPlan() }
+    /** Reads [block] off the main thread while the rule keeps the main looper running, so a shown screen cannot deadlock it. */
+    private fun <T> read(block: suspend () -> T): T {
+        val f = CoroutineScope(Dispatchers.IO).future { block() }
+        compose.waitUntil(10_000) { f.isDone }
+        return f.get()
+    }
+
+    private fun plan(): BeforeYouGo? = read { readPlan() }
 
     private fun showToday() = compose.setContent {
         OvergrownTheme { if (shown) TodayScreen(onPlant = {}, onAdd = {}, onPlaces = {}, onSettings = {}) else Text("Elsewhere") }
@@ -117,7 +123,7 @@ class BeforeYouGoCardTest {
     private suspend fun readLogged(plantId: Long, type: String) =
         withContext(Dispatchers.IO) { g.garden.events(plantId).first() }.filter { it.type == type }
 
-    private fun logged(plantId: Long, type: String) = runBlocking { withTimeout(10_000) { readLogged(plantId, type) } }
+    private fun logged(plantId: Long, type: String) = read { readLogged(plantId, type) }
 
     private suspend fun waterings(plantId: Long) = readLogged(plantId, "WATERED").size
 
@@ -161,13 +167,14 @@ class BeforeYouGoCardTest {
         garden()
         val fern = plant(g, "Fern", place(g, "Hall"))
         trip(TODAY, day(3))
+        val line = line(plan()!!.water.single())
         showToday()
-        waitFor(line(plan()!!.water.single()))
+        waitFor(line)
         compose.onNodeWithContentDescription(s(R.string.before_watered_label, "Fern")).performScrollTo().performClick()
         waitFor(s(R.string.plant_watered_question))
         compose.onNode(hasText(s(R.string.cancel)) and hasClickAction()).performScrollTo().performClick()
         waitGone(s(R.string.plant_watered_question))
-        assertEquals(0, runBlocking { waterings(fern) })
+        compose.waitUntilRead { waterings(fern) == 0 }
         assertTrue(!waterTicked("Fern"))
     }
 
