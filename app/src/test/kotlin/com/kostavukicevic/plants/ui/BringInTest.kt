@@ -144,8 +144,6 @@ class BringInTest {
         compose.onAllNodesWithText(s(R.string.spot_change)).assertCountEquals(0)
         compose.onNodeWithText(s(R.string.spot_new)).performClick()
         compose.onNodeWithText(s(R.string.warmth_cold_room)).performScrollTo().performClick()
-        // Both answers are needed before it can be stored.
-        compose.onAllNodesWithText(s(R.string.spot_put_here)).assertCountEquals(0)
         compose.onNodeWithText(s(R.string.light_low)).performScrollTo().performClick()
         compose.onNodeWithText(s(R.string.spot_put_here)).performScrollTo().performClick()
         compose.waitUntilRead { g.garden.status(id)?.inside != null }
@@ -156,6 +154,19 @@ class BringInTest {
         assertEquals(LightClass.LOW.name, spot.lightClass)
         assertEquals(listOf("BROUGHT_IN"), moves(g, id))
         backOnToday()
+    }
+
+    @Test
+    fun aNewSpotSavesWithWarmAndMediumWithoutPickingAnything() {
+        val (g, id, _) = boris()
+        compose.setContent { OvergrownTheme { App(null, openAlert = Screen.BringIn(listOf(id))) } }
+        waitForChooser("Boris")
+        compose.onNodeWithText(s(R.string.spot_new)).performClick()
+        compose.onNodeWithText(s(R.string.spot_put_here)).performScrollTo().performClick()
+        compose.waitUntilRead { g.garden.status(id)?.inside != null }
+        val spot = runBlocking { g.garden.status(id) }!!.inside!!
+        assertEquals(Warmth.WARM.name, spot.warmth)
+        assertEquals(LightClass.MEDIUM.name, spot.lightClass)
     }
 
     @Test

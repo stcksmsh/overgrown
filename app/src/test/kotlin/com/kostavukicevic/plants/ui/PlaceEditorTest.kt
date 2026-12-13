@@ -37,7 +37,7 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowSensor
 
-/** The place editor once light moved to the plant (D87): no light choice and no light check, and the old values left alone. */
+/** The place editor: an indoor place's light is a choice again, with no light check; an outdoor place has none. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w400dp-h800dp-xhdpi")
@@ -60,7 +60,7 @@ class PlaceEditorTest {
 
     @OptIn(ExperimentalRoborazziApi::class)
     @Test
-    fun anIndoorPlaceHasNoLightChoiceAndSavingLeavesItsOldLightAlone() {
+    fun anIndoorPlaceShowsItsLightWithNoLightCheckAndSavingKeepsIt() {
         // With a sensor the light check would show if the editor still had it.
         shadowOf(compose.activity.getSystemService(SensorManager::class.java)).addSensor(ShadowSensor.newInstance(Sensor.TYPE_LIGHT))
         val id = runBlocking {
@@ -69,9 +69,8 @@ class PlaceEditorTest {
         compose.setContent { OvergrownTheme { EditPlaceScreen(id, onDone = { done = true }) } }
         compose.waitUntil(5_000) { compose.onAllNodes(hasText("Living room")).fetchSemanticsNodes().isNotEmpty() }
 
-        for (text in listOf(R.string.light_low, R.string.light_medium, R.string.light_high, R.string.light_direct, R.string.light_check)) {
-            compose.onNodeWithText(s(text)).assertDoesNotExist()
-        }
+        compose.onNodeWithText(s(R.string.light_check)).assertDoesNotExist()
+        compose.onNodeWithText(s(R.string.light_high)).assertIsSelected()
         compose.onNodeWithContentDescription(s(R.string.field_dry_air)).assertExists()
         captureScreenRoboImage(
             "src/test/snapshots/place_editor_indoor_light_1.0x.png",
@@ -85,9 +84,31 @@ class PlaceEditorTest {
         compose.waitUntil(5_000) { done }
         val p = runBlocking { g.garden.place(id) }!!
         assertTrue(p.dryAir)
-        // Not read any more, and not rewritten either.
         assertEquals("HIGH", p.lightClass)
         assertEquals(6200.0, p.lux!!, 0.0)
+    }
+
+    @Test
+    fun anIndoorPlaceLightCanBeChangedAndAMissingOneReadsAsMedium() {
+        val id = runBlocking { g.garden.savePlace(PlaceEntity(name = "Shelf", outdoor = false, latitude = 44.8, longitude = 20.5, lightClass = "MEDIUM")) }
+        compose.setContent { OvergrownTheme { EditPlaceScreen(id, onDone = { done = true }) } }
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText("Shelf")).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5_000) { runCatching { compose.onNodeWithText(s(R.string.light_medium)).assertIsSelected() }.isSuccess }
+        compose.onNodeWithText(s(R.string.light_low)).performScrollTo().performClick()
+        compose.onNodeWithText(s(R.string.save)).performScrollTo().performClick()
+        compose.waitUntil(5_000) { done }
+        assertEquals("LOW", runBlocking { g.garden.place(id) }!!.lightClass)
+    }
+
+    @Test
+    fun anIndoorPlaceWithNoLightShowsMediumAndSavesIt() {
+        val id = runBlocking { g.garden.savePlace(PlaceEntity(name = "Shelf", outdoor = false, latitude = 44.8, longitude = 20.5)) }
+        compose.setContent { OvergrownTheme { EditPlaceScreen(id, onDone = { done = true }) } }
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText("Shelf")).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(5_000) { runCatching { compose.onNodeWithText(s(R.string.light_medium)).assertIsSelected() }.isSuccess }
+        compose.onNodeWithText(s(R.string.save)).performScrollTo().performClick()
+        compose.waitUntil(5_000) { done }
+        assertEquals("MEDIUM", runBlocking { g.garden.place(id) }!!.lightClass)
     }
 
     @Test
@@ -123,6 +144,7 @@ class PlaceEditorTest {
         compose.runOnIdle { open = outdoor }
         compose.waitUntil(5_000) { compose.onAllNodes(hasText("Balcony")).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText(s(R.string.field_warmth)).assertDoesNotExist()
+        compose.onNodeWithText(s(R.string.field_light)).assertDoesNotExist()
         for (w in listOf(R.string.warmth_warm, R.string.warmth_cool_spot, R.string.warmth_cold_room, R.string.warmth_by_heater)) {
             compose.onNodeWithText(s(w)).assertDoesNotExist()
         }
