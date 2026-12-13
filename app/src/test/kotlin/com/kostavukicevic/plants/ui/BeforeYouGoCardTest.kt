@@ -27,6 +27,7 @@ import com.kostavukicevic.plants.data.GardenDb
 import com.kostavukicevic.plants.data.PlantEntity
 import com.kostavukicevic.plants.data.WaterBefore
 import com.kostavukicevic.plants.data.WeatherDayEntity
+import com.kostavukicevic.plants.engine.Moisture
 import com.kostavukicevic.plants.ui.theme.OvergrownTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -271,7 +272,9 @@ class BeforeYouGoCardTest {
         trip(TODAY, day(3))
         val w = plan()!!.water.single()
         assertTrue(w.checkFirst)
-        val moist = Texts.soilQuestion(w.status).answers.first().second
+        // The wettest band, as Today's soil card logs it; the question's own first answer is the OK band here.
+        val moist = Moisture.TOO_WET
+        assertEquals(Moisture.OK, Texts.soilQuestion(w.status).answers.first().second)
         showToday()
         waitFor(line(w))
         compose.onNodeWithContentDescription(s(R.string.before_moist_label, "Fern")).performScrollTo().performClick()

@@ -96,7 +96,7 @@ internal fun BeforeYouGoCard(
                 // The soil check card's wettest answer, logged as that card logs it (D82).
                 second = if (w.checkFirst) {
                     SecondAction(stringResource(R.string.before_moist), stringResource(R.string.before_moist_label, w.status.plant.name)) {
-                        onMoist(w.status, Texts.soilQuestion(w.status).answers.first().second, w.tick)
+                        onMoist(w.status, Texts.todaySoilAnswers(w.status).first().second, w.tick)
                     }
                 } else {
                     null

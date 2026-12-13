@@ -187,7 +187,7 @@ internal fun newSpotName(c: Context, taken: Collection<String>): String =
 
 /**
  * The saved indoor [spots], each one tap with its warmth and light in words and "Change" beside it, and "New spot",
- * which asks warmth and light by taps; the name is optional and defaults to [newSpotName]. With no spot yet only
+ * which shows warmth and light by taps, Warm and Medium to start; the name is optional and defaults to [newSpotName]. With no spot yet only
  * "New spot" shows.
  */
 @Composable
@@ -217,8 +217,8 @@ internal fun BringInChooser(
         }
     }
     var adding by rememberSaveable(key) { mutableStateOf(startAdding) }
-    var warmth by rememberSaveable(key) { mutableStateOf<Warmth?>(null) }
-    var light by rememberSaveable(key) { mutableStateOf<LightClass?>(null) }
+    var warmth by rememberSaveable(key) { mutableStateOf(Warmth.WARM) }
+    var light by rememberSaveable(key) { mutableStateOf(LightClass.MEDIUM) }
     var name by rememberSaveable(key) { mutableStateOf("") }
     if (!adding) {
         SecondaryButton(stringResource(R.string.spot_new), onClick = { adding = true })
@@ -235,10 +235,8 @@ internal fun BringInChooser(
             placeholder = { Text(newSpotName) },
             modifier = Modifier.fillMaxWidth(),
         )
-        val w = warmth
-        val l = light
-        // Shown once both are answered: one tap then stores the spot and the plant in it.
-        if (w != null && l != null) PrimaryButton(stringResource(R.string.spot_put_here), onClick = { onNewSpot(name.trim().ifEmpty { newSpotName }, w, l) }, Modifier.fillMaxWidth())
+        // Warm and medium are what the engine assumes for an indoor place, so one tap stores the spot and the plant in it.
+        PrimaryButton(stringResource(R.string.spot_put_here), onClick = { onNewSpot(name.trim().ifEmpty { newSpotName }, warmth, light) }, Modifier.fillMaxWidth())
     }
 }
 
