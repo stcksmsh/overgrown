@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -163,21 +164,17 @@ internal fun HomeContent(
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.cardGap)) {
         when (borisSize(asks)) {
             BorisSize.Compact -> {
-                BorisHeader(list, events, today, onPlant)
-                Text(
-                    if (events.isEmpty()) voicedResource(R.string.today_all_fine)
-                    else "${voicedResource(R.string.today_nothing_to_water)} ${Texts.eventSummary(c, events, today)}",
-                    style = Type.body,
-                    color = Overgrown.colors.ink,
-                )
+                // One line only: the week line, with the weather summary after it when there is one.
+                BorisHeader(list, events, today, onPlant, note = if (events.isEmpty()) null else Texts.eventSummary(c, events, today))
             }
             BorisSize.Big -> {
                 val top = asks.first()
                 val boris = LocalBoris.current
                 val line = when (top) {
                     is HomeAsk.Alert -> Texts.eventAdvice(c, top.event, boris)
-                    is HomeAsk.Water -> Texts.action(c, top.status.today, boris)
-                    is HomeAsk.Check -> Texts.action(c, top.status.today, boris)
+                    // The card under it carries the action and the dose (D52), so this line never repeats them.
+                    is HomeAsk.Water -> voicedResource(R.string.home_ask_water)
+                    is HomeAsk.Check -> voicedResource(R.string.home_ask_check)
                 }
                 Column(
                     Modifier.fillMaxWidth()
@@ -233,6 +230,19 @@ internal fun HomeContent(
         weather()
     }
 }
+
+/** The home page with its top bar: the title, Add plant, and the menu to Places and Settings; the screenshots draw it too. */
+@Composable
+internal fun HomePage(onAdd: () -> Unit, onPlaces: () -> Unit, onSettings: () -> Unit, content: @Composable ColumnScope.() -> Unit) =
+    Page(
+        title = stringResource(R.string.today_title),
+        large = true,
+        actions = {
+            TextButton(onClick = onAdd) { Text(stringResource(R.string.add_plant)) }
+            TopMenu(onPlaces, onSettings)
+        },
+        content = content,
+    )
 
 /**
  * The home screen and the app's start (D128): Boris and the asks on top,
@@ -314,16 +324,9 @@ internal fun HomeScreen(
     // Recording reloads this screen in place, as on the plant screen; in the app's scope, so leaving does not cancel it.
     fun act(block: suspend () -> Unit) = g.scope.launch { block(); g.scheduler.reschedule(); g.changed() }
 
-    Page(
-        title = stringResource(R.string.today_title),
-        large = true,
-        actions = {
-            TextButton(onClick = onAdd) { Text(stringResource(R.string.add_plant)) }
-            TopMenu(onPlaces, onSettings)
-        },
-    ) {
-        val list = statuses ?: return@Page
-        val visible = (events ?: return@Page).filterNot { it.key in answered }
+    HomePage(onAdd, onPlaces, onSettings) {
+        val list = statuses ?: return@HomePage
+        val visible = (events ?: return@HomePage).filterNot { it.key in answered }
         val today = g.garden.today()
         welcome?.takeUnless { closed }?.let { w -> WelcomeBackCard(w, onPlant = onPlant, onClose = { closed = true; g.homecoming.close(w.trip) }) }
         // The reschedule in act moves or restores the prompts and reminders of the days away.

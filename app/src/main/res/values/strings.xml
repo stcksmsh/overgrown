@@ -33,7 +33,6 @@
     <string name="today_title">Today</string>
     <string name="today_empty">Overgrown tells you when each of your potted plants needs water, from its pot and the weather where it stands.</string>
     <string name="today_add_first">Add your first plant</string>
-    <string name="today_all_fine">Nothing to water today.</string>
     <string name="today_nothing_to_water">Nothing to water.</string>
     <string name="today_alert_heat">Heat %1$s.</string>
     <string name="today_alert_heavy_rain">Heavy rain %1$s.</string>

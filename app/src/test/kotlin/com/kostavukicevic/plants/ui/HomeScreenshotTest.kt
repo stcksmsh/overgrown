@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.kostavukicevic.plants.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -19,9 +17,7 @@ import com.kostavukicevic.plants.data.PlantStatus
 import com.kostavukicevic.plants.engine.Action
 import com.kostavukicevic.plants.engine.AlertType
 import com.kostavukicevic.plants.engine.PromptReason
-import com.kostavukicevic.plants.ui.theme.Overgrown
 import com.kostavukicevic.plants.ui.theme.OvergrownTheme
-import com.kostavukicevic.plants.ui.theme.Spacing
 import kotlinx.datetime.LocalDate
 import org.junit.After
 import org.junit.Before
@@ -77,8 +73,10 @@ class HomeScreenshotTest {
         FontScaled(fontScale) {
             CompositionLocalProvider(LocalBoris provides boris) {
                 OvergrownTheme(dark = dark) {
-                    Box(Modifier.width(SCREEN_WIDTH).background(Overgrown.colors.ground).padding(Spacing.screen)) {
-                        Home(list, events)
+                    // The real home page with its top bar (title, Add plant, the Places and Settings menu), at the window's
+                    // height: the page fills the screen as in the app.
+                    Box(Modifier.width(SCREEN_WIDTH)) {
+                        HomePage(onAdd = {}, onPlaces = {}, onSettings = {}) { Home(list, events) }
                     }
                 }
             }

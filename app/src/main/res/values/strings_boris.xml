@@ -9,12 +9,12 @@
     Never add a twin for toxicity, safety, permission, data-loss, privacy, import or export text.
 -->
 <resources>
-    <!-- Translators: twin of today_all_fine. Dry, short; "not yet" is Boris's stance. Rewrite rather than translate. -->
-    <string name="today_all_fine_boris">Not yet. Nothing to water today.</string>
     <!-- Translators: twin of home_ask_open, a TalkBack label on the big Boris block. Rewrite rather than translate. -->
     <string name="home_ask_open_boris">Go to what Boris wants</string>
-    <!-- Translators: twin of today_nothing_to_water; the weather summary follows it. Rewrite rather than translate. -->
-    <string name="today_nothing_to_water_boris">Not yet. Nothing to water.</string>
+    <!-- Translators: twin of home_ask_water. The card under it gives the action and the amount, so no number here. Rewrite rather than translate. -->
+    <string name="home_ask_water_boris">This one first. Then leave it alone.</string>
+    <!-- Translators: twin of home_ask_check. The card under it says what to check, so keep this short. Rewrite rather than translate. -->
+    <string name="home_ask_check_boris">Finger in the soil first. Then tell me.</string>
     <!-- Translators: twin of tile_fine, on a resting plant's tile. Rewrite rather than translate. -->
     <string name="tile_fine_boris">Not yet.</string>
     <!-- Translators: twin of tile_fine_check. Keep the day (%1$s) as in the plain string. Rewrite rather than translate. -->

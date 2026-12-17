@@ -17,9 +17,9 @@ object Voice {
     // Listed here rather than found by name at run time, so resource shrinking keeps them and lint sees them used.
     // VoiceTest checks that every _boris resource is in one of these maps.
     internal val strings = mapOf(
-        R.string.today_all_fine to R.string.today_all_fine_boris,
         R.string.home_ask_open to R.string.home_ask_open_boris,
-        R.string.today_nothing_to_water to R.string.today_nothing_to_water_boris,
+        R.string.home_ask_water to R.string.home_ask_water_boris,
+        R.string.home_ask_check to R.string.home_ask_check_boris,
         R.string.tile_fine to R.string.tile_fine_boris,
         R.string.tile_fine_check to R.string.tile_fine_check_boris,
         R.string.today_empty to R.string.today_empty_boris,
