@@ -253,8 +253,8 @@ class AlertHelpTest {
         restore.emulateSavedInstanceStateRestore()
         waitFor(s(R.string.help_bring_in))
         assertEquals(Screen.AlertHelp(e.kind, e.start), Screen.parse(Screen.AlertHelp(e.kind, e.start).key()))
-        assertEquals(Screen.Today, Screen.parse("alerthelp:NOPE:2026-11-25"))
-        assertEquals(Screen.Today, Screen.parse("alerthelp:COLD"))
+        assertEquals(Screen.Home, Screen.parse("alerthelp:NOPE:2026-11-25"))
+        assertEquals(Screen.Home, Screen.parse("alerthelp:COLD"))
     }
 }
 
