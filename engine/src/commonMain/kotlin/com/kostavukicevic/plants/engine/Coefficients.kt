@@ -296,6 +296,12 @@ object Coefficients {
 
     /** PRIOR: slow indoor pots weighed at about an eighth of the model's use; 0.3 held them far above (D96). */
     const val K_MIN = 0.1
+
+    /**
+     * PRIOR: learned use tops out at 3x the reference. Indoor plants left to dry scale this clamp by
+     * [INDOOR_DRYING_SHARE] / [INDOOR_DRYING_USE_SHARE] (`WaterBalance.kMax`), so their ceiling stays at
+     * 3 x [INDOOR_DRYING_SHARE] = 1.5x the reference rather than 3 x 0.35 = 1.05x (D127).
+     */
     const val K_MAX = 3.0
 
     /** PRIOR: observation noise, 0.4-0.5 log units. The lower value is used where "too wet" must act faster. */
