@@ -74,7 +74,7 @@ import java.lang.reflect.Method
 import java.lang.reflect.Proxy
 import kotlin.time.Clock
 
-/** Bottom tabs, the top-bar menu, delete with Undo, and opening a plant from a notification, against a real database. */
+/** Home and its back stack, the top-bar menu, delete with Undo, and opening a plant from a notification, against a real database. */
 @RunWith(RobolectricTestRunner::class)
 class NavigationTest {
 
@@ -110,8 +110,13 @@ class NavigationTest {
     }
 
     @Test
-    fun backFromHomeLeaves() {
+    fun backFromAPushedScreenGoesHomeAndBackFromHomeLeaves() {
         start()
+        assertOn(R.string.today_title)
+        openMenu(R.string.places_title)
+        waitFor(s(R.string.places_empty))
+        assertOn(R.string.places_title)
+        back()
         assertOn(R.string.today_title)
         assertFalse(compose.activity.isFinishing)
         back()
@@ -119,7 +124,7 @@ class NavigationTest {
     }
 
     @Test
-    fun stackSurvivesStateRestore() {
+    fun homeAndStackSurviveStateRestore() {
         val restore = StateRestorationTester(compose)
         restore.setContent { OvergrownTheme { App(null) } }
         openMenu(R.string.places_title)
@@ -127,12 +132,14 @@ class NavigationTest {
 
         restore.emulateSavedInstanceStateRestore()
         waitFor(s(R.string.places_empty))
+        assertOn(R.string.places_title)
         back()
         assertOn(R.string.today_title)
+        assertFalse("home is still under the pushed screen", compose.activity.isFinishing)
     }
 
     @Test
-    fun placesAndSettingsOpenFromTheTopBar() {
+    fun placesAndSettingsOpenFromTheTopBarOnHome() {
         start()
         assertOn(R.string.today_title)
 
