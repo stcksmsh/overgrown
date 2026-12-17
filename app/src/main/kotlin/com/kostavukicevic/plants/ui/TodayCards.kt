@@ -33,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -261,11 +262,12 @@ internal fun ActionCard(s: PlantStatus, onOpen: () -> Unit, onWatered: (ranOutOf
 @Composable
 internal fun RestingTile(s: PlantStatus, today: LocalDate, modifier: Modifier = Modifier, onTakenOut: () -> Unit = {}, onOpen: () -> Unit) {
     val c = LocalContext.current
+    val res = LocalResources.current
     val colors = Overgrown.colors
     val line = when {
-        s.reminders.isNotEmpty() -> s.reminders.joinToString(" ") { Texts.reminder(c, it) }
+        s.reminders.isNotEmpty() -> s.reminders.map { Texts.reminder(c, it) }.reduce { a, b -> res.getString(R.string.two_sentences, a, b) }
         s.today is Action.Hold -> Texts.action(c, s.today)
-        else -> s.nextPrompt?.let { voicedResource(R.string.tile_fine_check, Texts.day(it.first, today)) } ?: voicedResource(R.string.tile_fine)
+        else -> s.nextPrompt?.let { voicedResource(R.string.tile_fine_check, Texts.day(c, it.first, today)) } ?: voicedResource(R.string.tile_fine)
     }
     Column(
         modifier.sharedPlant("card", "plant:${s.plant.id}").clip(RoundedCornerShape(Radius.card)).background(colors.surface)

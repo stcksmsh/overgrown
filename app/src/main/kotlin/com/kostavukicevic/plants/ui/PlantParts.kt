@@ -2,6 +2,7 @@
 package com.kostavukicevic.plants.ui
 
 import android.content.Context
+import android.content.res.Resources
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
@@ -79,7 +80,6 @@ import com.kostavukicevic.plants.ui.theme.Type
 import com.kostavukicevic.plants.ui.theme.waterLeftPercent
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.format.DayOfWeekNames
 import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
@@ -100,7 +100,7 @@ fun answerLabel(c: Context, m: Moisture, strategy: WaterStrategy): String = c.ge
 
 /** [places] names the indoor place a plant was brought into; one since deleted is left unnamed. */
 fun historyLine(c: Context, e: EventEntity, strategy: WaterStrategy, places: List<PlaceEntity> = emptyList()): String {
-    val d = Texts.date(LocalDate.parse(e.date))
+    val d = Texts.date(c, LocalDate.parse(e.date))
     return when (e.type) {
         "WATERED" -> c.getString(if (e.ranOutOfBottom == true) R.string.history_watered_ran_out else R.string.history_watered, d)
         "CHECK_IN" -> c.getString(R.string.plant_history_check_in, d, e.moisture?.let { answerLabel(c, Moisture.valueOf(it), strategy) } ?: "")
@@ -126,11 +126,11 @@ fun weekHeading(c: Context, monday: LocalDate, today: LocalDate): String {
     return when (monday) {
         thisWeek -> c.getString(R.string.plant_week_this)
         thisWeek.minus(DatePeriod(days = 7)) -> c.getString(R.string.plant_week_last)
-        else -> c.getString(R.string.plant_week_of, Texts.date(monday))
+        else -> c.getString(R.string.plant_week_of, Texts.date(c, monday))
     }
 }
 
-private fun dayName(d: LocalDate) = DayOfWeekNames.ENGLISH_ABBREVIATED.names[d.dayOfWeek.isoDayNumber - 1]
+private fun dayName(res: Resources, d: LocalDate) = Texts.dateNames(res).weekdayShort(d)
 
 @Composable
 fun SurfaceCard(content: @Composable ColumnScope.() -> Unit) {
@@ -235,19 +235,21 @@ fun DayStrip(days: List<OutlookDay>, next: LocalDate?) {
     val res = LocalResources.current
     val colors = Overgrown.colors
     val frost = days.filter { it.frost }
-    val description = buildString {
-        append(res.getString(R.string.plant_next_days)).append(". ")
+    val sentences = buildList {
+        add(res.getString(R.string.plant_next_days))
         for (d in days) {
             val parts = buildList {
-                add(res.getString(R.string.plant_strip_day, dayName(d.date), waterLeftPercent(d.waterLeft.toFloat())))
+                val pct = waterLeftPercent(d.waterLeft.toFloat())
+                add(res.getQuantityString(R.plurals.plant_strip_day, pct, dayName(res, d.date), pct))
                 if (d.frost) add(stripFrost(res, d))
                 if (d.rain) add(res.getString(R.string.plant_strip_rain))
                 if (d.heat) add(res.getString(R.string.plant_strip_heat))
                 if (d.date == next) add(res.getString(R.string.plant_strip_next))
             }
-            append(parts.joinToString(", ")).append(". ")
+            add(parts.reduce { acc, part -> res.getString(R.string.list_pair, acc, part) })
         }
-    }.trim()
+    }
+    val description = sentences.map { res.getString(R.string.sentence, it) }.reduce { acc, s -> res.getString(R.string.two_sentences, acc, s) }
     SurfaceCard {
         Column(Modifier.clearAndSetSemantics { contentDescription = description }, verticalArrangement = Arrangement.spacedBy(Spacing.grid * 3)) {
             Row(Modifier.fillMaxWidth()) {
@@ -255,7 +257,7 @@ fun DayStrip(days: List<OutlookDay>, next: LocalDate?) {
                 if (frost.isNotEmpty()) {
                     // Runs of consecutive days, as in the alert texts: "Fri-Sun, Tue"; a gap day never sits inside a range.
                     val runs = Texts.dayRuns(frost.map { it.date }).map { (first, last) ->
-                        if (first == last) dayName(first) else res.getString(R.string.today_day_range, dayName(first), dayName(last))
+                        if (first == last) dayName(res, first) else res.getString(R.string.today_day_range, dayName(res, first), dayName(res, last))
                     }.reduce { acc, run -> res.getString(R.string.today_day_list, acc, run) }
                     Text(
                         stringResource(R.string.plant_frost_days, runs),
@@ -273,6 +275,7 @@ fun DayStrip(days: List<OutlookDay>, next: LocalDate?) {
 
 @Composable
 private fun RowScope.StripColumn(d: OutlookDay, isNext: Boolean) {
+    val res = LocalResources.current
     val colors = Overgrown.colors
     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         WeatherMark(d, Modifier.size(STRIP_MARK_DP.dp))
@@ -281,7 +284,7 @@ private fun RowScope.StripColumn(d: OutlookDay, isNext: Boolean) {
         }
         // One letter in a tenth of the card: at 2.0x a wide letter such as W is shrunk to fit its column.
         Text(
-            dayName(d.date).take(1),
+            dayName(res, d.date).take(1),
             style = Type.secondary.copy(fontWeight = if (isNext) FontWeight.ExtraBold else FontWeight.Normal),
             color = if (isNext) colors.ink else colors.muted,
             softWrap = false,
@@ -413,7 +416,7 @@ fun EditEntryDialog(event: EventEntity, error: String?, onDismiss: () -> Unit, o
         title = { Text(stringResource(R.string.plant_edit_entry), Modifier.semantics { heading() }, style = Type.cardTitle, color = colors.ink) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.grid * 3)) {
-                Text(Texts.date(date), style = Type.cardTitle, color = colors.ink)
+                Text(Texts.date(c, date), style = Type.cardTitle, color = colors.ink)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 2), verticalArrangement = Arrangement.spacedBy(Spacing.grid * 2)) {
                     OutlineButton(stringResource(R.string.plant_day_before)) { date = date.minus(DatePeriod(days = 1)) }
                     OutlineButton(stringResource(R.string.plant_day_after)) { date = date.plus(DatePeriod(days = 1)) }

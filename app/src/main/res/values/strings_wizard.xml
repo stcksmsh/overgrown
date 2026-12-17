@@ -46,6 +46,7 @@
     <string name="wizard_place_name">Name of the place</string>
     <string name="wizard_city_offline">Can\'t search for cities right now. Check the connection, or enter coordinates under Advanced.</string>
     <string name="wizard_city_picked">Near %1$s</string>
+    <string name="wizard_city_far">%1$s (%2$d km)</string>
     <string name="wizard_advanced">Advanced</string>
 
     <string name="wizard_pot_title">The pot</string>

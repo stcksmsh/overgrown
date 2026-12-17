@@ -87,7 +87,7 @@ internal fun bringInReason(c: Context, b: BringIn, today: LocalDate): String {
     val low = b.coldest?.value ?: return Texts.eventWhat(c, b.event, today)
     val whole = low.roundToInt()
     val degrees = c.getString(R.string.help_low, if (whole < 0) "\u2212${-whole}" else "$whole")
-    return c.getString(R.string.bring_in_reason, degrees, Texts.night(b.coldest.date))
+    return c.getString(R.string.bring_in_reason, degrees, Texts.night(c, b.coldest.date))
 }
 
 /**

@@ -65,7 +65,7 @@ internal fun WelcomeBackCard(back: WelcomeBack, onPlant: (Long) -> Unit, onClose
         }
         // Weekdays counted from the leave day, so each day of the trip's first week reads as its name.
         for (w in back.waited) {
-            OpenLine(stringResource(R.string.back_due_since, w.plant.name, Texts.day(w.since, back.trip.leave))) { onPlant(w.plant.id) }
+            OpenLine(stringResource(R.string.back_due_since, w.plant.name, Texts.day(c, w.since, back.trip.leave))) { onPlant(w.plant.id) }
         }
         for (e in back.weather) {
             OpenLine(stringResource(R.string.back_weather, Texts.eventWhat(c, e, back.trip.leave), Texts.eventPlants(c, e))) { onPlant(e.plants.first().id) }

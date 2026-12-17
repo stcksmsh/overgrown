@@ -53,7 +53,7 @@ class WizardWhereTest : WizardTestSupport() {
     @Test
     fun aLocationFixIsRoundedBeforeItIsKept() {
         val st = WizardState("")
-        st.useLocation(44.81234, 20.46789, listOf(City("Belgrade", "Serbia", 44.82, 20.47)))
+        st.useLocation(44.81234, 20.46789, listOf(City("Belgrade", "Serbia", 44.82, 20.47)), compose.activity.getString(R.string.wizard_city_far))
         assertEquals("44.81", st.lat)
         assertEquals("20.47", st.lon)
         assertEquals(44.81, st.latitude()!!, 0.0)
@@ -65,7 +65,7 @@ class WizardWhereTest : WizardTestSupport() {
     @Test
     fun aFarCityGivesTheDistanceAndNoPlaceName() {
         val st = WizardState("")
-        st.useLocation(30.0, -40.0, listOf(City("Horta", "Portugal", 38.53, -28.64)))
+        st.useLocation(30.0, -40.0, listOf(City("Horta", "Portugal", 38.53, -28.64)), compose.activity.getString(R.string.wizard_city_far))
         assertEquals("Horta, Portugal (1408 km)", st.cityPicked)
         assertEquals("", st.placeName)
         assertEquals("30", st.lat)

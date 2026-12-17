@@ -86,7 +86,7 @@ internal fun massChangeSpoken(c: Context, m: MassChange): String {
         else -> c.resources.getQuantityString(R.plurals.weigh_change_more, quantity(n), n)
     }
     val rate = m.perDay?.let { grams(it) }?.takeIf { it != "0" } ?: return change
-    return "$change, ${c.resources.getQuantityString(R.plurals.weigh_rate_spoken, quantity(rate), rate)}"
+    return c.getString(R.string.list_pair, change, c.resources.getQuantityString(R.plurals.weigh_rate_spoken, quantity(rate), rate))
 }
 
 /** To the nearest tenth, without the sign and without a trailing ".0": "1.5", "180". */

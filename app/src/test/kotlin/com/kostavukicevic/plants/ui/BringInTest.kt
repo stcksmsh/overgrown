@@ -212,7 +212,7 @@ class BringInTest {
         val e = sample(AlertType.ROOT_FREEZE_CAUTION, 1)
         val night = LocalDate(2026, 11, 25)
         fun reason(low: Double) = bringInReason(compose.activity, BringIn(e.plants.single(), BALCONY, e, EventNight(night, low, e.severity)), night)
-        fun expected(degrees: String) = s(R.string.bring_in_reason, degrees, Texts.night(night))
+        fun expected(degrees: String) = s(R.string.bring_in_reason, degrees, Texts.night(compose.activity, night))
         assertEquals(expected("\u22125 °C"), reason(-5.2))
         assertEquals(expected("\u22126 °C"), reason(-5.6))
         assertEquals(expected("0 °C"), reason(-0.4))
@@ -227,7 +227,7 @@ class BringInTest {
         waitFor(s(R.string.bring_in_title, "Juniper", BALCONY.name))
         // The first of the two -4 °C nights, tomorrow.
         val coldest = g.garden.today().plus(DatePeriod(days = 1))
-        val reason = s(R.string.bring_in_reason, "\u22124 °C", Texts.night(coldest))
+        val reason = s(R.string.bring_in_reason, "\u22124 °C", Texts.night(compose.activity, coldest))
         compose.onAllNodesWithText(reason).assertCountEquals(2)
         // Two cards, one explainer, on the first.
         compose.onAllNodesWithText(s(R.string.bring_in_explainer)).assertCountEquals(1)

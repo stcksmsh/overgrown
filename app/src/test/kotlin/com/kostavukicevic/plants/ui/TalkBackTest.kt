@@ -72,6 +72,7 @@ class TalkBackTest {
     val rules: RuleChain = RuleChain.outerRule(RegisterHostActivity()).around(compose)
 
     private fun s(id: Int, vararg args: Any) = compose.activity.getString(id, *args)
+    private fun q(id: Int, n: Int, vararg args: Any) = compose.activity.resources.getQuantityString(id, n, *args)
 
     private fun waitFor(matcher: SemanticsMatcher) =
         compose.waitUntil(15_000) { compose.onAllNodes(matcher).fetchSemanticsNodes().isNotEmpty() }
@@ -401,10 +402,10 @@ class TalkBackTest {
     fun thePotGaugeSaysHowMuchWaterIsLeft() {
         var left by mutableStateOf(0.62f)
         compose.setContent { OvergrownTheme { PotGauge(left, PotGaugeSize.Medium) } }
-        compose.onNodeWithContentDescription(s(R.string.pot_gauge_description, 62)).assertExists()
+        compose.onNodeWithContentDescription(q(R.plurals.pot_gauge_description, 62, 62)).assertExists()
         left = 0.1f
-        compose.onNodeWithContentDescription(s(R.string.pot_gauge_description, 10)).assertExists()
-        compose.onNodeWithContentDescription(s(R.string.pot_gauge_description, 62)).assertDoesNotExist()
+        compose.onNodeWithContentDescription(q(R.plurals.pot_gauge_description, 10, 10)).assertExists()
+        compose.onNodeWithContentDescription(q(R.plurals.pot_gauge_description, 62, 62)).assertDoesNotExist()
     }
 
     @Test
@@ -416,14 +417,14 @@ class TalkBackTest {
         compose.setContent { OvergrownTheme { DayStrip(shown, next = null) } }
         val strip = hasContentDescription(s(R.string.plant_next_days), substring = true)
         val first = node(strip).config[SemanticsProperties.ContentDescription].single()
-        assertTrue(first, first.contains(s(R.string.plant_strip_day, "Tue", 50)))
+        assertTrue(first, first.contains(q(R.plurals.plant_strip_day, 50, "Tue", 50)))
         assertFalse(first, first.contains(s(R.string.plant_strip_frost)))
 
         shown = days(0.2, frostOn = 1)
         compose.waitForIdle()
         val second = node(strip).config[SemanticsProperties.ContentDescription].single()
-        assertTrue(second, second.contains(s(R.string.plant_strip_day, "Tue", 20)))
-        assertTrue(second, second.contains("${s(R.string.plant_strip_day, "Wed", 20)}, ${s(R.string.plant_strip_frost)}"))
+        assertTrue(second, second.contains(q(R.plurals.plant_strip_day, 20, "Tue", 20)))
+        assertTrue(second, second.contains("${q(R.plurals.plant_strip_day, 20, "Wed", 20)}, ${s(R.string.plant_strip_frost)}"))
     }
 
     @Test
@@ -431,7 +432,7 @@ class TalkBackTest {
         val days = (0 until 10).map { i -> OutlookDay(TODAY.plus(DatePeriod(days = i)), 0.5, frost = i == 1, rain = false, heat = false, strong = i == 1) }
         compose.setContent { OvergrownTheme { DayStrip(days, next = null) } }
         val text = node(hasContentDescription(s(R.string.plant_next_days), substring = true)).config[SemanticsProperties.ContentDescription].single()
-        assertTrue(text, text.contains("${s(R.string.plant_strip_day, "Wed", 50)}, severe frost"))
-        assertFalse(text, text.contains("${s(R.string.plant_strip_day, "Wed", 50)}, frost"))
+        assertTrue(text, text.contains("${q(R.plurals.plant_strip_day, 50, "Wed", 50)}, severe frost"))
+        assertFalse(text, text.contains("${q(R.plurals.plant_strip_day, 50, "Wed", 50)}, frost"))
     }
 }

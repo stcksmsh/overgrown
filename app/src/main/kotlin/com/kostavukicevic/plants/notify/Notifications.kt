@@ -186,7 +186,8 @@ object Notifier {
             Action.RepotOrWaterDaily -> c.getString(R.string.notif_repot_title, plantName)
             else -> c.getString(R.string.notif_reminder_title, plantName)
         }
-        val text = (listOfNotNull(if (prompt) Texts.action(c, action, boris) else null) + reminders.map { Texts.reminder(c, it) }).joinToString(" ")
+        val text = (listOfNotNull(if (prompt) Texts.action(c, action, boris) else null) + reminders.map { Texts.reminder(c, it) })
+            .reduceOrNull { a, b -> c.getString(R.string.two_sentences, a, b) } ?: ""
         val b = NotificationCompat.Builder(c, CHANNEL_PROMPTS)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(title)

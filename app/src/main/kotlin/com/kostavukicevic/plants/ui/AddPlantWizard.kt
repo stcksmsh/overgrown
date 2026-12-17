@@ -67,6 +67,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -352,13 +353,13 @@ internal class WizardState(acquiredOn: String) {
         newPlace = true; placeId = null; rain = DEFAULT_RAIN; wind = DEFAULT_WIND; light = DEFAULT_LIGHT
     }
 
-    /** A location fix: rounded before it is kept, labelled by the nearest city; a typed place name stays. */
-    fun useLocation(latitude: Double, longitude: Double, cities: List<City>) {
+    /** A location fix: rounded before it is kept, labelled by the nearest city; a typed place name stays. [far] is R.string.wizard_city_far. */
+    fun useLocation(latitude: Double, longitude: Double, cities: List<City>, far: String) {
         val la = roundCoordinate(latitude)
         val lo = roundCoordinate(longitude)
         lat = plain(la); lon = plain(lo)
         val near = nearestCity(cities, la, lo)
-        cityPicked = near?.let(::cityLabel) ?: "$lat, $lon"
+        cityPicked = near?.let { cityLabel(it, far) } ?: "$lat, $lon"
         // A far city is not a fitting name, so the person names the place then.
         if (placeName.isBlank() && near != null && near.km <= NEAR_KM) placeName = near.city.name
     }
@@ -848,8 +849,10 @@ private fun WhereStep(st: WizardState, places: List<PlaceEntity>, plants: List<P
     if (outdoor) UseMyLocation(st)
     if (failed) ErrorText(stringResource(R.string.wizard_city_offline))
     if (searched && !failed && matches.isEmpty()) Text(stringResource(R.string.city_none), style = Type.secondary, color = c.ink)
+    val res = LocalResources.current
     for (m in matches) {
-        val label = listOf(m.name, m.region).filter { it.isNotBlank() }.joinToString(", ")
+        val label = listOf(m.name, m.region).filter { it.isNotBlank() }
+            .reduceOrNull { a, b -> res.getString(R.string.list_pair, a, b) } ?: ""
         Text(
             label,
             Modifier.fillMaxWidth().heightIn(min = Spacing.minTouchTarget).clip(RoundedCornerShape(Radius.button))
@@ -881,6 +884,7 @@ private fun WhereStep(st: WizardState, places: List<PlaceEntity>, plants: List<P
 private fun UseMyLocation(st: WizardState) {
     val c = Overgrown.colors
     val context = LocalContext.current
+    val far = stringResource(R.string.wizard_city_far)
     // Not saved: rotation cancels the fix with this scope, and the button is simply there again.
     val scope = rememberCoroutineScope()
     var locating by remember { mutableStateOf(false) }
@@ -890,7 +894,7 @@ private fun UseMyLocation(st: WizardState) {
         scope.launch {
             try {
                 val fix = currentLocation(context)
-                if (fix == null) problem = R.string.wizard_location_unavailable else st.useLocation(fix.latitude, fix.longitude, loadCities(context))
+                if (fix == null) problem = R.string.wizard_location_unavailable else st.useLocation(fix.latitude, fix.longitude, loadCities(context), far)
             } finally {
                 locating = false
             }
