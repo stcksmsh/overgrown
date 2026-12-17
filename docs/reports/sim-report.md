@@ -15,7 +15,7 @@ The share of prompts (water now, or check the soil) the person answered "too wet
 | Scenario | Engine, still wet | Baseline, still wet |
 |---|---:|---:|
 | belgrade, outdoor | 30 % | 12 % |
-| belgrade, indoor | 26 % | 7 % |
+| belgrade, indoor | 26 % | 10 % |
 | seville, outdoor | 31 % | 15 % |
 | edinburgh, outdoor | 37 % | 13 % |
 
@@ -35,12 +35,12 @@ Per plant per year unless stated, averaged over plants.
 |---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | belgrade, outdoor | engine, provider ET0 | 18.4 | 0.1 | 0.5 | 66.6 | 30 % | 1.0 | 15 % | 8.5 | 0 % | 29 % | 0.0 | 0 |
 | belgrade, outdoor | engine, Hargreaves only | 23.7 | 0.1 | 0.7 | 66.7 | 30 % | 1.0 | 19 % | 9.0 | 0 % | 37 % | 0.0 | 0 |
-| belgrade, outdoor | baseline | 57.0 | 5.7 | 7.3 | 53.6 | 12 % | 3.0 | 57 % | 6.0 | 13 % | 66 % | 0.0 | 0 |
-| belgrade, indoor | engine, provider ET0 | 10.7 | 0.5 | 0.6 | 63.4 | 26 % | 2.0 | 19 % | 11.5 | 13 % | 25 % | 0.0 | 3 |
-| belgrade, indoor | baseline | 104.4 | 0.0 | 0.8 | 41.6 | 7 % | 7.0 | 61 % | 4.5 | 40 % | 43 % | 0.0 | 3 |
+| belgrade, outdoor | baseline | 55.0 | 5.8 | 7.3 | 53.3 | 12 % | 3.0 | 52 % | 6.0 | 7 % | 65 % | 0.0 | 0 |
+| belgrade, indoor | engine, provider ET0 | 10.6 | 0.5 | 0.6 | 63.8 | 26 % | 2.0 | 19 % | 11.5 | 13 % | 25 % | 0.0 | 3 |
+| belgrade, indoor | baseline | 60.0 | 0.2 | 3.5 | 51.9 | 10 % | 6.0 | 40 % | 7.0 | 33 % | 38 % | 0.0 | 3 |
 | seville, outdoor | engine, provider ET0 | 23.6 | 0.1 | 0.4 | 83.7 | 31 % | 1.0 | 20 % | 11.0 | 0 % | 28 % | 0.0 | 0 |
 | seville, outdoor | engine, Hargreaves only | 24.6 | 0.2 | 0.7 | 83.5 | 31 % | 1.0 | 20 % | 13.5 | 0 % | 31 % | 0.0 | 0 |
-| seville, outdoor | baseline | 40.2 | 4.8 | 10.1 | 79.3 | 15 % | 1.0 | 37 % | 5.0 | 0 % | 45 % | 0.0 | 0 |
+| seville, outdoor | baseline | 40.3 | 4.8 | 10.0 | 79.1 | 15 % | 1.0 | 39 % | 5.0 | 0 % | 45 % | 0.0 | 0 |
 | edinburgh, outdoor | engine, provider ET0 | 18.4 | 0.1 | 0.2 | 45.9 | 37 % | 2.0 | 24 % | 14.0 | 7 % | 29 % | 0.0 | 0 |
 | edinburgh, outdoor | engine, Hargreaves only | 31.3 | 0.2 | 0.7 | 43.9 | 35 % | 2.0 | 24 % | 10.0 | 10 % | 44 % | 0.0 | 0 |
-| edinburgh, outdoor | baseline | 43.0 | 5.2 | 3.3 | 32.9 | 13 % | 5.0 | 53 % | 7.0 | 20 % | 53 % | 0.0 | 0 |
+| edinburgh, outdoor | baseline | 40.5 | 5.7 | 3.6 | 34.0 | 13 % | 4.0 | 50 % | 5.0 | 17 % | 54 % | 0.0 | 0 |
