@@ -76,9 +76,6 @@ import kotlinx.datetime.plus
 /** Boris's mark when he wants something: big, but well under a quarter of the screen. */
 internal val BIG_BORIS_MARK = 112.dp
 
-/** The tallest the big Boris row may grow, line included. */
-internal val BIG_BORIS_MAX = 200.dp
-
 /** The search field shows only when more plants than this are resting as tiles. */
 internal const val HOME_SEARCH_THRESHOLD = 8
 
@@ -189,7 +186,7 @@ internal fun HomeContent(
                 ) {
                     Row(
                         Modifier.fillMaxWidth()
-                            .heightIn(min = Spacing.minTouchTarget, max = BIG_BORIS_MAX)
+                            .heightIn(min = Spacing.minTouchTarget)
                             .clickable(onClickLabel = voicedResource(R.string.home_ask_open), role = Role.Button) {
                                 when (val t = homeTap(top)) {
                                     is HomeTap.Plant -> onPlant(t.id)

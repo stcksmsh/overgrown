@@ -306,7 +306,7 @@ class AccessibilityTest(private val fontScale: Float) {
         show { App(null) }
         waitForText(name)
         audit("Today with a 12-letter name", s(R.string.today_title))
-        compose.onAllNodesWithText(name)[0].performClick()
+        compose.onAllNodesWithText(name)[0].performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         waitFor(hasText(name) and isHeading())
         audit("Plant screen with a 12-letter name", name)
     }

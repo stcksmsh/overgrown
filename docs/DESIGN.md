@@ -92,7 +92,7 @@ Sizes are sp and must scale with the system font size up to 1.3x without clippin
 
 Mocked: Home (#196, D128), Plant, Add plant step 1 (name search + pick by look).
 
-**Home, as built (D128).** The one main screen. Boris at the top: big (112.dp mark, row at most 200.dp) when a plant needs you, small with one line when nothing does; with one ask his line leaves the dose to the card (D52). Below him, a card for each plant that needs you, then the other plants as tiles; a search field once more than 8 plants rest as tiles.
+**Home, as built (D128).** The one main screen. Boris at the top: big (112.dp mark; the row grows with his line, uncapped, so large text is never cut) when a plant needs you, small with one line when nothing does; with one ask his line leaves the dose to the card (D52). Below him, a card for each plant that needs you, then the other plants as tiles; a search field once more than 8 plants rest as tiles.
 
 **Add plant 1, as built (D118).** The name search ignores case, Serbian script, diacritics and English plural endings on the typed name, ranks the whole name, then a whole word, then a word's start, then letters inside a word, and only when nothing matches as typed allows wrong letters: none under 4 letters, one from 4, two from 8. A row is labelled by a name in the script the person typed when one matched. Every plant sharing a shown name is listed, each with one line telling it apart (its hint, else its accepted name). Under "Not sure? Pick what it looks like." an Indoors / Outdoors pair of tiles switches the look tiles between the houseplant looks and the balcony looks; leafy herb is in both. Switching group drops a picked look the new group does not show.
 
