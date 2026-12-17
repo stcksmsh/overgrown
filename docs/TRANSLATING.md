@@ -11,11 +11,15 @@ Overgrown is translated on Hosted Weblate. This page tells translators what they
 - Count-dependent text is a `<plurals>` entry. Weblate shows one box for each plural form your language has; fill in each one.
 - Some strings are marked `translatable="false"` (the app name, sentence joins, unit formats). Weblate does not show them.
 - Plant names, care advice and toxicity text come from the care database (`overgrown-data`). They are not in Weblate and are not translated here.
+- The app offers a language only once at least 95% of its strings are translated. Below that, the language is left out of the app and its users see English.
+- A string that is still missing in an offered language shows in English until someone translates it.
 - A translation is a Contribution under `CLA.md`. That agreement is still a draft, and no outside contribution can be merged until the reviewed version is in place.
 
 ## For the owner: Hosted Weblate settings
 
-Create one project, then add the components through discovery.
+The Hosted Weblate project already exists: "Overgrown", slug `overgrown`, licence GPL-3.0-only, in a trial workspace. Unverified: whether the Libre plan covers it. The Libre approval was granted for Aegis, and nothing in this repository shows that it extends to another project. Check that on Hosted Weblate before the trial ends.
+
+In that project, add the first component, turn on discovery for the rest, and connect the repository.
 
 1. Add a component from the repository:
    - Source code repository: `https://github.com/stcksmsh/overgrown.git`
@@ -54,5 +58,10 @@ Serbian has two scripts. `values-sr` holds Cyrillic and `values-b+sr+Latn` holds
 ### What the build does with new languages
 
 - `res/resources.properties` sets `unqualifiedResLocale=en`, so the plain `values/` folder is English.
-- `androidResources { generateLocaleConfig = true }` in `app/build.gradle.kts` lists every `values-*` folder in a generated locale config. Android 13 and later then offer the language in the app's language setting, with no manifest change.
-- A language that is only partly translated falls back to English string by string.
+- On every build, `app/build.gradle.kts` (`TranslatedLocales`) counts each `values-<language>/` folder against the translatable entries in `values/strings*.xml`. A string counts when its text is not empty. A `<plurals>` entry counts once, when its `other` form is filled. A `<string-array>` counts once, when every item is filled. Folders that are not a language, such as `values-night`, are ignored.
+- A language with at least 95% counted is offered. The rest are not. English is always offered.
+- The `writeLocalesConfig` task writes `res/xml/locales_config.xml` with the offered languages, and the manifest names it as `android:localeConfig`. Android 13 and later show those languages in the app's language setting.
+- `androidResources { localeFilters }` keeps only the offered languages in the APK, so a language below 95% ships nothing. This also drops the translations that AndroidX libraries bring for other languages.
+- Lint reports `MissingTranslation` as a warning, not an error, because a missing string in an offered language falls back to English.
+- Nothing here needs editing for a new language: when Weblate's pull request brings a folder past 95%, the next build offers it.
+- Unverified until a build with a region or script translation: that `localeFilters` takes BCP-47 tags such as `pt-BR` and `sr-Latn`. Today the list is only `en`.
