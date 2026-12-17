@@ -28,6 +28,7 @@ Merged in the cloud + laptop run:
 - #190 README rewrite (ab0a6bb).
 - #192 baseline interval from the engine and indoor dry learned-use ceiling 1.5x reference (D127, 2b127bb).
 - #193 locale-aware times, decimals and lists (d4ef030).
+- #196 one home screen (D128): Boris at the top, cards for plants that need you, other plants as tiles; Today and Plants tabs removed. Goldens re-recorded on the laptop.
 
 ## Translations
 
@@ -42,7 +43,7 @@ Merged in the cloud + laptop run:
 
 ## Next, in order
 
-The owner's order (D114, D116). Cloud-written PRs: the laptop builds each, re-records its goldens and reviews it before merging.
+The owner's order (D114, D116). Cloud-written PRs: reviews run in the cloud; the laptop builds each and re-records its goldens before merging.
 
 1. D114 polish (sent to the owner; owner picks): Other-name indoor preset; warmth temps to tuning; cold-glass warning; evenly-moist indoors (item 5); shared-name hits past the 8 limit; "not supported yet" names (air plant, lucky bamboo, Venus flytrap) need data rows; opt-in "Send feedback" (launch); test hygiene from #171/#172 (`runBlocking` on the main looper in `logged()`, MigrationTest only got a timeout raise); find the intermittent app test hang from the STARTED lines when it recurs.
 2. Minors left from the #187 and #193 reviews: bring-in "Why?" indent at large fonts; week sheet text-alert rows sit tight under the heading; "Not sure?" label tight to its chips at 2.0x; `PlacesScreen.kt` ~43 joins on-screen names with `joinToString(", ")`; LocaleFormatTest `listsJoinThroughListPair` rebuilds the join instead of calling the screens; weighing entries at 2.0x wrap times like "8:00 AM:" before the mass (goldens `weighing_entries_light_2.0x`, `weighing_edit_light_2.0x`).
@@ -50,6 +51,8 @@ The owner's order (D114, D116). Cloud-written PRs: the laptop builds each, re-re
 4. Launch: Play closed test, then Play and F-Droid production (planner item 8, D114, D115).
 5. Evenly-moist indoor use: a fern-type pot is under-predicted about 3x when wet; wait for more weighings.
 6. The old items. Data docs: D20 rosemary -3.8 stays; D17/PIPELINE WFO-synonym tie, P171 genus names. outdoor-hardy-flowering-shrub min_temp_c still null. Pelargonium 55 F line is generic (data D22). Polish backlog `.claude/tmp/c26/backlog-open.md`. Owner report 4: a walk-through of add-plant and the daily check-in with captures.
+
+- Boris, later (owner's words after the #196 mock): "we also want less janky pictures eventually, and idle animations and animations for transitions and everything. Like if it's cold, he should shiver. If it's raining, he should be damp, right? But for now, it's good." Rule: trace the owner's Boris art and keep animations simple; never draw a new character.
 
 ## Waiting on the owner
 
