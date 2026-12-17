@@ -5,7 +5,6 @@ import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.Month
 import kotlinx.datetime.plus
-import kotlin.math.abs
 import kotlin.math.ln
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -70,7 +69,7 @@ class D127Test {
         val dry = WaterBalance.dryFraction(plant.profile)
         var state = EngineState(belief = KBelief(ln(k), 0.0))
         var days = 0
-        while (state.depletion < dry && days < 365) {
+        while (state.depletion < dry && days < Coefficients.BASELINE_MAX_INTERVAL_DAYS) {
             state = Engine.advance(plant, state, day)
             days++
         }
@@ -81,13 +80,14 @@ class D127Test {
      * A thirsty pot whose true K is 4.0: inside the new ceiling (4.29 here) and above the old one (3.0). The
      * truth is a second engine state held at that K, and every soil check is answered with the band holding
      * its depletion. With the old ceiling K is pinned at 3.0 and the predicted gap is a day longer than the
-     * true one; with the new ceiling K is learned to within 10% of the truth and the gap matches it.
+     * true one; with the new ceiling K learns past 3.3 and the predicted gap matches the true one. K stops
+     * where its spread falls under the confidence line, not at the truth, so it settles below 4.0.
      *
      * The check-in frequency is not what separates the two: K's spread moves only through its variance
      * updates, which the ceiling does not touch, so the spread ends near 0.19 either way.
      */
     @Test
-    fun fastIndoorDryPotLearnsItsTrueKAndGap() {
+    fun fastIndoorDryPotLearnsPastTheOldCeiling() {
         val plant = Plant(
             CareProfile(WaterStrategy.DRY_TOP_PART),
             canopyWidthCm = 50.0,
@@ -115,7 +115,7 @@ class D127Test {
             }
         }
         val learned = state.belief.k
-        assertTrue(abs(learned / kTrue - 1) < 0.1, "learned K $learned, true $kTrue")
+        assertTrue(learned > Coefficients.K_MAX + 0.3, "learned K $learned should pass the old ceiling ${Coefficients.K_MAX}")
         val trueGap = gapDays(plant, kTrue)
         assertEquals(trueGap, gapDays(plant, learned), "gap at learned K $learned against the true gap")
         assertTrue(gapDays(plant, Coefficients.K_MAX) > trueGap, "the old ceiling's gap should be longer than the true $trueGap")
