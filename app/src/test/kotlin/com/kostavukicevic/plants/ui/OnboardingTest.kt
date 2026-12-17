@@ -248,8 +248,8 @@ class OnboardingTest {
         plant(g, "Fern", place(g, "Hall"))
         compose.setContent { OvergrownTheme { App(null) } }
         waitFor(s(R.string.today_title))
-        // Home has no reminders-off line.
-        gone(s(R.string.notifications_off))
+        // Home carries the reminders-off line, as at launch, until the question is asked.
+        waitFor(s(R.string.notifications_off))
         savePlant()
         waitFor(s(R.string.notifications_reason))
         compose.onNode(isDialog()).assertExists()

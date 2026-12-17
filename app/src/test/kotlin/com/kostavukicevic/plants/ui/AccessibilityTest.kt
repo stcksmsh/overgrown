@@ -132,6 +132,8 @@ class AccessibilityTest(private val fontScale: Float) {
     fun theTopMenuListsPlacesAndEditPlace() {
         val g = useTestDatabase()
         plant(g, "Boris", place(g, "Hall"))
+        // An empty place, because only a place with no plants is deleted with Undo.
+        place(g, "Shed")
         show { App(null) }
         waitForText("Boris")
         audit("Today", s(R.string.today_title))
@@ -148,6 +150,9 @@ class AccessibilityTest(private val fontScale: Float) {
         audit("Edit place", s(R.string.edit_place_title))
         back()
         waitFor(hasContentDescription(s(R.string.edit_named, "Hall")))
+        compose.onNodeWithContentDescription(s(R.string.delete_named, "Shed")).performClick()
+        waitForText(s(R.string.undo))
+        audit("Places with the Undo snackbar", s(R.string.places_title))
         back()
     }
 

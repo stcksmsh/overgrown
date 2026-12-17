@@ -1104,7 +1104,7 @@ Reverses DESIGN section 9, decision 3 (two tabs, Today and Plants). The owner fo
 
 The app now opens on one home screen (`HomeScreen`): Boris at the top, then a card for each plant that needs you, then the other plants as tiles. There are no bottom tabs; back from home leaves the app, and every route that used to land on Today or Plants lands on home. Places and Settings stay behind the top-bar icon. When Boris wants something his mark is `BIG_BORIS_MARK` = 112.dp, well under a quarter of the screen, and his row, line included, grows no taller than `BIG_BORIS_MAX` = 200.dp. With nothing to ask he is small and says one line. A search field shows only when more than `HOME_SEARCH_THRESHOLD` = 8 plants rest as tiles.
 
-With one ask on screen, Boris's line names the plant and what to do but not the dose; the card carries the amount (D52), in both voices. `TodayScreen`, `PlantsScreen` and their card file are removed rather than kept beside home. Deleting a plant now happens only from its own screen, behind a confirm dialog; Undo stays on places, events and weighings.
+With one ask on screen, Boris's line names the plant and what to do but not the dose; the card carries the amount (D52), in both voices. `TodayScreen.kt` became `HomeScreen.kt`, and `PlantsScreen.kt` and the old `TodayContent` list are removed rather than kept beside home. `TodayCards.kt` stays: home draws its alert cards, action cards and resting tiles. Deleting a plant now happens only from its own screen, behind a confirm dialog; Undo stays on places, events and weighings.
 
 Rejected: keeping the tabs with Boris added on top (the owner called the tabs unnecessary); keeping the Plants list as a second screen behind an icon (a near-duplicate of the home tiles).
 

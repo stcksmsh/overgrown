@@ -25,7 +25,7 @@ import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 
-/** Golden images of the two tabs, the Places list, the top-bar menu and the snackbars, light and dark, at 1.0x, 1.3x and 2.0x. */
+/** Golden images of the empty home screen, the Places list, the top-bar menu and the snackbars, light and dark, at 1.0x, 1.3x and 2.0x. */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w400dp-h800dp-xhdpi")
@@ -123,6 +123,19 @@ class ListsScreenshotTest(private val dark: Boolean, private val fontScale: Floa
         compose.onNodeWithContentDescription(s(R.string.delete_named, "Hall")).performClick()
         waitFor(s(R.string.place_in_use, "Hall", "Boris, Fern"))
         capture("place_in_use")
+    }
+
+    // Place delete is the one delete left with Undo, so its snackbar is the Undo golden.
+    @Test
+    fun placeDeletedWithUndo() {
+        place(g, "Hall")
+        place(g, "Kitchen window")
+        start()
+        openPlaces()
+        waitFor(s(R.string.delete_named, "Kitchen window"), description = true)
+        compose.onNodeWithContentDescription(s(R.string.delete_named, "Kitchen window")).performClick()
+        waitFor(s(R.string.deleted, "Kitchen window"))
+        capture("place_undo_snackbar")
     }
 
     companion object {

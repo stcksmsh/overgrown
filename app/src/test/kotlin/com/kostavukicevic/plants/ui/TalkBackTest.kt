@@ -155,9 +155,11 @@ class TalkBackTest {
     }
 
     @Test
-    fun theAppsTabsMenuListsSnackbarEditPlaceAndSettingsNameEveryButton() {
+    fun theAppsMenuListsSnackbarEditPlaceAndSettingsNameEveryButton() {
         val g = useTestDatabase()
         plant(g, "Boris", place(g, "Hall"))
+        // An empty place, because only a place with no plants is deleted with Undo.
+        place(g, "Shed")
         compose.setContent { OvergrownTheme { App(null) } }
         waitForText("Boris")
         assertEveryClickableNamed("Today")
@@ -174,6 +176,11 @@ class TalkBackTest {
         assertEveryClickableNamed("Edit place")
         back()
         waitFor(hasContentDescription(s(R.string.edit_named, "Hall")))
+        compose.onNodeWithContentDescription(s(R.string.delete_named, "Shed")).performClick()
+        waitForText(s(R.string.undo))
+        assertEveryClickableNamed("Places with the Undo snackbar")
+        compose.onNodeWithText(s(R.string.undo)).performClick()
+        waitFor(hasContentDescription(s(R.string.edit_named, "Shed")))
         back()
 
         compose.onNodeWithContentDescription(s(R.string.top_menu)).performClick()
