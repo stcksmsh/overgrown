@@ -128,8 +128,13 @@ class HomeScreenTest {
         compose.onAllNodesWithTag(HOME_BORIS_BLOCK_TAG).assertCountEquals(1)
         compose.onAllNodesWithTag(BORIS_MARK_TAG, useUnmergedTree = true).assertCountEquals(0)
         assertTrue(compose.onAllNodesWithTag(APP_MARK_TAG, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
-        val line = Texts.action(compose.activity, water, false)
+        // The block's line is the plain ask and the card under it keeps the plain dose (brief item 4, D52), so the
+        // block shows the plain words and none of Boris's.
+        val line = s(R.string.home_ask_water)
         assertTrue(compose.onAllNodesWithText(line, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        val dose = s(R.string.today_water_dose, Texts.roundDose(water.doseMl))
+        assertTrue(compose.onAllNodesWithText(dose, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        compose.onAllNodesWithText(s(R.string.home_ask_water_boris), useUnmergedTree = true).assertCountEquals(0)
     }
 
     @Test

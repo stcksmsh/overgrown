@@ -97,7 +97,7 @@ class AwayTest {
         runBlocking { g.settings.setAway(AwayPeriod(LocalDate(2026, 11, 23), LocalDate(2026, 11, 30))) }
         showToday()
         waitFor(s(R.string.away_until, "Monday"))
-        compose.onNodeWithText(s(R.string.away_im_back)).performClick()
+        compose.onNodeWithText(s(R.string.away_im_back)).performScrollTo().performClick()
         waitGone(s(R.string.away_until, "Monday"))
         waitStored(null)
         compose.onNodeWithText(s(R.string.away_im_back)).assertDoesNotExist()

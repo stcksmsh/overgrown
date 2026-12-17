@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -29,9 +30,11 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.semantics.Role
 import com.kostavukicevic.plants.R
 import com.kostavukicevic.plants.Texts
@@ -143,9 +146,13 @@ internal fun ActionCard(s: PlantStatus, onOpen: () -> Unit, onWatered: (ranOutOf
             .clickable(onClick = onOpen).padding(Spacing.cardPaddingLarge),
         verticalArrangement = Arrangement.spacedBy(Spacing.grid * 3),
     ) {
-        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 3)) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.grid / 2)) {
-                Text(s.plant.name, Modifier.sharedPlant("name", "plant:${s.plant.id}"), style = Type.title, color = block.text, autoSize = WholeWords(Type.title.fontSize))
+        BoxWithConstraints {
+            val autoSize = WholeWords(Type.title.fontSize)
+            val iconSize = Spacing.grid * 16
+            val gap = Spacing.grid * 3
+            val icon = @Composable { PlantIcon(s.plant, block.text, iconSize) }
+            val texts = @Composable {
+                Text(s.plant.name, Modifier.sharedPlant("name", "plant:${s.plant.id}"), style = Type.title, color = block.text, autoSize = autoSize)
                 val body = when (action) {
                     is Action.WaterNow -> stringResource(R.string.today_water_dose, Texts.roundDose(action.doseMl))
                     is Action.CheckSoil -> stringResource(R.string.today_soil_question)
@@ -156,7 +163,22 @@ internal fun ActionCard(s: PlantStatus, onOpen: () -> Unit, onWatered: (ranOutOf
                 for (r in s.reminders) Text(Texts.reminder(c, r), style = Type.secondary, color = block.text)
                 s.inside?.let { Text(stringResource(R.string.inside_at, it.name), style = Type.secondary, color = block.text) }
             }
-            PlantIcon(s.plant, block.text, Spacing.grid * 16)
+            // The icon goes under the texts only when, beside it, the name would break a word even at its smallest
+            // size, as a 12-letter name does at 2.0x font scale in the card under Boris on the home screen.
+            val room = constraints.maxWidth - with(LocalDensity.current) { (iconSize + gap).roundToPx() }
+            val measurer = rememberTextMeasurer()
+            val beside = room > 0 && !measurer.measure(s.plant.name, Type.title.copy(fontSize = autoSize.smallest), constraints = Constraints(maxWidth = room)).breaksAWord()
+            if (beside) {
+                Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.grid / 2)) { texts() }
+                    icon()
+                }
+            } else {
+                Column(verticalArrangement = Arrangement.spacedBy(gap)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(Spacing.grid / 2)) { texts() }
+                    icon()
+                }
+            }
         }
         when (action) {
             is Action.WaterNow -> BesideOrUnder(under = Spacing.grid * 3, main = {
