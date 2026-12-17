@@ -352,13 +352,13 @@ internal class WizardState(acquiredOn: String) {
         newPlace = true; placeId = null; rain = DEFAULT_RAIN; wind = DEFAULT_WIND; light = DEFAULT_LIGHT
     }
 
-    /** A location fix: rounded before it is kept, labelled by the nearest city; a typed place name stays. */
-    fun useLocation(latitude: Double, longitude: Double, cities: List<City>) {
+    /** A location fix: rounded before it is kept, labelled by the nearest city; a typed place name stays. [far] is R.string.wizard_city_far. */
+    fun useLocation(latitude: Double, longitude: Double, cities: List<City>, far: String) {
         val la = roundCoordinate(latitude)
         val lo = roundCoordinate(longitude)
         lat = plain(la); lon = plain(lo)
         val near = nearestCity(cities, la, lo)
-        cityPicked = near?.let(::cityLabel) ?: "$lat, $lon"
+        cityPicked = near?.let { cityLabel(it, far) } ?: "$lat, $lon"
         // A far city is not a fitting name, so the person names the place then.
         if (placeName.isBlank() && near != null && near.km <= NEAR_KM) placeName = near.city.name
     }
@@ -890,7 +890,7 @@ private fun UseMyLocation(st: WizardState) {
         scope.launch {
             try {
                 val fix = currentLocation(context)
-                if (fix == null) problem = R.string.wizard_location_unavailable else st.useLocation(fix.latitude, fix.longitude, loadCities(context))
+                if (fix == null) problem = R.string.wizard_location_unavailable else st.useLocation(fix.latitude, fix.longitude, loadCities(context), context.getString(R.string.wizard_city_far))
             } finally {
                 locating = false
             }

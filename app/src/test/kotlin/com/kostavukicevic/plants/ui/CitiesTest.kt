@@ -23,7 +23,7 @@ class CitiesTest {
         val n = nearestCity(cities, 44.82, 20.46)!!
         assertEquals(City("Belgrade", "Serbia", 44.82, 20.47), n.city)
         assertEquals(0.79, n.km, 0.01)
-        assertEquals("Belgrade, Serbia", cityLabel(n))
+        assertEquals("Belgrade, Serbia", cityLabel(n, "%1\$s (%2\$d km)"))
     }
 
     @Test
@@ -31,7 +31,7 @@ class CitiesTest {
         val n = nearestCity(cities, 30.0, -40.0)!!
         assertEquals("Horta", n.city.name)
         assertEquals(1408.4, n.km, 0.5)
-        assertEquals("Horta, Portugal (1408 km)", cityLabel(n))
+        assertEquals("Horta, Portugal (1408 km)", cityLabel(n, "%1\$s (%2\$d km)"))
     }
 
     @Test

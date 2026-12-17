@@ -68,12 +68,13 @@ object Texts {
     fun alertSummary(c: Context, alerts: List<Alert>, today: LocalDate): String =
         alerts.groupBy { summaryLine(it.type) }
             .entries.sortedBy { (_, a) -> a.minOf { it.date } }
-            .joinToString(" ") { (line, a) ->
+            .map { (line, a) ->
                 val days = dayRuns(a.map { it.date }).map { (first, last) ->
                     if (first == last) day(first, today) else c.getString(R.string.today_day_range, day(first, today), day(last, today))
                 }.reduce { acc, run -> c.getString(R.string.today_day_list, acc, run) }
                 if (line == R.string.today_alert_waterlogging) c.getString(line) else c.getString(line, days)
             }
+            .reduceOrNull { acc, next -> c.getString(R.string.two_sentences, acc, next) } ?: ""
 
     @StringRes
     private fun summaryLine(type: AlertType) = when (type) {
@@ -136,7 +137,8 @@ object Texts {
     )
 
     /** The alert card's text, the event and then what to do: "Cold nights Mon-Wed. Move Boris and Fern against a wall." */
-    fun eventCard(c: Context, e: AlertEvent, today: LocalDate): String = "${eventWhat(c, e, today)} ${eventAdvice(c, e)}"
+    fun eventCard(c: Context, e: AlertEvent, today: LocalDate): String =
+        c.getString(R.string.two_sentences, eventWhat(c, e, today), eventAdvice(c, e))
 
     /** What the weather does over the event's days, by its severity: "Severe frost Mon-Wed." */
     fun eventWhat(c: Context, e: AlertEvent, today: LocalDate): String {
@@ -333,7 +335,7 @@ object Texts {
             else -> null
         } ?: return null
         val spell = s.state.daysSinceRain.takeIf { s.place.outdoor && s.inside == null && it >= 3 }?.let { c.resources.getQuantityString(R.plurals.reason_dry_spell, it, it) }
-        return listOfNotNull(base, spell).joinToString(" ")
+        return if (spell == null) base else c.getString(R.string.two_sentences, base, spell)
     }
 
     private fun reasonFor(c: Context, r: PromptReason) = when (r) {

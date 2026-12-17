@@ -235,19 +235,21 @@ fun DayStrip(days: List<OutlookDay>, next: LocalDate?) {
     val res = LocalResources.current
     val colors = Overgrown.colors
     val frost = days.filter { it.frost }
-    val description = buildString {
-        append(res.getString(R.string.plant_next_days)).append(". ")
+    val sentences = buildList {
+        add(res.getString(R.string.plant_next_days))
         for (d in days) {
             val parts = buildList {
-                add(res.getString(R.string.plant_strip_day, dayName(d.date), waterLeftPercent(d.waterLeft.toFloat())))
+                val pct = waterLeftPercent(d.waterLeft.toFloat())
+                add(res.getQuantityString(R.plurals.plant_strip_day, pct, dayName(d.date), pct))
                 if (d.frost) add(stripFrost(res, d))
                 if (d.rain) add(res.getString(R.string.plant_strip_rain))
                 if (d.heat) add(res.getString(R.string.plant_strip_heat))
                 if (d.date == next) add(res.getString(R.string.plant_strip_next))
             }
-            append(parts.joinToString(", ")).append(". ")
+            add(parts.reduce { acc, part -> res.getString(R.string.list_pair, acc, part) })
         }
-    }.trim()
+    }
+    val description = sentences.map { res.getString(R.string.sentence, it) }.reduce { acc, s -> res.getString(R.string.two_sentences, acc, s) }
     SurfaceCard {
         Column(Modifier.clearAndSetSemantics { contentDescription = description }, verticalArrangement = Arrangement.spacedBy(Spacing.grid * 3)) {
             Row(Modifier.fillMaxWidth()) {

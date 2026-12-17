@@ -84,7 +84,7 @@ fun EditPlaceScreen(placeId: Long?, onDone: () -> Unit) {
         searchError?.let { Text(stringResource(R.string.city_error, it), color = MaterialTheme.colorScheme.error) }
         if (searched && matches.isEmpty() && searchError == null) Text(stringResource(R.string.city_none))
         for (m in matches) {
-            Text("${m.name}, ${m.region}", Modifier.fillMaxWidth().clickable {
+            Text(stringResource(R.string.list_pair, m.name, m.region), Modifier.fillMaxWidth().clickable {
                 lat = m.latitude.toString(); lon = m.longitude.toString(); if (name.isBlank()) name = m.name; matches = emptyList()
             }.padding(vertical = 6.dp))
         }

@@ -54,8 +54,9 @@ internal fun haversineKm(lat1: Double, lon1: Double, lat2: Double, lon2: Double)
 internal fun nearestCity(cities: List<City>, lat: Double, lon: Double): NearestCity? =
     cities.map { NearestCity(it, haversineKm(lat, lon, it.lat, it.lon)) }.minByOrNull { it.km }
 
-/** The label the wizard shows after "Near": the city, with the distance when it is not close. */
-internal fun cityLabel(n: NearestCity): String = if (n.km <= NEAR_KM) n.city.label else "${n.city.label} (${n.km.roundToLong()} km)"
+/** The label the wizard shows after "Near": the city, with the distance when it is not close ([far] is R.string.wizard_city_far). */
+internal fun cityLabel(n: NearestCity, far: String): String =
+    if (n.km <= NEAR_KM) n.city.label else far.format(n.city.label, n.km.roundToLong())
 
 /** One city per line: name, country, latitude, longitude, tab-separated. A malformed line fails, since the asset is built. */
 internal fun parseCities(text: String): List<City> = text.lineSequence().filter { it.isNotEmpty() }.map { line ->

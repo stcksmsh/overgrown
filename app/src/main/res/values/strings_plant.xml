@@ -2,13 +2,16 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <!-- The plant screen (docs/DESIGN.md sections 5 and 6). -->
 <resources>
-    <string name="plant_type_and_place">%1$s · %2$s</string>
+    <string name="plant_type_and_place" translatable="false">%1$s · %2$s</string>
     <string name="plant_water_left_percent">%1$d%%</string>
     <string name="plant_water_left">water left</string>
 
     <string name="plant_next_days">Next 10 days</string>
     <string name="plant_frost_days">Frost %1$s</string>
-    <string name="plant_strip_day">%1$s: %2$d percent water left</string>
+    <plurals name="plant_strip_day">
+        <item quantity="one">%1$s: %2$d percent water left</item>
+        <item quantity="other">%1$s: %2$d percent water left</item>
+    </plurals>
     <string name="plant_strip_frost">frost</string>
     <string name="plant_strip_rain">rain</string>
     <string name="plant_strip_heat">heat</string>

@@ -63,6 +63,11 @@ android {
         compose = true
     }
 
+    // Lists the shipped values-* locales in a generated locale config, so Android 13+ offers a per-app language.
+    androidResources {
+        generateLocaleConfig = true
+    }
+
     // Robolectric screenshot tests need the merged resources (fonts, strings).
     testOptions {
         unitTests.isIncludeAndroidResources = true
