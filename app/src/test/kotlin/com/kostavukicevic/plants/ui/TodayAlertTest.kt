@@ -140,11 +140,12 @@ class TodayAlertTest {
     }
 
     @Test
-    fun theWeekLineFollowsTheVisibleEvents() {
+    fun borisSaysTheAlertUntilItIsDone() {
         val ids = heatWave(g, "Boris")
         val c = compose.activity
         val week = plainWeekLine(c, runBlocking { ids.map { g.garden.status(it)!! } }, g.garden.today())
-        val line = "$week ${Texts.eventSummary(c, visible(), g.garden.today())}"
+        // The alert makes Boris big, so his line is the alert's advice until it is done and he shrinks to the week line.
+        val line = Texts.eventAdvice(c, visible().first())
         showToday()
         waitForText(line)
         compose.onNodeWithText(s(R.string.alert_done)).performScrollTo().performClick()

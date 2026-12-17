@@ -73,7 +73,6 @@ class HomeScreenTest {
         val asks = homeAsks(listOf(fixture("Fern"), fixture("Moth orchid")), emptyList())
         assertTrue(asks.isEmpty())
         assertEquals(BorisSize.Compact, borisSize(asks))
-        assertEquals(HomeTap.Week, homeTap(asks))
     }
 
     @Test
@@ -93,8 +92,8 @@ class HomeScreenTest {
     fun theAlertIsTheMostUrgentAsk() {
         val asks = homeAsks(fullToday(), listOf(frost))
         assertEquals(HomeAsk.Alert(frost), asks.first())
-        assertEquals(HomeTap.Event(frost), homeTap(asks))
-        assertEquals(HomeTap.Plant(pothos.plant.id), homeTap(homeAsks(listOf(pothos), emptyList())))
+        assertEquals(HomeTap.Event(frost), homeTap(asks.first()))
+        assertEquals(HomeTap.Plant(pothos.plant.id), homeTap(homeAsks(listOf(pothos), emptyList()).first()))
     }
 
     @Test

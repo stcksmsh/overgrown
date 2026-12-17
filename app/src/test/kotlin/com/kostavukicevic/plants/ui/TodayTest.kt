@@ -327,11 +327,13 @@ class TodayTest {
     }
 
     @Test
-    fun nextToAnAlertTheWeekLineCarriesTheAlert() {
+    fun anAlertIsWhatBorisSaysFirst() {
         val frost = (25..27).map { Alert(AlertType.ROOT_FREEZE_STRONG, LocalDate(2026, 11, it)) }
         val list = listOf(fixture("Boris", alerts = frost, next = LocalDate(2026, 11, 28)))
         show(list)
-        compose.onNodeWithText("${plainWeekLine(compose.activity, list, TODAY)} Severe frost Wed-Fri.").assertExists()
+        // An alert is an ask, so Boris is big and says the alert's advice; the compact week line never carries it.
+        val top = homeAsks(list, alertEvents(list, TODAY)).first() as HomeAsk.Alert
+        compose.onNodeWithText(Texts.eventAdvice(compose.activity, top.event)).assertExists()
         val text = allText()
         for (never in NEVER) assertTrue("\"$never\" on Today: $text", text.none { it.contains(never, ignoreCase = true) })
     }

@@ -95,8 +95,6 @@ internal enum class BorisSize { Compact, Big }
 
 /** What a tap on Boris does. */
 internal sealed interface HomeTap {
-    /** Nothing is due: open the "This week" sheet. */
-    data object Week : HomeTap
     data class Plant(val id: Long) : HomeTap
     data class Event(val event: AlertEvent) : HomeTap
 }
@@ -114,8 +112,7 @@ internal fun homeAsks(list: List<PlantStatus>, events: List<AlertEvent>): List<H
 /** Big while anything is asked, compact once it is done or answered. */
 internal fun borisSize(asks: List<HomeAsk>): BorisSize = if (asks.isEmpty()) BorisSize.Compact else BorisSize.Big
 
-internal fun homeTap(asks: List<HomeAsk>): HomeTap = when (val top = asks.firstOrNull()) {
-    null -> HomeTap.Week
+internal fun homeTap(top: HomeAsk): HomeTap = when (top) {
     is HomeAsk.Alert -> HomeTap.Event(top.event)
     is HomeAsk.Water -> HomeTap.Plant(top.status.plant.id)
     is HomeAsk.Check -> HomeTap.Plant(top.status.plant.id)
@@ -126,7 +123,9 @@ private fun HomeAsk.pose(): Int = if (this is HomeAsk.Check) R.drawable.boris_qu
 
 /**
  * One home screen (D128): Boris on top, the asks under him, every other
- * plant as a tile.
+ * plant as a tile. [notices] (welcome back, away, before you go, reminders
+ * off) sit under Boris; [prompts] (bring in, take out) sit right under the
+ * alerts they answer and above the water and soil asks (D110).
  */
 @Composable
 internal fun HomeContent(
@@ -141,10 +140,13 @@ internal fun HomeContent(
     onDone: (AlertEvent) -> Unit = {},
     onDismiss: (AlertEvent) -> Unit = {},
     onOpen: (AlertEvent) -> Unit = {},
+    notices: @Composable () -> Unit = {},
     prompts: @Composable () -> Unit = {},
     weather: @Composable () -> Unit,
 ) {
     if (list.isEmpty()) {
+        // No Boris without plants, so nothing to keep the notices under.
+        notices()
         EmptyToday(onAdd)
         return
     }
@@ -164,8 +166,10 @@ internal fun HomeContent(
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.cardGap)) {
         when (borisSize(asks)) {
             BorisSize.Compact -> {
-                // One line only: the week line, with the weather summary after it when there is one.
-                BorisHeader(list, events, today, onPlant, note = if (events.isEmpty()) null else Texts.eventSummary(c, events, today))
+                // Compact means nothing is asked, and an alert is an ask, so there is never a weather note here.
+                BorisHeader(list, events, today, onPlant)
+                notices()
+                prompts()
             }
             BorisSize.Big -> {
                 val top = asks.first()
@@ -187,10 +191,9 @@ internal fun HomeContent(
                         Modifier.fillMaxWidth()
                             .heightIn(min = Spacing.minTouchTarget, max = BIG_BORIS_MAX)
                             .clickable(onClickLabel = voicedResource(R.string.home_ask_open), role = Role.Button) {
-                                when (val t = homeTap(asks)) {
+                                when (val t = homeTap(top)) {
                                     is HomeTap.Plant -> onPlant(t.id)
                                     is HomeTap.Event -> onOpen(t.event)
-                                    HomeTap.Week -> Unit
                                 }
                             },
                         verticalAlignment = Alignment.CenterVertically,
@@ -207,10 +210,13 @@ internal fun HomeContent(
                     }
                     AskCard(top)
                 }
-                for (a in asks.drop(1)) AskCard(a)
+                notices()
+                val (alerts, plants) = asks.drop(1).partition { it is HomeAsk.Alert }
+                for (a in alerts) AskCard(a)
+                prompts()
+                for (a in plants) AskCard(a)
             }
         }
-        prompts()
         val shown = if (resting.size > HOME_SEARCH_THRESHOLD) {
             OutlinedTextField(
                 value = query,
@@ -328,24 +334,6 @@ internal fun HomeScreen(
         val list = statuses ?: return@HomePage
         val visible = (events ?: return@HomePage).filterNot { it.key in answered }
         val today = g.garden.today()
-        welcome?.takeUnless { closed }?.let { w -> WelcomeBackCard(w, onPlant = onPlant, onClose = { closed = true; g.homecoming.close(w.trip) }) }
-        // The reschedule in act moves or restores the prompts and reminders of the days away.
-        away?.let { a -> AwayBanner(a.back, today, onBack = { act { g.homecoming.imBack() } }) }
-        before?.let { plan ->
-            BeforeYouGoCard(
-                plan,
-                today,
-                ticked,
-                unticked,
-                // The tick keeps the event it logged, so unticking deletes that event and the line is to do again.
-                onWatered = { s, t, ran -> ticked += t to false; unticked -= t; act { g.garden.tickBefore(t, waterFromToday(g.garden, s.plant, ran)) } },
-                onMoist = { s, m, t -> ticked += t to true; unticked -= t; act { g.garden.tickBefore(t, g.garden.checkIn(s.plant.id, m.name), checked = true) } },
-                onTick = { t -> ticked += t to false; unticked -= t; act { g.garden.tickBefore(t) } },
-                onUntick = { t -> ticked -= t; unticked += t; act { g.garden.untickBefore(t) } },
-                onOpen = onAlert,
-            )
-        }
-        if (list.isNotEmpty() && off.isNotEmpty() && !dismissed && !asking) RemindersOffLine(off, onDismiss = { dismissed = true; Onboarding.dismiss(c) })
         HomeContent(
             list,
             today,
@@ -358,6 +346,26 @@ internal fun HomeScreen(
             onDone = { e -> answered += e.key; act { g.garden.done(e); g.scheduler.cancelEvent(e) } },
             onDismiss = { e -> answered += e.key; act { g.garden.dismiss(e); g.scheduler.cancelEvent(e) } },
             onOpen = onAlert,
+            notices = {
+                welcome?.takeUnless { closed }?.let { w -> WelcomeBackCard(w, onPlant = onPlant, onClose = { closed = true; g.homecoming.close(w.trip) }) }
+                // The reschedule in act moves or restores the prompts and reminders of the days away.
+                away?.let { a -> AwayBanner(a.back, today, onBack = { act { g.homecoming.imBack() } }) }
+                before?.let { plan ->
+                    BeforeYouGoCard(
+                        plan,
+                        today,
+                        ticked,
+                        unticked,
+                        // The tick keeps the event it logged, so unticking deletes that event and the line is to do again.
+                        onWatered = { s, t, ran -> ticked += t to false; unticked -= t; act { g.garden.tickBefore(t, waterFromToday(g.garden, s.plant, ran)) } },
+                        onMoist = { s, m, t -> ticked += t to true; unticked -= t; act { g.garden.tickBefore(t, g.garden.checkIn(s.plant.id, m.name), checked = true) } },
+                        onTick = { t -> ticked += t to false; unticked -= t; act { g.garden.tickBefore(t) } },
+                        onUntick = { t -> ticked -= t; unticked += t; act { g.garden.untickBefore(t) } },
+                        onOpen = onAlert,
+                    )
+                }
+                if (list.isNotEmpty() && off.isNotEmpty() && !dismissed && !asking) RemindersOffLine(off, onDismiss = { dismissed = true; Onboarding.dismiss(c) })
+            },
             prompts = {
                 // A plant in two cold events is brought in once, for the first.
                 val bringIns = visible.flatMap { bringIns(it, list) }.distinctBy { it.plant.id }
