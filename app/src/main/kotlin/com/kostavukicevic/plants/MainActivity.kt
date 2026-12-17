@@ -83,6 +83,7 @@ import com.kostavukicevic.plants.ui.AlertHelpScreen
 import com.kostavukicevic.plants.ui.AddPlantWizard
 import com.kostavukicevic.plants.ui.BringInScreen
 import com.kostavukicevic.plants.ui.EditPlaceScreen
+import com.kostavukicevic.plants.ui.LocalBorisMotion
 import com.kostavukicevic.plants.ui.LocalScreenIsTop
 import com.kostavukicevic.plants.ui.LocalScreenTransition
 import com.kostavukicevic.plants.ui.LocalSharedTransition
@@ -449,6 +450,8 @@ internal fun App(
                     LocalSharedTransition provides this@SharedTransitionLayout.takeIf { !instant && !tabSwitch },
                     LocalScreenTransition provides this,
                     LocalScreenIsTop provides (screen == top),
+                    // Boris sways and blinks only here, in the real app with animations on; everywhere else draws the still.
+                    LocalBorisMotion provides !instant,
                 ) { screenContent(screen) }
             }
         }
