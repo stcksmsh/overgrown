@@ -35,6 +35,13 @@ object WaterBalance {
     /** Share of the reference use for this plant: [Coefficients.INDOOR_DRYING_USE_SHARE] where [dryingShare] applies, else 1. */
     fun dryingUseShare(plant: Plant): Double = if (dryingShare(plant) < 1.0) C.INDOOR_DRYING_USE_SHARE else 1.0
 
+    /**
+     * Upper clamp on this plant's learned K: [Coefficients.K_MAX] scaled by [dryingShare] / [dryingUseShare] (D127),
+     * so learned use can reach K_MAX x [dryingShare] of the reference (1.5x indoors when left to dry), as before D117.
+     * Plants whose use share is 1 keep [Coefficients.K_MAX].
+     */
+    fun kMax(plant: Plant): Double = C.K_MAX * dryingShare(plant) / dryingUseShare(plant)
+
     /** The bucket the engine draws on for this plant, ml. */
     fun capacityMl(plant: Plant): Double = capacityMl(plant.pot) * dryingShare(plant)
 
