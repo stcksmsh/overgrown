@@ -159,12 +159,8 @@ internal fun HomeContent(
 
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.cardGap)) {
         when (borisSize(asks)) {
-            BorisSize.Compact -> {
-                // Compact means nothing is asked, and an alert is an ask, so there is never a weather note here.
-                BorisHeader(list, events, today, onPlant)
-                notices()
-                prompts()
-            }
+            // Compact means nothing is asked, and an alert is an ask, so there is never a weather note here.
+            BorisSize.Compact -> BorisHeader(list, events, today, onPlant)
             BorisSize.Big -> {
                 val top = asks.first()
                 val boris = LocalBoris.current
@@ -204,12 +200,15 @@ internal fun HomeContent(
                     }
                     AskCard(top)
                 }
-                notices()
-                val (alerts, plants) = asks.drop(1).partition { it is HomeAsk.Alert }
-                for (a in alerts) AskCard(a)
-                prompts()
-                for (a in plants) AskCard(a)
             }
+        }
+        // One call for both sizes, so the notices keep their state when an answer changes Boris's size.
+        notices()
+        if (asks.isEmpty()) prompts() else {
+            val (alerts, plants) = asks.drop(1).partition { it is HomeAsk.Alert }
+            for (a in alerts) AskCard(a)
+            prompts()
+            for (a in plants) AskCard(a)
         }
         val shown = if (resting.size > HOME_SEARCH_THRESHOLD) {
             OutlinedTextField(
