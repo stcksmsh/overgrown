@@ -47,6 +47,10 @@
     <string name="wizard_city_offline">Can\'t search for cities right now. Check the connection, or enter coordinates under Advanced.</string>
     <string name="wizard_city_picked">Near %1$s</string>
     <string name="wizard_city_far">%1$s (%2$d km)</string>
+    <!-- A city and its country, e.g. "Belgrade, Serbia". -->
+    <string name="wizard_city_country">%1$s, %2$s</string>
+    <!-- Latitude and longitude shown when no city is near. The numbers keep ASCII digits and a dot, because they are typed back into the coordinate fields. -->
+    <string name="wizard_coordinates">%1$s, %2$s</string>
     <string name="wizard_advanced">Advanced</string>
 
     <string name="wizard_pot_title">The pot</string>

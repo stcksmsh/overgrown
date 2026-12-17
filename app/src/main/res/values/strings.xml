@@ -45,6 +45,8 @@
     <string name="two_sentences" translatable="false">%1$s %2$s</string>
     <string name="list_pair" translatable="false">%1$s, %2$s</string>
     <string name="sentence" translatable="false">%1$s.</string>
+    <!-- A date and a time of day, e.g. "23 Nov 10:04"; the time is already in the phone's 12- or 24-hour form. -->
+    <string name="date_time">%1$s %2$s</string>
     <string name="today_water_dose">Water about %1$d ml</string>
     <string name="today_soil_question">How does the soil feel?</string>
     <string name="today_level">%1$s ·\u00A0%2$d\u00A0%%</string>
