@@ -67,11 +67,13 @@ class TransitionsTest {
      * database (a frame or two). Returns the time that took.
      */
     private fun openBoris(): Long {
+        // The first "Boris" node is his card under big Boris, which holds answer buttons: a tap at its centre can
+        // land on one, so scroll to it and send the card's own click (as AccessibilityTest does). Scrolling needs
+        // the clock running, so hold it only after.
+        val boris = compose.onAllNodes(hasText("Boris") and hasClickAction()).onFirst().performScrollTo()
         compose.mainClock.autoAdvance = false
         val start = compose.mainClock.currentTime
-        // The first "Boris" node is his card under big Boris, which holds answer buttons: a tap at its centre can
-        // land on one, so scroll to it and send the card's own click (as AccessibilityTest does).
-        compose.onAllNodes(hasText("Boris") and hasClickAction()).onFirst().performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
+        boris.performSemanticsAction(SemanticsActions.OnClick)
         compose.waitUntil(5_000) { compose.mainClock.advanceTimeByFrame(); plantShown }
         return compose.mainClock.currentTime - start
     }
@@ -132,8 +134,8 @@ class TransitionsTest {
     @Test
     fun twoTapsInOneFramePushOnce() {
         startOnToday()
-        compose.mainClock.autoAdvance = false
         val boris = compose.onAllNodes(hasText("Boris") and hasClickAction()).onFirst().performScrollTo()
+        compose.mainClock.autoAdvance = false
         boris.performSemanticsAction(SemanticsActions.OnClick)
         boris.performSemanticsAction(SemanticsActions.OnClick)
         compose.waitUntil(5_000) { compose.mainClock.advanceTimeByFrame(); plantShown }
@@ -175,8 +177,9 @@ class TransitionsTest {
         compose.activityRule.scenario.moveToState(Lifecycle.State.RESUMED)
         compose.waitUntil(5_000) { count("Boris") > 0 }
         compose.waitForIdle()
+        val boris = compose.onAllNodes(hasText("Boris") and hasClickAction()).onFirst().performScrollTo()
         compose.mainClock.autoAdvance = false
-        compose.onAllNodes(hasText("Boris")).onFirst().performClick()
+        boris.performSemanticsAction(SemanticsActions.OnClick)
         compose.mainClock.advanceTimeByFrame()
         assertTrue("Today is still drawn", !todayShown)
     }
