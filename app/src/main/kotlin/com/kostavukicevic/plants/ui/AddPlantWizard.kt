@@ -884,6 +884,7 @@ private fun WhereStep(st: WizardState, places: List<PlaceEntity>, plants: List<P
 private fun UseMyLocation(st: WizardState) {
     val c = Overgrown.colors
     val context = LocalContext.current
+    val far = stringResource(R.string.wizard_city_far)
     // Not saved: rotation cancels the fix with this scope, and the button is simply there again.
     val scope = rememberCoroutineScope()
     var locating by remember { mutableStateOf(false) }
@@ -893,7 +894,7 @@ private fun UseMyLocation(st: WizardState) {
         scope.launch {
             try {
                 val fix = currentLocation(context)
-                if (fix == null) problem = R.string.wizard_location_unavailable else st.useLocation(fix.latitude, fix.longitude, loadCities(context), context.getString(R.string.wizard_city_far))
+                if (fix == null) problem = R.string.wizard_location_unavailable else st.useLocation(fix.latitude, fix.longitude, loadCities(context), far)
             } finally {
                 locating = false
             }
