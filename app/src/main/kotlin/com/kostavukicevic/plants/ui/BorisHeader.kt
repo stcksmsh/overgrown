@@ -104,7 +104,7 @@ internal fun BorisHeader(
     events: List<AlertEvent>,
     today: LocalDate,
     onPlant: (Long) -> Unit,
-    mark: @Composable () -> Unit = { if (LocalBoris.current) BorisPose(R.drawable.boris_front, Modifier.fillMaxSize().testTag(BORIS_MARK_TAG)) else AppMark() },
+    mark: @Composable () -> Unit = { if (LocalBoris.current) BorisMotionPose(R.drawable.boris_front, Modifier.fillMaxSize().testTag(BORIS_MARK_TAG)) else AppMark() },
 ) {
     var open by rememberSaveable { mutableStateOf(false) }
     val items = weekItems(list, today)

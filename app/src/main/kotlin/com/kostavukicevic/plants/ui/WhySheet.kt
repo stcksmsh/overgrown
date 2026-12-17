@@ -96,7 +96,7 @@ internal fun WhyContent(content: @Composable ColumnScope.() -> Unit) {
 private fun WhyHeading(@DrawableRes pose: Int) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 3)) {
         Text(stringResource(R.string.help_why), Modifier.weight(1f).semantics { heading() }, style = Type.cardTitle, color = Overgrown.colors.ink)
-        if (LocalBoris.current) BorisPose(pose, Modifier.size(WHY_POSE).testTag(WHY_POSE_TAG))
+        if (LocalBoris.current) BorisMotionPose(pose, Modifier.size(WHY_POSE).testTag(WHY_POSE_TAG))
     }
 }
 

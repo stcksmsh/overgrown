@@ -2,6 +2,7 @@
 package com.kostavukicevic.plants.ui
 
 import android.graphics.Color
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.rememberScrollState
@@ -522,6 +523,9 @@ class TodayTest {
         val answer = CompletableDeferred<HttpResponse>()
         weatherBy { url, _ -> if ("archive" in url) HttpResponse(503, emptyMap(), "") else answer.await() }
         outdoorPlant()
+        // Animations off, as a test device would have them: the app root then leaves
+        // Boris's endless motion off (#172), so the clock can go idle.
+        Settings.Global.putFloat(compose.activity.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
         // The real activity: its onResume starts the fetch, as when the app is opened.
         val app = Robolectric.buildActivity(MainActivity::class.java).setup()
         try {
