@@ -8,7 +8,7 @@ In development. Not released yet.
 
 ## Building
 
-You need JDK 21 and the Android SDK with platform 37.1 and build tools 36.0.0.
+You need JDK 21 and the Android SDK with platforms 37 and 37.1 and build tools 36.0.0.
 
 ```
 git clone https://github.com/stcksmsh/overgrown.git
