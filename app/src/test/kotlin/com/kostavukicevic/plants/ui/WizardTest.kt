@@ -18,11 +18,17 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import com.kostavukicevic.plants.Graph
 import com.kostavukicevic.plants.R
+import com.kostavukicevic.plants.caredb.Archetype
+import com.kostavukicevic.plants.caredb.CareDb
+import com.kostavukicevic.plants.caredb.CommonName
+import com.kostavukicevic.plants.caredb.NameRow
+import com.kostavukicevic.plants.caredb.Species
+import com.kostavukicevic.plants.caredb.Taxon
+import com.kostavukicevic.plants.caredb.Toxicity
 import com.kostavukicevic.plants.data.Garden
 import com.kostavukicevic.plants.data.GardenDb
 import com.kostavukicevic.plants.data.PlaceEntity
 import com.kostavukicevic.plants.data.PlantEntity
-import com.kostavukicevic.plants.ui.WizardTest.FIXTURE_DB
 import com.kostavukicevic.plants.ui.theme.OvergrownTheme
 import com.kostavukicevic.plants.weather.HttpResponse
 import com.kostavukicevic.plants.weather.HttpTransport
@@ -44,7 +50,7 @@ import kotlin.time.Clock
 
 /** Walking the add-plant wizard from start to save. */
 @RunWith(RobolectricTestRunner::class)
-class WizardFlowTest : WizardTestSupport() {
+class WizardTest : WizardTestSupport() {
 
     @Test
     fun theOutdoorLooksShowOnOutdoorsAndAPickedOneSavesItsArchetype() {
@@ -307,5 +313,44 @@ class WizardFlowTest : WizardTestSupport() {
         assertEquals(1, plants().size)
         assertEquals(1, places().size)
         assertEquals(places().single().id, plants().single().placeId)
+    }
+
+    companion object {
+        /** Clearly made-up entries: tests never use real care data. */
+        internal val FIXTURE_DB = CareDb(
+            schemaVersion = CareDb.SUPPORTED_SCHEMA,
+            dataVersion = 1,
+            sourceCommit = "test",
+            archetypes = mapOf("indoor-succulent" to Archetype("Fixture spiny group")),
+            species = mapOf(
+                "testus-plantus" to Species(
+                    archetype = "indoor-succulent",
+                    taxon = Taxon(acceptedName = "Testus plantus", rank = "species"),
+                    commonNames = mapOf("en" to listOf(CommonName("Test cactus", "test"))),
+                    toxicity = Toxicity(),
+                ),
+            ),
+        )
+
+        /** [FIXTURE_DB] with name-table rows, and an archetype a name row maps to. Made up like the rest. */
+        internal val NAMES_DB = FIXTURE_DB.copy(
+            archetypes = FIXTURE_DB.archetypes + ("outdoor-leafy-herb" to Archetype("Test leafy group")),
+            names = mapOf(
+                "testus-namus" to NameRow(
+                    archetype = "outdoor-leafy-herb",
+                    taxon = Taxon(acceptedName = "Testus namus", rank = "species"),
+                    commonNames = mapOf(
+                        "en" to listOf(CommonName("Test mint", "test"), CommonName("Garden test mint", "test")),
+                        "sr" to listOf(CommonName("Тест мушкатла", "test")),
+                    ),
+                ),
+                // The same taxon as the testus-plantus species.
+                "testus-plantus" to NameRow(
+                    archetype = "indoor-succulent",
+                    taxon = Taxon(acceptedName = "Testus plantus", rank = "species"),
+                    commonNames = mapOf("en" to listOf(CommonName("Test spike", "test"))),
+                ),
+            ),
+        )
     }
 }

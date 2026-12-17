@@ -33,6 +33,8 @@ import kotlin.math.PI
 @RunWith(RobolectricTestRunner::class)
 class WizardPotTest : WizardTestSupport() {
 
+    private fun height() = compose.onNode(hasSetTextAction() and hasText(s(R.string.wizard_pot_height)))
+
     @Test
     fun volumeIsComputedForEachShape() {
         // A frustum with base 0.75 of the top: V = pi h (D^2 + Dd + d^2) / 12, in cm^3.

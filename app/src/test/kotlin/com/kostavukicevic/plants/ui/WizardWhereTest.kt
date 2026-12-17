@@ -8,6 +8,7 @@ import android.content.pm.PackageManager
 import android.location.Location
 import android.location.LocationManager
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performScrollTo
@@ -37,6 +38,8 @@ class WizardWhereTest : WizardTestSupport() {
         tap(R.string.wizard_advanced)
         return typed(R.string.field_latitude) to typed(R.string.field_longitude)
     }
+
+    private fun typed(label: Int) = field(label).fetchSemanticsNode().config[SemanticsProperties.EditableText].text
 
     @Test
     fun theManifestAsksForApproximateLocationOnly() {

@@ -2,7 +2,6 @@
 package com.kostavukicevic.plants.ui
 
 import androidx.activity.ComponentActivity
-import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsNodeInteraction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -15,13 +14,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.kostavukicevic.plants.Graph
 import com.kostavukicevic.plants.R
-import com.kostavukicevic.plants.caredb.Archetype
 import com.kostavukicevic.plants.caredb.CareDb
-import com.kostavukicevic.plants.caredb.CommonName
-import com.kostavukicevic.plants.caredb.NameRow
-import com.kostavukicevic.plants.caredb.Species
-import com.kostavukicevic.plants.caredb.Taxon
-import com.kostavukicevic.plants.caredb.Toxicity
 import com.kostavukicevic.plants.data.PlaceEntity
 import com.kostavukicevic.plants.data.PlantEntity
 import com.kostavukicevic.plants.ui.WizardTest.FIXTURE_DB
@@ -75,9 +68,6 @@ abstract class WizardTestSupport {
     protected fun plants() = runBlocking { g.garden.plants.first() }
     protected fun places() = runBlocking { g.garden.places.first() }
 
-    protected fun height() = compose.onNode(hasSetTextAction() and hasText(s(R.string.wizard_pot_height)))
-    protected fun typed(label: Int) = field(label).fetchSemanticsNode().config[SemanticsProperties.EditableText].text
-
     protected fun stored(plant: PlantEntity): Long = runBlocking {
         val room = g.garden.savePlace(PlaceEntity(name = "Room", outdoor = false, latitude = 44.8, longitude = 20.5))
         g.garden.savePlant(plant.copy(placeId = room, lightClass = "MEDIUM"))
@@ -87,44 +77,4 @@ abstract class WizardTestSupport {
         start(id)
         compose.waitUntil(5_000) { compose.onAllNodes(hasSetTextAction() and hasText(name)).fetchSemanticsNodes().isNotEmpty() }
     }
-}
-
-/** Care databases the wizard tests and other UI tests start from. */
-object WizardTest {
-    /** Clearly made-up entries: tests never use real care data. */
-    internal val FIXTURE_DB = CareDb(
-        schemaVersion = CareDb.SUPPORTED_SCHEMA,
-        dataVersion = 1,
-        sourceCommit = "test",
-        archetypes = mapOf("indoor-succulent" to Archetype("Fixture spiny group")),
-        species = mapOf(
-            "testus-plantus" to Species(
-                archetype = "indoor-succulent",
-                taxon = Taxon(acceptedName = "Testus plantus", rank = "species"),
-                commonNames = mapOf("en" to listOf(CommonName("Test cactus", "test"))),
-                toxicity = Toxicity(),
-            ),
-        ),
-    )
-
-    /** [FIXTURE_DB] with name-table rows, and an archetype a name row maps to. Made up like the rest. */
-    internal val NAMES_DB = FIXTURE_DB.copy(
-        archetypes = FIXTURE_DB.archetypes + ("outdoor-leafy-herb" to Archetype("Test leafy group")),
-        names = mapOf(
-            "testus-namus" to NameRow(
-                archetype = "outdoor-leafy-herb",
-                taxon = Taxon(acceptedName = "Testus namus", rank = "species"),
-                commonNames = mapOf(
-                    "en" to listOf(CommonName("Test mint", "test"), CommonName("Garden test mint", "test")),
-                    "sr" to listOf(CommonName("Тест мушкатла", "test")),
-                ),
-            ),
-            // The same taxon as the testus-plantus species.
-            "testus-plantus" to NameRow(
-                archetype = "indoor-succulent",
-                taxon = Taxon(acceptedName = "Testus plantus", rank = "species"),
-                commonNames = mapOf("en" to listOf(CommonName("Test spike", "test"))),
-            ),
-        ),
-    )
 }
