@@ -62,6 +62,7 @@ import com.kostavukicevic.plants.ui.AlertHelpScreen
 import com.kostavukicevic.plants.ui.AddPlantWizard
 import com.kostavukicevic.plants.ui.BringInScreen
 import com.kostavukicevic.plants.ui.EditPlaceScreen
+import com.kostavukicevic.plants.ui.HomeScreen
 import com.kostavukicevic.plants.ui.LocalBorisMotion
 import com.kostavukicevic.plants.ui.LocalScreenIsTop
 import com.kostavukicevic.plants.ui.LocalScreenTransition
@@ -361,7 +362,6 @@ internal fun App(
                 Screen.WeighingHelp -> WeighingHelpScreen(onBack = { back(screen) })
                 is Screen.AlertHelp -> AlertHelpScreen(screen.kind, screen.start, onBack = { back(screen) }, onBringIn = { go(screen, Screen.BringIn(it)) })
                 is Screen.BringIn -> BringInScreen(screen.plantIds, onBack = { back(screen) }, onChange = { go(screen, Screen.EditPlace(it)) })
-            }
             }
         }
     }
