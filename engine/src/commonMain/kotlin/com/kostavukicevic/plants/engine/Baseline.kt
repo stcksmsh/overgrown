@@ -32,12 +32,18 @@ class Baseline(private val summerIntervalDays: (Plant) -> Double) : WateringMode
 
     override val name = "baseline"
 
+    /**
+     * The summer interval per plant. [summerIntervalFromEngine] steps the engine for weeks, and the
+     * interval is asked for on every scheduled day, so it is worked out once per plant.
+     */
+    private val summerCache = mutableMapOf<Plant, Double>()
+
     override fun initial(plant: Plant) = BaselineState()
 
     override fun k(state: BaselineState) = state.belief.k
 
     fun intervalDays(plant: Plant, state: BaselineState, date: LocalDate): Double {
-        val summer = summerIntervalDays(plant)
+        val summer = summerCache.getOrPut(plant) { summerIntervalDays(plant) }
         val winter = summer * C.BASELINE_WINTER_MULTIPLE
         val w = C.BASELINE_SEASON_WEIGHT[date.month.ordinal]
         val potMultiplier = when {
@@ -107,7 +113,7 @@ class Baseline(private val summerIntervalDays: (Plant) -> Double) : WateringMode
         }
         val fast = moisture == Moisture.TOO_WET && !plant.pot.drainageHoles
         val predicted = predictedDepletion(plant, state, date)
-        return state.copy(belief = Learning.update(state.belief, predicted, moisture, drySideFast, fast).belief)
+        return state.copy(belief = Learning.update(state.belief, predicted, moisture, drySideFast, fast, WaterBalance.kMax(plant)).belief)
     }
 
     override fun recommend(plant: Plant, state: BaselineState, upcoming: List<WeatherDay>): Recommendation {
@@ -128,12 +134,27 @@ class Baseline(private val summerIntervalDays: (Plant) -> Double) : WateringMode
     companion object {
         /**
          * A fair summer interval for the baseline: the days the engine's bucket takes, with K = 1,
-         * to reach the plant's dry fraction on a typical midsummer day. The baseline thus starts
-         * from the same knowledge as the engine and differs only in how it tracks weather.
+         * to reach the plant's dry fraction on a typical midsummer day. It steps [Engine] itself from
+         * its start state, so the draw-down counts transpiration and surface evaporation (outdoors the
+         * Ke term) the same way the engine does (D127). Rain is left out: the baseline handles rain
+         * with its own holds. The baseline thus starts from the same knowledge as the engine and differs
+         * only in how it tracks weather.
          */
         fun summerIntervalFromEngine(plant: Plant, midsummerDay: WeatherDay): Double {
-            val use = WaterBalance.dailyUseMl(plant, midsummerDay, 1.0)
-            return max(1.0, WaterBalance.dryFraction(plant.profile) * WaterBalance.capacityMl(plant) / use)
+            val day = midsummerDay.copy(precipitationMm = 0.0)
+            val dry = WaterBalance.dryFraction(plant.profile)
+            var state = Engine.initial(plant)
+            var before = state.depletion
+            var days = 0
+            while (state.depletion < dry && days < C.BASELINE_MAX_INTERVAL_DAYS) {
+                before = state.depletion
+                state = Engine.advance(plant, state, day)
+                days++
+            }
+            // The last day's draw-down crossed the dry fraction part-way; count only that part.
+            val step = state.depletion - before
+            val lastDay = if (step > 0.0) ((dry - before) / step).coerceIn(0.0, 1.0) else 1.0
+            return max(1.0, days - 1 + lastDay)
         }
     }
 }

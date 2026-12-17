@@ -296,6 +296,12 @@ object Coefficients {
 
     /** PRIOR: slow indoor pots weighed at about an eighth of the model's use; 0.3 held them far above (D96). */
     const val K_MIN = 0.1
+
+    /**
+     * PRIOR: learned use tops out at 3x the reference. Indoor plants left to dry scale this clamp by
+     * [INDOOR_DRYING_SHARE] / [INDOOR_DRYING_USE_SHARE] (`WaterBalance.kMax`), so their ceiling stays at
+     * 3 x [INDOOR_DRYING_SHARE] = 1.5x the reference rather than 3 x 0.35 = 1.05x (D127).
+     */
     const val K_MAX = 3.0
 
     /** PRIOR: observation noise, 0.4-0.5 log units. The lower value is used where "too wet" must act faster. */
@@ -351,4 +357,10 @@ object Coefficients {
     /** PRIOR: pot-size classes for the baseline multipliers, litres. */
     const val BASELINE_SMALL_POT_MAX_L = 2.0
     const val BASELINE_LARGE_POT_MIN_L = 10.0
+
+    /**
+     * PRIOR: the longest baseline summer interval, days, and the guard for stepping the engine to it.
+     * A bucket that takes longer than a year to reach the dry fraction is not drying.
+     */
+    const val BASELINE_MAX_INTERVAL_DAYS = 365
 }
