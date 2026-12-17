@@ -47,4 +47,5 @@
         <item quantity="one">While it stays cold outdoors, Overgrown asks for a check after %1$d day without rain or a check, whatever else it expects, so a long dry spell is not missed.</item>
         <item quantity="other">While it stays cold outdoors, Overgrown asks for a check after %1$d days without rain or a check, whatever else it expects, so a long dry spell is not missed.</item>
     </plurals>
+    <string name="home_boris_open">Go to what Boris needs</string>
 </resources>
