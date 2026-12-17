@@ -205,7 +205,7 @@ abstract class WriteLocalesConfig : DefaultTask() {
 
     @TaskAction
     fun write() {
-        val entries = locales.get().joinToString("") { "    <locale android:name=\"$it\" />\n" }
+        val entries = locales.get().joinToString("") { "    <locale android:name=\"${bcp47(it)}\" />\n" }
         val file = outputDir.get().file("xml/locales_config.xml").asFile
         file.parentFile.mkdirs()
         file.writeText(
@@ -215,6 +215,11 @@ abstract class WriteLocalesConfig : DefaultTask() {
                 "</locale-config>\n",
         )
     }
+
+    // locales holds folder qualifiers, as localeFilters takes them; locales_config.xml takes BCP-47 tags:
+    // sr -> sr, pt-rBR -> pt-BR, b+sr+Latn -> sr-Latn.
+    private fun bcp47(qualifier: String): String =
+        if (qualifier.startsWith("b+")) qualifier.removePrefix("b+").replace('+', '-') else qualifier.replace("-r", "-")
 }
 
 val writeLocalesConfig = tasks.register<WriteLocalesConfig>("writeLocalesConfig") {
@@ -224,8 +229,10 @@ val writeLocalesConfig = tasks.register<WriteLocalesConfig>("writeLocalesConfig"
 
 // A language counts as translated once at least minTranslatedPercent (95%) of the translatable entries in
 // values/strings*.xml are present and non-empty in its values-<qualifier>/strings*.xml, as in Aegis.
-// A plurals entry counts once, by its "other" item; a string-array counts once and needs every item.
-// Returns BCP-47 tags: values-sr -> sr, values-pt-rBR -> pt-BR, values-b+sr+Latn -> sr-Latn.
+// A plurals entry counts once, by its "other" item. A string-array counts once and needs as many items as
+// the English one, all non-empty and all different (the date name arrays crash kotlinx-datetime otherwise).
+// Returns the folder qualifiers, as localeFilters takes them: values-sr -> sr, values-pt-rBR -> pt-rBR,
+// values-b+sr+Latn -> b+sr+Latn. WriteLocalesConfig turns them into BCP-47 tags.
 // A ValueSource is read again on every build, so a new folder is picked up with the configuration cache on.
 abstract class TranslatedLocales : ValueSource<List<String>, TranslatedLocales.Params> {
     interface Params : ValueSourceParameters {
@@ -237,23 +244,26 @@ abstract class TranslatedLocales : ValueSource<List<String>, TranslatedLocales.P
     // Language folders only: values-sr, values-pt-rBR, values-b+sr+Latn. Other qualifiers (night, v31) never match.
     private val languageDir = Regex("""values-([a-z]{2,3}(?:-r[A-Z]{2})?|b\+[A-Za-z0-9+]+)""")
 
-    private class Entry(val id: String, val translatable: Boolean, val filled: Boolean)
+    private class Entry(val id: String, val translatable: Boolean, val filled: Boolean, val itemCount: Int)
 
     override fun obtain(): List<String> {
         val res = parameters.resDir.get().asFile
-        val source = entries(res.resolve("values")).filter { it.translatable }.map { it.id }.toSet()
+        val sourceEntries = entries(res.resolve("values"), emptyMap()).filter { it.translatable }
+        val source = sourceEntries.map { it.id }.toSet()
         if (source.isEmpty()) return emptyList()
+        val sourceItemCounts = sourceEntries.associate { it.id to it.itemCount }
         return res.listFiles().orEmpty()
             .mapNotNull { dir -> languageDir.matchEntire(dir.name)?.let { dir to it.groupValues[1] } }
             .filter { (dir, _) ->
-                val filled = entries(dir).filter { it.filled }.map { it.id }.toSet()
+                val filled = entries(dir, sourceItemCounts).filter { it.filled }.map { it.id }.toSet()
                 100 * source.count { it in filled } >= minTranslatedPercent * source.size
             }
-            .map { (_, qualifier) -> bcp47(qualifier) }
+            .map { (_, qualifier) -> qualifier }
             .sorted()
     }
 
-    private fun entries(dir: java.io.File): List<Entry> =
+    // expectedItemCounts: the English entries' item counts by id; empty when reading values/ itself.
+    private fun entries(dir: java.io.File, expectedItemCounts: Map<String, Int>): List<Entry> =
         dir.listFiles { file -> file.name.startsWith("strings") && file.name.endsWith(".xml") }.orEmpty()
             .sortedBy { it.name }
             .flatMap { file ->
@@ -263,19 +273,20 @@ abstract class TranslatedLocales : ValueSource<List<String>, TranslatedLocales.P
                 (0 until children.length).map { children.item(it) }.filterIsInstance<Element>().mapNotNull { element ->
                     val itemNodes = element.getElementsByTagName("item")
                     val items = (0 until itemNodes.length).map { itemNodes.item(it) as Element }
+                    val id = "${element.tagName}:${element.getAttribute("name")}"
                     val filled = when (element.tagName) {
                         "string" -> element.textContent.isNotBlank()
                         "plurals" -> items.any { it.getAttribute("quantity") == "other" && it.textContent.isNotBlank() }
-                        "string-array" -> items.isNotEmpty() && items.all { it.textContent.isNotBlank() }
+                        "string-array" -> items.isNotEmpty() &&
+                            items.all { it.textContent.isNotBlank() } &&
+                            items.map { it.textContent.trim() }.distinct().size == items.size &&
+                            (expectedItemCounts[id] ?: items.size) == items.size
                         else -> return@mapNotNull null
                     }
                     val translatable = element.getAttribute("translatable") != "false"
-                    Entry("${element.tagName}:${element.getAttribute("name")}", translatable, filled)
+                    Entry(id, translatable, filled, items.size)
                 }
             }
-
-    private fun bcp47(qualifier: String): String =
-        if (qualifier.startsWith("b+")) qualifier.removePrefix("b+").replace('+', '-') else qualifier.replace("-r", "-")
 }
 
 androidComponents {

@@ -41,17 +41,24 @@ object Texts {
     /**
      * The weekday and month names in strings_dates.xml, as kotlinx-datetime takes them: weekdays Monday first,
      * months January first. The English arrays equal its ENGLISH_ABBREVIATED and ENGLISH_FULL constants.
+     * kotlinx-datetime throws unless a list has exactly 7 or 12 different, non-blank names, so a list that a
+     * translation got wrong falls back to the English names instead of crashing the screen.
      */
     class DateNames(
-        val weekdaysShort: List<String>,
-        val weekdaysFull: List<String>,
-        val monthsShort: List<String>,
-        val monthsFull: List<String>,
+        weekdaysShort: List<String>,
+        weekdaysFull: List<String>,
+        monthsShort: List<String>,
+        monthsFull: List<String>,
     ) {
-        private val weekdayShortNames = DayOfWeekNames(weekdaysShort)
-        private val weekdayFullNames = DayOfWeekNames(weekdaysFull)
-        private val monthShortNames = MonthNames(monthsShort)
-        private val monthFullNames = MonthNames(monthsFull)
+        val weekdaysShort = valid(weekdaysShort, DayOfWeekNames.ENGLISH_ABBREVIATED.names)
+        val weekdaysFull = valid(weekdaysFull, DayOfWeekNames.ENGLISH_FULL.names)
+        val monthsShort = valid(monthsShort, MonthNames.ENGLISH_ABBREVIATED.names)
+        val monthsFull = valid(monthsFull, MonthNames.ENGLISH_FULL.names)
+
+        private val weekdayShortNames = DayOfWeekNames(this.weekdaysShort)
+        private val weekdayFullNames = DayOfWeekNames(this.weekdaysFull)
+        private val monthShortNames = MonthNames(this.monthsShort)
+        private val monthFullNames = MonthNames(this.monthsFull)
 
         val dayFormat = LocalDate.Format { day(Padding.NONE); char(' '); monthName(monthShortNames) }
         val weekdayFormat = LocalDate.Format { dayOfWeek(weekdayShortNames) }
@@ -66,9 +73,13 @@ object Texts {
 
         /** The full weekday name: "Monday". */
         fun weekdayFull(d: LocalDate): String = weekdaysFull[d.dayOfWeek.isoDayNumber - 1]
+
+        private fun valid(names: List<String>, english: List<String>): List<String> =
+            if (names.size == english.size && names.none { it.isBlank() } && names.distinct().size == names.size) names else english
     }
 
-    @Volatile private var cachedNames: DateNames? = null
+    /** The arrays the cached names were built from, and the names. */
+    @Volatile private var cachedNames: Pair<List<List<String>>, DateNames>? = null
 
     /** The date names for [c]'s current language; rebuilt only when the resources give other names. */
     fun dateNames(c: Context): DateNames = dateNames(c.resources)
@@ -79,8 +90,9 @@ object Texts {
         val wf = r.getStringArray(R.array.weekday_names_full).toList()
         val ms = r.getStringArray(R.array.month_names_short).toList()
         val mf = r.getStringArray(R.array.month_names_full).toList()
-        cachedNames?.let { if (it.weekdaysShort == ws && it.weekdaysFull == wf && it.monthsShort == ms && it.monthsFull == mf) return it }
-        return DateNames(ws, wf, ms, mf).also { cachedNames = it }
+        val arrays = listOf(ws, wf, ms, mf)
+        cachedNames?.let { (from, names) -> if (from == arrays) return names }
+        return DateNames(ws, wf, ms, mf).also { cachedNames = arrays to it }
     }
 
     fun date(c: Context, d: LocalDate): String = d.format(dateNames(c).dayFormat)

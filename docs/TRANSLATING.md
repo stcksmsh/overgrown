@@ -40,7 +40,7 @@ In that project, add the first component, turn on discovery for the rest, and co
    - `new_base_template` (base file for new translations): leave empty
    - `filemask_template` (file mask): `app/src/main/res/values-*/{{ component }}.xml`
 
-   The expression matches the English base files, so discovery finds every component even before any translation exists. It takes every `strings*.xml` file and skips `bools_boris.xml`. Check the discovery preview before saving. It should list one component per `strings*.xml` file in `values/`. Unverified: that the preview accepts a `match` with no `language` group in this layout. If it lists nothing, add each remaining component by hand with the step 1 settings and its own file name in the masks.
+   The expression matches the English base files, so discovery finds every component even before any translation exists. It takes every `strings*.xml` file and skips `bools_boris.xml`. Check the discovery preview before saving. It should list one component per `strings*.xml` file in `values/`. Weblate accepts a `match` with no `language` group here because the file mask template is set.
 3. Install the Hosted Weblate GitHub App on the repository. It lets Weblate push the `weblate` branch and tells Weblate about each change to `main`. Alternative: add the Weblate webhook (`https://hosted.weblate.org/hooks/github/`, content type JSON) under the repository's Settings > Webhooks and give Weblate push access another way. Unverified: the App's exact name in the GitHub Marketplace; search for "Weblate".
 
 ### Language codes
@@ -57,11 +57,9 @@ Serbian has two scripts. `values-sr` holds Cyrillic and `values-b+sr+Latn` holds
 
 ### What the build does with new languages
 
-- `res/resources.properties` sets `unqualifiedResLocale=en`, so the plain `values/` folder is English.
-- On every build, `app/build.gradle.kts` (`TranslatedLocales`) counts each `values-<language>/` folder against the translatable entries in `values/strings*.xml`. A string counts when its text is not empty. A `<plurals>` entry counts once, when its `other` form is filled. A `<string-array>` counts once, when every item is filled. Folders that are not a language, such as `values-night`, are ignored.
+- On every build, `app/build.gradle.kts` (`TranslatedLocales`) counts each `values-<language>/` folder against the translatable entries in `values/strings*.xml`. A string counts when its text is not empty. A `<plurals>` entry counts once, when its `other` form is filled. A `<string-array>` counts once, when it has as many items as the English array, every item is filled and no two items are the same. The app also checks the weekday and month arrays when it reads them, and uses the English names for any that break these rules. Folders that are not a language, such as `values-night`, are ignored.
 - A language with at least 95% counted is offered. The rest are not. English is always offered.
 - The `writeLocalesConfig` task writes `res/xml/locales_config.xml` with the offered languages, and the manifest names it as `android:localeConfig`. Android 13 and later show those languages in the app's language setting.
-- `androidResources { localeFilters }` keeps only the offered languages in the APK, so a language below 95% ships nothing. This also drops the translations that AndroidX libraries bring for other languages.
+- `androidResources { localeFilters }` keeps only the offered languages in the APK. It takes the folder qualifiers (`pt-rBR`, `b+sr+Latn`); only `locales_config.xml` gets BCP-47 tags (`pt-BR`, `sr-Latn`). A language below 95% therefore ships nothing. This also drops the translations that AndroidX libraries bring for other languages.
 - Lint reports `MissingTranslation` as a warning, not an error, because a missing string in an offered language falls back to English.
 - Nothing here needs editing for a new language: when Weblate's pull request brings a folder past 95%, the next build offers it.
-- Unverified until a build with a region or script translation: that `localeFilters` takes BCP-47 tags such as `pt-BR` and `sr-Latn`. Today the list is only `en`.

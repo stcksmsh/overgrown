@@ -39,6 +39,18 @@ class TextsTest {
     }
 
     @Test
+    fun malformedDateNamesFallBackToEnglish() {
+        val sevenWithTwin = listOf("Pn", "Ut", "Sr", "Če", "Pe", "Su", "Su")
+        val twelveWithBlank = List(11) { "m$it" } + " "
+        val n = Texts.DateNames(listOf("Pn"), sevenWithTwin, twelveWithBlank, List(13) { "m$it" })
+        assertEquals(DayOfWeekNames.ENGLISH_ABBREVIATED.names, n.weekdaysShort)
+        assertEquals(DayOfWeekNames.ENGLISH_FULL.names, n.weekdaysFull)
+        assertEquals(MonthNames.ENGLISH_ABBREVIATED.names, n.monthsShort)
+        assertEquals(MonthNames.ENGLISH_FULL.names, n.monthsFull)
+        assertEquals("Mon 30 Nov", LocalDate(2026, 11, 30).format(n.nightFormat))
+    }
+
+    @Test
     fun smallDosesRoundToTenMillilitres() {
         assertEquals(20, Texts.roundDose(15))
         assertEquals(40, Texts.roundDose(44))
