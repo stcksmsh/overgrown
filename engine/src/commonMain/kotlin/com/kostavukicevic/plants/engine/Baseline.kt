@@ -32,12 +32,18 @@ class Baseline(private val summerIntervalDays: (Plant) -> Double) : WateringMode
 
     override val name = "baseline"
 
+    /**
+     * The summer interval per plant. [summerIntervalFromEngine] steps the engine for weeks, and the
+     * interval is asked for on every scheduled day, so it is worked out once per plant.
+     */
+    private val summerCache = mutableMapOf<Plant, Double>()
+
     override fun initial(plant: Plant) = BaselineState()
 
     override fun k(state: BaselineState) = state.belief.k
 
     fun intervalDays(plant: Plant, state: BaselineState, date: LocalDate): Double {
-        val summer = summerIntervalDays(plant)
+        val summer = summerCache.getOrPut(plant) { summerIntervalDays(plant) }
         val winter = summer * C.BASELINE_WINTER_MULTIPLE
         val w = C.BASELINE_SEASON_WEIGHT[date.month.ordinal]
         val potMultiplier = when {
@@ -140,7 +146,7 @@ class Baseline(private val summerIntervalDays: (Plant) -> Double) : WateringMode
             var state = Engine.initial(plant)
             var before = state.depletion
             var days = 0
-            while (state.depletion < dry && days < MAX_INTERVAL_DAYS) {
+            while (state.depletion < dry && days < C.BASELINE_MAX_INTERVAL_DAYS) {
                 before = state.depletion
                 state = Engine.advance(plant, state, day)
                 days++
@@ -150,8 +156,5 @@ class Baseline(private val summerIntervalDays: (Plant) -> Double) : WateringMode
             val lastDay = if (step > 0.0) ((dry - before) / step).coerceIn(0.0, 1.0) else 1.0
             return max(1.0, days - 1 + lastDay)
         }
-
-        /** Guard for [summerIntervalFromEngine]: a bucket that takes longer than a year is not drying. */
-        private const val MAX_INTERVAL_DAYS = 365
     }
 }

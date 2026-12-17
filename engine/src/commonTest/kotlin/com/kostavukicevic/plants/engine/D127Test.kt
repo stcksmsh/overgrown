@@ -5,7 +5,8 @@ import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.Month
 import kotlinx.datetime.plus
-import kotlin.math.min
+import kotlin.math.abs
+import kotlin.math.ln
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -47,47 +48,76 @@ class D127Test {
         assertTrue(interval < useOnly - 0.1, "interval $interval, use alone $useOnly")
     }
 
-    /** The ceiling is raised only where the drying share is below 1. */
+    /**
+     * The ceiling is raised only where the drying share is below 1. On an indoor dry plant the use the ceiling
+     * allows is kMax x the drying use share: 1.5 times the reference with the new ceiling, against
+     * 3.0 x 0.35 = 1.05 times with the old one.
+     */
     @Test
     fun ceilingIsRaisedOnlyForIndoorDryPlants() {
         assertEquals(Coefficients.K_MAX, WaterBalance.kMax(pachira.copy(profile = CareProfile(WaterStrategy.EVENLY_MOIST))), 1e-9)
         assertEquals(Coefficients.K_MAX, WaterBalance.kMax(pachira.copy(place = Place.Outdoor(44.8, RainExposure.OPEN))), 1e-9)
-        val reference = WaterBalance.kMax(pachira) * WaterBalance.dryingUseShare(pachira) / WaterBalance.dryingShare(pachira)
-        assertTrue(reference >= 1.5, "ceiling against reference $reference")
+        val useShare = WaterBalance.dryingUseShare(pachira)
+        val ceiling = WaterBalance.kMax(pachira) * useShare
+        assertTrue(ceiling >= 1.5 - 1e-9, "use ceiling $ceiling times reference")
+        val oldCeiling = Coefficients.K_MAX * useShare
+        assertTrue(oldCeiling < 1.5, "old use ceiling $oldCeiling times reference")
+    }
+
+    /** Days from a full pot until [plant] reaches its dry fraction at a fixed [k], stepped by the engine itself. */
+    private fun gapDays(plant: Plant, k: Double): Int {
+        val day = indoorDay(jun21)
+        val dry = WaterBalance.dryFraction(plant.profile)
+        var state = EngineState(belief = KBelief(ln(k), 0.0))
+        var days = 0
+        while (state.depletion < dry && days < 365) {
+            state = Engine.advance(plant, state, day)
+            days++
+        }
+        return days
     }
 
     /**
-     * A pot whose top part really dries in about five days. Every soil check is answered from that truth.
-     * Before D127 the ceiling held K at 3.0, about 1.05 times the reference use, so the model kept the
-     * interval near seven days; with the ceiling at 1.5 times reference, K rises past it toward the truth.
+     * A thirsty pot whose true K is 4.0: inside the new ceiling (4.29 here) and above the old one (3.0). The
+     * truth is a second engine state held at that K, and every soil check is answered with the band holding
+     * its depletion. With the old ceiling K is pinned at 3.0 and the predicted gap is a day longer than the
+     * true one; with the new ceiling K is learned to within 10% of the truth and the gap matches it.
+     *
+     * The check-in frequency is not what separates the two: K's spread moves only through its variance
+     * updates, which the ceiling does not touch, so the spread ends near 0.19 either way.
      */
     @Test
-    fun fastIndoorDryPotLearnsPastTheOldCeiling() {
+    fun fastIndoorDryPotLearnsItsTrueKAndGap() {
         val plant = Plant(
             CareProfile(WaterStrategy.DRY_TOP_PART),
-            canopyWidthCm = 30.0,
-            pot = Pot(2.0, heightCm = 15.0),
-            place = Place.Indoor(44.8, LightClass.LOW),
+            canopyWidthCm = 50.0,
+            pot = Pot(2.0, heightCm = 20.0),
+            place = Place.Indoor(44.8, LightClass.MEDIUM),
         )
-        val dailyTruth = 0.14
-        var trueDepletion = 0.0
+        val kTrue = 4.0
+        assertTrue(kTrue in Coefficients.K_MAX..WaterBalance.kMax(plant), "true K $kTrue outside the raised band")
+        val answers = Learning.soilAnswers(plant.profile)
+        var truth = EngineState(belief = KBelief(ln(kTrue), 0.0))
         var state = Engine.initial(plant)
         for (i in 0 until 150) {
             val day = indoorDay(jun21.plus(DatePeriod(days = i)))
             state = Engine.advance(plant, state, day)
-            trueDepletion = min(1.0, trueDepletion + dailyTruth)
+            truth = Engine.advance(plant, truth, day)
             var action = Engine.recommend(plant, state, listOf(day)).action
             if (action is Action.CheckSoil) {
-                val answer = listOf(Moisture.TOO_WET, Moisture.OK, Moisture.DRY, Moisture.BONE_DRY)
-                    .first { trueDepletion in Learning.band(it) }
+                val answer = answers.firstOrNull { truth.depletion in Learning.band(it) } ?: answers.first()
                 state = Engine.apply(plant, state, Event.CheckIn(day.date, answer))
                 action = Engine.recommend(plant, state, listOf(day)).action
             }
             if (action is Action.WaterNow) {
                 state = Engine.apply(plant, state, Event.Watered(day.date, ranOutOfBottom = true))
-                trueDepletion = 0.0
+                truth = Engine.apply(plant, truth, Event.Watered(day.date, ranOutOfBottom = true))
             }
         }
-        assertTrue(state.belief.k > 3.3, "K ${state.belief.k} stayed at the old ceiling")
+        val learned = state.belief.k
+        assertTrue(abs(learned / kTrue - 1) < 0.1, "learned K $learned, true $kTrue")
+        val trueGap = gapDays(plant, kTrue)
+        assertEquals(trueGap, gapDays(plant, learned), "gap at learned K $learned against the true gap")
+        assertTrue(gapDays(plant, Coefficients.K_MAX) > trueGap, "the old ceiling's gap should be longer than the true $trueGap")
     }
 }

@@ -357,4 +357,10 @@ object Coefficients {
     /** PRIOR: pot-size classes for the baseline multipliers, litres. */
     const val BASELINE_SMALL_POT_MAX_L = 2.0
     const val BASELINE_LARGE_POT_MIN_L = 10.0
+
+    /**
+     * PRIOR: the longest baseline summer interval, days, and the guard for stepping the engine to it.
+     * A bucket that takes longer than a year to reach the dry fraction is not drying.
+     */
+    const val BASELINE_MAX_INTERVAL_DAYS = 365
 }
