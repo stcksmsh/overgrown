@@ -123,6 +123,10 @@ class WelcomeBackCardTest {
         assertEquals("Fern: due since Sat", fern)
         waitFor(fern)
         waitFor(ivy)
+        // The card sits under Boris's ask, below the fold of a small screen, where a node has no bounds. Fern last,
+        // so the two adjacent lines both end up in view.
+        compose.onNodeWithText(ivy).performScrollTo()
+        compose.onNodeWithText(fern).performScrollTo()
         assertTrue(top(fern) < top(ivy))
     }
 
