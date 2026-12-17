@@ -7,12 +7,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
@@ -44,7 +40,6 @@ import com.kostavukicevic.plants.data.AlertKind
 import com.kostavukicevic.plants.data.Garden
 import com.kostavukicevic.plants.data.PlantEntity
 import com.kostavukicevic.plants.data.PlantStatus
-import com.kostavukicevic.plants.data.alertEvents
 import com.kostavukicevic.plants.engine.Action
 import com.kostavukicevic.plants.engine.Moisture
 import com.kostavukicevic.plants.ui.theme.LightColors
@@ -85,59 +80,6 @@ internal suspend fun waterFromToday(garden: Garden, plant: PlantEntity, ranOutOf
  * engine. A top-up that wets only the top is "No".
  */
 internal val ranOutAnswers = listOf(R.string.ran_out_yes to true, R.string.ran_out_little to true, R.string.no to false)
-
-/**
- * The Today screen below its top bar. With no plants, one sentence and one button and nothing else. Otherwise
- * one alert card per visible [events] entry, "Do now" cards and "All fine" tiles, then [weather], which the caller
- * leaves empty where no weather applies. [events] defaults to every event in [list], with no Done or Dismiss applied.
- */
-@Composable
-internal fun TodayContent(
-    list: List<PlantStatus>,
-    today: LocalDate,
-    onPlant: (Long) -> Unit,
-    onAdd: () -> Unit,
-    onWatered: (PlantStatus, ranOutOfBottom: Boolean) -> Unit,
-    onAnswer: (PlantStatus, Moisture) -> Unit,
-    events: List<AlertEvent> = alertEvents(list, today),
-    /** An outdoor plant that was brought inside is back out. */
-    onTakenOut: (PlantStatus) -> Unit = {},
-    onDone: (AlertEvent) -> Unit = {},
-    onDismiss: (AlertEvent) -> Unit = {},
-    /** A cold card was tapped: open its "What to do" page. */
-    onOpen: (AlertEvent) -> Unit = {},
-    /** The bring-in and take-out cards (D110), under the alert cards. */
-    prompts: @Composable () -> Unit = {},
-    weather: @Composable () -> Unit,
-) {
-    if (list.isEmpty()) {
-        EmptyToday(onAdd)
-        return
-    }
-    val c = LocalContext.current
-    val groups = TodayGroups(list)
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.cardGap)) {
-        for (e in events) AlertCard(e, today, onDone = { onDone(e) }, onDismiss = { onDismiss(e) }, onOpen = { onOpen(e) })
-        prompts()
-        if (groups.doNow.isEmpty()) {
-            Text(
-                if (events.isEmpty()) voicedResource(R.string.today_all_fine)
-                else "${voicedResource(R.string.today_nothing_to_water)} ${Texts.eventSummary(c, events, today)}",
-                style = Type.body,
-                color = Overgrown.colors.ink,
-            )
-        }
-        for (s in groups.doNow) ActionCard(s, onOpen = { onPlant(s.plant.id) }, onWatered = { onWatered(s, it) }, onAnswer = { onAnswer(s, it) }, onTakenOut = { onTakenOut(s) })
-        for (row in groups.fine.chunked(2)) {
-            // Tiles in a row share the taller one's height.
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Spacing.cardGap)) {
-                for (s in row) RestingTile(s, today, Modifier.weight(1f).fillMaxHeight(), onOpen = { onPlant(s.plant.id) }, onTakenOut = { onTakenOut(s) })
-                if (row.size == 1) Spacer(Modifier.weight(1f))
-            }
-        }
-        weather()
-    }
-}
 
 @Composable
 internal fun EmptyToday(onAdd: () -> Unit) {
