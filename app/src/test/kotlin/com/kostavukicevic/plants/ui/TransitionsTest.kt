@@ -4,7 +4,11 @@ package com.kostavukicevic.plants.ui
 import android.provider.Settings
 import androidx.activity.BackEventCompat
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -65,7 +69,9 @@ class TransitionsTest {
     private fun openBoris(): Long {
         compose.mainClock.autoAdvance = false
         val start = compose.mainClock.currentTime
-        compose.onAllNodes(hasText("Boris")).onFirst().performClick()
+        // The first "Boris" node is his card under big Boris, which holds answer buttons: a tap at its centre can
+        // land on one, so scroll to it and send the card's own click (as AccessibilityTest does).
+        compose.onAllNodes(hasText("Boris") and hasClickAction()).onFirst().performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         compose.waitUntil(5_000) { compose.mainClock.advanceTimeByFrame(); plantShown }
         return compose.mainClock.currentTime - start
     }
@@ -127,9 +133,9 @@ class TransitionsTest {
     fun twoTapsInOneFramePushOnce() {
         startOnToday()
         compose.mainClock.autoAdvance = false
-        val boris = compose.onAllNodes(hasText("Boris")).onFirst()
-        boris.performClick()
-        boris.performClick()
+        val boris = compose.onAllNodes(hasText("Boris") and hasClickAction()).onFirst().performScrollTo()
+        boris.performSemanticsAction(SemanticsActions.OnClick)
+        boris.performSemanticsAction(SemanticsActions.OnClick)
         compose.waitUntil(5_000) { compose.mainClock.advanceTimeByFrame(); plantShown }
         compose.mainClock.advanceTimeBy(Motion.MEDIUM2 * 2L)
 
