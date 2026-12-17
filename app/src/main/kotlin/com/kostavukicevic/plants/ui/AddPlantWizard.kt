@@ -765,12 +765,14 @@ private fun PlantStep(st: WizardState, db: CareDb?) {
             }
         }
     }
-    Text(stringResource(R.string.wizard_look_title), style = Type.secondary, color = c.ink)
     val outdoorLooks = st.looksOutdoor()
     // Which group of looks shows; choosing one picks nothing for the plant, and drops a look the other group held.
-    TileGrid(listOf(false, true), columns = 2, minHeight = 64.dp) { out, m ->
-        Tile(stringResource(if (out) R.string.wizard_looks_outdoor else R.string.wizard_looks_indoor), outdoorLooks == out, { st.pickLookGroup(out) }, m)
-    }
+    // Chips, not tiles, so the switch does not read as one more look to pick.
+    Choice(
+        stringResource(R.string.wizard_look_title),
+        listOf(false to stringResource(R.string.wizard_looks_indoor), true to stringResource(R.string.wizard_looks_outdoor)),
+        outdoorLooks,
+    ) { st.pickLookGroup(it) }
     TileGrid(Look.entries.filter { if (outdoorLooks) it.outdoor else it.indoor }, columns = 2, minHeight = 122.dp) { l, m ->
         Tile(stringResource(l.label), st.look == l, { st.pickLook(l) }, m) { color -> l.glyph?.let { Glyph(it, color, null, size = 40.dp) } }
     }
