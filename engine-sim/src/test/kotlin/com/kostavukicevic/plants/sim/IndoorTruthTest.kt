@@ -40,7 +40,6 @@ class IndoorTruthTest {
         val p10 = use[200]
         val median = use[1000]
         val p90 = use[1800]
-        println("P truth p10 $p10 median $median p90 $p90 | engine $engine | measured $pMeasuredWetUse")
         assertTrue(p10 < engine && engine < p90, "engine $engine outside truth p10 $p10 - p90 $p90")
         assertTrue(median in pMeasuredWetUse * 0.85..pMeasuredWetUse * 1.15, "truth median $median against measured $pMeasuredWetUse")
     }
