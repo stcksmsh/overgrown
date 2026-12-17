@@ -8,10 +8,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
@@ -24,6 +29,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.Modifier
@@ -50,17 +56,24 @@ import kotlinx.datetime.LocalDate
 /**
  * "Why?" on a card, in the card's text colour, and the sheet it opens. [spoken] names the card for TalkBack
  * ("Why check the soil of Basil"), since several cards can show at once. No floating bubble: the sheet opens only
- * from this button (D114).
+ * from this button (D114). [flushStart] pulls the word back over the button's start padding, so it lines up with
+ * the start edge of buttons stacked above it (D119); the touch target keeps its size.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun WhyButton(spoken: String, color: Color, content: @Composable ColumnScope.() -> Unit) {
+internal fun WhyButton(spoken: String, color: Color, flushStart: Boolean = false, content: @Composable ColumnScope.() -> Unit) {
     // Keyed on the card's name: when Today's cards change, an open sheet closes rather than showing on another card.
     var open by rememberSaveable(spoken) { mutableStateOf(false) }
     // The button keeps its own semantics, so it stays a separate TalkBack stop inside a tappable card; only its words
     // are replaced, by the name of what it explains.
-    TextButton(onClick = { open = true }, modifier = Modifier.heightIn(min = Spacing.minTouchTarget)) {
-        Text(stringResource(R.string.why_button), Modifier.clearAndSetSemantics { contentDescription = spoken }, style = Type.label, color = color)
+    val direction = LocalLayoutDirection.current
+    val startPad = ButtonDefaults.TextButtonContentPadding.calculateStartPadding(direction)
+    val endPad = ButtonDefaults.TextButtonContentPadding.calculateEndPadding(direction)
+    val shift = if (flushStart) Modifier.offset(x = -startPad) else Modifier
+    // Filling the button's minimum content width keeps a short word at the padding's start instead of centred in it.
+    val fill = if (flushStart) Modifier.widthIn(min = ButtonDefaults.MinWidth - startPad - endPad) else Modifier
+    TextButton(onClick = { open = true }, modifier = shift.heightIn(min = Spacing.minTouchTarget)) {
+        Text(stringResource(R.string.why_button), fill.clearAndSetSemantics { contentDescription = spoken }, style = Type.label, color = color)
     }
     if (!open) return
     val sheet = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))

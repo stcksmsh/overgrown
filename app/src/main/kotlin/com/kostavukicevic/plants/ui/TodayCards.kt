@@ -240,7 +240,7 @@ internal fun ActionCard(s: PlantStatus, onOpen: () -> Unit, onWatered: (ranOutOf
                     // The answers run to four words and may wrap at a large font, so their lines are centred.
                     for ((label, moisture) in Texts.todaySoilAnswers(s)) OnBlockButton(stringResource(label), { onAnswer(moisture) }, textAlign = TextAlign.Center)
                 }
-                WhyButton(stringResource(R.string.why_soil_spoken, s.plant.name), block.text) { SoilWhy(action.reason) }
+                WhyButton(stringResource(R.string.why_soil_spoken, s.plant.name), block.text, flushStart = true) { SoilWhy(action.reason) }
             }
             else -> Unit
         }
