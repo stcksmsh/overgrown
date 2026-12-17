@@ -174,21 +174,26 @@ internal fun WeekSheetContent(items: List<WeekItem>, events: List<AlertEvent>, t
         Text(stringResource(R.string.week_title), Modifier.semantics { heading() }, style = Type.cardTitle, color = ink)
         if (days.isEmpty()) Text(stringResource(R.string.week_nothing), style = Type.body, color = ink)
         for (d in days) {
-            WeekHeading(if (d == today) stringResource(R.string.today_title) else Texts.day(d, today))
-            for (e in eventsByDay[d].orEmpty()) {
-                Text(Texts.eventWhat(c, e, today), style = Type.body, color = ink)
-                Text(stringResource(R.string.help_plants, Texts.eventPlants(c, e)), style = Type.secondary, color = ink)
-            }
-            for (item in items.filter { it.date == d }) {
-                Text(
-                    stringResource(weekLine(item.action), item.plant.name),
-                    // Clickable before wrapContentHeight, so the whole 48 dp row opens the plant.
-                    Modifier.fillMaxWidth().heightIn(min = Spacing.minTouchTarget)
-                        .clickable(onClickLabel = stringResource(R.string.week_open_plant), role = Role.Button) { onPlant(item.plant.id) }
-                        .wrapContentHeight(),
-                    style = Type.body,
-                    color = ink,
-                )
+            // The heading sits on its own day's rows, nearer than they sit to each other, so it reads with its day (D119).
+            Column {
+                WeekHeading(if (d == today) stringResource(R.string.today_title) else Texts.day(d, today))
+                Column(verticalArrangement = Arrangement.spacedBy(Spacing.grid * 2)) {
+                    for (e in eventsByDay[d].orEmpty()) {
+                        Text(Texts.eventWhat(c, e, today), style = Type.body, color = ink)
+                        Text(stringResource(R.string.help_plants, Texts.eventPlants(c, e)), style = Type.secondary, color = ink)
+                    }
+                    for (item in items.filter { it.date == d }) {
+                        Text(
+                            stringResource(weekLine(item.action), item.plant.name),
+                            // Clickable before wrapContentHeight, so the whole 48 dp row opens the plant.
+                            Modifier.fillMaxWidth().heightIn(min = Spacing.minTouchTarget)
+                                .clickable(onClickLabel = stringResource(R.string.week_open_plant), role = Role.Button) { onPlant(item.plant.id) }
+                                .wrapContentHeight(),
+                            style = Type.body,
+                            color = ink,
+                        )
+                    }
+                }
             }
         }
         if (days.isNotEmpty()) Text(stringResource(R.string.week_forecast_note), style = Type.secondary, color = Overgrown.colors.muted)
