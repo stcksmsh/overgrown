@@ -47,7 +47,7 @@ class HomeScreenTest {
     private val pothos = fixture("Pothos", water, depletion = 0.8)
     private val frost = AlertEvent(AlertKind.COLD, LocalDate(2026, 11, 25), LocalDate(2026, 11, 26), AlertType.FROST, listOf(fixture("Boris").plant))
     private val bigBorisRow = SemanticsMatcher("opens what Boris needs") {
-        it.config.getOrNull(SemanticsActions.OnClick)?.label == s(R.string.home_boris_open)
+        it.config.getOrNull(SemanticsActions.OnClick)?.label in setOf(s(R.string.home_ask_open), s(R.string.home_ask_open_boris))
     }
 
     private fun show(

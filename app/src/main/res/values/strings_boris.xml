@@ -11,6 +11,8 @@
 <resources>
     <!-- Translators: twin of today_all_fine. Dry, short; "not yet" is Boris's stance. Rewrite rather than translate. -->
     <string name="today_all_fine_boris">Not yet. Nothing to water today.</string>
+    <!-- Translators: twin of home_ask_open, a TalkBack label on the big Boris block. Rewrite rather than translate. -->
+    <string name="home_ask_open_boris">Go to what Boris wants</string>
     <!-- Translators: twin of today_nothing_to_water; the weather summary follows it. Rewrite rather than translate. -->
     <string name="today_nothing_to_water_boris">Not yet. Nothing to water.</string>
     <!-- Translators: twin of tile_fine, on a resting plant's tile. Rewrite rather than translate. -->

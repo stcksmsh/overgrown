@@ -18,6 +18,7 @@ object Voice {
     // VoiceTest checks that every _boris resource is in one of these maps.
     internal val strings = mapOf(
         R.string.today_all_fine to R.string.today_all_fine_boris,
+        R.string.home_ask_open to R.string.home_ask_open_boris,
         R.string.today_nothing_to_water to R.string.today_nothing_to_water_boris,
         R.string.tile_fine to R.string.tile_fine_boris,
         R.string.tile_fine_check to R.string.tile_fine_check_boris,

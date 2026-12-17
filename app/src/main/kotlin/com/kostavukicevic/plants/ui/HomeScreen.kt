@@ -173,7 +173,7 @@ internal fun HomeContent(
                     Row(
                         Modifier.fillMaxWidth()
                             .heightIn(min = Spacing.minTouchTarget, max = BIG_BORIS_MAX)
-                            .clickable(onClickLabel = stringResource(R.string.home_boris_open), role = Role.Button) {
+                            .clickable(onClickLabel = voicedResource(R.string.home_ask_open), role = Role.Button) {
                                 when (val t = homeTap(asks)) {
                                     is HomeTap.Plant -> onPlant(t.id)
                                     is HomeTap.Event -> onOpen(t.event)
