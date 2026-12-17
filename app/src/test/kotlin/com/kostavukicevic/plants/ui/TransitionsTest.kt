@@ -122,9 +122,11 @@ class TransitionsTest {
     fun withAnimationsRemovedAPushIsInstant() {
         Settings.Global.putFloat(compose.activity.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
         startOnToday()
+        val boris = compose.onAllNodes(hasText("Boris") and hasClickAction()).onFirst().performScrollTo()
         compose.mainClock.autoAdvance = false
-        compose.onAllNodes(hasText("Boris")).onFirst().performClick()
-        // Nothing recomposes without a frame; the first one after the tap already shows the plant screen alone.
+        boris.performClick()
+        // A click on the card itself (not a semantics action, which leaves the state change unapplied until the second
+        // frame); nothing recomposes without a frame, and the first one after the tap shows the plant screen alone.
         compose.mainClock.advanceTimeByFrame()
         assertTrue("Today is still drawn", !todayShown)
         compose.waitUntil(5_000) { compose.mainClock.advanceTimeByFrame(); plantShown }
@@ -179,7 +181,7 @@ class TransitionsTest {
         compose.waitForIdle()
         val boris = compose.onAllNodes(hasText("Boris") and hasClickAction()).onFirst().performScrollTo()
         compose.mainClock.autoAdvance = false
-        boris.performSemanticsAction(SemanticsActions.OnClick)
+        boris.performClick()
         compose.mainClock.advanceTimeByFrame()
         assertTrue("Today is still drawn", !todayShown)
     }
