@@ -12,7 +12,6 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -47,7 +46,6 @@ import org.junit.Test
 import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import java.util.concurrent.CompletableFuture
 import kotlin.time.Instant
 
 /** "Before you go" on the real Today screen, from saving a trip to the end of its leave day. */
@@ -394,21 +392,5 @@ class BeforeYouGoCardTest {
 
         compose.onNodeWithText(s(R.string.away_im_back)).performScrollTo().performClick()
         waitGone(s(R.string.before_title))
-    }
-}
-
-/**
- * Waits until [check] holds, reading it off the main thread. Under Robolectric the test thread is the main looper: a
- * blocking read there can wait on work only that looper runs, and then hangs the run instead of timing out.
- */
-internal fun ComposeTestRule.waitUntilRead(timeoutMillis: Long = 10_000, check: suspend () -> Boolean) {
-    var read: CompletableFuture<Boolean>? = null
-    waitUntil(timeoutMillis) {
-        val r = read ?: CoroutineScope(Dispatchers.IO).future { check() }.also { read = it }
-        when {
-            !r.isDone -> false
-            r.get() -> true
-            else -> { read = null; false }
-        }
     }
 }
