@@ -10,7 +10,7 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.clipPath
-import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
@@ -41,7 +41,7 @@ private const val STROKE = 0.055f
 @Composable
 fun PotGauge(waterLeft: Float, size: PotGaugeSize, modifier: Modifier = Modifier, block: StateBlock? = null) {
     val percent = waterLeftPercent(waterLeft)
-    val description = stringResource(R.string.pot_gauge_description, percent)
+    val description = pluralStringResource(R.plurals.pot_gauge_description, percent, percent)
     val colors = Overgrown.colors
     val outline = block?.text ?: colors.ink
     val fill = block?.text ?: colors.gaugeFill

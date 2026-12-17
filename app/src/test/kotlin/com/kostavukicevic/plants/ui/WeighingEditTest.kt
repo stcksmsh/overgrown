@@ -83,7 +83,7 @@ class WeighingEditTest {
     private fun stored() = runBlocking { readStored() }
 
     private fun line(e: CalibrationEntity) =
-        s(R.string.calibration_entry, Texts.dateTime(Instant.fromEpochMilliseconds(e.atEpochMs)), e.grams.toString(), e.note)
+        s(R.string.calibration_entry, Texts.dateTime(compose.activity, Instant.fromEpochMilliseconds(e.atEpochMs)), e.grams.toString(), e.note)
 
     /** The editor's grams and note fields are the last two text fields: the log form is above the list. */
     private fun editorGrams() = compose.onAllNodes(hasText(s(R.string.calibration_grams)) and hasSetTextAction()).let { it[it.fetchSemanticsNodes().size - 1] }

@@ -8,6 +8,9 @@ import com.kostavukicevic.plants.data.AlertKind
 import com.kostavukicevic.plants.data.PlantEntity
 import com.kostavukicevic.plants.engine.AlertType
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.format
+import kotlinx.datetime.format.DayOfWeekNames
+import kotlinx.datetime.format.MonthNames
 import org.junit.Assert.assertEquals
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -25,6 +28,28 @@ class TextsTest {
         app,
         AlertEvent(AlertKind.COLD, LocalDate(2026, 12, 2), LocalDate(2026, 12, 4), severity, pots.map { plant(it.first, it.second) }),
     )
+
+    @Test
+    fun englishDateNamesMatchKotlinxDatetime() {
+        val n = Texts.dateNames(app)
+        assertEquals(DayOfWeekNames.ENGLISH_ABBREVIATED.names, n.weekdaysShort)
+        assertEquals(DayOfWeekNames.ENGLISH_FULL.names, n.weekdaysFull)
+        assertEquals(MonthNames.ENGLISH_ABBREVIATED.names, n.monthsShort)
+        assertEquals(MonthNames.ENGLISH_FULL.names, n.monthsFull)
+        assertEquals("Mon 30 Nov", Texts.night(app, LocalDate(2026, 11, 30)))
+    }
+
+    @Test
+    fun malformedDateNamesFallBackToEnglish() {
+        val sevenWithTwin = listOf("Pn", "Ut", "Sr", "Če", "Pe", "Su", "Su")
+        val twelveWithBlank = List(11) { "m$it" } + " "
+        val n = Texts.DateNames(listOf("Pn"), sevenWithTwin, twelveWithBlank, List(13) { "m$it" })
+        assertEquals(DayOfWeekNames.ENGLISH_ABBREVIATED.names, n.weekdaysShort)
+        assertEquals(DayOfWeekNames.ENGLISH_FULL.names, n.weekdaysFull)
+        assertEquals(MonthNames.ENGLISH_ABBREVIATED.names, n.monthsShort)
+        assertEquals(MonthNames.ENGLISH_FULL.names, n.monthsFull)
+        assertEquals("Mon 30 Nov", LocalDate(2026, 11, 30).format(n.nightFormat))
+    }
 
     @Test
     fun smallDosesRoundToTenMillilitres() {

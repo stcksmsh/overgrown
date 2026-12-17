@@ -206,6 +206,7 @@ fun TodayScreen(
  */
 @Composable
 internal fun WeatherStatus(fetched: Pair<Long, List<String>>?, now: Instant, refreshing: Boolean, failed: Boolean, onRefresh: () -> Unit) {
+    val c = LocalContext.current
     val muted = Overgrown.colors.muted
     Column(Modifier.fillMaxWidth().padding(top = Spacing.grid * 2)) {
         when {
@@ -216,7 +217,7 @@ internal fun WeatherStatus(fetched: Pair<Long, List<String>>?, now: Instant, ref
         if (fetched != null) {
             val at = Instant.fromEpochMilliseconds(fetched.first)
             val age = now - at
-            if (!refreshing) Text(stringResource(R.string.forecast_fetched, Texts.dateTime(at)), style = Type.secondary, color = muted)
+            if (!refreshing) Text(stringResource(R.string.forecast_fetched, Texts.dateTime(c, at)), style = Type.secondary, color = muted)
             if (age > 3.days) {
                 val days = age.inWholeDays.toInt()
                 Text(voicedPlural(R.plurals.forecast_stale, days, days), style = Type.secondary, color = Overgrown.colors.errorText)

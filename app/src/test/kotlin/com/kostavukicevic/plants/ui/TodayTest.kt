@@ -100,6 +100,7 @@ class TodayTest {
     }
 
     private fun s(id: Int, vararg args: Any) = compose.activity.getString(id, *args)
+    private fun q(id: Int, n: Int, vararg args: Any) = compose.activity.resources.getQuantityString(id, n, *args)
 
     private fun show(list: List<PlantStatus>, onWatered: (PlantStatus, Boolean) -> Unit = { _, _ -> }, onAnswer: (PlantStatus, Moisture) -> Unit = { _, _ -> }) =
         compose.setContent {
@@ -178,7 +179,7 @@ class TodayTest {
         showWaterCard(stored("Pothos"))
         compose.onNodeWithText(s(R.string.today_level, s(R.string.level_getting_dry), 20)).assertExists()
         compose.onNodeWithText(s(R.string.today_water_dose, 450)).assertExists()
-        compose.onNodeWithContentDescription(s(R.string.pot_gauge_description, 20)).assertExists()
+        compose.onNodeWithContentDescription(q(R.plurals.pot_gauge_description, 20, 20)).assertExists()
     }
 
     @Test
@@ -498,7 +499,7 @@ class TodayTest {
         val earlier = FETCHED.toEpochMilliseconds()
         runBlocking { db.dao().upsertWeather(listOf(WeatherDayEntity(placeId, g.garden.today().toString(), 1.0, 9.0, 0.0, provider = "OPEN_METEO", fetchedAtEpochMs = earlier))) }
         showTodayScreen()
-        val fetchedLine = s(R.string.forecast_fetched, Texts.dateTime(FETCHED))
+        val fetchedLine = s(R.string.forecast_fetched, Texts.dateTime(compose.activity, FETCHED))
         // The time loads after the plants, so wait for it rather than expect it with the Refresh button.
         compose.waitUntil(10_000) { compose.onAllNodes(hasText(fetchedLine), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
 

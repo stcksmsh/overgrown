@@ -16,6 +16,10 @@ The CLA is a draft pending legal review. Until the reviewed version is in place,
 - Every source file starts with `// SPDX-License-Identifier: GPL-3.0-only` (or the comment form for its language).
 - Care data does not belong in this repository; see `overgrown-data`.
 
+## Translations
+
+The app's text is translated on Hosted Weblate, not in pull requests here. Translators work in the web editor, and Weblate opens a pull request with their changes. See `docs/TRANSLATING.md` for the rules and the owner's Weblate settings.
+
 ## Checks
 
 ```

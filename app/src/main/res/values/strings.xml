@@ -2,7 +2,7 @@
 <!-- SPDX-License-Identifier: GPL-3.0-only -->
 <resources>
     <!-- Working name, not trademark-checked. The display name lives only here. -->
-    <string name="app_name">Overgrown</string>
+    <string name="app_name" translatable="false">Overgrown</string>
 
     <!-- Common -->
     <string name="save">Save</string>
@@ -39,8 +39,12 @@
     <string name="today_alert_heavy_rain">Heavy rain %1$s.</string>
     <string name="today_alert_wind">Wind %1$s.</string>
     <string name="today_alert_waterlogging">Roots may be waterlogged.</string>
-    <string name="today_day_range">%1$s-%2$s</string>
-    <string name="today_day_list">%1$s, %2$s</string>
+    <string name="today_day_range" translatable="false">%1$s-%2$s</string>
+    <string name="today_day_list" translatable="false">%1$s, %2$s</string>
+    <!-- Format-only joins: kept out of translation. A language that writes these differently flips one to translatable. -->
+    <string name="two_sentences" translatable="false">%1$s %2$s</string>
+    <string name="list_pair" translatable="false">%1$s, %2$s</string>
+    <string name="sentence" translatable="false">%1$s.</string>
     <string name="today_water_dose">Water about %1$d ml</string>
     <string name="today_soil_question">How does the soil feel?</string>
     <string name="today_level">%1$s ·\u00A0%2$d\u00A0%%</string>
@@ -155,7 +159,7 @@
     <!-- The default name of a later one. %1$d is a number from 2, e.g. "Indoors 2". -->
     <string name="new_spot_name_n">Indoors %1$d</string>
     <!-- A saved spot's warmth and light in words, as the pickers name them. %1$s is a warmth name, e.g. "Cool spot"; %2$s a light, e.g. "Medium light". -->
-    <string name="spot_words">%1$s · %2$s</string>
+    <string name="spot_words" translatable="false">%1$s · %2$s</string>
     <!-- Once the cold nights are over. %1$s is the plant's name, %2$s its outdoor place's, e.g. "Take Boris back out to Balcony". -->
     <string name="take_out_title">Take %1$s back out to %2$s</string>
     <!-- On the bring-in card, the Details page and the cold notification: asks where each plant went. -->
@@ -280,7 +284,10 @@
     <string name="close">Close</string>
 
     <!-- Design components -->
-    <string name="pot_gauge_description">Water left: %1$d percent</string>
+    <plurals name="pot_gauge_description">
+        <item quantity="one">Water left: %1$d percent</item>
+        <item quantity="other">Water left: %1$d percent</item>
+    </plurals>
 
     <!-- Notifications -->
     <string name="channel_prompts">Watering reminders</string>

@@ -106,12 +106,13 @@ internal fun BorisHeader(
     onPlant: (Long) -> Unit,
     mark: @Composable () -> Unit = { if (LocalBoris.current) BorisMotionPose(R.drawable.boris_front, Modifier.fillMaxSize().testTag(BORIS_MARK_TAG)) else AppMark() },
 ) {
+    val c = LocalContext.current
     var open by rememberSaveable { mutableStateOf(false) }
     val items = weekItems(list, today)
     val dueToday = items.count { it.date == today }
     val line = when {
         dueToday > 0 -> voicedPlural(R.plurals.week_summary_today, dueToday, dueToday)
-        items.isNotEmpty() -> voicedResource(R.string.week_summary_next, Texts.day(items.first().date, today))
+        items.isNotEmpty() -> voicedResource(R.string.week_summary_next, Texts.day(c, items.first().date, today))
         else -> voicedResource(R.string.week_summary_none)
     }
     Row(
@@ -176,7 +177,7 @@ internal fun WeekSheetContent(items: List<WeekItem>, events: List<AlertEvent>, t
         for (d in days) {
             // The heading sits on its own day's rows, nearer than they sit to each other, so it reads with its day (D119).
             Column {
-                WeekHeading(if (d == today) stringResource(R.string.today_title) else Texts.day(d, today))
+                WeekHeading(if (d == today) stringResource(R.string.today_title) else Texts.day(c, d, today))
                 Column(verticalArrangement = Arrangement.spacedBy(Spacing.grid * 2)) {
                     for (e in eventsByDay[d].orEmpty()) {
                         Text(Texts.eventWhat(c, e, today), style = Type.body, color = ink)
