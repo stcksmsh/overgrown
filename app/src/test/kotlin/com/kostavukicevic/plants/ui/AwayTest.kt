@@ -9,6 +9,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import com.kostavukicevic.plants.Graph
 import com.kostavukicevic.plants.R
+import com.kostavukicevic.plants.Texts
 import com.kostavukicevic.plants.data.AwayPeriod
 import com.kostavukicevic.plants.ui.theme.OvergrownTheme
 import kotlinx.coroutines.Dispatchers
@@ -137,10 +138,11 @@ class AwayTest {
     @Test
     fun returnChipsAreWeekdaysForAWeekThenDated() {
         val tue = LocalDate(2026, 11, 24)
-        assertEquals("Mon", returnChipLabel(LocalDate(2026, 11, 30), tue))
-        assertEquals("Tue", returnChipLabel(LocalDate(2026, 12, 1), tue))
-        assertEquals("Wed 2 Dec", returnChipLabel(LocalDate(2026, 12, 2), tue))
-        assertEquals("Monday", returnDay(LocalDate(2026, 11, 30), tue))
-        assertEquals("Tue 1 Dec", returnDay(LocalDate(2026, 12, 1), tue))
+        val names = Texts.dateNames(compose.activity)
+        assertEquals("Mon", returnChipLabel(names, LocalDate(2026, 11, 30), tue))
+        assertEquals("Tue", returnChipLabel(names, LocalDate(2026, 12, 1), tue))
+        assertEquals("Wed 2 Dec", returnChipLabel(names, LocalDate(2026, 12, 2), tue))
+        assertEquals("Monday", returnDay(names, LocalDate(2026, 11, 30), tue))
+        assertEquals("Tue 1 Dec", returnDay(names, LocalDate(2026, 12, 1), tue))
     }
 }

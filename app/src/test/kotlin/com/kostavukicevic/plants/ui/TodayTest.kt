@@ -499,7 +499,7 @@ class TodayTest {
         val earlier = FETCHED.toEpochMilliseconds()
         runBlocking { db.dao().upsertWeather(listOf(WeatherDayEntity(placeId, g.garden.today().toString(), 1.0, 9.0, 0.0, provider = "OPEN_METEO", fetchedAtEpochMs = earlier))) }
         showTodayScreen()
-        val fetchedLine = s(R.string.forecast_fetched, Texts.dateTime(FETCHED))
+        val fetchedLine = s(R.string.forecast_fetched, Texts.dateTime(compose.activity, FETCHED))
         // The time loads after the plants, so wait for it rather than expect it with the Refresh button.
         compose.waitUntil(10_000) { compose.onAllNodes(hasText(fetchedLine), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
 

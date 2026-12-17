@@ -178,7 +178,7 @@ private fun Nights(kind: AlertKind, nights: List<EventNight>) {
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 3),
         ) {
-            Text(Texts.night(n.date), Modifier.weight(1f), style = Type.body, color = ink)
+            Text(Texts.night(c, n.date), Modifier.weight(1f), style = Type.body, color = ink)
             if (marks.isNotEmpty()) Text(marks.joinToString(" · "), style = Type.secondary, color = muted)
             val value = n.value
             if (value != null) {

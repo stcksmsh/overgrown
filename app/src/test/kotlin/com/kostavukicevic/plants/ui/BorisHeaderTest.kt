@@ -122,7 +122,7 @@ class BorisHeaderTest {
     @Test
     fun withNothingTodayTheLineNamesTheNextDay() {
         header(listOf(thursday, nextWeek))
-        compose.onNodeWithText(s(R.string.week_summary_next, Texts.day(LocalDate(2026, 11, 26), TODAY))).assertExists()
+        compose.onNodeWithText(s(R.string.week_summary_next, Texts.day(compose.activity, LocalDate(2026, 11, 26), TODAY))).assertExists()
     }
 
     @Test

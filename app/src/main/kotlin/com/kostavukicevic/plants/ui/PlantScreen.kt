@@ -213,9 +213,9 @@ fun PlantScreen(
                 Texts.reason(c, s)?.let { Text(it, style = Type.secondary, color = colors.ink) }
                 for (r in s.reminders) Text(Texts.reminder(c, r), style = Type.secondary, color = colors.ink)
                 for (a in s.alerts) Text(Texts.alert(c, a), style = Type.secondary, color = colors.errorText)
-                s.snoozedUntil?.let { Text(stringResource(R.string.snoozed_until, Texts.date(it)), style = Type.secondary, color = colors.ink) }
+                s.snoozedUntil?.let { Text(stringResource(R.string.snoozed_until, Texts.date(c, it)), style = Type.secondary, color = colors.ink) }
                 Text(
-                    s.nextPrompt?.let { (d, a) -> stringResource(R.string.next_prompt, Texts.action(c, a), Texts.date(d)) }
+                    s.nextPrompt?.let { (d, a) -> stringResource(R.string.next_prompt, Texts.action(c, a), Texts.date(c, d)) }
                         ?: stringResource(R.string.next_prompt_none),
                     style = Type.secondary,
                     color = colors.muted,
@@ -347,7 +347,7 @@ fun PlantScreen(
                     } catch (_: EventDateFuture) {
                         res.getString(R.string.plant_entry_future)
                     } catch (x: EventDateBeforeAcquired) {
-                        res.getString(R.string.plant_entry_before_acquired, Texts.date(x.acquiredOn))
+                        res.getString(R.string.plant_entry_before_acquired, Texts.date(c, x.acquiredOn))
                     } catch (_: Exception) {
                         // A database failure, or a value the dialog should not have offered; the details mean nothing to the person.
                         res.getString(R.string.plant_entry_failed)
@@ -441,6 +441,7 @@ private fun plantType(s: PlantStatus, db: CareDb?): String? =
 
 @Composable
 private fun TimelinePhoto(photo: PhotoEntity, onUse: (() -> Unit)?, onDelete: () -> Unit) {
+    val c = LocalContext.current
     val g = rememberGraph()
     val longSidePx = with(LocalDensity.current) { THUMBNAIL_DP.dp.roundToPx() }
     val thumb by produceState<Thumb?>(null, photo.file) {
@@ -449,7 +450,7 @@ private fun TimelinePhoto(photo: PhotoEntity, onUse: (() -> Unit)?, onDelete: ()
             Thumb(thumbnail(file, longSidePx)?.asImageBitmap(), present = file.isFile)
         }
     }
-    val date = Texts.date(LocalDate.parse(photo.date))
+    val date = Texts.date(c, LocalDate.parse(photo.date))
     Text(stringResource(R.string.history_photo, date), style = MaterialTheme.typography.bodySmall)
     val t = thumb ?: return
     when {
@@ -573,7 +574,7 @@ internal fun CalibrationEntries(
     val c = LocalContext.current
     val changes = remember(entries) { massChanges(entries, TimeZone.currentSystemDefault()) }
     for (e in entries.asReversed().take(30)) {
-        val line = stringResource(R.string.calibration_entry, Texts.dateTime(Instant.fromEpochMilliseconds(e.atEpochMs)), e.grams.toString(), e.note)
+        val line = stringResource(R.string.calibration_entry, Texts.dateTime(c, Instant.fromEpochMilliseconds(e.atEpochMs)), e.grams.toString(), e.note)
         if (e.id == editing) {
             WeighingEditor(e, onSave = { v, n -> onSave(e, v, n) }, onCancel = { onEdit(null) })
             continue
@@ -589,10 +590,11 @@ internal fun CalibrationEntries(
 /** Grams and note of one weighing; its time cannot change. Save stays off, with the reason shown, until the grams are valid. */
 @Composable
 internal fun WeighingEditor(e: CalibrationEntity, onSave: (Double, String) -> Unit, onCancel: () -> Unit) {
+    val c = LocalContext.current
     var grams by remember(e.id) { mutableStateOf(e.grams.toString()) }
     var note by remember(e.id) { mutableStateOf(e.note) }
     val v = weighingGrams(grams)
-    Text(Texts.dateTime(Instant.fromEpochMilliseconds(e.atEpochMs)), style = MaterialTheme.typography.bodySmall, color = Overgrown.colors.ink)
+    Text(Texts.dateTime(c, Instant.fromEpochMilliseconds(e.atEpochMs)), style = MaterialTheme.typography.bodySmall, color = Overgrown.colors.ink)
     OutlinedTextField(
         grams, { grams = it }, label = { Text(stringResource(R.string.calibration_grams)) }, isError = v == null,
         supportingText = if (v == null) ({ Text(stringResource(R.string.calibration_invalid)) }) else null,

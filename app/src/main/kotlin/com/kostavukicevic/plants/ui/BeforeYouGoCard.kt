@@ -150,7 +150,7 @@ internal fun BeforeYouGoCard(
             val names = plan.fine.map { it.name }.reduce { acc, n -> stringResource(R.string.today_day_list, acc, n) }
             val fine = stringResource(R.string.before_fine, names)
             Text(
-                plan.forecastEnd?.let { stringResource(R.string.before_forecast_end, fine, Texts.night(it)) } ?: fine,
+                plan.forecastEnd?.let { stringResource(R.string.before_forecast_end, fine, Texts.night(c, it)) } ?: fine,
                 style = Type.secondary,
                 color = Overgrown.colors.muted,
             )

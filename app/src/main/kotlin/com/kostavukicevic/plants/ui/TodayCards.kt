@@ -263,9 +263,9 @@ internal fun RestingTile(s: PlantStatus, today: LocalDate, modifier: Modifier = 
     val c = LocalContext.current
     val colors = Overgrown.colors
     val line = when {
-        s.reminders.isNotEmpty() -> s.reminders.joinToString(" ") { Texts.reminder(c, it) }
+        s.reminders.isNotEmpty() -> s.reminders.map { Texts.reminder(c, it) }.reduce { a, b -> c.getString(R.string.two_sentences, a, b) }
         s.today is Action.Hold -> Texts.action(c, s.today)
-        else -> s.nextPrompt?.let { voicedResource(R.string.tile_fine_check, Texts.day(it.first, today)) } ?: voicedResource(R.string.tile_fine)
+        else -> s.nextPrompt?.let { voicedResource(R.string.tile_fine_check, Texts.day(c, it.first, today)) } ?: voicedResource(R.string.tile_fine)
     }
     Column(
         modifier.sharedPlant("card", "plant:${s.plant.id}").clip(RoundedCornerShape(Radius.card)).background(colors.surface)

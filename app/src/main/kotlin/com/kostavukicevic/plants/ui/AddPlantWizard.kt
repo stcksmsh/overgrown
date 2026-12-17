@@ -67,6 +67,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -848,8 +849,10 @@ private fun WhereStep(st: WizardState, places: List<PlaceEntity>, plants: List<P
     if (outdoor) UseMyLocation(st)
     if (failed) ErrorText(stringResource(R.string.wizard_city_offline))
     if (searched && !failed && matches.isEmpty()) Text(stringResource(R.string.city_none), style = Type.secondary, color = c.ink)
+    val res = LocalResources.current
     for (m in matches) {
-        val label = listOf(m.name, m.region).filter { it.isNotBlank() }.joinToString(", ")
+        val label = listOf(m.name, m.region).filter { it.isNotBlank() }
+            .reduceOrNull { a, b -> res.getString(R.string.list_pair, a, b) } ?: ""
         Text(
             label,
             Modifier.fillMaxWidth().heightIn(min = Spacing.minTouchTarget).clip(RoundedCornerShape(Radius.button))

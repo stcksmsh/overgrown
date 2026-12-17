@@ -2,6 +2,7 @@
 package com.kostavukicevic.plants
 
 import android.content.Context
+import android.content.res.Resources
 import androidx.annotation.StringRes
 import com.kostavukicevic.plants.data.AlertEvent
 import com.kostavukicevic.plants.data.AlertKind
@@ -21,6 +22,7 @@ import com.kostavukicevic.plants.engine.WaterStrategy
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.daysUntil
+import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.plus
 import kotlinx.datetime.format.DayOfWeekNames
 import kotlinx.datetime.format.MonthNames
@@ -36,16 +38,58 @@ import kotlin.time.Instant
 
 /** Words for what the engine says. All text comes from resources. */
 object Texts {
-    private val dayFormat = LocalDate.Format { day(Padding.NONE); char(' '); monthName(MonthNames.ENGLISH_ABBREVIATED) }
+    /**
+     * The weekday and month names in strings_dates.xml, as kotlinx-datetime takes them: weekdays Monday first,
+     * months January first. The English arrays equal its ENGLISH_ABBREVIATED and ENGLISH_FULL constants.
+     */
+    class DateNames(
+        val weekdaysShort: List<String>,
+        val weekdaysFull: List<String>,
+        val monthsShort: List<String>,
+        val monthsFull: List<String>,
+    ) {
+        private val weekdayShortNames = DayOfWeekNames(weekdaysShort)
+        private val weekdayFullNames = DayOfWeekNames(weekdaysFull)
+        private val monthShortNames = MonthNames(monthsShort)
+        private val monthFullNames = MonthNames(monthsFull)
 
-    private val weekdayFormat = LocalDate.Format { dayOfWeek(DayOfWeekNames.ENGLISH_ABBREVIATED) }
-    // A no-break space keeps "6 Dec" on one line.
-    private val shortDayFormat = LocalDate.Format { day(Padding.NONE); char('\u00A0'); monthName(MonthNames.ENGLISH_ABBREVIATED) }
+        val dayFormat = LocalDate.Format { day(Padding.NONE); char(' '); monthName(monthShortNames) }
+        val weekdayFormat = LocalDate.Format { dayOfWeek(weekdayShortNames) }
+        val weekdayFullFormat = LocalDate.Format { dayOfWeek(weekdayFullNames) }
+        // A no-break space keeps "6 Dec" on one line.
+        val shortDayFormat = LocalDate.Format { day(Padding.NONE); char('\u00A0'); monthName(monthShortNames) }
+        val nightFormat = LocalDate.Format { dayOfWeek(weekdayShortNames); char(' '); day(Padding.NONE); char(' '); monthName(monthShortNames) }
+        val spokenNightFormat = LocalDate.Format { dayOfWeek(weekdayFullNames); char(' '); day(Padding.NONE); char(' '); monthName(monthFullNames) }
 
-    fun date(d: LocalDate): String = d.format(dayFormat)
+        /** The short weekday name: "Mon". */
+        fun weekdayShort(d: LocalDate): String = weekdaysShort[d.dayOfWeek.isoDayNumber - 1]
+
+        /** The full weekday name: "Monday". */
+        fun weekdayFull(d: LocalDate): String = weekdaysFull[d.dayOfWeek.isoDayNumber - 1]
+    }
+
+    @Volatile private var cachedNames: DateNames? = null
+
+    /** The date names for [c]'s current language; rebuilt only when the resources give other names. */
+    fun dateNames(c: Context): DateNames = dateNames(c.resources)
+
+    /** As [dateNames] for a Context, for callers that hold only the resources. */
+    fun dateNames(r: Resources): DateNames {
+        val ws = r.getStringArray(R.array.weekday_names_short).toList()
+        val wf = r.getStringArray(R.array.weekday_names_full).toList()
+        val ms = r.getStringArray(R.array.month_names_short).toList()
+        val mf = r.getStringArray(R.array.month_names_full).toList()
+        cachedNames?.let { if (it.weekdaysShort == ws && it.weekdaysFull == wf && it.monthsShort == ms && it.monthsFull == mf) return it }
+        return DateNames(ws, wf, ms, mf).also { cachedNames = it }
+    }
+
+    fun date(c: Context, d: LocalDate): String = d.format(dateNames(c).dayFormat)
 
     /** A day seen from [today]: the weekday within six days, where it cannot be mistaken, else "6 Dec". */
-    fun day(d: LocalDate, today: LocalDate): String = d.format(if (today.daysUntil(d) in 0..6) weekdayFormat else shortDayFormat)
+    fun day(c: Context, d: LocalDate, today: LocalDate): String {
+        val n = dateNames(c)
+        return d.format(if (today.daysUntil(d) in 0..6) n.weekdayFormat else n.shortDayFormat)
+    }
 
     /**
      * The word for a share of water left, on the engine's check-in answer bands (as depletion, 1 - water left):
@@ -70,7 +114,7 @@ object Texts {
             .entries.sortedBy { (_, a) -> a.minOf { it.date } }
             .map { (line, a) ->
                 val days = dayRuns(a.map { it.date }).map { (first, last) ->
-                    if (first == last) day(first, today) else c.getString(R.string.today_day_range, day(first, today), day(last, today))
+                    if (first == last) day(c, first, today) else c.getString(R.string.today_day_range, day(c, first, today), day(c, last, today))
                 }.reduce { acc, run -> c.getString(R.string.today_day_list, acc, run) }
                 if (line == R.string.today_alert_waterlogging) c.getString(line) else c.getString(line, days)
             }
@@ -103,7 +147,7 @@ object Texts {
 
     /** An event's days: "Wed" or "Wed-Fri". An event is one run of consecutive days. */
     fun eventDays(c: Context, e: AlertEvent, today: LocalDate): String =
-        if (e.start == e.end) day(e.start, today) else c.getString(R.string.today_day_range, day(e.start, today), day(e.end, today))
+        if (e.start == e.end) day(c, e.start, today) else c.getString(R.string.today_day_range, day(c, e.start, today), day(c, e.end, today))
 
     /** Every plant in the event in one phrase: "Boris", "Boris and Fern", "Boris, Fern and Ivy". */
     fun eventPlants(c: Context, e: AlertEvent): String {
@@ -152,11 +196,8 @@ object Texts {
         }
     }
 
-    private val nightFormat = LocalDate.Format { dayOfWeek(DayOfWeekNames.ENGLISH_ABBREVIATED); char(' '); day(Padding.NONE); char(' '); monthName(MonthNames.ENGLISH_ABBREVIATED) }
-    private val spokenNightFormat = LocalDate.Format { dayOfWeek(DayOfWeekNames.ENGLISH_FULL); char(' '); day(Padding.NONE); char(' '); monthName(MonthNames.ENGLISH_FULL) }
-
     /** A night on the "What to do" page: "Mon 1 Dec". */
-    fun night(d: LocalDate): String = d.format(nightFormat)
+    fun night(c: Context, d: LocalDate): String = d.format(dateNames(c).nightFormat)
 
     /** A temperature as shown, with a true minus sign: "−4.5 °C". */
     fun low(c: Context, minC: Double): String {
@@ -166,7 +207,7 @@ object Texts {
 
     /** A night as TalkBack reads it, in words a screen reader cannot misread: "Monday 1 December, low minus 4.5 degrees". */
     fun spokenNight(c: Context, d: LocalDate, minC: Double?): String {
-        val day = d.format(spokenNightFormat)
+        val day = d.format(dateNames(c).spokenNightFormat)
         if (minC == null) return c.getString(R.string.help_night_spoken_none, day)
         val n = tenths(minC)
         return c.getString(R.string.help_night_spoken, day, if (minC < 0 && n != "0.0") c.getString(R.string.help_minus, n) else n)
@@ -185,7 +226,7 @@ object Texts {
      */
     fun spokenDay(c: Context, kind: AlertKind, d: LocalDate, value: Double?): String {
         if (kind == AlertKind.COLD) return spokenNight(c, d, value)
-        val day = d.format(spokenNightFormat)
+        val day = d.format(dateNames(c).spokenNightFormat)
         if (value == null) return if (kind == AlertKind.WATERLOGGING) day else c.getString(R.string.help_night_spoken_none, day)
         val spoken = when (kind) {
             AlertKind.HEAT -> R.string.help_heat_spoken
@@ -236,9 +277,9 @@ object Texts {
     }
 
     /** Local date and time, e.g. "23 Nov 10:04". */
-    fun dateTime(at: Instant): String {
+    fun dateTime(c: Context, at: Instant): String {
         val t = at.toLocalDateTime(TimeZone.currentSystemDefault())
-        return "${date(t.date)} ${t.hour.toString().padStart(2, '0')}:${t.minute.toString().padStart(2, '0')}"
+        return "${date(c, t.date)} ${t.hour.toString().padStart(2, '0')}:${t.minute.toString().padStart(2, '0')}"
     }
 
     /** What to do today. [boris] voices it, for the notification body only. */
@@ -345,7 +386,7 @@ object Texts {
     }
 
     fun alert(c: Context, a: Alert): String {
-        val d = date(a.date)
+        val d = date(c, a.date)
         return when (a.type) {
             AlertType.ROOT_FREEZE_CAUTION -> c.getString(R.string.alert_root_freeze_caution, d)
             AlertType.ROOT_FREEZE_STRONG -> c.getString(R.string.alert_root_freeze_strong, d)
