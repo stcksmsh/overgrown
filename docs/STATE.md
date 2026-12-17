@@ -19,7 +19,7 @@ App #149 (D107, 3abc48d), #150 (D108, 70b84fb), #152 (D109), #153 (D110), #154 (
 
 ## In flight
 
-Resumed 17 Dec by the owner (cloud + laptop). Cleanups PR #184 (sim test println, truth comment, dated build comment) with this state update.
+Resumed 17 Dec by the owner (cloud + laptop). Cleanups PR #185 (sim test println, truth comment, dated build comment) with this state update; #184 superseded.
 - #174 engine-drain-evap paused: remote head 89edb24 (review must-fix); round-4 work local only on the laptop, branch drain-r4 at dec96ec in `.claude/worktrees/agent-a2771d5de4343f414`. Fails 4 pot-P anchors (small indoor nursery pots hold 0.09-0.12 of volume full-to-dry vs engine AWF ~0.32). Blocked on owner decisions 1-2 below. Brief `.claude/tmp/c31/briefs/engine-drain-evap.md` (laptop).
 - q-label-minors #182 open minors: no Garden test that outlook sets `strong`; stripFrost derives its word from the event string.
 
@@ -40,6 +40,7 @@ The owner's order (D114, D116). Cloud-written PRs: the laptop builds each, re-re
 - Check after #166: a week-old evenly-moist fern answered "Surface drying" now gets "Water about 300 ml" (was "Fine. Check Wed."), golden `checkin_fern_after_ok_light`. The reviewer judged it correct for evenly-moist plants.
 - Bring-in spot light: let the place editor change a spot's light, "add" (recommended) or "leave" (D115 open item). Warmth chips stacked one per row: "ok" or "one row" (captures in PR #161).
 - Test the APK at 85a95ff (Warmth 4 and everything since d9582c0). Pachira: photo of a leaf underside (spider mites or cold glass). Root-freeze title "Frost Mon-Wed: Boris": keep or reword.
+- `nonslop clean --apply` can't remove worktrees holding the submodule: needs nonslop support.
 - Owner tasks from the planner: bare-pot control, cling film on the fern for one cycle, daily weighing before and 1 h after watering, room min/max, a log of Boris's indoor days; from March paired pots and a rain-gauge cup.
 - Optional CI changes (PR #63 body snippet; archetypeReport in the report step). Before release: trademark, lawyer, developer verification, signing key, contact address, privacy policy, Open-Meteo letter, repo visibility. Re-enable PR CI before the first beta to others.
 
