@@ -96,6 +96,10 @@ object Texts {
         return DateNames(ws, wf, ms, mf).also { cachedNames = arrays to it }
     }
 
+    /** Items joined through [R.string.list_pair], so each language sets its own separator; "" for none. */
+    fun joined(r: Resources, items: List<String>): String =
+        items.reduceOrNull { a, b -> r.getString(R.string.list_pair, a, b) } ?: ""
+
     fun date(c: Context, d: LocalDate): String = d.format(dateNames(c).dayFormat)
 
     /** A day seen from [today]: the weekday within six days, where it cannot be mistaken, else "6 Dec". */

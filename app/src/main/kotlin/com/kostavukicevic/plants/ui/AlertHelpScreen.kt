@@ -174,7 +174,7 @@ private fun Nights(kind: AlertKind, nights: List<EventNight>) {
             if (n.value != null && n.value == peak) add(stringResource(peakMark))
             if (mixed && n.strong) add(stringResource(if (n.severity == AlertType.FROST) R.string.help_mark_frost else R.string.help_mark_severe))
         }
-        val spoken = (listOf(Texts.spokenDay(c, kind, n.date, n.value)) + marks).reduce { a, b -> res.getString(R.string.list_pair, a, b) }
+        val spoken = Texts.joined(res, listOf(Texts.spokenDay(c, kind, n.date, n.value)) + marks)
         Row(
             Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = spoken },
             verticalAlignment = Alignment.CenterVertically,
