@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -166,13 +167,14 @@ private fun Nights(kind: AlertKind, nights: List<EventNight>) {
         AlertKind.WIND -> R.string.help_mark_windiest
         AlertKind.HEAVY_RAIN, AlertKind.WATERLOGGING -> R.string.help_mark_wettest
     }
+    val res = LocalResources.current
     val mixed = nights.any { it.strong } && nights.any { it.severity != null && !it.strong }
     for (n in nights) {
         val marks = buildList {
             if (n.value != null && n.value == peak) add(stringResource(peakMark))
             if (mixed && n.strong) add(stringResource(if (n.severity == AlertType.FROST) R.string.help_mark_frost else R.string.help_mark_severe))
         }
-        val spoken = (listOf(Texts.spokenDay(c, kind, n.date, n.value)) + marks).joinToString(", ")
+        val spoken = (listOf(Texts.spokenDay(c, kind, n.date, n.value)) + marks).reduce { a, b -> res.getString(R.string.list_pair, a, b) }
         Row(
             Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = spoken },
             verticalAlignment = Alignment.CenterVertically,

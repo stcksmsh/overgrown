@@ -84,6 +84,7 @@ import com.kostavukicevic.plants.R
 import com.kostavukicevic.plants.Texts
 import com.kostavukicevic.plants.caredb.CareDb
 import com.kostavukicevic.plants.caredb.CareGroups
+import com.kostavukicevic.plants.caredb.CommonName
 import com.kostavukicevic.plants.caredb.hintFor
 import com.kostavukicevic.plants.data.PlaceEntity
 import com.kostavukicevic.plants.data.PlantEntity
@@ -166,11 +167,18 @@ private const val HEIGHT_MATCH = 1e-6
 /** A width the wizard accepts: above 0 and at most [MAX_WIDTH_CM]. */
 internal fun width(s: String): Double? = positive(s)?.takeIf { it <= MAX_WIDTH_CM }
 
-/** One decimal, without a trailing ".0", in the decimal style [positive] reads back. */
-internal fun oneDecimal(x: Double): String {
+/**
+ * One decimal, without a trailing ".0", with [locale]'s decimal separator. The default, a dot, is the style [positive]
+ * reads back; the screen passes the app's locale for a number that is only shown.
+ */
+internal fun oneDecimal(x: Double, locale: Locale = Locale.ROOT): String {
     val tenths = (x * 10).roundToLong()
-    return if (tenths % 10 == 0L) (tenths / 10).toString() else String.format(Locale.ROOT, "%.1f", tenths / 10.0)
+    return if (tenths % 10 == 0L) (tenths / 10).toString() else String.format(locale, "%.1f", tenths / 10.0)
 }
+
+/** The species' first common name in [language], else its first English one, else its accepted name. */
+internal fun commonName(names: Map<String, List<CommonName>>, accepted: String, language: String): String =
+    names[language]?.firstOrNull()?.name ?: names["en"]?.firstOrNull()?.name ?: accepted
 
 /** Significant digits a stored number is shown with: enough to give back what was typed, few enough to drop float noise. */
 private const val STORED_DIGITS = 6
@@ -353,13 +361,20 @@ internal class WizardState(acquiredOn: String) {
         newPlace = true; placeId = null; rain = DEFAULT_RAIN; wind = DEFAULT_WIND; light = DEFAULT_LIGHT
     }
 
-    /** A location fix: rounded before it is kept, labelled by the nearest city; a typed place name stays. [far] is R.string.wizard_city_far. */
-    fun useLocation(latitude: Double, longitude: Double, cities: List<City>, far: String) {
+    /**
+     * A location fix: rounded before it is kept, labelled by the nearest city; a typed place name stays. [far] is
+     * R.string.wizard_city_far, [pair] R.string.wizard_city_country and [coordinates] R.string.wizard_coordinates.
+     * The coordinates keep ASCII digits and a dot: they are the values the coordinate fields read back.
+     */
+    fun useLocation(
+        latitude: Double, longitude: Double, cities: List<City>, far: String,
+        pair: String = CITY_COUNTRY, coordinates: String = CITY_COUNTRY,
+    ) {
         val la = roundCoordinate(latitude)
         val lo = roundCoordinate(longitude)
         lat = plain(la); lon = plain(lo)
         val near = nearestCity(cities, la, lo)
-        cityPicked = near?.let { cityLabel(it, far) } ?: "$lat, $lon"
+        cityPicked = near?.let { cityLabel(it, far, pair) } ?: String.format(Locale.ROOT, coordinates, lat, lon)
         // A far city is not a fitting name, so the person names the place then.
         if (placeName.isBlank() && near != null && near.km <= NEAR_KM) placeName = near.city.name
     }
@@ -466,13 +481,14 @@ fun AddPlantWizard(plantId: Long?, onDone: () -> Unit, careDb: CareDb? = remembe
     val saveFailed = failedOn != null && failedOn == (st.step to st.answers)
     var missing by remember { mutableStateOf(false) }
 
+    val language = LocalConfiguration.current.locales[0].language
     LaunchedEffect(plantId) {
         if (plantId == null || st.loaded) return@LaunchedEffect
         val p = g.garden.plant(plantId)
         if (p == null) { missing = true; return@LaunchedEffect }
         val place = g.garden.place(p.placeId)
         st.name = p.name; st.speciesSlug = p.speciesSlug; st.archetype = p.archetypeId
-        st.speciesLabel = p.speciesSlug?.let { careDb?.species(it) }?.let { it.commonNames["en"]?.firstOrNull()?.name ?: it.taxon.acceptedName }
+        st.speciesLabel = p.speciesSlug?.let { careDb?.species(it) }?.let { commonName(it.commonNames, it.taxon.acceptedName, language) }
             // A species this build's database lacks keeps its stored name rather than searching again.
             ?: p.speciesSlug?.let { p.name }
         // Other has no archetype, so a plant saved with only a name cannot be told from one picked as Other: neither reopens with a look selected.
@@ -885,6 +901,8 @@ private fun UseMyLocation(st: WizardState) {
     val c = Overgrown.colors
     val context = LocalContext.current
     val far = stringResource(R.string.wizard_city_far)
+    val pair = stringResource(R.string.wizard_city_country)
+    val coordinates = stringResource(R.string.wizard_coordinates)
     // Not saved: rotation cancels the fix with this scope, and the button is simply there again.
     val scope = rememberCoroutineScope()
     var locating by remember { mutableStateOf(false) }
@@ -894,7 +912,7 @@ private fun UseMyLocation(st: WizardState) {
         scope.launch {
             try {
                 val fix = currentLocation(context)
-                if (fix == null) problem = R.string.wizard_location_unavailable else st.useLocation(fix.latitude, fix.longitude, loadCities(context), far)
+                if (fix == null) problem = R.string.wizard_location_unavailable else st.useLocation(fix.latitude, fix.longitude, loadCities(context), far, pair, coordinates)
             } finally {
                 locating = false
             }
@@ -984,7 +1002,7 @@ private fun PotStep(st: WizardState) {
     AdvancedToggle(st.potAdvanced) { st.potAdvanced = it }
     if (st.potAdvanced) {
         val computedLine = if (st.shape != null) R.string.wizard_volume_computed else R.string.wizard_volume_computed_height
-        st.computedVolumeL()?.let { Text(stringResource(computedLine, oneDecimal(it)), style = Type.secondary, color = c.ink) }
+        st.computedVolumeL()?.let { Text(stringResource(computedLine, oneDecimal(it, LocalConfiguration.current.locales[0])), style = Type.secondary, color = c.ink) }
         val badVolume = st.showErrors && st.volumeOverride.isNotBlank() && positive(st.volumeOverride) == null
         DecimalField(
             stringResource(R.string.field_pot_volume), st.volumeOverride, badVolume,
@@ -1040,8 +1058,10 @@ private fun ExposureStep(st: WizardState, places: List<PlaceEntity>, plants: Lis
         val place = places.firstOrNull { it.id == st.placeId }
         val others = plants.filter { it.placeId == st.placeId && it.id != (plantId ?: st.savedPlantId) }
         if (place != null && others.isNotEmpty()) {
+            val res = LocalResources.current
+            val names = others.map { it.name }.reduce { a, b -> res.getString(R.string.list_pair, a, b) }
             Text(
-                stringResource(R.string.wizard_shared_place, place.name, others.joinToString(", ") { it.name }),
+                stringResource(R.string.wizard_shared_place, place.name, names),
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.card)).background(StateBlock.Marigold.fill).padding(Spacing.cardPadding),
                 style = Type.body, color = StateBlock.Marigold.text,
             )

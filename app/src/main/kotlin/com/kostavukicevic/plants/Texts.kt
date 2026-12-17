@@ -3,6 +3,7 @@ package com.kostavukicevic.plants
 
 import android.content.Context
 import android.content.res.Resources
+import android.text.format.DateFormat
 import androidx.annotation.StringRes
 import com.kostavukicevic.plants.data.AlertEvent
 import com.kostavukicevic.plants.data.AlertKind
@@ -31,7 +32,7 @@ import kotlinx.datetime.format.char
 import kotlinx.datetime.format
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
-import java.util.Locale
+import java.util.Date
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.time.Instant
@@ -213,23 +214,23 @@ object Texts {
 
     /** A temperature as shown, with a true minus sign: "−4.5 °C". */
     fun low(c: Context, minC: Double): String {
-        val n = tenths(minC)
-        return c.getString(R.string.help_low, if (minC < 0 && n != "0.0") "\u2212$n" else n)
+        val n = tenths(c, minC)
+        return c.getString(R.string.help_low, if (minC < 0 && n != tenths(c, 0.0)) "\u2212$n" else n)
     }
 
     /** A night as TalkBack reads it, in words a screen reader cannot misread: "Monday 1 December, low minus 4.5 degrees". */
     fun spokenNight(c: Context, d: LocalDate, minC: Double?): String {
         val day = d.format(dateNames(c).spokenNightFormat)
         if (minC == null) return c.getString(R.string.help_night_spoken_none, day)
-        val n = tenths(minC)
-        return c.getString(R.string.help_night_spoken, day, if (minC < 0 && n != "0.0") c.getString(R.string.help_minus, n) else n)
+        val n = tenths(c, minC)
+        return c.getString(R.string.help_night_spoken, day, if (minC < 0 && n != tenths(c, 0.0)) c.getString(R.string.help_minus, n) else n)
     }
 
     /** A day's reading of [kind] on the "What to do" page: "−4.5 °C", "34.0 °C", "24.5 mm", "12.3 m/s". */
     fun reading(c: Context, kind: AlertKind, value: Double): String = when (kind) {
         AlertKind.COLD, AlertKind.HEAT -> low(c, value)
-        AlertKind.HEAVY_RAIN, AlertKind.WATERLOGGING -> c.getString(R.string.help_rain, tenths(value))
-        AlertKind.WIND -> c.getString(R.string.help_wind, tenths(value))
+        AlertKind.HEAVY_RAIN, AlertKind.WATERLOGGING -> c.getString(R.string.help_rain, tenths(c, value))
+        AlertKind.WIND -> c.getString(R.string.help_wind, tenths(c, value))
     }
 
     /**
@@ -245,11 +246,14 @@ object Texts {
             AlertKind.WIND -> R.string.help_wind_spoken
             else -> R.string.help_rain_spoken
         }
-        return c.getString(spoken, day, tenths(value))
+        return c.getString(spoken, day, tenths(c, value))
     }
 
-    /** The size of a temperature to a tenth, without its sign, so -0.04 is "0.0" and never "minus 0.0". */
-    private fun tenths(t: Double) = String.format(Locale.ROOT, "%.1f", abs(t))
+    /**
+     * The size of a temperature to a tenth, without its sign, so -0.04 is "0.0" and never "minus 0.0". The decimal
+     * separator is the app's language's: "4.5" in English, "4,5" in German.
+     */
+    private fun tenths(c: Context, t: Double) = String.format(c.resources.configuration.locales[0], "%.1f", abs(t))
 
     /** The alert notification's title, starting with the event: "Frost Mon-Wed: Boris". */
     fun eventTitle(c: Context, e: AlertEvent, today: LocalDate): String {
@@ -288,10 +292,11 @@ object Texts {
         return runs
     }
 
-    /** Local date and time, e.g. "23 Nov 10:04". */
+    /** Local date and time, e.g. "23 Nov 10:04", or "23 Nov 10:04 AM" when the phone is set to 12-hour time. */
     fun dateTime(c: Context, at: Instant): String {
         val t = at.toLocalDateTime(TimeZone.currentSystemDefault())
-        return "${date(c, t.date)} ${t.hour.toString().padStart(2, '0')}:${t.minute.toString().padStart(2, '0')}"
+        val time = DateFormat.getTimeFormat(c).format(Date(at.toEpochMilliseconds()))
+        return c.getString(R.string.date_time, date(c, t.date), time)
     }
 
     /** What to do today. [boris] voices it, for the notification body only. */
