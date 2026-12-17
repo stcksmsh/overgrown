@@ -450,7 +450,7 @@ internal fun App(
                     LocalSharedTransition provides this@SharedTransitionLayout.takeIf { !instant && !tabSwitch },
                     LocalScreenTransition provides this,
                     LocalScreenIsTop provides (screen == top),
-                    // Boris sways and blinks only here, in the real app with animations on (#172).
+                    // Boris sways and blinks only here, in the real app with animations on; everywhere else draws the still.
                     LocalBorisMotion provides !instant,
                 ) { screenContent(screen) }
             }

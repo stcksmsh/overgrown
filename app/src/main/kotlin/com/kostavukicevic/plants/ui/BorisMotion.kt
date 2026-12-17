@@ -28,9 +28,9 @@ import kotlin.math.sin
 import kotlin.random.Random
 
 /**
- * Whether Boris may move. Off by default, so every test and preview draws the still art; only the
- * app root turns it on, and only while system animations are on (#172: a running frame loop
- * would keep an auto-advancing test clock busy forever).
+ * Whether Boris may move. Off by default, so previews, goldens and existing tests draw the exact
+ * still and do not depend on animation timing; only the real app root turns it on, and only while
+ * system animations are on.
  */
 val LocalBorisMotion = staticCompositionLocalOf { false }
 
