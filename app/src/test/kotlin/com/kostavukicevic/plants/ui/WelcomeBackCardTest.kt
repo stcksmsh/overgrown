@@ -92,7 +92,7 @@ class WelcomeBackCardTest {
     private fun welcome(): WelcomeBack? = runBlocking { withContext(Dispatchers.IO) { g.homecoming.welcome() } }
 
     private fun showToday() = compose.setContent {
-        OvergrownTheme { if (shown) TodayScreen(onPlant = { opened = it }, onAdd = {}, onPlaces = {}, onSettings = {}) else Text("Elsewhere") }
+        OvergrownTheme { if (shown) HomeScreen(onPlant = { opened = it }, onAdd = {}, onPlaces = {}, onSettings = {}) else Text("Elsewhere") }
     }
 
     private fun waitFor(text: String) = compose.waitUntil(10_000) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }

@@ -40,6 +40,7 @@ import com.kostavukicevic.plants.data.EventEntity
 import com.kostavukicevic.plants.data.OutlookDay
 import com.kostavukicevic.plants.data.PlaceEntity
 import com.kostavukicevic.plants.data.PlantEntity
+import com.kostavukicevic.plants.data.alertEvents
 import com.kostavukicevic.plants.engine.Moisture
 import com.kostavukicevic.plants.engine.WaterStrategy
 import com.kostavukicevic.plants.ui.theme.OvergrownTheme
@@ -144,7 +145,7 @@ class TalkBackTest {
             OvergrownTheme {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
                     // An alert, a water card, a soil card and resting tiles, with the weather lines under them.
-                    TodayContent(fullToday(), TODAY, onPlant = {}, onAdd = {}, onWatered = { _, _ -> }, onAnswer = { _, _ -> }) { FixedWeather() }
+                    HomeContent(fullToday(), TODAY, alertEvents(fullToday(), TODAY), onPlant = {}, onAdd = {}, onWatered = { _, _ -> }, onAnswer = { _, _ -> }) { FixedWeather() }
                     EmptyToday(onAdd = {})
                 }
             }
@@ -174,14 +175,6 @@ class TalkBackTest {
         back()
         waitFor(hasContentDescription(s(R.string.edit_named, "Hall")))
         back()
-
-        compose.onNode(isTab and hasText(s(R.string.plants_title))).performClick()
-        waitFor(hasContentDescription(s(R.string.delete_named, "Boris")))
-        assertEveryClickableNamed("Plants")
-        compose.onNodeWithContentDescription(s(R.string.delete_named, "Boris")).performClick()
-        waitForText(s(R.string.undo))
-        assertEveryClickableNamed("Plants with the Undo snackbar")
-        compose.onNodeWithText(s(R.string.undo)).performClick()
 
         compose.onNodeWithContentDescription(s(R.string.top_menu)).performClick()
         compose.onNodeWithText(s(R.string.settings)).performClick()
@@ -302,20 +295,6 @@ class TalkBackTest {
     }
 
     // ---- Roles and states ----------------------------------------------------------------------
-
-    @Test
-    fun tabsSayTheyAreTabsAndWhichIsSelected() {
-        val g = useTestDatabase()
-        plant(g, "Boris", place(g, "Hall"))
-        compose.setContent { OvergrownTheme { App(null) } }
-        waitForText("Boris")
-        val today = isTab and hasText(s(R.string.today_title))
-        val plants = isTab and hasText(s(R.string.plants_title))
-        assertEquals(listOf(true, false), listOf(selected(today), selected(plants)))
-        compose.onNode(plants).performClick()
-        compose.waitForIdle()
-        assertEquals(listOf(false, true), listOf(selected(today), selected(plants)))
-    }
 
     @Test
     fun wizardTilesChipsAndSwitchesSayTheirRoleAndState() {

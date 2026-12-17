@@ -38,6 +38,7 @@ import com.kostavukicevic.plants.Graph
 import com.kostavukicevic.plants.R
 import com.kostavukicevic.plants.data.PlaceEntity
 import com.kostavukicevic.plants.data.PlantEntity
+import com.kostavukicevic.plants.data.alertEvents
 import com.kostavukicevic.plants.engine.Action
 import com.kostavukicevic.plants.engine.PromptReason
 import com.kostavukicevic.plants.ui.theme.Overgrown
@@ -120,13 +121,16 @@ class PictureScreenshotTest(private val dark: Boolean) {
     fun today() {
         val pothos = plant("Pothos", "indoor-tropical-foliage", picture = true)
         val fern = plant("Fern", "indoor-moisture-loving", picture = false)
+        val list = listOf(
+            fixture("Pothos", Action.WaterNow(680, PromptReason.DRY_BY_MODEL), depletion = 0.8, plant = pothos),
+            fixture("Fern", next = LocalDate(2026, 11, 28), depletion = 0.45, plant = fern),
+        )
         show {
-            TodayContent(
-                listOf(
-                    fixture("Pothos", Action.WaterNow(680, PromptReason.DRY_BY_MODEL), depletion = 0.8, plant = pothos),
-                    fixture("Fern", next = LocalDate(2026, 11, 28), depletion = 0.45, plant = fern),
-                ),
-                TODAY, onPlant = {}, onAdd = {}, onWatered = { _, _ -> }, onAnswer = { _, _ -> },
+            HomeContent(
+                list,
+                TODAY,
+                alertEvents(list, TODAY),
+                onPlant = {}, onAdd = {}, onWatered = { _, _ -> }, onAnswer = { _, _ -> },
             ) { FixedWeather() }
         }
         waitFor(hasContentDescription(s(R.string.photo_of_plant, "Pothos")))

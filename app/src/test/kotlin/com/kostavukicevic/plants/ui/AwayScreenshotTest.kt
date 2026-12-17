@@ -76,7 +76,7 @@ class AwayScreenshotTest {
     private fun s(id: Int) = compose.activity.getString(id)
 
     private fun show() = compose.setContent {
-        OvergrownTheme(dark = false) { TodayScreen(onPlant = {}, onAdd = {}, onPlaces = {}, onSettings = {}) }
+        OvergrownTheme(dark = false) { HomeScreen(onPlant = {}, onAdd = {}, onPlaces = {}, onSettings = {}) }
     }
 
     private fun waitFor(text: String) = compose.waitUntil(10_000) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }

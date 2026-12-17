@@ -68,8 +68,6 @@ class ListsScreenshotTest(private val dark: Boolean, private val fontScale: Floa
         captureScreenRoboImage("src/test/snapshots/lists_${name}_$suffix.png", roborazziOptions = exact)
     }
 
-    private fun openPlants() = compose.onNodeWithText(s(R.string.plants_title)).performClick()
-
     private fun openPlaces() {
         compose.onNodeWithContentDescription(s(R.string.top_menu)).performClick()
         compose.onNodeWithText(s(R.string.places_title)).performClick()
@@ -96,37 +94,6 @@ class ListsScreenshotTest(private val dark: Boolean, private val fontScale: Floa
         waitFor(s(R.string.today_empty))
         compose.onNodeWithContentDescription(s(R.string.top_menu)).performClick()
         capture("today_menu")
-    }
-
-    @Test
-    fun plantsEmpty() {
-        start()
-        openPlants()
-        waitFor(s(R.string.plants_empty))
-        capture("plants_empty")
-    }
-
-    @Test
-    fun plants() {
-        threePlants()
-        start()
-        openPlants()
-        waitFor(s(R.string.delete_named, "Pothos"), description = true)
-        // Place names come from their own query and can land a frame later than the plants.
-        waitFor("Kitchen window")
-        capture("plants")
-    }
-
-    @Test
-    fun plantDeletedWithUndo() {
-        threePlants()
-        start()
-        openPlants()
-        waitFor(s(R.string.delete_named, "Fern"), description = true)
-        waitFor("Kitchen window")
-        compose.onNodeWithContentDescription(s(R.string.delete_named, "Fern")).performClick()
-        waitFor(s(R.string.deleted, "Fern"))
-        capture("undo_snackbar")
     }
 
     @Test

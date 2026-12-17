@@ -16,16 +16,17 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
-import androidx.compose.ui.test.assertIsNotSelected
-import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.room.Room
 import androidx.sqlite.driver.AndroidSQLiteDriver
 import androidx.test.core.app.ApplicationProvider
@@ -91,13 +92,13 @@ class NavigationTest {
 
     private fun s(id: Int, vararg args: Any) = compose.activity.getString(id, *args)
     private fun start(openPlant: Long? = null) = compose.setContent { OvergrownTheme { App(openPlant) } }
-    private fun tab(id: Int) = compose.onNode(isTab and hasText(s(id)))
     private fun back() = compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
 
-    /** A tab root shows its name twice, in the top bar and on its tab; any other screen once at most. */
+    /** A screen shows its name once, in the top bar; there are no tabs to show it again (D128). */
     private fun assertOn(title: Int) {
         compose.waitForIdle()
-        compose.onAllNodesWithText(s(title)).assertCountEquals(2)
+        compose.onAllNodesWithText(s(title)).assertCountEquals(1)
+        compose.onAllNodes(isTab).assertCountEquals(0)
     }
 
     private fun waitFor(text: String, description: Boolean = false) =
@@ -109,32 +110,8 @@ class NavigationTest {
     }
 
     @Test
-    fun bottomBarHasExactlyTodayAndPlants() {
-        plant(g, "Boris", place(g, "Hall"))
+    fun backFromHomeLeaves() {
         start()
-        compose.onAllNodes(isTab).assertCountEquals(2)
-        assertOn(R.string.today_title)
-        tab(R.string.today_title).assertIsSelected()
-        tab(R.string.plants_title).assertIsNotSelected()
-
-        tab(R.string.plants_title).performClick()
-        waitFor(s(R.string.delete_named, "Boris"), description = true)
-        assertOn(R.string.plants_title)
-        tab(R.string.plants_title).assertIsSelected()
-        tab(R.string.today_title).assertIsNotSelected()
-
-        tab(R.string.today_title).performClick()
-        assertOn(R.string.today_title)
-        compose.onNodeWithContentDescription(s(R.string.delete_named, "Boris")).assertDoesNotExist()
-        tab(R.string.today_title).assertIsSelected()
-    }
-
-    @Test
-    fun backFromPlantsGoesToTodayAndBackFromTodayLeaves() {
-        start()
-        tab(R.string.plants_title).performClick()
-        assertOn(R.string.plants_title)
-        back()
         assertOn(R.string.today_title)
         assertFalse(compose.activity.isFinishing)
         back()
@@ -142,97 +119,66 @@ class NavigationTest {
     }
 
     @Test
-    fun tabAndStackSurviveStateRestore() {
+    fun stackSurvivesStateRestore() {
         val restore = StateRestorationTester(compose)
         restore.setContent { OvergrownTheme { App(null) } }
-        tab(R.string.plants_title).performClick()
         openMenu(R.string.places_title)
         waitFor(s(R.string.places_empty))
 
         restore.emulateSavedInstanceStateRestore()
         waitFor(s(R.string.places_empty))
         back()
-        assertOn(R.string.plants_title)
-        tab(R.string.plants_title).assertIsSelected()
+        assertOn(R.string.today_title)
     }
 
     @Test
-    fun placesAndSettingsOpenFromTheTopBarOnBothTabs() {
+    fun placesAndSettingsOpenFromTheTopBar() {
         start()
-        for (root in listOf(R.string.today_title, R.string.plants_title)) {
-            tab(root).performClick()
-            assertOn(root)
+        assertOn(R.string.today_title)
 
-            openMenu(R.string.places_title)
-            compose.onNodeWithText(s(R.string.places_title)).assertExists()
-            waitFor(s(R.string.places_empty))
-            compose.onAllNodes(isTab).assertCountEquals(0)
-            back()
-            assertOn(root)
+        openMenu(R.string.places_title)
+        compose.onNodeWithText(s(R.string.places_title)).assertExists()
+        waitFor(s(R.string.places_empty))
+        compose.onAllNodes(isTab).assertCountEquals(0)
+        back()
+        assertOn(R.string.today_title)
 
-            openMenu(R.string.settings)
-            compose.onNodeWithText(s(R.string.about_title)).assertExists()
-            compose.onAllNodes(isTab).assertCountEquals(0)
-            back()
-            assertOn(root)
-        }
+        openMenu(R.string.settings)
+        compose.onNodeWithText(s(R.string.about_title)).assertExists()
+        compose.onAllNodes(isTab).assertCountEquals(0)
+        back()
+        assertOn(R.string.today_title)
     }
 
     @Test
-    fun undoKeepsTheDeletedPlantAndItsEvents() {
-        val boris = plant(g, "Boris", place(g, "Hall"))
-        runBlocking { g.garden.watered(boris, ranOutOfBottom = false) }
-        start()
-        tab(R.string.plants_title).performClick()
-        val delete = s(R.string.delete_named, "Boris")
-        waitFor(delete, description = true)
+    fun deletingAPlantFromItsScreenRemovesItAndItsEvents() {
+        val fern = plant(g, "Fern", place(g, "Hall"))
+        runBlocking { g.garden.watered(fern, ranOutOfBottom = false) }
+        start(fern)
+        waitFor(s(R.string.delete))
 
-        compose.onNodeWithContentDescription(delete).performClick()
-        compose.onNodeWithContentDescription(delete).assertDoesNotExist()
-        compose.onNodeWithText(s(R.string.deleted, "Boris")).assertExists()
-        compose.onNodeWithText(s(R.string.undo)).performClick()
-        waitFor(delete, description = true)
-
-        compose.mainClock.advanceTimeBy(SNACKBAR_GONE)
-        compose.waitForIdle()
-        runBlocking {
-            assertNotNull(g.garden.plant(boris))
-            assertEquals(1, g.garden.events(boris).first().size)
-        }
-    }
-
-    @Test
-    fun withoutUndoThePlantIsDeletedWhenTheSnackbarGoes() {
-        val boris = plant(g, "Boris", place(g, "Hall"))
-        runBlocking { g.garden.watered(boris, ranOutOfBottom = false) }
-        start()
-        tab(R.string.plants_title).performClick()
-        val delete = s(R.string.delete_named, "Boris")
-        waitFor(delete, description = true)
-
-        compose.onNodeWithContentDescription(delete).performClick()
-        assertNotNull("deleted before the snackbar went", runBlocking { g.garden.plant(boris) })
-        compose.onNodeWithText(s(R.string.deleted, "Boris")).assertExists()
-        compose.mainClock.advanceTimeBy(SNACKBAR_GONE)
-        compose.waitUntil(5_000) { runBlocking { g.garden.plant(boris) == null } }
-        assertTrue(runBlocking { g.garden.events(boris).first().isEmpty() })
-        compose.onNodeWithContentDescription(delete).assertDoesNotExist()
+        compose.onNodeWithText(s(R.string.delete)).performScrollTo().performClick()
+        assertNotNull("deleted before the confirm", runBlocking { g.garden.plant(fern) })
+        compose.onNode(hasText(s(R.string.delete)) and hasAnyAncestor(isDialog())).performClick()
+        compose.waitUntil(5_000) { runBlocking { g.garden.plant(fern) == null } }
+        assertTrue(runBlocking { g.garden.events(fern).first().isEmpty() })
+        assertOn(R.string.today_title)
+        compose.onNodeWithText("Fern").assertDoesNotExist()
     }
 
     @Test
     fun aSecondDeleteCommitsTheFirst() {
-        val hall = place(g, "Hall")
-        val boris = plant(g, "Boris", hall)
-        val fern = plant(g, "Fern", hall)
+        val shed = place(g, "Shed")
+        val attic = place(g, "Attic")
         start()
-        tab(R.string.plants_title).performClick()
-        waitFor(s(R.string.delete_named, "Boris"), description = true)
+        openMenu(R.string.places_title)
+        waitFor(s(R.string.delete_named, "Shed"), description = true)
 
-        compose.onNodeWithContentDescription(s(R.string.delete_named, "Boris")).performClick()
-        compose.onNodeWithContentDescription(s(R.string.delete_named, "Fern")).performClick()
-        compose.waitUntil(5_000) { runBlocking { g.garden.plant(boris) == null } }
-        compose.onNodeWithText(s(R.string.deleted, "Fern")).assertExists()
-        assertNotNull(runBlocking { g.garden.plant(fern) })
+        compose.onNodeWithContentDescription(s(R.string.delete_named, "Shed")).performClick()
+        compose.onNodeWithContentDescription(s(R.string.delete_named, "Attic")).performClick()
+        compose.waitUntil(5_000) { runBlocking { g.garden.place(shed) == null } }
+        compose.onNodeWithText(s(R.string.deleted, "Attic")).assertExists()
+        assertNotNull(runBlocking { g.garden.place(attic) })
     }
 
     @Test

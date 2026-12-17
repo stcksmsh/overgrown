@@ -86,7 +86,7 @@ class OnboardingTest {
     /** Today with the question over it, as App shows them. */
     private fun showToday() = compose.setContent {
         OvergrownTheme {
-            TodayScreen(onPlant = {}, onAdd = {}, onPlaces = {}, onSettings = {})
+            HomeScreen(onPlant = {}, onAdd = {}, onPlaces = {}, onSettings = {})
             NotificationQuestion()
         }
     }
@@ -157,7 +157,7 @@ class OnboardingTest {
         compose.setContent {
             OvergrownTheme {
                 if (adding) AddPlantWizard(null, onDone = { adding = false }, careDb = WizardTest.FIXTURE_DB)
-                else TodayScreen(onPlant = {}, onAdd = { adding = true }, onPlaces = {}, onSettings = {})
+                else HomeScreen(onPlant = {}, onAdd = { adding = true }, onPlaces = {}, onSettings = {})
                 NotificationQuestion()
             }
         }
@@ -242,14 +242,13 @@ class OnboardingTest {
         gone(s(R.string.notifications_reason))
     }
 
-    /** The wizard opened from Plants returns to Plants: the question shows there, not on the next visit to Today. */
+    /** The wizard opened from home returns to home: the question shows there. */
     @Test
-    fun aPlantSavedFromPlantsIsAskedAboutOnPlants() {
+    fun aPlantSavedFromHomeIsAskedAboutOnHome() {
         plant(g, "Fern", place(g, "Hall"))
         compose.setContent { OvergrownTheme { App(null) } }
-        waitFor(s(R.string.plants_title))
-        compose.onAllNodesWithText(s(R.string.plants_title))[0].performClick()
-        // Today's line is gone with Today.
+        waitFor(s(R.string.today_title))
+        // Home has no reminders-off line.
         gone(s(R.string.notifications_off))
         savePlant()
         waitFor(s(R.string.notifications_reason))
@@ -439,7 +438,7 @@ class OnboardingTest {
         compose.setContent {
             OvergrownTheme {
                 // A new key composes Today afresh, as on a later visit.
-                androidx.compose.runtime.key(key) { TodayScreen(onPlant = {}, onAdd = {}, onPlaces = {}, onSettings = {}) }
+                androidx.compose.runtime.key(key) { HomeScreen(onPlant = {}, onAdd = {}, onPlaces = {}, onSettings = {}) }
             }
         }
         waitFor(s(R.string.notifications_off))

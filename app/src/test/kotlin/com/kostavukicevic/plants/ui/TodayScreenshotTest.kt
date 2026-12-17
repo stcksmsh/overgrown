@@ -23,6 +23,7 @@ import com.kostavukicevic.plants.LocalBoris
 import com.kostavukicevic.plants.data.CareSource
 import com.kostavukicevic.plants.data.PlaceEntity
 import com.kostavukicevic.plants.data.PlantStatus
+import com.kostavukicevic.plants.data.alertEvents
 import com.kostavukicevic.plants.engine.Action
 import com.kostavukicevic.plants.engine.CareProfile
 import com.kostavukicevic.plants.engine.PromptReason
@@ -136,15 +137,15 @@ class TodayScreenshotTest(private val dark: Boolean, private val fontScale: Floa
 
     @Test
     fun wholeToday() = capture("full") {
-        TodayContent(fullToday(), TODAY, onPlant = {}, onAdd = {}, onWatered = { _, _ -> }, onAnswer = { _, _ -> }) { FixedWeather() }
+        HomeContent(fullToday(), TODAY, alertEvents(fullToday(), TODAY), onPlant = {}, onAdd = {}, onWatered = { _, _ -> }, onAnswer = { _, _ -> }) { FixedWeather() }
     }
 
-    // Laid out as TodayScreen lays it: the line above the cards, a card gap apart.
+    // Laid out as HomeScreen lays it: the line above the cards, a card gap apart.
     @Test
     fun remindersOff() = capture("reminders_off") {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.cardGap)) {
             RemindersOffLine(REMINDER_CHANNELS, onDismiss = {})
-            TodayContent(fullToday(), TODAY, onPlant = {}, onAdd = {}, onWatered = { _, _ -> }, onAnswer = { _, _ -> }) { FixedWeather() }
+            HomeContent(fullToday(), TODAY, alertEvents(fullToday(), TODAY), onPlant = {}, onAdd = {}, onWatered = { _, _ -> }, onAnswer = { _, _ -> }) { FixedWeather() }
         }
     }
 
@@ -153,21 +154,21 @@ class TodayScreenshotTest(private val dark: Boolean, private val fontScale: Floa
 
     @Test
     fun emptyToday() = capture("empty") {
-        TodayContent(emptyList(), TODAY, onPlant = {}, onAdd = {}, onWatered = { _, _ -> }, onAnswer = { _, _ -> }) { FixedWeather() }
+        HomeContent(emptyList(), TODAY, emptyList(), onPlant = {}, onAdd = {}, onWatered = { _, _ -> }, onAnswer = { _, _ -> }) { FixedWeather() }
     }
 
     // The same two screens in Boris's voice; the captures above are the plain voice.
     @Test
     fun wholeTodayInBorisVoice() = capture("full_boris") {
         CompositionLocalProvider(LocalBoris provides true) {
-            TodayContent(fullToday(), TODAY, onPlant = {}, onAdd = {}, onWatered = { _, _ -> }, onAnswer = { _, _ -> }) { FixedWeather() }
+            HomeContent(fullToday(), TODAY, alertEvents(fullToday(), TODAY), onPlant = {}, onAdd = {}, onWatered = { _, _ -> }, onAnswer = { _, _ -> }) { FixedWeather() }
         }
     }
 
     @Test
     fun emptyTodayInBorisVoice() = capture("empty_boris") {
         CompositionLocalProvider(LocalBoris provides true) {
-            TodayContent(emptyList(), TODAY, onPlant = {}, onAdd = {}, onWatered = { _, _ -> }, onAnswer = { _, _ -> }) { FixedWeather() }
+            HomeContent(emptyList(), TODAY, emptyList(), onPlant = {}, onAdd = {}, onWatered = { _, _ -> }, onAnswer = { _, _ -> }) { FixedWeather() }
         }
     }
 

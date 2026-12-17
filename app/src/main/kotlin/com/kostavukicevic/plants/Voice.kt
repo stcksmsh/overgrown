@@ -23,7 +23,6 @@ object Voice {
         R.string.tile_fine to R.string.tile_fine_boris,
         R.string.tile_fine_check to R.string.tile_fine_check_boris,
         R.string.today_empty to R.string.today_empty_boris,
-        R.string.plants_empty to R.string.plants_empty_boris,
         R.string.places_empty to R.string.places_empty_boris,
         R.string.forecast_failed to R.string.forecast_failed_boris,
         R.string.notif_stale_text to R.string.notif_stale_text_boris,

@@ -4,7 +4,6 @@ package com.kostavukicevic.plants.ui
 import android.provider.Settings
 import androidx.activity.BackEventCompat
 import androidx.activity.ComponentActivity
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
@@ -141,48 +140,6 @@ class TransitionsTest {
         assertEquals("one back reaches Today", true, todayShown && !plantShown)
     }
 
-    private fun tab(id: Int) = compose.onNode(isTab and hasText(s(id))).performClick()
-
-    /** Where each "Boris" text is drawn, top left in the root. */
-    private fun borisAt() = compose.onAllNodes(hasText("Boris"), useUnmergedTree = true).fetchSemanticsNodes().map { it.positionInRoot }.toSet()
-
-    /**
-     * Where the one Boris on screen rests once the screen's data has loaded (it loads off the main thread): the same
-     * place over [STILL_POLLS] polls in a row, each after the UI went idle.
-     */
-    private fun borisAtRest(): Offset {
-        var last = emptySet<Offset>()
-        var still = 0
-        compose.waitUntil(5_000) {
-            compose.waitForIdle()
-            val now = borisAt()
-            still = if (now.size == 1 && now == last) still + 1 else 0
-            last = now
-            still >= STILL_POLLS
-        }
-        return last.single()
-    }
-
-    @Test
-    fun switchingTabsCrossfadesWithoutGrowingTheCardIntoTheRow() {
-        startOnToday()
-        val onToday = borisAtRest()
-        tab(R.string.plants_title)
-        val onPlants = borisAtRest()
-        tab(R.string.today_title)
-        assertEquals(onToday, borisAtRest())
-
-        compose.mainClock.autoAdvance = false
-        tab(R.string.plants_title)
-        val frames = List(Motion.SHORT4 / 16) { compose.mainClock.advanceTimeByFrame(); borisAt() }
-        // Both screens are drawn at once, and Today's Boris holds still while Plants fades in over it; a shared
-        // element would carry it toward the Plants row.
-        assertTrue("both drawn: $frames", frames.any { it.size == 2 })
-        assertTrue("Today's Boris held: $frames", frames.all { it.size < 2 || onToday in it })
-        compose.mainClock.advanceTimeBy(Motion.MEDIUM2.toLong())
-        assertEquals(setOf(onPlants), borisAt())
-    }
-
     @Test
     fun backDuringThePopFromTheWizardLeavesTheScreenBelowToo() {
         startOnToday()
@@ -231,9 +188,5 @@ class TransitionsTest {
             compose.waitForIdle()
             assertTrue("the menu is still open with the scale at $scale", count(s(R.string.settings)) > 0)
         }
-    }
-
-    private companion object {
-        const val STILL_POLLS = 5
     }
 }

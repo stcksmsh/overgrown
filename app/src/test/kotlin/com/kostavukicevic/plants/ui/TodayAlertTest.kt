@@ -51,7 +51,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.LocalDate
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -89,7 +88,7 @@ class TodayAlertTest {
     private var opened by mutableIntStateOf(0)
 
     private fun showToday() {
-        if (opened++ == 0) compose.setContent { OvergrownTheme { key(opened) { TodayScreen(onPlant = {}, onAdd = {}, onPlaces = {}, onSettings = {}) } } }
+        if (opened++ == 0) compose.setContent { OvergrownTheme { key(opened) { HomeScreen(onPlant = {}, onAdd = {}, onPlaces = {}, onSettings = {}) } } }
     }
 
     private fun waitForText(text: String) =
@@ -141,14 +140,15 @@ class TodayAlertTest {
     }
 
     @Test
-    fun theNothingToWaterLineFollowsTheVisibleEvents() {
-        heatWave(g, "Boris")
+    fun theWeekLineFollowsTheVisibleEvents() {
+        val ids = heatWave(g, "Boris")
         val c = compose.activity
-        val line = "${s(R.string.today_nothing_to_water)} ${Texts.eventSummary(c, visible(), g.garden.today())}"
+        val week = plainWeekLine(c, runBlocking { ids.map { g.garden.status(it)!! } }, g.garden.today())
+        val line = "$week ${Texts.eventSummary(c, visible(), g.garden.today())}"
         showToday()
         waitForText(line)
         compose.onNodeWithText(s(R.string.alert_done)).performScrollTo().performClick()
-        waitForText(s(R.string.today_all_fine))
+        waitForText(week)
         compose.onNodeWithText(line).assertDoesNotExist()
     }
 
@@ -230,7 +230,7 @@ class TenderColdAlertTest {
 
     private fun showsCard(g: Graph, e: AlertEvent) {
         val text = Texts.eventCard(compose.activity, e, g.garden.today())
-        compose.setContent { OvergrownTheme { TodayScreen(onPlant = {}, onAdd = {}, onPlaces = {}, onSettings = {}) } }
+        compose.setContent { OvergrownTheme { HomeScreen(onPlant = {}, onAdd = {}, onPlaces = {}, onSettings = {}) } }
         compose.waitUntil(10_000) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
     }
 
