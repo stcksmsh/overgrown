@@ -12,6 +12,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isSelected
 import androidx.compose.runtime.mutableStateOf
 import com.kostavukicevic.plants.data.Warmth
@@ -106,7 +107,7 @@ class BringInTest {
 
     private fun place(g: Graph, name: String) = runBlocking { g.garden.places.first() }.single { it.name == name }
 
-    private fun backOnToday() = compose.waitUntil(10_000) { compose.onAllNodes(hasText(s(R.string.today_title))).fetchSemanticsNodes().size == 2 }
+    private fun backOnToday() = compose.waitUntil(10_000) { compose.onAllNodes(hasText(s(R.string.today_title)) and isHeading()).fetchSemanticsNodes().isNotEmpty() }
 
     @Test
     fun broughtInOnTheTodayCardAsksWhereEvenWithOneIndoorPlace() {
@@ -268,7 +269,7 @@ class BringInTest {
         // The evening of 25 November: the night ending on the 26th is still ahead.
         at = Instant.parse("2026-11-25T18:00:00Z")
         compose.setContent { OvergrownTheme { App(null) } }
-        compose.waitUntil(10_000) { compose.onAllNodes(hasText(s(R.string.today_title))).fetchSemanticsNodes().size == 2 }
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText(s(R.string.today_title)) and isHeading()).fetchSemanticsNodes().isNotEmpty() }
         compose.waitUntil(10_000) { compose.onAllNodes(hasText("Boris", substring = true)).fetchSemanticsNodes().isNotEmpty() }
         compose.onAllNodes(hasText(s(R.string.take_out_title, "Boris", BALCONY.name))).fetchSemanticsNodes().let { assertEquals(0, it.size) }
     }

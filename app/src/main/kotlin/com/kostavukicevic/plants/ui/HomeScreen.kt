@@ -8,14 +8,11 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -224,11 +221,10 @@ internal fun HomeContent(
             )
             resting.filter { query.isBlank() || it.plant.name.contains(query.trim(), ignoreCase = true) }
         } else resting
-        for (row in shown.chunked(2)) {
-            Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min), horizontalArrangement = Arrangement.spacedBy(Spacing.cardGap)) {
-                for (s in row) RestingTile(s, today, Modifier.weight(1f).fillMaxHeight(), onOpen = { onPlant(s.plant.id) }, onTakenOut = { onTakenOut(s) })
-                if (row.size == 1) Spacer(Modifier.weight(1f))
-            }
+        // Two tiles to a row; a name whose longest word won't fit half the width, as at 2.0x font scale, takes the
+        // whole width instead of breaking.
+        EvenRows(2, Modifier.fillMaxWidth(), gap = Spacing.cardGap) {
+            for (s in shown) RestingTile(s, today, Modifier.fillMaxHeight(), onOpen = { onPlant(s.plant.id) }, onTakenOut = { onTakenOut(s) })
         }
         weather()
     }

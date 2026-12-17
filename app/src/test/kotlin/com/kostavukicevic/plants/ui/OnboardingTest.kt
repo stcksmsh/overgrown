@@ -165,7 +165,7 @@ class OnboardingTest {
         compose.onNodeWithText(s(R.string.notifications_reason)).assertDoesNotExist()
         assertNull("the permission was asked for at launch", requested())
 
-        compose.onNodeWithText(s(R.string.today_add_first)).performClick()
+        compose.onNodeWithText(s(R.string.today_add_first)).performScrollTo().performClick()
         addPlantThroughTheWizard()
         waitFor(s(R.string.notifications_reason))
         // Asked unprompted, as a dialog, not left as text on Today for the person to find.
