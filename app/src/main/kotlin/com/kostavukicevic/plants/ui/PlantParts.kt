@@ -246,7 +246,7 @@ fun DayStrip(days: List<OutlookDay>, next: LocalDate?) {
                 if (d.heat) add(res.getString(R.string.plant_strip_heat))
                 if (d.date == next) add(res.getString(R.string.plant_strip_next))
             }
-            add(parts.reduce { acc, part -> res.getString(R.string.list_pair, acc, part) })
+            add(Texts.joined(res, parts))
         }
     }
     val description = sentences.map { res.getString(R.string.sentence, it) }.reduce { acc, s -> res.getString(R.string.two_sentences, acc, s) }

@@ -867,8 +867,7 @@ private fun WhereStep(st: WizardState, places: List<PlaceEntity>, plants: List<P
     if (searched && !failed && matches.isEmpty()) Text(stringResource(R.string.city_none), style = Type.secondary, color = c.ink)
     val res = LocalResources.current
     for (m in matches) {
-        val label = listOf(m.name, m.region).filter { it.isNotBlank() }
-            .reduceOrNull { a, b -> res.getString(R.string.list_pair, a, b) } ?: ""
+        val label = Texts.joined(res, listOf(m.name, m.region).filter { it.isNotBlank() })
         Text(
             label,
             Modifier.fillMaxWidth().heightIn(min = Spacing.minTouchTarget).clip(RoundedCornerShape(Radius.button))
@@ -1059,7 +1058,7 @@ private fun ExposureStep(st: WizardState, places: List<PlaceEntity>, plants: Lis
         val others = plants.filter { it.placeId == st.placeId && it.id != (plantId ?: st.savedPlantId) }
         if (place != null && others.isNotEmpty()) {
             val res = LocalResources.current
-            val names = others.map { it.name }.reduce { a, b -> res.getString(R.string.list_pair, a, b) }
+            val names = Texts.joined(res, others.map { it.name })
             Text(
                 stringResource(R.string.wizard_shared_place, place.name, names),
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.card)).background(StateBlock.Marigold.fill).padding(Spacing.cardPadding),

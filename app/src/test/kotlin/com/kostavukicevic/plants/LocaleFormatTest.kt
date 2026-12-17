@@ -91,9 +91,9 @@ class LocaleFormatTest {
 
     @Test @Config(qualifiers = "en")
     fun listsJoinThroughListPair() {
-        val joined = listOf("Balcony", "Kitchen", "Hall").reduce { a, b -> app.getString(R.string.list_pair, a, b) }
-        assertEquals("Balcony, Kitchen, Hall", joined)
-        assertEquals(listOf("Balcony", "Kitchen", "Hall").joinToString(", "), joined)
+        assertEquals("Balcony, Kitchen, Hall", Texts.joined(app.resources, listOf("Balcony", "Kitchen", "Hall")))
+        assertEquals("Balcony", Texts.joined(app.resources, listOf("Balcony")))
+        assertEquals("", Texts.joined(app.resources, emptyList()))
     }
 
     @Test @Config(qualifiers = "en")
