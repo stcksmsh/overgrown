@@ -17,7 +17,7 @@ import com.kostavukicevic.plants.R
 import com.kostavukicevic.plants.caredb.CareDb
 import com.kostavukicevic.plants.data.PlaceEntity
 import com.kostavukicevic.plants.data.PlantEntity
-import com.kostavukicevic.plants.ui.WizardTest.FIXTURE_DB
+import com.kostavukicevic.plants.ui.WizardTest.Companion.FIXTURE_DB
 import com.kostavukicevic.plants.ui.theme.OvergrownTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking

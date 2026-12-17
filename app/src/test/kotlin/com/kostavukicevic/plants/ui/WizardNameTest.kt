@@ -22,7 +22,7 @@ import com.kostavukicevic.plants.caredb.toProfile
 import com.kostavukicevic.plants.data.CareSource
 import com.kostavukicevic.plants.data.PlaceEntity
 import com.kostavukicevic.plants.data.Planner
-import com.kostavukicevic.plants.ui.WizardTest.NAMES_DB
+import com.kostavukicevic.plants.ui.WizardTest.Companion.NAMES_DB
 import com.kostavukicevic.plants.ui.theme.OvergrownTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
