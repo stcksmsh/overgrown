@@ -20,26 +20,24 @@ Create one project, then add the components through discovery.
 1. Add a component from the repository:
    - Source code repository: `https://github.com/stcksmsh/overgrown.git`
    - Repository branch: `main`
-   - Version control system: GitHub pull request. Weblate commits to its own fork and opens pull requests against `main`. It never pushes to `main` directly.
-   - Push branch: `weblate`
+   - Version control system: GitHub pull request
+   - Push branch: `weblate`. Weblate pushes its commits to the `weblate` branch of this repository and opens a pull request from it to `main`. It never pushes to `main` itself. Hosted Weblate needs write access to the repository for this, which the GitHub App in step 3 gives.
    - File format: Android String Resource
    - File mask: `app/src/main/res/values-*/strings.xml`
    - Monolingual base language file: `app/src/main/res/values/strings.xml`
-   - Template for new translations: `app/src/main/res/values/strings.xml`
+   - Template for new translations: leave empty
    - Language code style: Android style
    - Source language: English
-2. On that component, enable the "Component discovery" add-on:
-   - Regular expression to match translation files: `app/src/main/res/values-(?P<language>[^/]+)/(?P<component>strings[^/]*)\.xml`
-   - File format: Android String Resource
-   - Customize the component name: `{{ component }}`
-   - Define the monolingual base filename: `app/src/main/res/values/{{ component }}.xml`
-   - Define the base file for new translations: `app/src/main/res/values/{{ component }}.xml`
-   - Language filter: `^[^.]+$`
-   - Leave "Create components even if the base file is missing" off. Every component has an English base file.
+2. On that component, enable the "Component discovery" add-on. Its fields, by their names in the Weblate 2026.12 add-on:
+   - `match` (regular expression to match translation files): `app/src/main/res/values/(?P<component>strings[^/]*)\.xml`
+   - `file_format`: Android String Resource
+   - `name_template` (component name): `{{ component }}`
+   - `base_file_template` (monolingual base file): `app/src/main/res/values/{{ component }}.xml`
+   - `new_base_template` (base file for new translations): leave empty
+   - `filemask_template` (file mask): `app/src/main/res/values-*/{{ component }}.xml`
 
-   The expression matches every `strings*.xml` file and skips `bools_boris.xml`. The file mask for new languages follows from it: `app/src/main/res/values-*/{{ component }}.xml`. Check the discovery preview before saving. It should list one component per `strings*.xml` file in `values/`.
-   Discovery may list only files that already exist in a `values-*` folder, and the repository has none yet. If the preview is empty, add the first language on the `strings` component, or add each remaining component by hand with the same settings and its own file name in the masks.
-3. Add the Weblate GitHub webhook to the repository, so Weblate pulls each change to `main`.
+   The expression matches the English base files, so discovery finds every component even before any translation exists. It takes every `strings*.xml` file and skips `bools_boris.xml`. Check the discovery preview before saving. It should list one component per `strings*.xml` file in `values/`. Unverified: that the preview accepts a `match` with no `language` group in this layout. If it lists nothing, add each remaining component by hand with the step 1 settings and its own file name in the masks.
+3. Install the Hosted Weblate GitHub App on the repository. It lets Weblate push the `weblate` branch and tells Weblate about each change to `main`. Alternative: add the Weblate webhook (`https://hosted.weblate.org/hooks/github/`, content type JSON) under the repository's Settings > Webhooks and give Weblate push access another way. Unverified: the App's exact name in the GitHub Marketplace; search for "Weblate".
 
 ### Language codes
 
