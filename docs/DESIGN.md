@@ -105,7 +105,9 @@ Not mocked yet; build to the rules above and submit screenshots for review:
 - **Navigation (D128):** no bottom tabs; the app opens on home and back from home leaves the app. Places and Settings open from an icon in the top bar.
 - **Places list** (edit, delete with Undo). Plants are deleted from their own screen, behind a confirm dialog.
 - **Plant photo:** a plant's chosen picture (one of its photos) shows round wherever its glyph would; without one, the glyph.
-- **History** on the plant screen: grouped by week, each entry editable and deletable.
+- **Photos (D132)** on the plant screen: their own card above History, titled "Photos". With photos, the newest fills the card's width, cropped to 4:3, with the count under it ("12 photos"); a tap opens the viewer at it. Without photos, the card holds only "Add photo". Photos are not in the history.
+- **Photo viewer (D132):** full screen on black, the plant's photos newest first, one per page, swiped left and right. The date at top left, Close at top right (Back also closes); "Use as picture" (when the photo is not already the picture) and the brick "Delete photo" at the bottom right, wrapping at large text. Delete asks first, then offers Undo; the viewer moves to the next photo, or closes when none is left. Each page is decoded at the screen's long side, only the page shown and its neighbours. A missing or unreadable file shows its placeholder line in place of the photo. TalkBack reads each page as "Photo from <date>".
+- **History** on the plant screen: grouped by week, each entry editable and deletable. Events only.
 - **Settings:** notification times, theme, units, export/import (import behind a brick confirmation), weighing (calibration), about.
 - **Notifications:** water = "Pothos needs water, about 700 ml" + Watered / Snooze; soil check = Wet / OK / Dry; alert title starts with the event ("Frost Mon-Wed: Boris").
 

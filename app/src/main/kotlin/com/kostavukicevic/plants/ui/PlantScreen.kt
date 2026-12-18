@@ -7,15 +7,20 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -39,15 +44,18 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -71,6 +79,7 @@ import com.kostavukicevic.plants.engine.Action
 import com.kostavukicevic.plants.engine.Coefficients
 import com.kostavukicevic.plants.engine.WaterStrategy
 import com.kostavukicevic.plants.ui.theme.Overgrown
+import com.kostavukicevic.plants.ui.theme.Radius
 import com.kostavukicevic.plants.ui.theme.Spacing
 import com.kostavukicevic.plants.ui.theme.Type
 import kotlinx.coroutines.CancellationException
@@ -130,6 +139,8 @@ fun PlantScreen(
     val photos by g.garden.photos(plantId).collectAsState(emptyList())
     var askPhotoSource by remember { mutableStateOf(false) }
     var deletePhoto by remember { mutableStateOf<PhotoEntity?>(null) }
+    // The photo the full-screen viewer opened at; null while it is closed. Not saved: a rotation closes it.
+    var viewing by remember { mutableStateOf<Long?>(null) }
     var askDelete by remember { mutableStateOf(false) }
     var photoMessage by remember { mutableStateOf<String?>(null) }
     var editing by remember { mutableStateOf<EventEntity?>(null) }
@@ -191,108 +202,115 @@ fun PlantScreen(
     ) { padding ->
         val s = status
         val log = events
-        Column(
-            Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = Spacing.screen, vertical = Spacing.grid * 2)
-                .semantics { providers?.let { weatherProviders = it } },
-            verticalArrangement = Arrangement.spacedBy(Spacing.cardGap),
-        ) {
-            if (s == null || log == null) return@Column
-            val today = g.garden.today()
-            NameBlock(
-                plant = s.plant,
-                typeAndPlace = plantType(s, careDb)?.let { stringResource(R.string.plant_type_and_place, it, s.place.name) } ?: s.place.name,
-                waterLeft = (1 - s.state.depletion).toFloat(),
-                onBack = onBack,
-                onEdit = onEdit,
-            )
-
-            SurfaceCard {
-                // "Nothing to do" next to a frost warning reads as "no need to protect it"; only watering is meant.
-                val action = if (s.today == Action.None && outlook.any { it.frost }) stringResource(R.string.today_nothing_to_water) else Texts.action(c, s.today)
-                Text(action, style = Type.body.copy(fontWeight = FontWeight.SemiBold), color = colors.ink)
-                Texts.reason(c, s)?.let { Text(it, style = Type.secondary, color = colors.ink) }
-                for (r in s.reminders) Text(Texts.reminder(c, r), style = Type.secondary, color = colors.ink)
-                for (a in s.alerts) Text(Texts.alert(c, a), style = Type.secondary, color = colors.errorText)
-                s.snoozedUntil?.let { Text(stringResource(R.string.snoozed_until, Texts.date(c, it)), style = Type.secondary, color = colors.ink) }
-                Text(
-                    s.nextPrompt?.let { (d, a) -> stringResource(R.string.next_prompt, Texts.action(c, a), Texts.date(c, d)) }
-                        ?: stringResource(R.string.next_prompt_none),
-                    style = Type.secondary,
-                    color = colors.muted,
+        // Photos waiting out a delete's Undo are already gone from the card and the viewer.
+        val shownPhotos = photos.filter { "photo:${it.id}" !in undo.hidden }
+        Box(Modifier.fillMaxSize()) {
+            Column(
+                Modifier.fillMaxSize().padding(padding).verticalScroll(rememberScrollState()).padding(horizontal = Spacing.screen, vertical = Spacing.grid * 2)
+                    .semantics { providers?.let { weatherProviders = it } },
+                verticalArrangement = Arrangement.spacedBy(Spacing.cardGap),
+            ) {
+                if (s == null || log == null) return@Column
+                val today = g.garden.today()
+                NameBlock(
+                    plant = s.plant,
+                    typeAndPlace = plantType(s, careDb)?.let { stringResource(R.string.plant_type_and_place, it, s.place.name) } ?: s.place.name,
+                    waterLeft = (1 - s.state.depletion).toFloat(),
+                    onBack = onBack,
+                    onEdit = onEdit,
                 )
-            }
 
-            s.inside?.let { inside ->
-                BesideOrUnder(main = { Text(stringResource(R.string.inside_at, inside.name), style = Type.body, color = colors.ink) }) {
-                    SecondaryButton(stringResource(R.string.inside_taken_out), onClick = { act { g.garden.takenOut(plantId) } })
+                SurfaceCard {
+                    // "Nothing to do" next to a frost warning reads as "no need to protect it"; only watering is meant.
+                    val action = if (s.today == Action.None && outlook.any { it.frost }) stringResource(R.string.today_nothing_to_water) else Texts.action(c, s.today)
+                    Text(action, style = Type.body.copy(fontWeight = FontWeight.SemiBold), color = colors.ink)
+                    Texts.reason(c, s)?.let { Text(it, style = Type.secondary, color = colors.ink) }
+                    for (r in s.reminders) Text(Texts.reminder(c, r), style = Type.secondary, color = colors.ink)
+                    for (a in s.alerts) Text(Texts.alert(c, a), style = Type.secondary, color = colors.errorText)
+                    s.snoozedUntil?.let { Text(stringResource(R.string.snoozed_until, Texts.date(c, it)), style = Type.secondary, color = colors.ink) }
+                    Text(
+                        s.nextPrompt?.let { (d, a) -> stringResource(R.string.next_prompt, Texts.action(c, a), Texts.date(c, d)) }
+                            ?: stringResource(R.string.next_prompt_none),
+                        style = Type.secondary,
+                        color = colors.muted,
+                    )
                 }
-            }
 
-            if (outlook.isNotEmpty()) DayStrip(outlook, next = s.nextPrompt?.first)
-            providers?.forEach { WeatherCredit(it) }
-
-            LearningDots(
-                name = s.plant.name,
-                // The engine keeps no answer count; every soil check-in logged where the plant is now is one. No screen asks for
-                // an answer with a watering, so those are check-ins only. Inside for a while it learns a K of its own (D116), so
-                // only answers given inside count there.
-                // Entries waiting out a delete's Undo no longer count.
-                answers = log.count { it.id in s.answersHere && "event:${it.id}" !in undo.hidden },
-                learned = s.state.belief.sd < Coefficients.CONFIDENT_SD,
-            )
-
-            Text(stringResource(R.string.plant_check_in), style = Type.label, color = colors.ink)
-            AnswerButtons(Texts.strategy(s)) { m -> act { g.garden.checkIn(plantId, m.name) } }
-            EvenRows(2) {
-                PrimaryButton(stringResource(R.string.plant_watered), onClick = { askRanOut = true })
-                SecondaryButton(stringResource(R.string.plant_snooze), onClick = { act { g.garden.snooze(plantId) } })
-            }
-            FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 2), verticalArrangement = Arrangement.spacedBy(Spacing.grid * 2)) {
-                SecondaryButton(stringResource(R.string.plant_moved), onClick = { act { g.garden.moved(plantId) } })
-                // Only an outdoor plant comes inside for a while; an indoor one that moves for good is "Moved".
-                if (s.place.outdoor && s.inside == null) SecondaryButton(stringResource(R.string.inside_bring), onClick = { choosingInside = !choosingInside })
-                SecondaryButton(stringResource(R.string.plant_repotted), onClick = { act { g.garden.repotted(plantId) } })
-                SecondaryButton(stringResource(R.string.plant_fed), onClick = { act { g.garden.fed(plantId) } })
-                SecondaryButton(stringResource(R.string.photo_add), onClick = { askPhotoSource = true })
-                if (s.plant.pictureId != null) SecondaryButton(stringResource(R.string.photo_show_glyph), onClick = { usePicture(null) })
-            }
-            if (choosingInside && s.place.outdoor && s.inside == null) {
-                // Null until the places have loaded: "Add an indoor place" only once it is known there is none.
-                val indoor = places?.filter { !it.outdoor }
-                Text(stringResource(R.string.inside_where), style = Type.label, color = colors.ink)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 2), verticalArrangement = Arrangement.spacedBy(Spacing.grid * 2)) {
-                    if (indoor?.isEmpty() == true) SecondaryButton(stringResource(R.string.inside_add_place), onClick = { choosingInside = false; onAddPlace() })
-                    // A tap stores it, like the Away sheet's return days: nothing is selected first.
-                    for (place in indoor.orEmpty()) {
-                        SecondaryButton(place.name, onClick = {
-                            choosingInside = false
-                            act {
-                                try {
-                                    g.garden.broughtInside(plantId, place.id)
-                                } catch (_: IllegalArgumentException) {
-                                    // The plant or the place changed kind, or went, since the screen was drawn: nothing
-                                    // is stored, and the refresh after this shows what is true now.
-                                }
-                            }
-                        })
+                s.inside?.let { inside ->
+                    BesideOrUnder(main = { Text(stringResource(R.string.inside_at, inside.name), style = Type.body, color = colors.ink) }) {
+                        SecondaryButton(stringResource(R.string.inside_taken_out), onClick = { act { g.garden.takenOut(plantId) } })
                     }
                 }
-            }
-            photoMessage?.let { Text(it, style = Type.secondary, color = colors.errorText) }
 
-            SurfaceCard {
-                Text(stringResource(R.string.plant_history), Modifier.semantics { heading() }, style = Type.cardTitle, color = colors.ink)
-                // Newest first; on the same day a photo comes after that day's events. Capped like the events,
-                // because the page is not a lazy list and every photo shown is decoded.
-                val shown = log.filter { "event:${it.id}" !in undo.hidden }.take(50)
-                val timeline = (shown.map { LocalDate.parse(it.date) to it } + photos.take(MAX_TIMELINE_PHOTOS).map { LocalDate.parse(it.date) to it })
-                    .sortedByDescending { it.first }
-                if (timeline.isEmpty()) Text(stringResource(R.string.plant_history_empty), style = Type.secondary, color = colors.ink)
-                else CappedList(HISTORY_LIST_TAG) {
-                    for ((monday, items) in byWeek(timeline) { it.first }) {
-                        WeekHeading(weekHeading(c, monday, today))
-                        for ((_, item) in items) when (item) {
-                            is EventEntity -> {
+                if (outlook.isNotEmpty()) DayStrip(outlook, next = s.nextPrompt?.first)
+                providers?.forEach { WeatherCredit(it) }
+
+                LearningDots(
+                    name = s.plant.name,
+                    // The engine keeps no answer count; every soil check-in logged where the plant is now is one. No screen asks for
+                    // an answer with a watering, so those are check-ins only. Inside for a while it learns a K of its own (D116), so
+                    // only answers given inside count there.
+                    // Entries waiting out a delete's Undo no longer count.
+                    answers = log.count { it.id in s.answersHere && "event:${it.id}" !in undo.hidden },
+                    learned = s.state.belief.sd < Coefficients.CONFIDENT_SD,
+                )
+
+                Text(stringResource(R.string.plant_check_in), style = Type.label, color = colors.ink)
+                AnswerButtons(Texts.strategy(s)) { m -> act { g.garden.checkIn(plantId, m.name) } }
+                EvenRows(2) {
+                    PrimaryButton(stringResource(R.string.plant_watered), onClick = { askRanOut = true })
+                    SecondaryButton(stringResource(R.string.plant_snooze), onClick = { act { g.garden.snooze(plantId) } })
+                }
+                FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 2), verticalArrangement = Arrangement.spacedBy(Spacing.grid * 2)) {
+                    SecondaryButton(stringResource(R.string.plant_moved), onClick = { act { g.garden.moved(plantId) } })
+                    // Only an outdoor plant comes inside for a while; an indoor one that moves for good is "Moved".
+                    if (s.place.outdoor && s.inside == null) SecondaryButton(stringResource(R.string.inside_bring), onClick = { choosingInside = !choosingInside })
+                    SecondaryButton(stringResource(R.string.plant_repotted), onClick = { act { g.garden.repotted(plantId) } })
+                    SecondaryButton(stringResource(R.string.plant_fed), onClick = { act { g.garden.fed(plantId) } })
+                    if (s.plant.pictureId != null) SecondaryButton(stringResource(R.string.photo_show_glyph), onClick = { usePicture(null) })
+                }
+                if (choosingInside && s.place.outdoor && s.inside == null) {
+                    // Null until the places have loaded: "Add an indoor place" only once it is known there is none.
+                    val indoor = places?.filter { !it.outdoor }
+                    Text(stringResource(R.string.inside_where), style = Type.label, color = colors.ink)
+                    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 2), verticalArrangement = Arrangement.spacedBy(Spacing.grid * 2)) {
+                        if (indoor?.isEmpty() == true) SecondaryButton(stringResource(R.string.inside_add_place), onClick = { choosingInside = false; onAddPlace() })
+                        // A tap stores it, like the Away sheet's return days: nothing is selected first.
+                        for (place in indoor.orEmpty()) {
+                            SecondaryButton(place.name, onClick = {
+                                choosingInside = false
+                                act {
+                                    try {
+                                        g.garden.broughtInside(plantId, place.id)
+                                    } catch (_: IllegalArgumentException) {
+                                        // The plant or the place changed kind, or went, since the screen was drawn: nothing
+                                        // is stored, and the refresh after this shows what is true now.
+                                    }
+                                }
+                            })
+                        }
+                    }
+                }
+
+                Box(Modifier.testTag(PHOTOS_CARD_TAG)) {
+                    SurfaceCard {
+                        Text(stringResource(R.string.plant_photos), Modifier.semantics { heading() }, style = Type.cardTitle, color = colors.ink)
+                        // Photos are not in the history: the newest stands for them all and opens the viewer.
+                        shownPhotos.firstOrNull()?.let { newest -> NewestPhoto(newest, shownPhotos.size, onOpen = { viewing = newest.id }) }
+                        SecondaryButton(stringResource(R.string.photo_add), onClick = { askPhotoSource = true })
+                        photoMessage?.let { Text(it, style = Type.secondary, color = colors.errorText) }
+                    }
+                }
+
+                SurfaceCard {
+                    Text(stringResource(R.string.plant_history), Modifier.semantics { heading() }, style = Type.cardTitle, color = colors.ink)
+                    // Newest first, as stored.
+                    val shown = log.filter { "event:${it.id}" !in undo.hidden }.take(50)
+                    if (shown.isEmpty()) Text(stringResource(R.string.plant_history_empty), style = Type.secondary, color = colors.ink)
+                    else CappedList(HISTORY_LIST_TAG) {
+                        for ((monday, items) in byWeek(shown) { LocalDate.parse(it.date) }) {
+                            WeekHeading(weekHeading(c, monday, today))
+                            for (item in items) {
                                 val line = historyLine(c, item, Texts.strategy(s), places.orEmpty())
                                 HistoryRow(
                                     line,
@@ -308,27 +326,34 @@ fun PlantScreen(
                                     },
                                 )
                             }
-                            is PhotoEntity -> TimelinePhoto(
-                                item,
-                                onUse = if (item.id == s.plant.pictureId) null else ({ usePicture(item.id) }),
-                                onDelete = { deletePhoto = item },
-                            )
                         }
                     }
                 }
+
+                SurfaceCard { CareInfo(s, careDb, onReport = { openLink(c, reportUrl(s)) }) }
+
+                if (weighing) SurfaceCard { Calibration(plantId, onWeighingHelp, undo) }
+
+                DeleteButton(onClick = { askDelete = true })
+                if (askDelete) {
+                    AlertDialog(
+                        onDismissRequest = { askDelete = false },
+                        title = { Text(stringResource(R.string.plant_delete_question, s.plant.name), Modifier.semantics { heading() }) },
+                        confirmButton = { DeleteButton(onClick = { askDelete = false; act { g.garden.deletePlant(plantId) }; onBack() }) },
+                        dismissButton = { TextButton(onClick = { askDelete = false }) { Text(stringResource(R.string.cancel)) } },
+                    )
+                }
             }
-
-            SurfaceCard { CareInfo(s, careDb, onReport = { openLink(c, reportUrl(s)) }) }
-
-            if (weighing) SurfaceCard { Calibration(plantId, onWeighingHelp, undo) }
-
-            DeleteButton(onClick = { askDelete = true })
-            if (askDelete) {
-                AlertDialog(
-                    onDismissRequest = { askDelete = false },
-                    title = { Text(stringResource(R.string.plant_delete_question, s.plant.name), Modifier.semantics { heading() }) },
-                    confirmButton = { DeleteButton(onClick = { askDelete = false; act { g.garden.deletePlant(plantId) }; onBack() }) },
-                    dismissButton = { TextButton(onClick = { askDelete = false }) { Text(stringResource(R.string.cancel)) } },
+            viewing?.let { start ->
+                PhotoViewer(
+                    shownPhotos,
+                    startId = start,
+                    pictureId = s?.plant?.pictureId,
+                    file = g.garden::photoFile,
+                    onUse = { usePicture(it.id) },
+                    onDelete = { deletePhoto = it },
+                    onClose = { viewing = null },
+                    insets = padding,
                 )
             }
         }
@@ -415,8 +440,17 @@ fun PlantScreen(
             onDismissRequest = { deletePhoto = null },
             title = { Text(stringResource(R.string.photo_delete_question), Modifier.semantics { heading() }) },
             confirmButton = {
-                // The plant reloads: a deleted picture gives its glyph back.
-                DeleteButton(onClick = { deletePhoto = null; g.scope.launch { g.garden.deletePhoto(photo.id); g.changed() } })
+                // The plant reloads once the delete commits: a deleted picture gives its glyph back.
+                DeleteButton(onClick = {
+                    deletePhoto = null
+                    val line = res.getString(R.string.photo_description, Texts.date(c, LocalDate.parse(photo.date)))
+                    undo.delete("photo:${photo.id}", res.getString(R.string.deleted, line), res.getString(R.string.undo), res.getString(R.string.delete_failed, line)) {
+                        g.outlive {
+                            g.garden.deletePhoto(photo.id)
+                            g.changed()
+                        }
+                    }
+                })
             },
             dismissButton = { TextButton(onClick = { deletePhoto = null }) { Text(stringResource(R.string.cancel)) } },
         )
@@ -441,42 +475,45 @@ private fun plantType(s: PlantStatus, db: CareDb?): String? =
     s.plant.speciesSlug?.let { db?.species(it)?.taxon?.acceptedName }
         ?: s.plant.archetypeId?.let { db?.archetypes?.get(it)?.name }
 
+internal const val PHOTOS_CARD_TAG = "photos_card"
+
+/** The newest photo across the card, cropped to 4:3, with how many there are; a tap opens the viewer. */
 @Composable
-private fun TimelinePhoto(photo: PhotoEntity, onUse: (() -> Unit)?, onDelete: () -> Unit) {
+private fun NewestPhoto(photo: PhotoEntity, count: Int, onOpen: () -> Unit) {
     val c = LocalContext.current
     val g = rememberGraph()
-    val longSidePx = with(LocalDensity.current) { THUMBNAIL_DP.dp.roundToPx() }
-    val thumb by produceState<Thumb?>(null, photo.file) {
-        value = withContext(Dispatchers.IO) {
-            val file = g.garden.photoFile(photo)
-            Thumb(thumbnail(file, longSidePx)?.asImageBitmap(), present = file.isFile)
-        }
-    }
     val date = Texts.date(c, LocalDate.parse(photo.date))
-    Text(stringResource(R.string.history_photo, date), style = MaterialTheme.typography.bodySmall)
-    val t = thumb ?: return
-    when {
-        t.bitmap != null -> Image(
-            t.bitmap,
-            contentDescription = stringResource(R.string.photo_description, date),
-            modifier = Modifier.heightIn(max = THUMBNAIL_DP.dp),
-            contentScale = ContentScale.Fit,
-            alignment = Alignment.CenterStart,
-        )
-        // A backup restore brings the rows back but not the files, which are left out of backups.
-        !t.present -> Text(stringResource(R.string.photo_missing), style = MaterialTheme.typography.bodySmall)
-        else -> Text(stringResource(R.string.photo_unreadable), style = MaterialTheme.typography.bodySmall)
+    Column(
+        Modifier.fillMaxWidth().clickable(onClickLabel = stringResource(R.string.photos_open), role = Role.Button, onClick = onOpen),
+        verticalArrangement = Arrangement.spacedBy(Spacing.grid),
+    ) {
+        BoxWithConstraints(Modifier.fillMaxWidth().aspectRatio(4f / 3f).clip(RoundedCornerShape(Radius.button))) {
+            val w = constraints.maxWidth
+            val h = constraints.maxHeight
+            val thumb by produceState<Thumb?>(null, photo.file, w, h) {
+                value = withContext(Dispatchers.IO) {
+                    val file = g.garden.photoFile(photo)
+                    Thumb(cover(file, w, h)?.asImageBitmap(), present = file.isFile)
+                }
+            }
+            val t = thumb ?: return@BoxWithConstraints
+            when {
+                t.bitmap != null -> Image(
+                    t.bitmap,
+                    contentDescription = stringResource(R.string.photo_description, date),
+                    modifier = Modifier.fillMaxSize(),
+                    contentScale = ContentScale.Crop,
+                )
+                // A backup restore brings the rows back but not the files, which are left out of backups.
+                !t.present -> Text(stringResource(R.string.photo_missing), style = MaterialTheme.typography.bodySmall)
+                else -> Text(stringResource(R.string.photo_unreadable), style = MaterialTheme.typography.bodySmall)
+            }
+        }
+        Text(pluralStringResource(R.plurals.photos_count, count, count), style = Type.secondary, color = Overgrown.colors.ink)
     }
-    // Only a photo that shows can be the plant's picture; null when it already is.
-    if (t.bitmap != null && onUse != null) SecondaryButton(stringResource(R.string.photo_use), onClick = onUse)
-    DeleteButton(onDelete, label = stringResource(R.string.photo_delete))
 }
 
 private class Thumb(val bitmap: ImageBitmap?, val present: Boolean)
-
-/** Photos shown in the history; older ones stay stored and exported. */
-private const val MAX_TIMELINE_PHOTOS = 30
-private const val THUMBNAIL_DP = 240
 
 @Composable
 private fun CareInfo(s: PlantStatus, careDb: CareDb?, onReport: () -> Unit) {
