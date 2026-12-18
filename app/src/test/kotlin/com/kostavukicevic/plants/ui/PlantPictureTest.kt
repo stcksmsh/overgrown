@@ -23,17 +23,20 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.core.app.ActivityOptionsCompat
 import com.kostavukicevic.plants.Graph
 import com.kostavukicevic.plants.R
+import com.kostavukicevic.plants.Texts
 import com.kostavukicevic.plants.data.PlaceEntity
 import com.kostavukicevic.plants.data.PlantEntity
 import com.kostavukicevic.plants.ui.PlantScreenTest.Companion.SNACKBAR_GONE
 import com.kostavukicevic.plants.ui.theme.OvergrownTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -176,6 +179,26 @@ class PlantPictureTest {
     }
 
     private val inViewer get() = hasAnyAncestor(hasTestTag(PHOTO_VIEWER_TAG))
+
+    @Test
+    fun tappingThePictureOpensTheViewerAtItsPhoto() {
+        val older = runBlocking { g.garden.addPhoto(plantId, testPhoto(), LocalDate(2026, 11, 10)) }
+        runBlocking { g.garden.addPhoto(plantId, testPhoto(), LocalDate(2026, 11, 20)) }
+        runBlocking { g.garden.setPicture(plantId, older) }
+        start()
+        waitForPicture()
+        compose.onNode(picture, useUnmergedTree = true).performClick()
+        // Opens at the picture's photo, not the newest.
+        waitFor(hasText(Texts.date(compose.activity, LocalDate(2026, 11, 10))) and inViewer)
+    }
+
+    @Test
+    fun theGlyphOpensNothing() {
+        start()
+        waitFor(glyph)
+        // Merged, so a clickable wrapper around the glyph would show here.
+        compose.onNode(glyph).assertHasNoClickAction()
+    }
 
     @Test
     fun aPhotoBecomesThePictureFromTheViewerAndShowGlyphGivesTheGlyphBack() {

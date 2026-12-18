@@ -218,6 +218,7 @@ fun PlantScreen(
                     waterLeft = (1 - s.state.depletion).toFloat(),
                     onBack = onBack,
                     onEdit = onEdit,
+                    onPicture = { viewing = s.plant.pictureId },
                 )
 
                 SurfaceCard {
