@@ -185,7 +185,8 @@ class PlantPictureTest {
         openViewer()
         waitFor(hasText(s(R.string.photo_use)) and inViewer)
         compose.onNode(hasText(s(R.string.photo_use)) and inViewer).performClick()
-        compose.waitUntil(15_000) { pictureId() == photo }
+        compose.waitUntil(15_000) { pictureId() != null }
+        assertEquals(photo, pictureId())
         // The picture's own photo offers nothing more to use.
         waitGone(hasText(s(R.string.photo_use)))
         compose.onNode(hasText(s(R.string.close)) and inViewer).performClick()

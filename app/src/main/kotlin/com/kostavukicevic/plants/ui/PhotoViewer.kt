@@ -117,7 +117,7 @@ private fun ViewerPage(photo: PhotoEntity, file: (PhotoEntity) -> File, longSide
             Decoded(bitmap, present = f.isFile)
         }
     }
-    // Described once decoded, photo or placeholder alike, so TalkBack reads the date on every page.
+    // The date is read for the decoded photo and for the placeholder alike; a page still decoding has no description.
     val d = decoded
     Box(Modifier.fillMaxSize().then(if (d != null) Modifier.semantics { contentDescription = description } else Modifier), contentAlignment = Alignment.Center) {
         if (d == null) return@Box
