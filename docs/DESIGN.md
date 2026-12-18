@@ -60,6 +60,7 @@ Sizes are sp and must scale with the system font size up to 1.3x without clippin
 - 4 dp grid. Screen padding 20. Gap between cards 10. Card padding 16-18.
 - Radius: card 20, button and input 12, bars 5-6.
 - Touch targets at least 48 dp high. Button height 48.
+- A long list inside a scrolling page (the plant screen's History and weighings) scrolls within a capped height, `Spacing.listCap` = 360 dp, so it never pushes the rest of the page down; a shorter list takes only its own height. The cap is in dp at every font scale: at large text more rows scroll. [D129]
 - No shadows, no gradients, no borders on state blocks.
 
 ## 5. Components
