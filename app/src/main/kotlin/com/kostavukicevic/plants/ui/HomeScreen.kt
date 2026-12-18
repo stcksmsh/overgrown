@@ -70,8 +70,8 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.plus
 
-/** Boris's mark when he wants something: big, but well under a quarter of the screen. */
-internal val BIG_BORIS_MARK = 112.dp
+/** Boris's mark when he wants something (D131: the owner's pick from captures); his row grows with his line. */
+internal val BIG_BORIS_MARK = 144.dp
 
 /** The search field shows only when more plants than this are resting as tiles. */
 internal const val HOME_SEARCH_THRESHOLD = 8
@@ -194,7 +194,7 @@ internal fun HomeContent(
                                 BorisMotionPose(top.pose(), Modifier.fillMaxSize().testTag(BORIS_MARK_TAG))
                             }
                         } else {
-                            Box(Modifier.size(HEADER_MARK)) { AppMark() }
+                            Box(Modifier.size(APP_MARK)) { AppMark() }
                         }
                         Text(line, Modifier.weight(1f), style = Type.cardTitle, color = Overgrown.colors.ink)
                     }

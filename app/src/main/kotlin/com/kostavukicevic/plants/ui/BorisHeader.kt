@@ -59,11 +59,11 @@ import kotlinx.datetime.plus
 /** The days the header and its sheet cover: today and the six after it. */
 internal const val WEEK_DAYS = 7
 
-/**
- * The mark's footprint at the start of the header (D114: 44-48 dp). Both marks, [AppMark] and the Boris art, fill
- * this slot, so the header's height and the text's place are the same in either voice.
- */
-internal val HEADER_MARK = 44.dp
+/** Boris's mark in the header when nothing is asked, away mode too (D131: the owner's pick from captures). */
+internal val HEADER_MARK = 96.dp
+
+/** [AppMark]'s footprint in the plain voice (D114: 44-48 dp); the Boris sizes do not apply to it. */
+internal val APP_MARK = 44.dp
 
 /** The week's last day. */
 private fun weekEnd(today: LocalDate) = today.plus(DatePeriod(days = WEEK_DAYS - 1))
@@ -95,7 +95,7 @@ internal fun weekEvents(events: List<AlertEvent>, today: LocalDate): List<AlertE
  * At the top of home: a quiet row with the mark and one line on the week, in the chosen voice. A tap opens the
  * "This week" sheet. No card, no fill: it sits on the ground like the page title. [onPlant] opens a plant from the
  * sheet. [mark] is the Boris front pose (v3 art, replaced by v4 under the same file name) in the Boris voice and
- * [AppMark] in the plain voice.
+ * [AppMark] in the plain voice, at [HEADER_MARK] and [APP_MARK].
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -123,7 +123,7 @@ internal fun BorisHeader(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 3),
     ) {
-        Box(Modifier.size(HEADER_MARK)) { mark() }
+        Box(Modifier.size(if (LocalBoris.current) HEADER_MARK else APP_MARK)) { mark() }
         // No line limit: at a large font the line wraps and the row grows, so it is never cut.
         Text(line, Modifier.weight(1f), style = Type.body, color = Overgrown.colors.ink)
     }
