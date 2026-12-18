@@ -2,18 +2,25 @@
 package com.kostavukicevic.plants.ui
 
 import androidx.activity.ComponentActivity
+import androidx.compose.material3.Text
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.hasTestTag
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.platform.testTag
 import com.kostavukicevic.plants.LocalBoris
 import com.kostavukicevic.plants.R
 import com.kostavukicevic.plants.Texts
@@ -153,5 +160,33 @@ class HomeScreenTest {
         list = few + fixture("Plant 9")
         compose.waitForIdle()
         assertTrue(compose.onAllNodesWithText(s(R.string.home_search), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+    }
+
+    @Test
+    fun homeSectionsRunBorisNoticesAlertsPromptsThenWaterCards() {
+        // The first alert is the ask Boris's block shows, so a second one is the alert card below the notices.
+        val basilFrost = AlertEvent(AlertKind.COLD, LocalDate(2026, 11, 25), LocalDate(2026, 11, 26), AlertType.FROST, listOf(fixture("Basil").plant))
+        compose.setContent {
+            CompositionLocalProvider(LocalBoris provides true) {
+                OvergrownTheme {
+                    HomeContent(
+                        listOf(pothos, fixture("Fern")), TODAY, listOf(frost, basilFrost),
+                        onPlant = {}, onAdd = {}, onWatered = { _, _ -> }, onAnswer = { _, _ -> },
+                        notices = { Text("A notice", Modifier.testTag("notice")) },
+                        prompts = { Text("A prompt", Modifier.testTag("prompt")) },
+                        weather = {},
+                    )
+                }
+            }
+        }
+        fun top(m: SemanticsMatcher) = compose.onAllNodes(m, useUnmergedTree = true).onFirst().getUnclippedBoundsInRoot().top
+        val tops = listOf(
+            "Boris" to top(hasTestTag(HOME_BORIS_BLOCK_TAG)),
+            "notice" to top(hasTestTag("notice")),
+            "alert" to top(hasText("Basil", substring = true)),
+            "prompt" to top(hasTestTag("prompt")),
+            "water" to top(hasText("Pothos", substring = true)),
+        )
+        for ((a, b) in tops.zipWithNext()) assertTrue("${b.first} (${b.second}) is not below ${a.first} (${a.second})", b.second > a.second)
     }
 }

@@ -94,7 +94,7 @@ internal fun weekEvents(events: List<AlertEvent>, today: LocalDate): List<AlertE
 /**
  * At the top of home: a quiet row with the mark and one line on the week, in the chosen voice. A tap opens the
  * "This week" sheet. No card, no fill: it sits on the ground like the page title. [onPlant] opens a plant from the
- * sheet. [note], when given, follows the week line in the same text, so the header stays one line. [mark] is the Boris front pose (v3 art, replaced by v4 under the same file name) in the Boris voice and
+ * sheet. [mark] is the Boris front pose (v3 art, replaced by v4 under the same file name) in the Boris voice and
  * [AppMark] in the plain voice.
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -104,7 +104,6 @@ internal fun BorisHeader(
     events: List<AlertEvent>,
     today: LocalDate,
     onPlant: (Long) -> Unit,
-    note: String? = null,
     mark: @Composable () -> Unit = { if (LocalBoris.current) BorisMotionPose(R.drawable.boris_front, Modifier.fillMaxSize().testTag(BORIS_MARK_TAG)) else AppMark() },
 ) {
     val c = LocalContext.current
@@ -115,7 +114,7 @@ internal fun BorisHeader(
         dueToday > 0 -> voicedPlural(R.plurals.week_summary_today, dueToday, dueToday)
         items.isNotEmpty() -> voicedResource(R.string.week_summary_next, Texts.day(c, items.first().date, today))
         else -> voicedResource(R.string.week_summary_none)
-    }.let { if (note == null) it else "$it $note" }
+    }
     Row(
         // Clickable before wrapContentHeight, so the whole row of at least 48 dp is the tap target.
         Modifier.fillMaxWidth().heightIn(min = Spacing.minTouchTarget)
