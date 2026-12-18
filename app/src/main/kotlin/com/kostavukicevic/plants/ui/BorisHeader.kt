@@ -38,6 +38,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.kostavukicevic.plants.LocalBoris
 import com.kostavukicevic.plants.R
@@ -61,7 +62,7 @@ internal const val WEEK_DAYS = 7
 
 /**
  * The mark's footprint at the start of the header (D114: 44-48 dp). Both marks, [AppMark] and the Boris art, fill
- * this slot, so the header's height and the text's place are the same in either voice.
+ * this slot at [BorisSizeLook.Today], so the header's height and the text's place are the same in either voice.
  */
 internal val HEADER_MARK = 44.dp
 
@@ -95,7 +96,7 @@ internal fun weekEvents(events: List<AlertEvent>, today: LocalDate): List<AlertE
  * At the top of home: a quiet row with the mark and one line on the week, in the chosen voice. A tap opens the
  * "This week" sheet. No card, no fill: it sits on the ground like the page title. [onPlant] opens a plant from the
  * sheet. [mark] is the Boris front pose (v3 art, replaced by v4 under the same file name) in the Boris voice and
- * [AppMark] in the plain voice.
+ * [AppMark] in the plain voice. [markSize] sizes the Boris mark only; [AppMark] stays [HEADER_MARK].
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -104,6 +105,7 @@ internal fun BorisHeader(
     events: List<AlertEvent>,
     today: LocalDate,
     onPlant: (Long) -> Unit,
+    markSize: Dp = BORIS_SIZE_LOOK.compact,
     mark: @Composable () -> Unit = { if (LocalBoris.current) BorisMotionPose(R.drawable.boris_front, Modifier.fillMaxSize().testTag(BORIS_MARK_TAG)) else AppMark() },
 ) {
     val c = LocalContext.current
@@ -123,7 +125,7 @@ internal fun BorisHeader(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 3),
     ) {
-        Box(Modifier.size(HEADER_MARK)) { mark() }
+        Box(Modifier.size(if (LocalBoris.current) markSize else HEADER_MARK)) { mark() }
         // No line limit: at a large font the line wraps and the row grows, so it is never cut.
         Text(line, Modifier.weight(1f), style = Type.body, color = Overgrown.colors.ink)
     }

@@ -38,6 +38,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsPropertyKey
 import androidx.compose.ui.semantics.SemanticsPropertyReceiver
 import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.kostavukicevic.plants.LocalBoris
@@ -72,6 +73,19 @@ import kotlinx.datetime.plus
 
 /** Boris's mark when he wants something: big, but well under a quarter of the screen. */
 internal val BIG_BORIS_MARK = 112.dp
+
+/**
+ * Boris's mark on home in his voice: [compact] beside the week line when nothing is asked (away mode too), [big] in
+ * the block while something is. The plain voice's [AppMark] keeps [HEADER_MARK]. [Today] is the shipped size; the
+ * owner picks a look by eye from captures and the others are removed in a follow-up.
+ */
+internal enum class BorisSizeLook(val compact: Dp, val big: Dp) {
+    Today(HEADER_MARK, BIG_BORIS_MARK),
+    Medium(72.dp, 144.dp),
+    Large(96.dp, 176.dp),
+}
+
+internal val BORIS_SIZE_LOOK = BorisSizeLook.Today
 
 /** The search field shows only when more plants than this are resting as tiles. */
 internal const val HOME_SEARCH_THRESHOLD = 8
@@ -136,6 +150,7 @@ internal fun HomeContent(
     onOpen: (AlertEvent) -> Unit = {},
     notices: @Composable () -> Unit = {},
     prompts: @Composable () -> Unit = {},
+    look: BorisSizeLook = BORIS_SIZE_LOOK,
     weather: @Composable () -> Unit,
 ) {
     if (list.isEmpty()) {
@@ -160,7 +175,7 @@ internal fun HomeContent(
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.cardGap)) {
         when (borisSize(asks)) {
             // Compact means nothing is asked, and an alert is an ask, so there is never a weather note here.
-            BorisSize.Compact -> BorisHeader(list, events, today, onPlant)
+            BorisSize.Compact -> BorisHeader(list, events, today, onPlant, markSize = look.compact)
             BorisSize.Big -> {
                 val top = asks.first()
                 val boris = LocalBoris.current
@@ -190,7 +205,7 @@ internal fun HomeContent(
                         horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 3),
                     ) {
                         if (boris) {
-                            Box(Modifier.size(BIG_BORIS_MARK)) {
+                            Box(Modifier.size(look.big)) {
                                 BorisMotionPose(top.pose(), Modifier.fillMaxSize().testTag(BORIS_MARK_TAG))
                             }
                         } else {
