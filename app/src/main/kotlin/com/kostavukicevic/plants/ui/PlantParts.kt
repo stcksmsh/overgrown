@@ -150,8 +150,11 @@ fun SurfaceCard(content: @Composable ColumnScope.() -> Unit) {
  */
 @Composable
 internal fun CappedList(tag: String, content: @Composable ColumnScope.() -> Unit) {
+    val scroll = rememberScrollState()
     Column(
-        Modifier.fillMaxWidth().heightIn(max = Spacing.listCap).testTag(tag).verticalScroll(rememberScrollState()),
+        // A list that fits is no scroll container of its own, so TalkBack does not call it scrollable and the page's
+        // scroll reaches its rows.
+        Modifier.fillMaxWidth().heightIn(max = Spacing.listCap).testTag(tag).verticalScroll(scroll, enabled = scroll.maxValue > 0),
         verticalArrangement = Arrangement.spacedBy(Spacing.cardGap),
         content = content,
     )
