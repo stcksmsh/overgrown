@@ -297,7 +297,6 @@ class AlertWordsTest {
         val names = listOf(AlertType.COLD, AlertType.ROOT_FREEZE_CAUTION, AlertType.ROOT_FREEZE_STRONG, AlertType.FROST).associateWith { type ->
             val e = event(AlertKind.COLD, type, 25, 25, "Boris")
             val name = Texts.eventWhat(c, e, TODAY).removeSuffix(" Wed.")
-            assertEquals("$name Wed.", Texts.eventSummary(c, listOf(e), TODAY))
             assertEquals("$name Wed: Boris", Texts.eventTitle(c, e, TODAY))
             name
         }

@@ -170,9 +170,9 @@ class HistoryScrollTest {
         captureTopAndBottom("events", HISTORY_LIST_TAG, eventLine(events.first()))
     }
 
-    // Tall enough to show the whole page, as PlantScreenshotTest.
+    // Taller than the history capture: the weighing form sits above the list, so 1800 dp ends inside the list.
     @Test
-    @Config(qualifiers = "w400dp-h1800dp-xhdpi")
+    @Config(qualifiers = "w400dp-h2000dp-xhdpi")
     fun longWeighingGoldens() {
         val entries = weighings(30)
         start(weighingLine(entries.last()))

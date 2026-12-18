@@ -158,10 +158,6 @@ object Texts {
         else -> if (title) R.string.notif_event_frost else R.string.event_cold
     }
 
-    /** [alertSummary] over alert events, so the line agrees with the cards shown above it. */
-    fun eventSummary(c: Context, events: List<AlertEvent>, today: LocalDate): String =
-        alertSummary(c, events.flatMap { e -> generateSequence(e.start) { it.plus(DatePeriod(days = 1)) }.takeWhile { it <= e.end }.map { Alert(e.severity, it) } }, today)
-
     /** An event's days: "Wed" or "Wed-Fri". An event is one run of consecutive days. */
     fun eventDays(c: Context, e: AlertEvent, today: LocalDate): String =
         if (e.start == e.end) day(c, e.start, today) else c.getString(R.string.today_day_range, day(c, e.start, today), day(c, e.end, today))
