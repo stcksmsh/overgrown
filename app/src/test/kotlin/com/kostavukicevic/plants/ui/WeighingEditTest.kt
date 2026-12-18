@@ -12,6 +12,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -91,6 +92,12 @@ class WeighingEditTest {
 
     private fun save() = compose.onNode(hasText(s(R.string.save)) and hasClickAction())
 
+    /** The page's scroll does not reach into the weighing list, so the list comes onto the page first. */
+    private fun clickSave() {
+        compose.onNodeWithTag(WEIGHING_LIST_TAG).performScrollTo()
+        save().performScrollTo().performClick()
+    }
+
     @Test
     fun editingGramsAndNoteUpdatesTheEntryAndTheChangeToTheNext() {
         val (first, second) = stored()
@@ -98,7 +105,7 @@ class WeighingEditTest {
         compose.onNodeWithContentDescription(s(R.string.edit_named, line(first))).performClick()
         editorGrams().performTextReplacement("2100")
         editorNote().performTextReplacement("150 ml")
-        save().performScrollTo().performClick()
+        clickSave()
 
         val edited = first.copy(grams = 2100.0, note = "150 ml")
         compose.waitUntilRead(15_000) { readStored() == listOf(edited, second) }
@@ -154,7 +161,7 @@ class WeighingEditTest {
         compose.openEntryMenu(line(first))
         compose.onNodeWithContentDescription(s(R.string.edit_named, line(first))).performClick()
         editorGrams().performTextReplacement("12,5")
-        save().performScrollTo().performClick()
+        clickSave()
         compose.waitUntilRead(15_000) { readStored().first().grams == 12.5 }
     }
 

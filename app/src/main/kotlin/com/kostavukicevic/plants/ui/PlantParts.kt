@@ -6,6 +6,8 @@ import android.content.res.Resources
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -48,6 +50,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -140,6 +143,22 @@ fun SurfaceCard(content: @Composable ColumnScope.() -> Unit) {
         content = content,
     )
 }
+
+/**
+ * A list inside a card that scrolls within [Spacing.listCap] once it is longer, so it no longer pushes the rest of the
+ * page down; a shorter one takes only its own height. Spaced like the card around it.
+ */
+@Composable
+internal fun CappedList(tag: String, content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        Modifier.fillMaxWidth().heightIn(max = Spacing.listCap).testTag(tag).verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(Spacing.cardGap),
+        content = content,
+    )
+}
+
+internal const val HISTORY_LIST_TAG = "history_list"
+internal const val WEIGHING_LIST_TAG = "weighing_list"
 
 @Composable
 fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {

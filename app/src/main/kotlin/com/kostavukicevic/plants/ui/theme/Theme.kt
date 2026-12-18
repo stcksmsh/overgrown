@@ -137,6 +137,8 @@ object Spacing {
     val cardPaddingLarge = 18.dp
     val minTouchTarget = 48.dp
     val buttonHeight = minTouchTarget
+    /** The most a long list inside a scrolling page (history, weighings) takes before it scrolls on its own. */
+    val listCap = 360.dp
 }
 
 object Radius {

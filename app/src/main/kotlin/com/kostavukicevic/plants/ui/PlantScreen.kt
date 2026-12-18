@@ -288,30 +288,32 @@ fun PlantScreen(
                 val timeline = (shown.map { LocalDate.parse(it.date) to it } + photos.take(MAX_TIMELINE_PHOTOS).map { LocalDate.parse(it.date) to it })
                     .sortedByDescending { it.first }
                 if (timeline.isEmpty()) Text(stringResource(R.string.plant_history_empty), style = Type.secondary, color = colors.ink)
-                for ((monday, items) in byWeek(timeline) { it.first }) {
-                    WeekHeading(weekHeading(c, monday, today))
-                    for ((_, item) in items) when (item) {
-                        is EventEntity -> {
-                            val line = historyLine(c, item, Texts.strategy(s), places.orEmpty())
-                            HistoryRow(
-                                line,
-                                onEdit = { editError = null; editing = item },
-                                onDelete = {
-                                    undo.delete("event:${item.id}", res.getString(R.string.deleted, line), res.getString(R.string.undo), res.getString(R.string.delete_failed, line)) {
-                                        g.outlive {
-                                            g.garden.deleteEvent(item.id)
-                                            g.scheduler.reschedule()
-                                            g.changed()
+                else CappedList(HISTORY_LIST_TAG) {
+                    for ((monday, items) in byWeek(timeline) { it.first }) {
+                        WeekHeading(weekHeading(c, monday, today))
+                        for ((_, item) in items) when (item) {
+                            is EventEntity -> {
+                                val line = historyLine(c, item, Texts.strategy(s), places.orEmpty())
+                                HistoryRow(
+                                    line,
+                                    onEdit = { editError = null; editing = item },
+                                    onDelete = {
+                                        undo.delete("event:${item.id}", res.getString(R.string.deleted, line), res.getString(R.string.undo), res.getString(R.string.delete_failed, line)) {
+                                            g.outlive {
+                                                g.garden.deleteEvent(item.id)
+                                                g.scheduler.reschedule()
+                                                g.changed()
+                                            }
                                         }
-                                    }
-                                },
+                                    },
+                                )
+                            }
+                            is PhotoEntity -> TimelinePhoto(
+                                item,
+                                onUse = if (item.id == s.plant.pictureId) null else ({ usePicture(item.id) }),
+                                onDelete = { deletePhoto = item },
                             )
                         }
-                        is PhotoEntity -> TimelinePhoto(
-                            item,
-                            onUse = if (item.id == s.plant.pictureId) null else ({ usePicture(item.id) }),
-                            onDelete = { deletePhoto = item },
-                        )
                     }
                 }
             }
@@ -573,17 +575,21 @@ internal fun CalibrationEntries(
 ) {
     val c = LocalContext.current
     val changes = remember(entries) { massChanges(entries, TimeZone.currentSystemDefault()) }
-    for (e in entries.asReversed().take(30)) {
-        val line = stringResource(R.string.calibration_entry, Texts.dateTime(c, Instant.fromEpochMilliseconds(e.atEpochMs)), e.grams.toString(), e.note)
-        if (e.id == editing) {
-            WeighingEditor(e, onSave = { v, n -> onSave(e, v, n) }, onCancel = { onEdit(null) })
-            continue
+    // Nothing at all when empty: an empty list would still take a gap in the card.
+    if (entries.isEmpty()) return
+    CappedList(WEIGHING_LIST_TAG) {
+        for (e in entries.asReversed().take(30)) {
+            val line = stringResource(R.string.calibration_entry, Texts.dateTime(c, Instant.fromEpochMilliseconds(e.atEpochMs)), e.grams.toString(), e.note)
+            if (e.id == editing) {
+                WeighingEditor(e, onSave = { v, n -> onSave(e, v, n) }, onCancel = { onEdit(null) })
+                continue
+            }
+            HistoryRow(line, onEdit = { onEdit(e.id) }, onDelete = { onDelete(e, line) })
+            val change = changes[e.id] ?: continue
+            val spoken = massChangeSpoken(c, change)
+            // Read in words, not "minus 3 g".
+            Text(massChangeText(c, change), Modifier.semantics { contentDescription = spoken }, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = Overgrown.colors.ink)
         }
-        HistoryRow(line, onEdit = { onEdit(e.id) }, onDelete = { onDelete(e, line) })
-        val change = changes[e.id] ?: continue
-        val spoken = massChangeSpoken(c, change)
-        // Read in words, not "minus 3 g".
-        Text(massChangeText(c, change), Modifier.semantics { contentDescription = spoken }, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.SemiBold, color = Overgrown.colors.ink)
     }
 }
 
