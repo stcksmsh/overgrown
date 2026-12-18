@@ -39,3 +39,13 @@ tasks.register<JavaExec>("archetypeReport") {
         rootProject.layout.projectDirectory.file("docs/reports/archetype-test.md").asFile.path,
     )
 }
+
+// Runs the engine with each soil-check timing rule on the sim report's plants and writes the result. Evidence for
+// choosing when an unsure plant is asked; it changes nothing the app does.
+tasks.register<JavaExec>("askTiming") {
+    group = "verification"
+    description = "Writes the soil-check timing report."
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass.set("com.kostavukicevic.plants.sim.AskTimingKt")
+    args(rootProject.layout.projectDirectory.file("docs/reports/ask-timing.md").asFile.path)
+}

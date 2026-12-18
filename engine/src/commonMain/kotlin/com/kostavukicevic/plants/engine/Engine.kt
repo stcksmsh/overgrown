@@ -159,19 +159,26 @@ object Engine : WateringModel<EngineState> {
     private fun inWinterMode(state: EngineState): Boolean =
         state.recent.isNotEmpty() && state.recent.sumOf { it.tMeanC } / state.recent.size < C.WINTER_MODE_MEAN_C
 
-    override fun recommend(plant: Plant, state: EngineState, upcoming: List<WeatherDay>): Recommendation {
+    override fun recommend(plant: Plant, state: EngineState, upcoming: List<WeatherDay>): Recommendation =
+        recommend(plant, state, upcoming, askMargin = 1.0)
+
+    /**
+     * [recommend] with the ask margin set: an unsure plant gets a soil check once d x exp([askMargin] x sd) reaches its
+     * dry fraction. The app uses 1.0; the simulation harness sets others to measure when a check teaches the most.
+     */
+    fun recommend(plant: Plant, state: EngineState, upcoming: List<WeatherDay>, askMargin: Double): Recommendation {
         require(upcoming.isNotEmpty()) { "upcoming must start with today" }
-        return recommendHere(plant, inContext(plant, state), upcoming)
+        return recommendHere(plant, inContext(plant, state), upcoming, askMargin)
     }
 
-    private fun recommendHere(plant: Plant, state: EngineState, upcoming: List<WeatherDay>): Recommendation {
+    private fun recommendHere(plant: Plant, state: EngineState, upcoming: List<WeatherDay>, askMargin: Double): Recommendation {
         val today = upcoming.first()
         val alerts = Alerts.forecastAlerts(plant, upcoming) +
             listOfNotNull(Alerts.waterlogging(plant, state.recent, today.date))
-        return Recommendation(action(plant, state, upcoming), alerts)
+        return Recommendation(action(plant, state, upcoming, askMargin), alerts)
     }
 
-    private fun action(plant: Plant, state: EngineState, upcoming: List<WeatherDay>): Action {
+    private fun action(plant: Plant, state: EngineState, upcoming: List<WeatherDay>, askMargin: Double): Action {
         val today = upcoming.first()
         val capacity = WaterBalance.capacityMl(plant)
         if (state.repotAdvisedFor != plant.pot && WaterBalance.dailyUseMl(plant, today, state.belief.k) > capacity) {
@@ -186,6 +193,8 @@ object Engine : WateringModel<EngineState> {
         val due = d >= dryFraction
         // When unsure, check the soil once the plant could be dry if it uses water faster than believed.
         val possiblyDue = d * exp(sd) >= dryFraction
+        // The same test with the ask margin, for the unsure check only; the winter rules keep the margin of 1.
+        val askDue = d * exp(askMargin * sd) >= dryFraction
         val winter = outdoor && plant.profile.winterRules && inWinterMode(state)
 
         val candidate: Action = when {
@@ -199,7 +208,7 @@ object Engine : WateringModel<EngineState> {
                 Action.CheckSoil(PromptReason.WINTER_FLOOR)
             winter -> Action.None
             due && confident -> Action.WaterNow(WaterBalance.doseMl(d, plant).roundToInt(), PromptReason.DRY_BY_MODEL)
-            possiblyDue && !confident -> Action.CheckSoil(PromptReason.UNCERTAIN)
+            askDue && !confident -> Action.CheckSoil(PromptReason.UNCERTAIN)
             else -> Action.None
         }
         if (candidate == Action.None || !outdoor) return candidate
