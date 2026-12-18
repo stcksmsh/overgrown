@@ -77,7 +77,7 @@ class CheckInTest {
         val fern = plant("Asparagus fern", "indoor-moisture-loving", daysAgo = 7)
         assertEquals(CareSource.ARCHETYPE, status(fern).careSource)
         assertEquals(WaterStrategy.EVENLY_MOIST, status(fern).engine.profile.waterStrategy)
-        compose.setContent { OvergrownTheme { TodayScreen(onPlant = {}, onAdd = {}, onPlaces = {}, onSettings = {}) } }
+        compose.setContent { OvergrownTheme { HomeScreen(onPlant = {}, onAdd = {}, onPlaces = {}, onSettings = {}) } }
         compose.waitUntil(15_000) { asked() }
         compose.onNodeWithText(s(R.string.answer_surface_drying)).performScrollTo().performClick()
         compose.waitUntil(10_000) { checkIns(fern).size == 1 }
@@ -91,7 +91,7 @@ class CheckInTest {
     @Test
     fun aDryAnswerOnTodaySaysWaterWithItsDoseNotCheckTheSoil() {
         val fern = plant("Asparagus fern", "indoor-moisture-loving", daysAgo = 7)
-        compose.setContent { OvergrownTheme { TodayScreen(onPlant = {}, onAdd = {}, onPlaces = {}, onSettings = {}) } }
+        compose.setContent { OvergrownTheme { HomeScreen(onPlant = {}, onAdd = {}, onPlaces = {}, onSettings = {}) } }
         compose.waitUntil(15_000) { asked() }
         compose.onNodeWithText(s(R.string.answer_dry)).performScrollTo().performClick()
         compose.waitUntil(10_000) { checkIns(fern).size == 1 }

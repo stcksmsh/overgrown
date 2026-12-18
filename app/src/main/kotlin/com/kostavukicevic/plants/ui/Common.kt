@@ -239,7 +239,7 @@ fun OverflowMenu(label: String, items: @Composable (close: () -> Unit) -> Unit) 
     }
 }
 
-/** One row of the Plants or Places list. [key] is what [UndoDelete] hides while its delete is pending. */
+/** One row of the Places list. [key] is what [UndoDelete] hides while its delete is pending. */
 class ListItem(
     val key: String,
     val title: String,

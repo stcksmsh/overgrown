@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.kostavukicevic.plants.ui
 
+import android.content.Context
 import android.graphics.Color
 import android.provider.Settings
 import androidx.activity.ComponentActivity
@@ -106,7 +107,7 @@ class TodayTest {
         compose.setContent {
             OvergrownTheme {
                 Column(Modifier.verticalScroll(rememberScrollState())) {
-                    TodayContent(list, TODAY, onPlant = {}, onAdd = {}, onWatered = onWatered, onAnswer = onAnswer) { FixedWeather() }
+                    HomeContent(list, TODAY, alertEvents(list, TODAY), onPlant = {}, onAdd = {}, onWatered = onWatered, onAnswer = onAnswer) { FixedWeather() }
                 }
             }
         }
@@ -326,10 +327,13 @@ class TodayTest {
     }
 
     @Test
-    fun nextToAnAlertTodaySaysNothingToWater() {
+    fun anAlertIsWhatBorisSaysFirst() {
         val frost = (25..27).map { Alert(AlertType.ROOT_FREEZE_STRONG, LocalDate(2026, 11, it)) }
-        show(listOf(fixture("Boris", alerts = frost, next = LocalDate(2026, 11, 28))))
-        compose.onNodeWithText("${s(R.string.today_nothing_to_water)} Severe frost Wed-Fri.").assertExists()
+        val list = listOf(fixture("Boris", alerts = frost, next = LocalDate(2026, 11, 28)))
+        show(list)
+        // An alert is an ask, so Boris is big and says the alert's advice; the compact week line never carries it.
+        val top = homeAsks(list, alertEvents(list, TODAY)).first() as HomeAsk.Alert
+        compose.onNodeWithText(Texts.eventAdvice(compose.activity, top.event)).assertExists()
         val text = allText()
         for (never in NEVER) assertTrue("\"$never\" on Today: $text", text.none { it.contains(never, ignoreCase = true) })
     }
@@ -352,7 +356,7 @@ class TodayTest {
                 if (k > 1) storeEvent(pothos, day - 7, "CHECK_IN", Moisture.OK.name)
             }
         }
-        compose.setContent { OvergrownTheme { TodayScreen(onPlant = {}, onAdd = {}, onPlaces = {}, onSettings = {}) } }
+        compose.setContent { OvergrownTheme { HomeScreen(onPlant = {}, onAdd = {}, onPlaces = {}, onSettings = {}) } }
         compose.waitUntil(10_000) { compose.onAllNodes(hasText(s(R.string.today_soil_question))).fetchSemanticsNodes().isNotEmpty() }
 
         fun eventsOf(id: Long) = runBlocking { g.garden.events(id).first() }
@@ -423,8 +427,8 @@ class TodayTest {
 
     private fun outdoorPlant() = runBlocking { plant(g, "Rosemary", g.garden.savePlace(BALCONY.copy(id = 0))) }
 
-    private fun showTodayScreen() {
-        compose.setContent { OvergrownTheme { TodayScreen(onPlant = {}, onAdd = {}, onPlaces = {}, onSettings = {}) } }
+    private fun showHomeScreen() {
+        compose.setContent { OvergrownTheme { HomeScreen(onPlant = {}, onAdd = {}, onPlaces = {}, onSettings = {}) } }
         compose.waitUntil(10_000) { compose.onAllNodes(hasText(s(R.string.refresh))).fetchSemanticsNodes().isNotEmpty() }
     }
 
@@ -443,7 +447,7 @@ class TodayTest {
         val answer = CompletableDeferred<HttpResponse>()
         weatherBy { url, _ -> if ("archive" in url) HttpResponse(503, emptyMap(), "") else answer.await() }
         outdoorPlant()
-        showTodayScreen()
+        showHomeScreen()
         compose.onNodeWithText(s(R.string.forecast_never)).assertExists()
 
         compose.onNodeWithText(s(R.string.refresh)).performScrollTo().performClick()
@@ -463,7 +467,7 @@ class TodayTest {
         val db = weatherBy { _, _ -> HttpResponse(503, emptyMap(), "") }
         val placeId = runBlocking { g.garden.savePlace(BALCONY.copy(id = 0)) }
         plant(g, "Rosemary", placeId)
-        compose.setContent { OvergrownTheme { TodayScreen(onPlant = {}, onAdd = {}, onPlaces = {}, onSettings = {}) } }
+        compose.setContent { OvergrownTheme { HomeScreen(onPlant = {}, onAdd = {}, onPlaces = {}, onSettings = {}) } }
         // As the fetch on opening the app: its rows land and it signals a change before Today has loaded.
         runBlocking { db.dao().upsertWeather(listOf(WeatherDayEntity(placeId, g.garden.today().toString(), 1.0, 9.0, 0.0, provider = "OPEN_METEO", fetchedAtEpochMs = Clock.System.now().toEpochMilliseconds()))) }
         g.changed()
@@ -486,7 +490,7 @@ class TodayTest {
             // B fell back to MET Norway on a later fetch.
             db.dao().upsertWeather(listOf(WeatherDayEntity(b, g.garden.today().toString(), 1.0, 9.0, 0.0, provider = "MET_NORWAY", fetchedAtEpochMs = at + 60_000)))
         }
-        showTodayScreen()
+        showHomeScreen()
         waitForText(s(R.string.weather_credit_met))
         waitForText(s(R.string.weather_credit_open_meteo))
     }
@@ -498,7 +502,7 @@ class TodayTest {
         plant(g, "Rosemary", placeId)
         val earlier = FETCHED.toEpochMilliseconds()
         runBlocking { db.dao().upsertWeather(listOf(WeatherDayEntity(placeId, g.garden.today().toString(), 1.0, 9.0, 0.0, provider = "OPEN_METEO", fetchedAtEpochMs = earlier))) }
-        showTodayScreen()
+        showHomeScreen()
         val fetchedLine = s(R.string.forecast_fetched, Texts.dateTime(compose.activity, FETCHED))
         // The time loads after the plants, so wait for it rather than expect it with the Refresh button.
         compose.waitUntil(10_000) { compose.onAllNodes(hasText(fetchedLine), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
@@ -513,7 +517,7 @@ class TodayTest {
     fun aFailedFirstFetchSaysSoInsteadOfNoForecastYet() {
         weatherBy { _, _ -> throw IOException("offline") }
         outdoorPlant()
-        showTodayScreen()
+        showHomeScreen()
         compose.onNodeWithText(s(R.string.refresh)).performScrollTo().performClick()
         waitForText(s(R.string.forecast_failed))
         compose.onNodeWithText(s(R.string.forecast_never)).assertDoesNotExist()
@@ -573,6 +577,17 @@ class TodayTest {
 
 /** The day every Today fixture is seen from: a Tuesday. */
 internal val TODAY = LocalDate(2026, 11, 24)
+
+/** The plain week line [BorisHeader] shows for [list], worked out the same way, for tests that expect the header text in full. */
+internal fun plainWeekLine(c: Context, list: List<PlantStatus>, today: LocalDate): String {
+    val items = weekItems(list, today)
+    val due = items.count { it.date == today }
+    return when {
+        due > 0 -> c.resources.getQuantityString(R.plurals.week_summary_today, due, due)
+        items.isNotEmpty() -> c.getString(R.string.week_summary_next, Texts.day(c, items.first().date, today))
+        else -> c.getString(R.string.week_summary_none)
+    }
+}
 
 internal val BALCONY = PlaceEntity(id = 1, name = "Balcony", outdoor = true, latitude = 44.8, longitude = 20.5)
 

@@ -10,16 +10,19 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.width
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.dropbox.differ.SimpleImageComparator
@@ -121,7 +124,7 @@ class AlertHelpOtherKindsTest {
         compose.setContent { OvergrownTheme { App(null) } }
         val card = Texts.eventCard(compose.activity, e, TODAY)
         waitFor(card)
-        compose.onNodeWithText(card).performClick()
+        compose.onNodeWithText(card).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         waitFor(s(heading))
         for (line in spoken) compose.onNode(hasContentDescription(line)).assertExists()
         compose.onAllNodes(hasContentDescription(", ${s(peak)}", substring = true)).assertCountEquals(1)
@@ -208,7 +211,7 @@ class AlertHelpOtherKindsTest {
         heat()
         // Posted for a heat wave from 1 December the forecast no longer has.
         compose.setContent { OvergrownTheme { App(null, openAlert = Screen.AlertHelp(AlertKind.HEAT, LocalDate(2026, 12, 1))) } }
-        compose.waitUntil(10_000) { compose.onAllNodesWithText(s(R.string.today_title)).fetchSemanticsNodes().size == 2 }
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText(s(R.string.today_title)) and isHeading()).fetchSemanticsNodes().isNotEmpty() }
         compose.onAllNodesWithText(s(R.string.help_days)).assertCountEquals(0)
     }
 
@@ -216,7 +219,7 @@ class AlertHelpOtherKindsTest {
     fun aNotificationTappedForAWaterloggingAlertThatCleared() {
         useTestDatabase()
         compose.setContent { OvergrownTheme { App(null, openAlert = Screen.AlertHelp(AlertKind.WATERLOGGING, TODAY)) } }
-        compose.waitUntil(10_000) { compose.onAllNodesWithText(s(R.string.today_title)).fetchSemanticsNodes().size == 2 }
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText(s(R.string.today_title)) and isHeading()).fetchSemanticsNodes().isNotEmpty() }
         compose.onAllNodesWithText(s(R.string.help_wet_days)).assertCountEquals(0)
     }
 

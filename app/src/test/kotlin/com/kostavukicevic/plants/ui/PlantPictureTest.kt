@@ -87,7 +87,7 @@ class PlantPictureTest {
     private fun start() = compose.setContent {
         CompositionLocalProvider(LocalActivityResultRegistryOwner provides gallery) {
             OvergrownTheme {
-                if (today) TodayScreen(onPlant = {}, onAdd = {}, onPlaces = {}, onSettings = {})
+                if (today) HomeScreen(onPlant = {}, onAdd = {}, onPlaces = {}, onSettings = {})
                 else PlantScreen(plantId, onBack = {}, onEdit = {})
             }
         }

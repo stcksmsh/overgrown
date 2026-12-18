@@ -40,6 +40,7 @@ import com.kostavukicevic.plants.R
 import com.kostavukicevic.plants.data.EventEntity
 import com.kostavukicevic.plants.data.PlaceEntity
 import com.kostavukicevic.plants.data.PlantEntity
+import com.kostavukicevic.plants.data.alertEvents
 import com.kostavukicevic.plants.engine.WaterStrategy
 import com.kostavukicevic.plants.notify.Notifier
 import com.kostavukicevic.plants.ui.theme.OvergrownTheme
@@ -116,7 +117,7 @@ class AccessibilityTest(private val fontScale: Float) {
         // Padded as Page pads Today, so the cards get the width they get on a phone.
         show {
             Column(Modifier.padding(horizontal = Spacing.screen)) {
-                TodayContent(fullToday(), TODAY, onPlant = {}, onAdd = {}, onWatered = { _, _ -> }, onAnswer = { _, _ -> }) { FixedWeather() }
+                HomeContent(fullToday(), TODAY, alertEvents(fullToday(), TODAY), onPlant = {}, onAdd = {}, onWatered = { _, _ -> }, onAnswer = { _, _ -> }) { FixedWeather() }
                 RemindersOffLine(REMINDER_CHANNELS, onDismiss = {})
                 // The longer of the one-channel lines.
                 RemindersOffLine(listOf(Notifier.CHANNEL_ALERTS), onDismiss = {})
@@ -128,9 +129,11 @@ class AccessibilityTest(private val fontScale: Float) {
     }
 
     @Test
-    fun theTabsMenuListsSnackbarAndEditPlace() {
+    fun theTopMenuListsPlacesAndEditPlace() {
         val g = useTestDatabase()
         plant(g, "Boris", place(g, "Hall"))
+        // An empty place, because only a place with no plants is deleted with Undo.
+        place(g, "Shed")
         show { App(null) }
         waitForText("Boris")
         audit("Today", s(R.string.today_title))
@@ -147,25 +150,18 @@ class AccessibilityTest(private val fontScale: Float) {
         audit("Edit place", s(R.string.edit_place_title))
         back()
         waitFor(hasContentDescription(s(R.string.edit_named, "Hall")))
-        back()
-
-        compose.onNode(isTab and hasText(s(R.string.plants_title))).performClick()
-        waitFor(hasContentDescription(s(R.string.delete_named, "Boris")))
-        audit("Plants", s(R.string.plants_title))
-        compose.onNodeWithContentDescription(s(R.string.delete_named, "Boris")).performClick()
+        compose.onNodeWithContentDescription(s(R.string.delete_named, "Shed")).performClick()
         waitForText(s(R.string.undo))
-        audit("Plants with the Undo snackbar", s(R.string.plants_title))
+        audit("Places with the Undo snackbar", s(R.string.places_title))
+        back()
     }
 
     @Test
-    fun emptyPlantsAndPlaces() {
+    fun emptyHomeAndPlaces() {
         useTestDatabase()
         show { App(null) }
         waitForText(s(R.string.today_empty))
         audit("Empty Today", s(R.string.today_title))
-        compose.onNode(isTab and hasText(s(R.string.plants_title))).performClick()
-        waitForText(s(R.string.plants_empty))
-        audit("Empty Plants", s(R.string.plants_title))
         compose.onNodeWithContentDescription(s(R.string.top_menu)).performClick()
         compose.onNodeWithText(s(R.string.places_title)).performClick()
         waitForText(s(R.string.places_empty))
@@ -310,10 +306,7 @@ class AccessibilityTest(private val fontScale: Float) {
         show { App(null) }
         waitForText(name)
         audit("Today with a 12-letter name", s(R.string.today_title))
-        compose.onNode(isTab and hasText(s(R.string.plants_title))).performClick()
-        waitFor(hasContentDescription(s(R.string.delete_named, name)))
-        audit("Plants with a 12-letter name", s(R.string.plants_title))
-        compose.onAllNodesWithText(name)[0].performClick()
+        compose.onAllNodesWithText(name)[0].performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
         waitFor(hasText(name) and isHeading())
         audit("Plant screen with a 12-letter name", name)
     }

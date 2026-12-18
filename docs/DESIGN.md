@@ -90,7 +90,9 @@ Sizes are sp and must scale with the system font size up to 1.3x without clippin
 
 ## 6. Screens
 
-Mocked: Today, Plant, Add plant step 1 (name search + pick by look).
+Mocked: Home (#196, D128), Plant, Add plant step 1 (name search + pick by look).
+
+**Home, as built (D128).** The one main screen. Boris at the top: big (112.dp mark; the row grows with his line, uncapped, so large text is never cut) when a plant needs you, small with one line when nothing does; with one ask his line leaves the dose to the card (D52). Below him, a card for each plant that needs you, then the other plants as tiles; a search field once more than 8 plants rest as tiles.
 
 **Add plant 1, as built (D118).** The name search ignores case, Serbian script, diacritics and English plural endings on the typed name, ranks the whole name, then a whole word, then a word's start, then letters inside a word, and only when nothing matches as typed allows wrong letters: none under 4 letters, one from 4, two from 8. A row is labelled by a name in the script the person typed when one matched. Every plant sharing a shown name is listed, each with one line telling it apart (its hint, else its accepted name). Under "Not sure? Pick what it looks like." an Indoors / Outdoors pair of tiles switches the look tiles between the houseplant looks and the balcony looks; leafy herb is in both. Switching group drops a picked look the new group does not show.
 
@@ -98,9 +100,9 @@ Not mocked yet; build to the rules above and submit screenshots for review:
 - **Add plant 2: where.** Indoors / outdoors as two large tiles; existing places as tiles; new place asks only a name and a city (search, or "Use my location": approximate-location permission only, requested on tap, coordinates rounded to about 1 km; nearest city name from a bundled offline list). No coordinates unless "Advanced" is opened.
 - **Add plant 3: pot.** Width across the top in cm, shape (shallow / standard / tall) as drawn tiles, material, drainage holes. Volume is computed; litres only under "Advanced".
 - **Add plant 4: exposure (D121).** Outdoors: "How much rain reaches the pot?" Fully open / Partly covered / Fully covered (Partly covered selected), and "How windy is it where the pot stands?" Sheltered / Normal / Exposed (Normal selected). Indoors: one light question, Direct sun / Bright, no direct sun / Medium / Dim (Medium selected), and the light check. Every answer has a one-line hint, the default says "Default", and the selected answer carries a check mark. No "Not sure": an unanswered question keeps its default. The place editor asks the same rain, wind, light and warmth questions in the same words. A new indoor spot made in the wizard also asks how warm it is and whether the air is dry. The button into this step reads "Next: rain and wind" outdoors and "Next: light" indoors.
-- **Empty Today.** One sentence on what the app does, one button "Add your first plant". No weather controls before a place exists.
-- **Navigation:** two bottom tabs, Today and Plants; Places and Settings open from an icon in the top bar.
-- **Plants list, Places list** (edit, delete with Undo).
+- **Empty home.** One sentence on what the app does, one button "Add your first plant". No weather controls before a place exists.
+- **Navigation (D128):** no bottom tabs; the app opens on home and back from home leaves the app. Places and Settings open from an icon in the top bar.
+- **Places list** (edit, delete with Undo). Plants are deleted from their own screen, behind a confirm dialog.
 - **Plant photo:** a plant's chosen picture (one of its photos) shows round wherever its glyph would; without one, the glyph.
 - **History** on the plant screen: grouped by week, each entry editable and deletable.
 - **Settings:** notification times, theme, units, export/import (import behind a brick confirmation), weighing (calibration), about.
@@ -130,7 +132,7 @@ Sentences are short, sentence case, no exclamation marks, no emoji.
 
 1. OFL allowed for bundled fonts.
 2. "Use my location" added (reverses D26: approximate, on tap, optional; city search stays).
-3. Two tabs: Today, Plants. Places and Settings behind a top-bar icon.
+3. ~~Two tabs: Today, Plants. Places and Settings behind a top-bar icon.~~ Superseded by D128: one home screen, no tabs; Places and Settings stay behind the top-bar icon.
 4. Soil answers: Wet / OK / Dry on Today cards and notifications; "Bone dry" also offered on the plant screen. Before building, confirm the learning rule (D18) handles the three-answer path: "Dry" from a quick answer covers the Dry and Bone dry bands together.
 5. Pot size asked as width across the top + shape; litres computed, editable under "Advanced".
 6. Rain and wind default to partly covered / normal when the person does not change them (D121); learning exposure from answers after rain is post-V1.

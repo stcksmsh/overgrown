@@ -47,4 +47,10 @@
         <item quantity="one">While it stays cold outdoors, Overgrown asks for a check after %1$d day without rain or a check, whatever else it expects, so a long dry spell is not missed.</item>
         <item quantity="other">While it stays cold outdoors, Overgrown asks for a check after %1$d days without rain or a check, whatever else it expects, so a long dry spell is not missed.</item>
     </plurals>
+    <!-- TalkBack label of the home screen's big block: a tap goes to the most urgent thing to do. -->
+    <string name="home_ask_open">Go to what needs doing</string>
+    <!-- Line over the home screen's top card when a plant needs water. The card itself gives the action and the amount. -->
+    <string name="home_ask_water">This one needs you today.</string>
+    <!-- Line over the home screen's top card when a plant's soil needs a check. The card itself says what to check. -->
+    <string name="home_ask_check">This one needs a look today.</string>
 </resources>

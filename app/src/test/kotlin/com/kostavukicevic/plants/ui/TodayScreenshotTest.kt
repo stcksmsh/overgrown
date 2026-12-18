@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.unit.dp
 import com.dropbox.differ.SimpleImageComparator
 import com.github.takahirom.roborazzi.RoborazziOptions
@@ -23,6 +24,7 @@ import com.kostavukicevic.plants.LocalBoris
 import com.kostavukicevic.plants.data.CareSource
 import com.kostavukicevic.plants.data.PlaceEntity
 import com.kostavukicevic.plants.data.PlantStatus
+import com.kostavukicevic.plants.data.alertEvents
 import com.kostavukicevic.plants.engine.Action
 import com.kostavukicevic.plants.engine.CareProfile
 import com.kostavukicevic.plants.engine.PromptReason
@@ -32,10 +34,12 @@ import com.kostavukicevic.plants.ui.theme.OvergrownTheme
 import com.kostavukicevic.plants.ui.theme.Spacing
 import kotlinx.datetime.LocalDate
 import org.junit.After
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.ParameterizedRobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.util.TimeZone
@@ -43,7 +47,7 @@ import java.util.TimeZone
 /** Golden images of Today's cards, tiles and whole screen, light and dark, at 1.0x, 1.3x and 2.0x font scale, in both voices. */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(qualifiers = "w400dp-h1600dp-xhdpi")
+@Config(qualifiers = "w400dp-h4000dp-xhdpi")
 class TodayScreenshotTest(private val dark: Boolean, private val fontScale: Float) {
 
     private val suffix = "${if (dark) "dark" else "light"}_${fontScale}x"
@@ -65,14 +69,20 @@ class TodayScreenshotTest(private val dark: Boolean, private val fontScale: Floa
     @After
     fun restoreZone() = TimeZone.setDefault(zone)
 
-    private fun capture(name: String, content: @Composable () -> Unit) =
+    // A column asked for more than the screen is tall hands its last children no room: they stack on top of the card
+    // above, so the capture must end short of the screen's height or it shows an overlap, not the layout.
+    private fun capture(name: String, content: @Composable () -> Unit) {
+        var height = 0
         captureRoboImage("src/test/snapshots/today_${name}_$suffix.png", roborazziOptions = exact) {
             FontScaled(fontScale) {
                 OvergrownTheme(dark = dark) {
-                    Box(Modifier.width(SCREEN_WIDTH).background(Overgrown.colors.ground).padding(Spacing.screen)) { content() }
+                    Box(Modifier.width(SCREEN_WIDTH).onSizeChanged { height = it.height }.background(Overgrown.colors.ground).padding(Spacing.screen)) { content() }
                 }
             }
         }
+        val screen = RuntimeEnvironment.getApplication().resources.displayMetrics.heightPixels
+        assertTrue("$name is $height px tall, cut off by the $screen px screen", height < screen)
+    }
 
     @Composable
     private fun TwoTiles(left: String, right: String) {
@@ -136,15 +146,15 @@ class TodayScreenshotTest(private val dark: Boolean, private val fontScale: Floa
 
     @Test
     fun wholeToday() = capture("full") {
-        TodayContent(fullToday(), TODAY, onPlant = {}, onAdd = {}, onWatered = { _, _ -> }, onAnswer = { _, _ -> }) { FixedWeather() }
+        HomeContent(fullToday(), TODAY, alertEvents(fullToday(), TODAY), onPlant = {}, onAdd = {}, onWatered = { _, _ -> }, onAnswer = { _, _ -> }) { FixedWeather() }
     }
 
-    // Laid out as TodayScreen lays it: the line above the cards, a card gap apart.
+    // Laid out as HomeScreen lays it: the line above the cards, a card gap apart.
     @Test
     fun remindersOff() = capture("reminders_off") {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.cardGap)) {
             RemindersOffLine(REMINDER_CHANNELS, onDismiss = {})
-            TodayContent(fullToday(), TODAY, onPlant = {}, onAdd = {}, onWatered = { _, _ -> }, onAnswer = { _, _ -> }) { FixedWeather() }
+            HomeContent(fullToday(), TODAY, alertEvents(fullToday(), TODAY), onPlant = {}, onAdd = {}, onWatered = { _, _ -> }, onAnswer = { _, _ -> }) { FixedWeather() }
         }
     }
 
@@ -153,21 +163,21 @@ class TodayScreenshotTest(private val dark: Boolean, private val fontScale: Floa
 
     @Test
     fun emptyToday() = capture("empty") {
-        TodayContent(emptyList(), TODAY, onPlant = {}, onAdd = {}, onWatered = { _, _ -> }, onAnswer = { _, _ -> }) { FixedWeather() }
+        HomeContent(emptyList(), TODAY, emptyList(), onPlant = {}, onAdd = {}, onWatered = { _, _ -> }, onAnswer = { _, _ -> }) { FixedWeather() }
     }
 
     // The same two screens in Boris's voice; the captures above are the plain voice.
     @Test
     fun wholeTodayInBorisVoice() = capture("full_boris") {
         CompositionLocalProvider(LocalBoris provides true) {
-            TodayContent(fullToday(), TODAY, onPlant = {}, onAdd = {}, onWatered = { _, _ -> }, onAnswer = { _, _ -> }) { FixedWeather() }
+            HomeContent(fullToday(), TODAY, alertEvents(fullToday(), TODAY), onPlant = {}, onAdd = {}, onWatered = { _, _ -> }, onAnswer = { _, _ -> }) { FixedWeather() }
         }
     }
 
     @Test
     fun emptyTodayInBorisVoice() = capture("empty_boris") {
         CompositionLocalProvider(LocalBoris provides true) {
-            TodayContent(emptyList(), TODAY, onPlant = {}, onAdd = {}, onWatered = { _, _ -> }, onAnswer = { _, _ -> }) { FixedWeather() }
+            HomeContent(emptyList(), TODAY, emptyList(), onPlant = {}, onAdd = {}, onWatered = { _, _ -> }, onAnswer = { _, _ -> }) { FixedWeather() }
         }
     }
 

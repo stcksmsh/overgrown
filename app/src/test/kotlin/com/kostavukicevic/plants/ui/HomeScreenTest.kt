@@ -1,0 +1,157 @@
+// SPDX-License-Identifier: GPL-3.0-only
+package com.kostavukicevic.plants.ui
+
+import androidx.activity.ComponentActivity
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.performClick
+import com.kostavukicevic.plants.LocalBoris
+import com.kostavukicevic.plants.R
+import com.kostavukicevic.plants.Texts
+import com.kostavukicevic.plants.data.AlertEvent
+import com.kostavukicevic.plants.data.AlertKind
+import com.kostavukicevic.plants.data.PlantStatus
+import com.kostavukicevic.plants.engine.Action
+import com.kostavukicevic.plants.engine.AlertType
+import com.kostavukicevic.plants.engine.PromptReason
+import com.kostavukicevic.plants.ui.theme.OvergrownTheme
+import kotlinx.datetime.LocalDate
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.RuleChain
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/** The home screen's Boris: compact when idle, big while an ask is due, and where his tap goes. */
+@RunWith(RobolectricTestRunner::class)
+class HomeScreenTest {
+    private val compose = createAndroidComposeRule<ComponentActivity>()
+
+    @get:Rule
+    val rules: RuleChain = RuleChain.outerRule(RegisterHostActivity()).around(compose)
+
+    private fun s(id: Int, vararg args: Any) = compose.activity.getString(id, *args)
+
+    private val water = Action.WaterNow(680, PromptReason.DRY_BY_MODEL)
+    private val pothos = fixture("Pothos", water, depletion = 0.8)
+    private val frost = AlertEvent(AlertKind.COLD, LocalDate(2026, 11, 25), LocalDate(2026, 11, 26), AlertType.FROST, listOf(fixture("Boris").plant))
+    private val bigBorisRow = SemanticsMatcher("opens what Boris needs") {
+        it.config.getOrNull(SemanticsActions.OnClick)?.label in setOf(s(R.string.home_ask_open), s(R.string.home_ask_open_boris))
+    }
+
+    private fun show(
+        list: () -> List<PlantStatus>,
+        events: List<AlertEvent> = emptyList(),
+        boris: Boolean = true,
+        onPlant: (Long) -> Unit = {},
+        onOpen: (AlertEvent) -> Unit = {},
+    ) = compose.setContent {
+        CompositionLocalProvider(LocalBoris provides boris) {
+            OvergrownTheme {
+                HomeContent(
+                    list(), TODAY, events,
+                    onPlant = onPlant, onAdd = {}, onWatered = { _, _ -> }, onAnswer = { _, _ -> },
+                    onOpen = onOpen, weather = {},
+                )
+            }
+        }
+    }
+
+    @Test
+    fun borisIsCompactWithNothingToAsk() {
+        val asks = homeAsks(listOf(fixture("Fern"), fixture("Moth orchid")), emptyList())
+        assertTrue(asks.isEmpty())
+        assertEquals(BorisSize.Compact, borisSize(asks))
+    }
+
+    @Test
+    fun borisGrowsForEveryKindOfAsk() {
+        assertEquals(BorisSize.Big, borisSize(homeAsks(listOf(pothos), emptyList())))
+        assertEquals(BorisSize.Big, borisSize(homeAsks(listOf(fixture("Snake plant", Action.CheckSoil(PromptReason.UNCERTAIN))), emptyList())))
+        assertEquals(BorisSize.Big, borisSize(homeAsks(listOf(fixture("Fern")), listOf(frost))))
+    }
+
+    @Test
+    fun borisShrinksOnceTheAskIsDone() {
+        assertEquals(BorisSize.Big, borisSize(homeAsks(listOf(pothos), emptyList())))
+        assertEquals(BorisSize.Compact, borisSize(homeAsks(listOf(fixture("Pothos")), emptyList())))
+    }
+
+    @Test
+    fun theAlertIsTheMostUrgentAsk() {
+        val asks = homeAsks(fullToday(), listOf(frost))
+        assertEquals(HomeAsk.Alert(frost), asks.first())
+        assertEquals(HomeTap.Event(frost), homeTap(asks.first()))
+        assertEquals(HomeTap.Plant(pothos.plant.id), homeTap(homeAsks(listOf(pothos), emptyList()).first()))
+    }
+
+    @Test
+    fun theBigBlockGoesAwayWhenTheAskIsDone() {
+        var list by mutableStateOf(listOf(pothos, fixture("Fern")))
+        show({ list })
+        compose.onAllNodesWithTag(HOME_BORIS_BLOCK_TAG).assertCountEquals(1)
+        list = listOf(fixture("Pothos"), fixture("Fern"))
+        compose.waitForIdle()
+        compose.onAllNodesWithTag(HOME_BORIS_BLOCK_TAG).assertCountEquals(0)
+    }
+
+    @Test
+    fun tappingBigBorisOpensThePlant() {
+        var opened: Long? = null
+        show({ listOf(pothos, fixture("Fern")) }, onPlant = { opened = it })
+        compose.onNode(bigBorisRow).performClick()
+        assertEquals(pothos.plant.id, opened)
+    }
+
+    @Test
+    fun tappingBigBorisOpensTheAlert() {
+        var opened: AlertEvent? = null
+        show({ listOf(fixture("Fern")) }, events = listOf(frost), onOpen = { opened = it })
+        compose.onNode(bigBorisRow).performClick()
+        assertEquals(frost, opened)
+    }
+
+    @Test
+    fun plainVoiceKeepsTheBlockWithoutBoris() {
+        show({ listOf(pothos, fixture("Fern")) }, boris = false)
+        compose.onAllNodesWithTag(HOME_BORIS_BLOCK_TAG).assertCountEquals(1)
+        compose.onAllNodesWithTag(BORIS_MARK_TAG, useUnmergedTree = true).assertCountEquals(0)
+        assertTrue(compose.onAllNodesWithTag(APP_MARK_TAG, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        // The block's line is the plain ask and the card under it keeps the plain dose (brief item 4, D52), so the
+        // block shows the plain words and none of Boris's.
+        val line = s(R.string.home_ask_water)
+        assertTrue(compose.onAllNodesWithText(line, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        val dose = s(R.string.today_water_dose, Texts.roundDose(water.doseMl))
+        assertTrue(compose.onAllNodesWithText(dose, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+        compose.onAllNodesWithText(s(R.string.home_ask_water_boris), useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    @Test
+    fun borisVoiceDrawsBigBoris() {
+        show({ listOf(pothos, fixture("Fern")) })
+        assertTrue(compose.onAllNodesWithTag(BORIS_MARK_TAG, useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+    }
+
+    @Test
+    fun searchShowsOnlyForALongList() {
+        val few = (1..HOME_SEARCH_THRESHOLD).map { fixture("Plant $it") }
+        assertEquals(HOME_SEARCH_THRESHOLD, few.size)
+        var list by mutableStateOf(few)
+        show({ list })
+        compose.onAllNodesWithText(s(R.string.home_search), useUnmergedTree = true).assertCountEquals(0)
+        list = few + fixture("Plant 9")
+        compose.waitForIdle()
+        assertTrue(compose.onAllNodesWithText(s(R.string.home_search), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty())
+    }
+}

@@ -21,9 +21,7 @@
     <string name="entry_menu_named">Edit or delete %1$s</string>
     <string name="top_menu">Places and settings</string>
 
-    <!-- Plants and Places lists -->
-    <string name="plants_title">Plants</string>
-    <string name="plants_empty">No plants yet.</string>
+    <!-- Places list -->
     <string name="places_title">Places</string>
     <string name="places_empty">No places yet.</string>
     <string name="add_place">Add place</string>
@@ -33,7 +31,6 @@
     <string name="today_title">Today</string>
     <string name="today_empty">Overgrown tells you when each of your potted plants needs water, from its pot and the weather where it stands.</string>
     <string name="today_add_first">Add your first plant</string>
-    <string name="today_all_fine">Nothing to water today.</string>
     <string name="today_nothing_to_water">Nothing to water.</string>
     <string name="today_alert_heat">Heat %1$s.</string>
     <string name="today_alert_heavy_rain">Heavy rain %1$s.</string>
@@ -303,4 +300,5 @@
     <string name="notif_stale_text">Reminders use a forecast that is several days old.</string>
     <string name="notif_action_watered">Watered</string>
     <string name="notif_action_snooze">Snooze</string>
+    <string name="home_search">Search plants</string>
 </resources>

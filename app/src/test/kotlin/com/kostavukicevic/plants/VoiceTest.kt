@@ -83,7 +83,7 @@ class VoiceTest {
             assertTrue("$key is not a string in res/values; update the list", key in names)
             assertTrue("$key must be protected", isProtected(key))
         }
-        for (key in listOf("forecast_failed", "today_all_fine", "action_water_now", "event_do_cold")) assertTrue(key, !isProtected(key))
+        for (key in listOf("forecast_failed", "today_nothing_to_water", "action_water_now", "event_do_cold")) assertTrue(key, !isProtected(key))
     }
 
     @Test

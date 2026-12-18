@@ -2,6 +2,8 @@
 package com.kostavukicevic.plants.ui
 
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -10,10 +12,9 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.isSelected
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import com.kostavukicevic.plants.data.Warmth
 import com.kostavukicevic.plants.engine.LightClass
 import org.junit.Assert.assertTrue
@@ -106,7 +107,7 @@ class BringInTest {
 
     private fun place(g: Graph, name: String) = runBlocking { g.garden.places.first() }.single { it.name == name }
 
-    private fun backOnToday() = compose.waitUntil(10_000) { compose.onAllNodes(hasText(s(R.string.today_title))).fetchSemanticsNodes().size == 2 }
+    private fun backOnToday() = compose.waitUntil(10_000) { compose.onAllNodes(hasText(s(R.string.today_title)) and isHeading()).fetchSemanticsNodes().isNotEmpty() }
 
     @Test
     fun broughtInOnTheTodayCardAsksWhereEvenWithOneIndoorPlace() {
@@ -223,7 +224,7 @@ class BringInTest {
     fun theCardGivesTheColdestNightAndExplainsOnceOnTheFirstCardOnly() {
         val (g, _, _) = boris("Hall", juniper = true)
         var shown by mutableStateOf(true)
-        compose.setContent { OvergrownTheme { if (shown) TodayScreen(onPlant = {}, onAdd = {}, onPlaces = {}, onSettings = {}) } }
+        compose.setContent { OvergrownTheme { if (shown) HomeScreen(onPlant = {}, onAdd = {}, onPlaces = {}, onSettings = {}) } }
         waitFor(s(R.string.bring_in_title, "Juniper", BALCONY.name))
         // The first of the two -4 °C nights, tomorrow.
         val coldest = g.garden.today().plus(DatePeriod(days = 1))
@@ -268,7 +269,7 @@ class BringInTest {
         // The evening of 25 November: the night ending on the 26th is still ahead.
         at = Instant.parse("2026-11-25T18:00:00Z")
         compose.setContent { OvergrownTheme { App(null) } }
-        compose.waitUntil(10_000) { compose.onAllNodes(hasText(s(R.string.today_title))).fetchSemanticsNodes().size == 2 }
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText(s(R.string.today_title)) and isHeading()).fetchSemanticsNodes().isNotEmpty() }
         compose.waitUntil(10_000) { compose.onAllNodes(hasText("Boris", substring = true)).fetchSemanticsNodes().isNotEmpty() }
         compose.onAllNodes(hasText(s(R.string.take_out_title, "Boris", BALCONY.name))).fetchSemanticsNodes().let { assertEquals(0, it.size) }
     }

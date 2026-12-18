@@ -12,17 +12,20 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.dropbox.differ.SimpleImageComparator
@@ -106,7 +109,7 @@ class AlertHelpTest {
         compose.setContent { OvergrownTheme { App(null) } }
         val card = Texts.eventCard(compose.activity, e, g.garden.today())
         waitFor(card)
-        compose.onNodeWithText(card).performClick()
+        compose.onNodeWithText(card).performScrollTo().performSemanticsAction(SemanticsActions.OnClick)
 
         waitFor(s(R.string.help_bring_in))
         // 24 November 2026 is a Tuesday; the event's six nights run from Wednesday the 25th.
@@ -220,7 +223,7 @@ class AlertHelpTest {
     fun aTappedNotificationForAnEventThatNoLongerExistsOpensToday() {
         useTestDatabase()
         compose.setContent { OvergrownTheme { App(null, openAlert = Screen.AlertHelp(AlertKind.COLD, LocalDate(2026, 11, 25))) } }
-        compose.waitUntil(10_000) { compose.onAllNodesWithText(s(R.string.today_title)).fetchSemanticsNodes().size == 2 }
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText(s(R.string.today_title)) and isHeading()).fetchSemanticsNodes().isNotEmpty() }
         compose.onAllNodesWithText(s(R.string.help_bring_in)).assertCountEquals(0)
     }
 
@@ -229,7 +232,7 @@ class AlertHelpTest {
         boris()
         // Posted for an event from 1 December that the forecast no longer has: Boris's ends on 30 November.
         compose.setContent { OvergrownTheme { App(null, openAlert = Screen.AlertHelp(AlertKind.COLD, LocalDate(2026, 12, 1))) } }
-        compose.waitUntil(10_000) { compose.onAllNodesWithText(s(R.string.today_title)).fetchSemanticsNodes().size == 2 }
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText(s(R.string.today_title)) and isHeading()).fetchSemanticsNodes().isNotEmpty() }
         compose.onAllNodesWithText(s(R.string.help_bring_in)).assertCountEquals(0)
     }
 
@@ -238,7 +241,7 @@ class AlertHelpTest {
         val (_, e) = boris()
         var asked by mutableStateOf<Screen.AlertHelp?>(null)
         compose.setContent { OvergrownTheme { App(null, newAlert = asked, onNewAlertShown = { asked = null }) } }
-        compose.waitUntil(10_000) { compose.onAllNodesWithText(s(R.string.today_title)).fetchSemanticsNodes().size == 2 }
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText(s(R.string.today_title)) and isHeading()).fetchSemanticsNodes().isNotEmpty() }
         asked = Screen.AlertHelp(e.kind, e.start)
         waitFor(s(R.string.help_bring_in))
         compose.waitUntil(10_000) { asked == null }
@@ -253,8 +256,8 @@ class AlertHelpTest {
         restore.emulateSavedInstanceStateRestore()
         waitFor(s(R.string.help_bring_in))
         assertEquals(Screen.AlertHelp(e.kind, e.start), Screen.parse(Screen.AlertHelp(e.kind, e.start).key()))
-        assertEquals(Screen.Today, Screen.parse("alerthelp:NOPE:2026-11-25"))
-        assertEquals(Screen.Today, Screen.parse("alerthelp:COLD"))
+        assertEquals(Screen.Home, Screen.parse("alerthelp:NOPE:2026-11-25"))
+        assertEquals(Screen.Home, Screen.parse("alerthelp:COLD"))
     }
 }
 
