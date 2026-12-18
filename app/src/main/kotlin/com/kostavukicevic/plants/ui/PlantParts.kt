@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -189,7 +190,14 @@ fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modi
 
 /** The full moss card at the top: back and edit, name, type and place, glyph, and the 84 dp gauge. */
 @Composable
-fun NameBlock(plant: PlantEntity, typeAndPlace: String, waterLeft: Float, onBack: () -> Unit, onEdit: () -> Unit) {
+fun NameBlock(
+    plant: PlantEntity,
+    typeAndPlace: String,
+    waterLeft: Float,
+    onBack: () -> Unit,
+    onEdit: () -> Unit,
+    onPicture: (() -> Unit)? = null,
+) {
     val block = StateBlock.Moss
     val key = "plant:${plant.id}"
     val name = plant.name
@@ -209,7 +217,14 @@ fun NameBlock(plant: PlantEntity, typeAndPlace: String, waterLeft: Float, onBack
         BoxWithConstraints(Modifier.padding(horizontal = Spacing.grid * 3)) {
             val autoSize = WholeWords(Type.display.fontSize)
             val glyphSize = 72.dp
-            val glyph = @Composable { PlantIcon(plant, block.text, glyphSize) }
+            // Only a photo opens: the glyph has nothing larger to show.
+            val open = onPicture?.takeIf { plant.pictureId != null }
+            val openLabel = stringResource(R.string.photos_open)
+            val glyph = @Composable {
+                Box(if (open != null) Modifier.clickable(onClickLabel = openLabel, role = Role.Button, onClick = open) else Modifier) {
+                    PlantIcon(plant, block.text, glyphSize)
+                }
+            }
             val texts = @Composable {
                 Text(name, Modifier.sharedPlant("name", key).semantics { heading() }, color = block.text, autoSize = autoSize, style = Type.display)
                 Text(typeAndPlace, style = Type.label, color = block.text)

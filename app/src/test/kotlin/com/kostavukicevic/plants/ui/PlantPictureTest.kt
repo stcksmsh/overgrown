@@ -23,16 +23,20 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isDialog
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.core.app.ActivityOptionsCompat
 import com.kostavukicevic.plants.Graph
 import com.kostavukicevic.plants.R
+import com.kostavukicevic.plants.Texts
 import com.kostavukicevic.plants.data.PlaceEntity
 import com.kostavukicevic.plants.data.PlantEntity
+import com.kostavukicevic.plants.ui.PlantScreenTest.Companion.SNACKBAR_GONE
 import com.kostavukicevic.plants.ui.theme.OvergrownTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
+import kotlinx.datetime.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -46,7 +50,7 @@ import org.robolectric.annotation.GraphicsMode
 import java.io.ByteArrayOutputStream
 import java.io.File
 
-/** A plant's own photo in place of its glyph: chosen after adding a photo or from the history, given back, and lost with its file. */
+/** A plant's own photo in place of its glyph: chosen after adding a photo or from the photo viewer, given back, and lost with its file. */
 @RunWith(RobolectricTestRunner::class)
 // Real image decoding, so a stored photo turns into a picture as it does on a phone.
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -166,17 +170,50 @@ class PlantPictureTest {
         waitForPicture()
     }
 
+    /** Opens the full-screen viewer from the Photos card, by its one-photo count line. */
+    private fun openViewer() {
+        val count = hasText(compose.activity.resources.getQuantityString(R.plurals.photos_count, 1, 1))
+        waitFor(count)
+        compose.onNode(count).performScrollTo().performClick()
+        waitFor(hasTestTag(PHOTO_VIEWER_TAG))
+    }
+
+    private val inViewer get() = hasAnyAncestor(hasTestTag(PHOTO_VIEWER_TAG))
+
     @Test
-    fun aHistoryPhotoBecomesThePictureAndShowGlyphGivesTheGlyphBack() {
+    fun tappingThePictureOpensTheViewerAtItsPhoto() {
+        val older = runBlocking { g.garden.addPhoto(plantId, testPhoto(), LocalDate(2026, 11, 10)) }
+        runBlocking { g.garden.addPhoto(plantId, testPhoto(), LocalDate(2026, 11, 20)) }
+        runBlocking { g.garden.setPicture(plantId, older) }
+        start()
+        waitForPicture()
+        compose.onNode(picture, useUnmergedTree = true).performClick()
+        // Opens at the picture's photo, not the newest.
+        waitFor(hasText(Texts.date(compose.activity, LocalDate(2026, 11, 10))) and inViewer)
+    }
+
+    @Test
+    fun theGlyphOpensNothing() {
+        start()
+        waitFor(glyph)
+        // Merged, so a clickable wrapper around the glyph would show here.
+        compose.onNode(glyph).assertHasNoClickAction()
+    }
+
+    @Test
+    fun aPhotoBecomesThePictureFromTheViewerAndShowGlyphGivesTheGlyphBack() {
         val photo = storedPhoto()
         start()
-        waitFor(hasText(s(R.string.photo_use)))
         waitFor(glyph)
-        tap(s(R.string.photo_use))
-        waitForPicture()
+        openViewer()
+        waitFor(hasText(s(R.string.photo_use)) and inViewer)
+        compose.onNode(hasText(s(R.string.photo_use)) and inViewer).performClick()
+        compose.waitUntil(15_000) { pictureId() != null }
         assertEquals(photo, pictureId())
         // The picture's own photo offers nothing more to use.
         waitGone(hasText(s(R.string.photo_use)))
+        compose.onNode(hasText(s(R.string.close)) and inViewer).performClick()
+        waitForPicture()
 
         tap(s(R.string.photo_show_glyph))
         waitForGlyph()
@@ -189,10 +226,14 @@ class PlantPictureTest {
         runBlocking { g.garden.setPicture(plantId, storedPhoto()) }
         start()
         waitForPicture()
-        tap(s(R.string.photo_delete))
+        openViewer()
+        compose.onNode(hasText(s(R.string.photo_delete)) and inViewer).performClick()
         waitFor(hasText(s(R.string.photo_delete_question)))
         // The plant's own Delete button is on the page too.
         compose.onNode(hasText(s(R.string.delete)) and hasAnyAncestor(isDialog())).performClick()
+        // The last photo gone, the viewer closes; the delete commits once its Undo has passed.
+        waitGone(hasTestTag(PHOTO_VIEWER_TAG))
+        compose.mainClock.advanceTimeBy(SNACKBAR_GONE)
         waitForGlyph()
         assertNull(pictureId())
     }

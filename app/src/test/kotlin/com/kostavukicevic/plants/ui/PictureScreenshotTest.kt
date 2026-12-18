@@ -183,6 +183,8 @@ class PictureScreenshotTest(private val dark: Boolean) {
         waitFor(hasText(s(R.string.photo_gallery)))
         compose.onNodeWithText(s(R.string.photo_gallery)).performClick()
         waitFor(hasText(s(R.string.photo_use_question, "Fern")))
+        // The Photos card decodes the new photo off the main thread; until it lands, the page behind the dialog changes.
+        waitFor(hasContentDescription(s(R.string.photo_description, ""), substring = true))
         compose.waitForIdle()
         captureScreenRoboImage("src/test/snapshots/picture_prompt_$suffix.png", roborazziOptions = exact)
     }

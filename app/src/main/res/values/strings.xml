@@ -112,6 +112,12 @@
     <string name="reminder_feed">Time to feed.</string>
     <string name="reminder_repot">Time to repot.</string>
     <string name="plant_history">History</string>
+    <string name="plant_photos">Photos</string>
+    <string name="photos_open">Open the photos</string>
+    <plurals name="photos_count">
+        <item quantity="one">%1$d photo</item>
+        <item quantity="other">%1$d photos</item>
+    </plurals>
     <string name="plant_care_source_species">Care data: %1$s</string>
     <string name="plant_care_source_archetype">Care data: profile \"%1$s\"</string>
     <string name="plant_care_source_generic">No care data: general defaults until a species or profile is chosen.</string>
@@ -122,7 +128,6 @@
     <string name="history_repotted">%1$s: repotted</string>
     <string name="history_fed">%1$s: fed</string>
     <string name="history_snoozed">%1$s: snoozed</string>
-    <string name="history_photo">%1$s: photo</string>
 
     <!-- Bringing an outdoor plant inside for a while, e.g. for a cold spell, and taking it back out. -->
     <!-- Button on an outdoor plant's screen; a tap shows one button per indoor place. -->
