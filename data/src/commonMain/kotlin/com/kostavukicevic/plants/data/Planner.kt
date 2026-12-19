@@ -232,12 +232,14 @@ object Planner {
         today: LocalDate,
         /** Every place, to find where a plant brought inside is; a place that is gone or not indoors counts as outside. */
         places: List<PlaceEntity> = emptyList(),
+        /** How many days from today to plan; past the stored forecast an outdoor place's days are typical weather. */
+        days: Int = FORECAST_DAYS,
     ): PlantStatus {
         val (profile, source) = profile(plant, place, db)
         val season = season(plant, place, db)
         val enginePlant = enginePlant(plant, place, profile)
         val start = minOf(LocalDate.parse(plant.acquiredOn), today)
-        val end = today.plus(DatePeriod(days = FORECAST_DAYS - 1))
+        val end = today.plus(DatePeriod(days = days - 1))
         val series = if (place.outdoor) {
             Series.build(
                 weather.associate { LocalDate.parse(it.date) to daily(it) },
@@ -358,7 +360,7 @@ fun tickedEvent(stored: String): Long? = stored.substringAfter('#', "").substrin
 
 /**
  * What to do before a trip, from the day it is saved to the end of its leave day, and the lines ticked for it.
- * [forecastEnd] is the planner's last day when the trip runs past it: the plants in [fine] are fine only that far.
+ * [forecastEnd] is the forecast's last day when the trip runs past it: the days after it are planned on typical weather.
  */
 data class BeforeYouGo(
     val trip: AwayPeriod,

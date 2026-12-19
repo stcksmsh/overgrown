@@ -371,6 +371,22 @@ class BeforeYouGoCardTest {
     }
 
     @Test
+    fun aTripBackPastTheForecastSaysTheLaterDaysUseTypicalWeather() {
+        garden()
+        plant(g, "Fern", place(g, "Hall"))
+        val note = s(R.string.away_typical, Texts.night(compose.activity, day(9)))
+        trip(TODAY, day(20))
+        showToday()
+        waitFor(s(R.string.before_title))
+        waitFor(note)
+        // Back within the forecast: no note.
+        trip(TODAY, day(7))
+        g.changed()
+        waitGone(note)
+        compose.onNodeWithText(s(R.string.before_title)).assertExists()
+    }
+
+    @Test
     fun imBackOrANewTripClearsTheCardAndItsTicks() {
         garden()
         plant(g, "Fern", place(g, "Hall"))

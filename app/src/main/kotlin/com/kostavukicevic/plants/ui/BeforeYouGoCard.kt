@@ -58,7 +58,8 @@ import kotlinx.datetime.LocalDate
 
 /**
  * "Before you go" on Today, from saving a trip to the end of its leave day: the plants to water, the plants to protect
- * from the weather while away, those held today that are due while away, and those fine until the return. Each line is ticked once done, by [onWatered] (which
+ * from the weather while away, those held today that are due while away, and those fine until the return, then, for a
+ * trip back after the forecast, that the later days use typical weather. Each line is ticked once done, by [onWatered] (which
  * logs a watering, with the answer to [ranOutAnswers] for a pot with holes), [onMoist] (a soil check line's "Still moist", which logs that answer) or [onTick], and a ticked
  * line is unticked by tapping it ([onUntick]). [ticked] and [unticked] are the changes not yet stored; [ticked] maps a
  * tick to true when it was "Still moist". A protect line opens its "What to do" page by [onOpen]. All ticked, the card
@@ -148,13 +149,9 @@ internal fun BeforeYouGoCard(
         }
         if (plan.fine.isNotEmpty()) {
             val names = plan.fine.map { it.name }.reduce { acc, n -> stringResource(R.string.today_day_list, acc, n) }
-            val fine = stringResource(R.string.before_fine, names)
-            Text(
-                plan.forecastEnd?.let { stringResource(R.string.before_forecast_end, fine, Texts.night(c, it)) } ?: fine,
-                style = Type.secondary,
-                color = Overgrown.colors.muted,
-            )
+            Text(stringResource(R.string.before_fine, names), style = Type.secondary, color = Overgrown.colors.muted)
         }
+        plan.forecastEnd?.let { Text(stringResource(R.string.away_typical, Texts.night(c, it)), style = Type.secondary, color = Overgrown.colors.muted) }
     }
 }
 
