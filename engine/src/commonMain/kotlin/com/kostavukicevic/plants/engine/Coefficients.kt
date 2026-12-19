@@ -58,8 +58,26 @@ object Coefficients {
      * part from one pour, which runs through and out; more poured was more kept (169 against 127 g).
      * The same pots' use was about half the reference prediction, so D112 scaled both the bucket and the
      * use of those plants by this share. Since D117 it scales the bucket only; use has its own share below.
+     * Since D142 it is the share of plants that dry their top part; a plant that dries out fully has
+     * [INDOOR_DRY_OUT_FULLY_SHARE].
      */
     const val INDOOR_DRYING_SHARE = 0.5
+
+    /**
+     * FACT, the form: a mix re-wets less from one watering the drier it starts. Fields, Fonteno & Jackson 2014,
+     * HortScience 49(3):336-342, https://woodsubstrates.cals.ncsu.edu/wp-content/uploads/sites/39/2020/02/hydration-efficiency.pdf :
+     * "At 50% IM, all three commercial mixes wet up to CC with the first hydration"; "at 25% IM, none of the mixes
+     * hydrated fully with the first hydration event"; "Across all experiments, IM had a significant effect on IHI".
+     * Their commercial peat mixes, from 25 % initial moisture by weight, needed several waterings to reach container
+     * capacity (their Fig. 8B).
+     * PRIOR, the value, range 0.3-0.5: the bucket share of an indoor plant that dries out fully between waterings,
+     * below [INDOOR_DRYING_SHARE] because its mix starts the watering drier. Owner kitchen-scale weighings, Dec 2026
+     * (private): a 0.94 L nursery pot of a plant left to dry fully kept 0.35 of the engine's pot-only reservoir from
+     * bone dry after a drained watering, outside the D112 share. 0.44 is the lowest value that keeps that pot's days
+     * from full to the prompt within 30 % of their value before D112 (the D112 timing guard), and it puts the pot's
+     * bucket within 25 % of the scale (D142).
+     */
+    const val INDOOR_DRY_OUT_FULLY_SHARE = 0.44
 
     /**
      * PRIOR: field weighings, indoor, see D112 and D117. The share of the reference use (transpiration)
@@ -92,7 +110,10 @@ object Coefficients {
     /** PRIOR: dose is the deficit less this share when the pot has no drainage holes. */
     const val DOSE_UNDRAINED_REDUCTION = 0.20
 
-    /** PRIOR: depletion after a watering where the person did not see water run out. */
+    /**
+     * PRIOR: depletion after a watering where the person did not see water run out. A pot already wetter than this
+     * keeps its depletion, so a partial watering never leaves it drier (D142).
+     */
     const val PARTIAL_WATERING_DEPLETION = 0.2
 
     // ---- Pot material -------------------------------------------------------------------
