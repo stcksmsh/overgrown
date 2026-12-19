@@ -193,6 +193,19 @@ class PlantPictureTest {
     }
 
     @Test
+    fun theViewerOpenedFromThePictureShowsItsPhotoAtOnceWithNoSpinner() {
+        val photo = runBlocking { g.garden.addPhoto(plantId, testPhoto(), LocalDate(2026, 11, 10)) }
+        runBlocking { g.garden.setPicture(plantId, photo) }
+        start()
+        waitForPicture()
+        compose.onNode(picture, useUnmergedTree = true).performClick()
+        waitFor(hasTestTag(PHOTO_VIEWER_TAG))
+        // The picture's decode is the viewer's first image, so no spinner stands in for it.
+        waitFor(hasTestTag(VIEWER_IMAGE_TAG) and inViewer)
+        assertEquals(0, compose.onAllNodes(hasTestTag(VIEWER_LOADING_TAG), useUnmergedTree = true).fetchSemanticsNodes().size)
+    }
+
+    @Test
     fun theGlyphOpensNothing() {
         start()
         waitFor(glyph)

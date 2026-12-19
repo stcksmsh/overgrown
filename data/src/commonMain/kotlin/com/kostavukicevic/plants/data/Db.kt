@@ -38,8 +38,8 @@ data class PlaceEntity(
     val rainExposure: String = "OPEN",
     val windExposure: String = "NORMAL",
     /**
-     * The light at an indoor spot where an outdoor plant stays for a cold spell (a LightClass name; null reads as
-     * MEDIUM). A plant that lives indoors has its own light since version 5.
+     * The light a plant is preselected with when it is brought in here, and the fallback for a plant with no light of
+     * its own (a LightClass name; null reads as MEDIUM). The plant's own light is [PlantEntity.lightClass], since version 5 (D136).
      */
     val lightClass: String? = null,
     /** Not read since version 5: light belongs to each plant. Kept so older rows stay as they were. */

@@ -136,7 +136,7 @@ private fun ChipsSheet(today: LocalDate, defaultLeave: LocalDate, onSave: (AwayP
     FlowRow(Modifier.selectableGroup(), horizontalArrangement = gap, verticalArrangement = gap) {
         LeaveChip(stringResource(R.string.away_leaving_today), leave == today) { leave = today }
         LeaveChip(stringResource(R.string.away_leaving_tomorrow), leave == tomorrow) { leave = tomorrow }
-        LeaveChip(stringResource(R.string.away_leaving_later), leave > tomorrow) { later = true }
+        LeaveChip(stringResource(R.string.away_leaving_later), leave > tomorrow) { later = !later }
     }
     if (later) {
         FlowRow(Modifier.selectableGroup(), horizontalArrangement = gap, verticalArrangement = gap) {

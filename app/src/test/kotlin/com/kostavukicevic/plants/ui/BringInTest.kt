@@ -186,6 +186,8 @@ class BringInTest {
         // With no indoor spot, only "New spot".
         compose.onAllNodesWithText(s(R.string.spot_change)).assertCountEquals(0)
         compose.onNodeWithText(s(R.string.spot_new)).performClick()
+        // The light is asked of the plant by name, as the saved-spot step does.
+        compose.onNodeWithText(s(R.string.bring_in_light, "Boris")).performScrollTo().assertExists()
         compose.onNodeWithText(s(R.string.warmth_cold_room)).performScrollTo().performClick()
         compose.onNodeWithText(s(R.string.wizard_light_low)).performScrollTo().performClick()
         compose.onNodeWithText(s(R.string.spot_put_here)).performScrollTo().performClick()
