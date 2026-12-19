@@ -329,7 +329,7 @@ object Texts {
 
     fun soilQuestion(strategy: WaterStrategy, profile: CareProfile): SoilQuestion {
         val hint = when (strategy) {
-            WaterStrategy.DRY_OUT_FULLY -> R.string.soil_hint_stick
+            WaterStrategy.DRY_OUT_FULLY -> R.string.soil_hint_deep
             WaterStrategy.DRY_TOP_PART -> R.string.soil_hint_finger
             WaterStrategy.EVENLY_MOIST, WaterStrategy.WET_FEET -> R.string.soil_hint_surface
             WaterStrategy.EPIPHYTE_SOAK -> R.string.soil_hint_mix
@@ -348,17 +348,17 @@ object Texts {
     }
 
     /**
-     * What each band feels like for a plant watered this way, read at that strategy's hint: what the finger or stick
-     * meets, and the pot's weight to tell dry from empty, in D82's bands, so an answer is a felt fact rather than a judgement (D144).
+     * What each band feels like for a plant watered this way, read at that strategy's hint: the soil's feel and
+     * the pot's weight, in D82's bands, so an answer is a felt fact rather than a judgement (D144).
      * Every band has its own words, as the plant screen offers all four and the history shows any past answer.
      */
     fun soilWords(strategy: WaterStrategy, m: Moisture): Int = when (strategy) {
         WaterStrategy.DRY_OUT_FULLY -> when (m) {
-            Moisture.TOO_WET -> R.string.answer_stick_wet
-            Moisture.OK -> R.string.answer_stick_damp
-            Moisture.DRY -> R.string.answer_nearly_dry_not_light
-            Moisture.BONE_DRY -> R.string.answer_stick_dry_pot_light
-            Moisture.DRY_OR_BONE_DRY -> R.string.answer_stick_dry
+            Moisture.TOO_WET -> R.string.answer_wet_near_top
+            Moisture.OK -> R.string.answer_damp_most_of_the_way
+            Moisture.DRY -> R.string.answer_damp_deep_or_pot_heavy
+            Moisture.BONE_DRY -> R.string.answer_dry_deep_pot_light
+            Moisture.DRY_OR_BONE_DRY -> R.string.answer_dry_deep_down
         }
         WaterStrategy.DRY_TOP_PART -> when (m) {
             Moisture.TOO_WET -> R.string.answer_top_still_damp

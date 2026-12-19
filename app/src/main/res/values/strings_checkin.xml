@@ -4,18 +4,19 @@
 <resources>
     <!-- Translators: one line under "How does the soil feel?": how to check, in plain words. -->
     <string name="soil_hint_finger">Push a finger 2–3 cm into the soil.</string>
-    <string name="soil_hint_stick">Push a wooden stick to the bottom of the pot. Damp soil clings to it.</string>
+    <string name="soil_hint_deep">Push a finger in as deep as it goes, or a wooden stick such as a chopstick. Then lift the pot.</string>
     <string name="soil_hint_surface">Touch the soil surface.</string>
     <string name="soil_hint_mix">Push a finger into the potting mix.</string>
 
-    <!-- Translators: soil answers, also notification buttons: keep them short. Each names what a finger, the stick
-         or a lift of the pot feels, wettest first, and stands alone, as a notification shows no hint. Answers shown
-         together must differ in their first 10 characters, as a notification may cut the rest (D144). -->
-    <string name="answer_stick_wet">Wet mud on the stick</string>
-    <string name="answer_stick_damp">Stick damp most of the way</string>
-    <string name="answer_nearly_dry_not_light">Nearly dry, pot not light</string>
-    <string name="answer_stick_dry_pot_light">Stick dry, pot light</string>
-    <string name="answer_stick_dry">Stick comes out dry</string>
+    <!-- Translators: soil answers, also notification buttons: keep them short. Each names how the soil or the
+         lifted pot feels, whatever tool was used, wettest first, and stands alone, as a notification shows no
+         hint. Answers shown together must differ in their first 10 characters, as a notification may cut the
+         rest (D144). -->
+    <string name="answer_wet_near_top">Wet near the top</string>
+    <string name="answer_damp_most_of_the_way">Damp most of the way</string>
+    <string name="answer_damp_deep_or_pot_heavy">Damp deep or pot heavy</string>
+    <string name="answer_dry_deep_pot_light">Dry deep down, pot light</string>
+    <string name="answer_dry_deep_down">Dry deep down</string>
     <string name="answer_top_still_damp">Top still damp</string>
     <string name="answer_top_3cm_dry">Top 3\u00A0cm dry, damp below</string>
     <string name="answer_dry_past_3cm_not_light">Dry past 3\u00A0cm, pot not light</string>

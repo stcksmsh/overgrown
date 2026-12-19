@@ -120,7 +120,7 @@ class CheckInTest {
     }
 
     private val expected = mapOf(
-        WaterStrategy.DRY_OUT_FULLY to listOf(R.string.answer_stick_damp to Moisture.OK, R.string.answer_nearly_dry_not_light to Moisture.DRY, R.string.answer_stick_dry_pot_light to Moisture.BONE_DRY),
+        WaterStrategy.DRY_OUT_FULLY to listOf(R.string.answer_damp_most_of_the_way to Moisture.OK, R.string.answer_damp_deep_or_pot_heavy to Moisture.DRY, R.string.answer_dry_deep_pot_light to Moisture.BONE_DRY),
         WaterStrategy.DRY_TOP_PART to listOf(R.string.answer_top_3cm_dry to Moisture.OK, R.string.answer_dry_past_3cm_not_light to Moisture.DRY, R.string.answer_dry_through_pot_light to Moisture.BONE_DRY),
         WaterStrategy.EVENLY_MOIST to listOf(R.string.answer_sticks_to_finger to Moisture.TOO_WET, R.string.answer_not_sticky_damp_below to Moisture.OK, R.string.answer_dry_under_surface to Moisture.DRY_OR_BONE_DRY),
         WaterStrategy.WET_FEET to listOf(R.string.answer_sticks_to_finger to Moisture.TOO_WET, R.string.answer_not_sticky_damp_below to Moisture.OK, R.string.answer_dry_under_surface to Moisture.DRY_OR_BONE_DRY),
@@ -128,7 +128,7 @@ class CheckInTest {
     )
 
     private val hints = mapOf(
-        WaterStrategy.DRY_OUT_FULLY to R.string.soil_hint_stick,
+        WaterStrategy.DRY_OUT_FULLY to R.string.soil_hint_deep,
         WaterStrategy.DRY_TOP_PART to R.string.soil_hint_finger,
         WaterStrategy.EVENLY_MOIST to R.string.soil_hint_surface,
         WaterStrategy.WET_FEET to R.string.soil_hint_surface,

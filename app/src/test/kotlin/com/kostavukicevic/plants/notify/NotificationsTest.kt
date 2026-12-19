@@ -166,7 +166,7 @@ class NotificationsTest {
         allow()
         val hall = place(g, "Hall")
         val expected = mapOf(
-            WaterStrategy.DRY_OUT_FULLY to listOf(R.string.answer_stick_damp to "OK", R.string.answer_nearly_dry_not_light to "DRY", R.string.answer_stick_dry_pot_light to "BONE_DRY"),
+            WaterStrategy.DRY_OUT_FULLY to listOf(R.string.answer_damp_most_of_the_way to "OK", R.string.answer_damp_deep_or_pot_heavy to "DRY", R.string.answer_dry_deep_pot_light to "BONE_DRY"),
             WaterStrategy.DRY_TOP_PART to listOf(R.string.answer_top_3cm_dry to "OK", R.string.answer_dry_past_3cm_not_light to "DRY", R.string.answer_dry_through_pot_light to "BONE_DRY"),
             WaterStrategy.EVENLY_MOIST to listOf(R.string.answer_sticks_to_finger to "TOO_WET", R.string.answer_not_sticky_damp_below to "OK", R.string.answer_dry_under_surface to "DRY_OR_BONE_DRY"),
             WaterStrategy.WET_FEET to listOf(R.string.answer_sticks_to_finger to "TOO_WET", R.string.answer_not_sticky_damp_below to "OK", R.string.answer_dry_under_surface to "DRY_OR_BONE_DRY"),
