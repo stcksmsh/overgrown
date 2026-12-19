@@ -139,7 +139,7 @@ class LabelTableTest {
             val e = AlertEvent(AlertKind.COLD, wed, wed, t, listOf(boris))
             val card = Texts.eventWhat(c, e, TODAY).removeSuffix(".")
             val line = Texts.alertSummary(c, listOf(Alert(t, wed)), TODAY).removeSuffix(".")
-            val title = Texts.eventTitle(c, e, TODAY).removeSuffix(": Boris")
+            val title = Texts.eventTitle(c, e, TODAY).removeSuffix(": Boris").removeSuffix(". Bring Boris in.")
             assertEquals("$t: the Today line names it as the card does", card, line)
             assertEquals("$t: the notification names it as the card does", card, title)
             card

@@ -3,9 +3,9 @@
 <!-- Cold and frost alerts for plants below their minimum temperature or frost-tender. -->
 <resources>
     <!-- What to do, naming every plant in the event. -->
-    <string name="event_do_tender">Bring %1$s indoors or cover for the night.</string>
+    <string name="event_do_tender">Bring %1$s indoors for the night.</string>
     <!-- Translators: Boris twin of event_do_tender, a weather alert body. Keep the plain instruction and the plant names (%1$s) first and whole; one dry line after it. -->
-    <string name="event_do_tender_boris">Bring %1$s indoors or cover for the night. Tender. Not built for this.</string>
+    <string name="event_do_tender_boris">Bring %1$s indoors for the night. Tender. Not built for this.</string>
     <!-- The alert notification's title: the event's days, then the plants. -->
     <string name="notif_event_cold">Cold nights %1$s: %2$s</string>
     <!-- The notification at sunset before each cold night of the event: that night's forecast low, rounded, then the plants. -->
@@ -18,6 +18,6 @@
     <!-- Translators: Boris twin of event_back_out, a notification body. Keep the plain line and the plant names (%1$s) first and whole; one dry line after it. -->
     <string name="event_back_out_boris">%1$s can go back out or be uncovered for the day. The night was the hard part.</string>
     <!-- One alert on the plant screen: its date, then what to do. -->
-    <string name="alert_cold">%1$s: colder than this plant takes. Bring it indoors or cover it.</string>
-    <string name="alert_frost">%1$s: frost, and this plant is frost-tender. Bring it indoors or cover it.</string>
+    <string name="alert_cold">%1$s: colder than this plant takes. Bring it indoors.</string>
+    <string name="alert_frost">%1$s: frost, and this plant is frost-tender. Bring it indoors.</string>
 </resources>

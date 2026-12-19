@@ -99,11 +99,17 @@ class PlantNeedsTest {
         press(R.string.wizard_next_pot)
         compose.onNode(hasSetTextAction() and hasText(s(R.string.wizard_pot_width))).performScrollTo().performTextInput("14")
         compose.onNode(hasSetTextAction() and hasText(s(R.string.wizard_plant_width))).performScrollTo().performTextInput("20")
+        // The light question has not been shown yet: no warning on the step before it.
+        absent(s(R.string.needs_more_light))
         press(R.string.wizard_next_light)
 
         shows(s(R.string.needs_title))
         shows(s(R.string.needs_light, s(R.string.wizard_light_high)))
         shows(s(R.string.needs_min_temp, lowest(4.4)))
+        shows(s(R.string.needs_more_light))
+        press(R.string.back)
+        absent(s(R.string.needs_more_light))
+        press(R.string.wizard_next_light)
         shows(s(R.string.needs_more_light))
         tap(R.string.wizard_light_high)
         absent(s(R.string.needs_more_light))
