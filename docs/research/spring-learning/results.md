@@ -337,7 +337,7 @@ Truth onsets: 2016-04-03, 2017-03-23, 2018-04-04, 2019-03-09, 2020-04-11, 2021-0
 | main | 8.9 | 29.3 | 27 % | 6.0 | -2.3 | 0.84 | 29.6 |
 | no K before first watering | 8.9 | 30.6 | 30 % | 6.8 | -2.3 | 0.86 | 37.4 |
 | mixture 0.1 | 9.0 | 29.4 | 28 % | 5.9 | -1.5 | 0.81 | 30.4 |
-| no K before watering + mixture 0.1 | 9.2 | 31.4 | 32 % | 6.4 | -2.7 | 0.85 | 38.9 |
+| no K before watering + mixture 0.1 | 9.2 | 31.4 | 32 % | 6.5 | -2.7 | 0.85 | 38.9 |
 | spring dry-side fast, outdoor | 8.9 | 29.3 | 27 % | 6.0 | -2.3 | 0.84 | 29.6 |
 
 ### belgrade, INDOOR, CARRIED, honest, truth x2.0

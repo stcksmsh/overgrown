@@ -236,31 +236,22 @@ class SpringModel(val config: SpringConfig) : WateringModel<SpringState> {
         val band = Learning.band(moisture)
         val lo = if (band.start <= 0.0) Double.NEGATIVE_INFINITY else ln(band.start / d)
         val hi = if (band.endInclusive >= 1.0) Double.POSITIVE_INFINITY else ln(band.endInclusive / d)
-        val p = b.logKVariance
-        val sd = sqrt(p)
+        // The predicted log ratio is the prior N(0, p) plus the answer noise N(0, r^2), so it is N(0, p + r^2).
+        val sd = sqrt(b.logKVariance + r * r)
+        val from = max(lo, -8 * sd)
+        val to = min(hi, 8 * sd)
         val n = 801
-        val step = 12 * sd / (n - 1)
-        var l1 = 0.0
-        for (i in 0 until n) {
-            val x = -6 * sd + step * i
-            val density = exp(-0.5 * x * x / p) / sqrt(2 * Math.PI * p)
-            val upper = if (hi == Double.POSITIVE_INFINITY) 1.0 else phi((hi - x) / r)
-            val lower = if (lo == Double.NEGATIVE_INFINITY) 0.0 else phi((lo - x) / r)
-            l1 += density * (upper - lower) * step
+        val step = (to - from) / (n - 1)
+        var inBand = 0.0
+        if (to > from) {
+            for (i in 0 until n) {
+                val x = from + step * i
+                val trapezoid = if (i == 0 || i == n - 1) 0.5 else 1.0
+                inBand += trapezoid * exp(-0.5 * x * x / (sd * sd)) / (sd * sqrt(2 * Math.PI)) * step
+            }
         }
         val eps = config.outlierShare
-        return (1 - eps) * l1 / ((1 - eps) * l1 + eps / ANSWER_BANDS)
-    }
-
-    private fun phi(z: Double): Double = 0.5 * (1 + erf(z / sqrt(2.0)))
-
-    /** Abramowitz and Stegun 7.1.26, as in `Learning`. */
-    private fun erf(x: Double): Double {
-        val sign = if (x < 0) -1.0 else 1.0
-        val ax = abs(x)
-        val t = 1.0 / (1.0 + 0.3275911 * ax)
-        val y = 1.0 - (((((1.061405429 * t - 1.453152027) * t) + 1.421413741) * t - 0.284496736) * t + 0.254829592) * t * exp(-ax * ax)
-        return sign * y
+        return (1 - eps) * inBand / ((1 - eps) * inBand + eps / ANSWER_BANDS)
     }
 
     companion object {
@@ -308,6 +299,7 @@ data class SpringResult(
  * counted from [Season.measureFrom].
  */
 class SpringHarness(private val weather: List<ObsDay>) {
+    private val crossings = Harness(weather, withEt0 = true)
 
     fun <S> run(model: WateringModel<S>, truthOn: (Int) -> TruthPlant, person: Person, quirk: PersonQuirk, season: Season, seed: Int): SpringResult {
         val rng = Random(seed)
@@ -327,27 +319,21 @@ class SpringHarness(private val weather: List<ObsDay>) {
             if (quirk.randomShare > 0 && rng.nextDouble() < quirk.randomShare) {
                 return listOf(Moisture.TOO_WET, Moisture.OK, Moisture.DRY, Moisture.BONE_DRY)[rng.nextInt(4)]
             }
-            val p = truthD + person.bias + quirk.extraBias + rng.gaussian() * person.noiseSd
-            return when {
-                p < 0.3 -> Moisture.TOO_WET
-                p < 0.7 -> Moisture.OK
-                p < 0.95 -> Moisture.DRY
-                else -> Moisture.BONE_DRY
-            }
+            return answerFor(truthD + person.bias + quirk.extraBias + rng.gaussian() * person.noiseSd)
         }
 
         fun water(tp: TruthPlant, doseMl: Double): Boolean {
             val ranOut = tp.plant.pot.drainageHoles && doseMl >= truthD * tp.capacityMl
             truthD = max(0.0, truthD - doseMl / tp.capacityMl)
-            truthS = if (tp.surfaceLayerMl > 0) max(truthD, max(0.0, truthS - doseMl / tp.surfaceLayerMl)) else 1.0
+            truthS = surfaceAfterDose(tp, truthD, truthS, doseMl)
             return ranOut
         }
 
         fun record(i: Int, after: S) {
             if (i < season.measureFrom) return
             val tp = truthOn(i)
-            val predicted = predictCrossing(model, tp.plant, after, i) ?: return
-            val truth = truthCrossing(tp, truthD, truthS, i) ?: return
+            val predicted = crossings.predictCrossing(model, tp.plant, after, i, WaterBalance.dryFraction(tp.plant.profile)) ?: return
+            val truth = crossings.truthCrossing(tp, truthD, truthS, i, WaterBalance.dryFraction(tp.plant.profile)) ?: return
             err += abs(predicted - truth).toDouble()
             signed += (predicted - truth).toDouble()
         }
@@ -402,31 +388,6 @@ class SpringHarness(private val weather: List<ObsDay>) {
             state = model.advance(plant, state, obs.toWeatherDay(true))
         }
         return SpringResult(stress, prompts, promptsBefore, stillWet, err, signed, predictedUse / trueUse)
-    }
-
-    /** Days from [start] until the model, left alone, believes the plant reaches its dry fraction. */
-    private fun <S> predictCrossing(model: WateringModel<S>, plant: Plant, from: S, start: Int): Int? {
-        val dry = WaterBalance.dryFraction(plant.profile)
-        var s = from
-        for (j in start until min(weather.size, start + Harness.HORIZON_DAYS)) {
-            if (model.predictedDepletion(plant, s, weather[j].date) >= dry) return j - start
-            s = model.advance(plant, s, weather[j].toWeatherDay(true))
-        }
-        return null
-    }
-
-    /** Days from [start] until the true plant, left alone, reaches its dry fraction. */
-    private fun truthCrossing(tp: TruthPlant, fromD: Double, fromS: Double, start: Int): Int? {
-        val dry = WaterBalance.dryFraction(tp.plant.profile)
-        var d = fromD
-        var s = fromS
-        for (j in start until min(weather.size, start + Harness.HORIZON_DAYS)) {
-            if (d >= dry) return j - start
-            val day = Truth.day(tp, weather[j], d, s)
-            d = day.endDepletion
-            s = day.endSurface
-        }
-        return null
     }
 }
 
