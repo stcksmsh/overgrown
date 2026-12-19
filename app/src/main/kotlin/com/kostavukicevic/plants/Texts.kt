@@ -158,7 +158,7 @@ object Texts {
         else -> if (title) R.string.notif_event_frost_bring else R.string.event_cold
     }
 
-    /** An event's days: "Wed" or "Wed-Fri", "Wed–Fri" with [enDash] for a notification title. An event is one run of consecutive days. */
+    /** An event's days: "Wed" or "Wed-Fri". An event is one run of consecutive days. */
     fun eventDays(c: Context, e: AlertEvent, today: LocalDate, enDash: Boolean = false): String =
         if (e.start == e.end) day(c, e.start, today)
         else c.getString(if (enDash) R.string.today_day_range_title else R.string.today_day_range, day(c, e.start, today), day(c, e.end, today))

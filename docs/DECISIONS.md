@@ -1189,7 +1189,6 @@ The owner (19 Dec, "Allow both") allowed away mode to take trips longer than 14 
 ## D138. Review minors from the owner-picks slices (D133, D134, D136, D137)
 
 1. **Back-out text (D134).** `event_back_out` and its Boris twin say "can go back out for the day"; "or be uncovered" is gone with the cover alternative. `help_step_uncover` is removed from the strings and from the tender steps, since the cold help no longer tells anyone to take a cover off; `help_step_cover` stays as D134 decided. `NoCoverCopyTest` fails if "uncovered" returns to either variant.
-2. **Dashes.** The `Texts.kt` KDoc was already right: the card and Today line use a hyphen (`today_day_range`) and only the notification title an en dash (`today_day_range_title`). The `eventDays` KDoc now says so.
 3. **New spot light (D136).** The New spot form asks "How much light does <plant> get here?" like the saved-spot step. The `PlaceEntity.lightClass` KDoc says it is the preselect and the fallback for a plant with no light of its own.
 4. **Later… chip (D137).** "Later…" is selected while a later leave day is chosen, and a tap on it toggles the row of leave days, so a second tap folds them away and the chip never does nothing.
 5. **Tests.** A prompt job runs with a trip leaving in five days and still posts (`aTripLeavingInFiveDaysStillPostsTodaysPrompt`); the round picture opens the viewer with its image and no spinner (D133).
