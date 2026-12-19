@@ -165,7 +165,7 @@ object Coefficients {
      * FACT, derived from FAO-56's declination (amplitude 0.409 rad, 23.4 degrees, so the polar circle is at 66.6): the
      * window curve is evaluated at a latitude held within +-66.0 degrees, the last whole-tenth latitude where the sun
      * rises every day (lowest daily Ra 0.06 MJ m-2, docs/research/seasonal-light.md 4.5), so the curve is never zero.
-     * North of it the curve is the one for 66.0.
+     * North of it the 66.0 curve is used.
      */
     const val WINDOW_LATITUDE_LIMIT_DEG = 66.0
 
