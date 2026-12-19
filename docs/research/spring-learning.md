@@ -274,8 +274,9 @@ The constants sweep on the recommended rule (spring both-fast, outdoor), stress 
     for -0.4 to +1.8 prompts. Its still-wet share is never above main's (0-2 points lower). When nothing grows
     (x1.0) its overshoot is a late ratio of 1.05-1.08 at Belgrade, with the signed error still positive (0.7-0.9 d).
   - Spring dry-side fast cuts 0.5-1.2 d more stress. Its dry-out error is also lower than both-fast's in 5 of the 7
-    rows of the table above and equal in one (Belgrade carried x1.0 and added x1.0: 1.9 against 2.1 d; Sydney added
-    x2.0: 1.5 against 1.7 d), and its signed error is closer to 0 in most rows (Belgrade carried x1.0: 0.7 against
+    rows of the table above (Belgrade carried x1.0, Belgrade added x1.0, Belgrade added x2.0, Sydney carried x1.0 and
+    Sydney added x2.0; e.g. Belgrade carried x1.0 1.9 against 2.1 d, Sydney added x2.0 1.5 against 1.7 d), equal in
+    Sydney carried x2.0 (2.1 against 2.1 d), and higher in Belgrade carried x2.0 (2.5 against 2.4 d); its signed error is closer to 0 in most rows (Belgrade carried x1.0: 0.7 against
     0.9 d). It costs 0.4-1.4 more prompts than both-fast, a still-wet share 0-2 points above both-fast's (up to 1
     point above main's, in three rows), more overshoot (1.09 against 1.05, and 1.15 against 1.08 at Belgrade x1.0),
     and the delayed "too wet" answer above.
