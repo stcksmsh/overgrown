@@ -28,6 +28,7 @@ import com.kostavukicevic.plants.Texts
 import com.kostavukicevic.plants.data.AlertEvent
 import com.kostavukicevic.plants.data.AlertKind
 import com.kostavukicevic.plants.data.PlantStatus
+import com.kostavukicevic.plants.data.Reminder
 import com.kostavukicevic.plants.engine.Action
 import com.kostavukicevic.plants.engine.AlertType
 import com.kostavukicevic.plants.engine.PromptReason
@@ -64,7 +65,7 @@ class HomeScreenTest {
         boris: Boolean = true,
         onPlant: (Long) -> Unit = {},
         onOpen: (AlertEvent) -> Unit = {},
-        paused: Boolean = false,
+        back: LocalDate? = null,
         beforeYouGo: () -> Set<Long> = { emptySet() },
     ) = compose.setContent {
         CompositionLocalProvider(LocalBoris provides boris) {
@@ -72,7 +73,7 @@ class HomeScreenTest {
                 HomeContent(
                     list(), TODAY, events,
                     onPlant = onPlant, onAdd = {}, onWatered = { _, _ -> }, onAnswer = { _, _ -> },
-                    onOpen = onOpen, paused = paused, beforeYouGo = beforeYouGo(), weather = {},
+                    onOpen = onOpen, back = back, beforeYouGo = beforeYouGo(), weather = {},
                 )
             }
         }
@@ -81,24 +82,47 @@ class HomeScreenTest {
     private val soil = fixture("Snake plant", Action.CheckSoil(PromptReason.UNCERTAIN), depletion = 0.6)
     private fun waiting(n: Int, names: String) = compose.activity.resources.getQuantityString(R.plurals.away_due, n, names)
 
-    private fun headerWhilePaused(boris: Boolean) {
-        show({ listOf(pothos, soil, fixture("Fern")) }, boris = boris, paused = true)
+    /** A trip pausing today until [back]: the header names the return day for the two waiting plants. */
+    private fun headerWhilePaused(boris: Boolean, back: LocalDate) {
+        show({ listOf(pothos, soil, fixture("Fern")) }, boris = boris, back = back)
         compose.onAllNodesWithTag(HOME_BORIS_BLOCK_TAG).assertCountEquals(0)
+        val next = if (boris) R.string.week_summary_next_boris else R.string.week_summary_next
+        compose.onNodeWithText(s(next, Texts.day(compose.activity, back, TODAY))).assertExists()
         val today = if (boris) R.plurals.week_summary_today_boris else R.plurals.week_summary_today
         compose.onAllNodesWithText(compose.activity.resources.getQuantityString(today, 2, 2)).assertCountEquals(0)
+        compose.onAllNodesWithText(s(if (boris) R.string.week_summary_none_boris else R.string.week_summary_none)).assertCountEquals(0)
         compose.onAllNodesWithText(s(R.string.tile_waits), substring = true).assertCountEquals(2)
     }
 
-    @Test
-    fun whilePausedThePlainHeaderDoesNotCountWaitingPlantsAsTodays() = headerWhilePaused(boris = false)
+    private val monday = LocalDate(2026, 11, 30)
 
     @Test
-    fun whilePausedBorisDoesNotCountWaitingPlantsAsTodays() = headerWhilePaused(boris = true)
+    fun whilePausedThePlainHeaderDoesNotCountWaitingPlantsAsTodays() = headerWhilePaused(boris = false, back = monday)
+
+    @Test
+    fun whilePausedBorisDoesNotCountWaitingPlantsAsTodays() = headerWhilePaused(boris = true, back = monday)
+
+    @Test
+    fun aTripPastTheWeekStillNamesTheReturnDay() = headerWhilePaused(boris = false, back = LocalDate(2026, 12, 14))
+
+    @Test
+    fun theWeekListsWaitingPlantsOnTheReturnDay() {
+        val back = LocalDate(2026, 12, 14)
+        val items = weekItems(listOf(pothos, soil, fixture("Fern")), TODAY, setOf(pothos.plant.id, soil.plant.id), back)
+        assertEquals(listOf(back, back), items.map { it.date })
+    }
+
+    @Test
+    fun aWaitingTileSaysItWaitsOverAFeedReminder() {
+        show({ listOf(pothos.copy(reminders = listOf(Reminder.FEED))) }, back = monday)
+        compose.onAllNodesWithText(s(R.string.tile_waits), substring = true).assertCountEquals(1)
+        compose.onAllNodesWithText(s(R.string.reminder_feed), substring = true).assertCountEquals(0)
+    }
 
     @Test
     fun whilePausedWithAnAlertADuePlantStillOpensFromItsTile() {
         var opened: Long? = null
-        show({ listOf(pothos, fixture("Fern")) }, events = listOf(frost), onPlant = { opened = it }, paused = true)
+        show({ listOf(pothos, fixture("Fern")) }, events = listOf(frost), onPlant = { opened = it }, back = monday)
         compose.onAllNodesWithTag(HOME_BORIS_BLOCK_TAG).assertCountEquals(1)
         compose.onNodeWithText(waiting(1, "Pothos")).assertExists()
         compose.onNodeWithText("Pothos").performClick()
@@ -108,7 +132,7 @@ class HomeScreenTest {
     @Test
     fun theWaitingLineLeavesOutWhatBeforeYouGoLists() {
         var listed by mutableStateOf(setOf(pothos.plant.id))
-        show({ listOf(pothos, soil) }, paused = true, beforeYouGo = { listed })
+        show({ listOf(pothos, soil) }, back = monday, beforeYouGo = { listed })
         compose.onNodeWithText(waiting(1, "Snake plant")).assertExists()
         listed = setOf(pothos.plant.id, soil.plant.id)
         compose.waitForIdle()

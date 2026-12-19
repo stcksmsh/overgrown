@@ -120,9 +120,10 @@ private fun HomeAsk.pose(): Int = if (this is HomeAsk.Check) R.drawable.boris_qu
  * plant as a tile. [notices] (welcome back, away, before you go, reminders
  * off) sit under Boris; [prompts] (bring in, take out) sit right under the
  * alerts they answer and above the water and soil asks (D110). While a trip
- * [paused] today, the water and soil asks give way to [WaitingLine] (D147)
- * and the due plants keep their tiles; alerts stay. The line leaves out the
- * plants [beforeYouGo] lists, as that card already asks for them.
+ * pauses today, until [back], the water and soil asks give way to
+ * [WaitingLine] (D147) and the due plants keep their tiles, which say they
+ * wait, and sit on [back] in Boris's week; alerts stay. The plants
+ * [beforeYouGo] lists are not waiting, as that card already asks for them.
  */
 @Composable
 internal fun HomeContent(
@@ -139,7 +140,7 @@ internal fun HomeContent(
     onOpen: (AlertEvent) -> Unit = {},
     notices: @Composable () -> Unit = {},
     prompts: @Composable () -> Unit = {},
-    paused: Boolean = false,
+    back: LocalDate? = null,
     beforeYouGo: Set<Long> = emptySet(),
     weather: @Composable () -> Unit,
 ) {
@@ -152,10 +153,11 @@ internal fun HomeContent(
     val c = LocalContext.current
     val all = homeAsks(list, events)
     val due = all.mapNotNull { (it as? HomeAsk.Water)?.status ?: (it as? HomeAsk.Check)?.status }
+    val paused = back != null
     val asks = if (paused) all.filterIsInstance<HomeAsk.Alert>() else all
     val asked = if (paused) emptySet() else due.map { it.plant.id }.toSet()
     val resting = list.filter { it.plant.id !in asked }
-    val waiting = if (paused) due.map { it.plant.id }.toSet() else emptySet()
+    val waiting = if (paused) due.map { it.plant.id }.toSet() - beforeYouGo else emptySet()
     var query by rememberSaveable { mutableStateOf("") }
 
     @Composable
@@ -168,8 +170,8 @@ internal fun HomeContent(
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.cardGap)) {
         when (borisSize(asks)) {
             // Compact means nothing is asked, and an alert is an ask, so there is never a weather note here.
-            // While paused the waiting plants are not today's to-dos, so the line does not count them.
-            BorisSize.Compact -> BorisHeader(list.filter { it.plant.id !in waiting }, events, today, onPlant)
+            // The waiting plants are not today's to-dos: the week has them on the return day.
+            BorisSize.Compact -> BorisHeader(list, events, today, onPlant, waiting, back ?: today)
             BorisSize.Big -> {
                 val top = asks.first()
                 val boris = LocalBoris.current
@@ -219,7 +221,7 @@ internal fun HomeContent(
             prompts()
             for (a in plants) AskCard(a)
         }
-        WaitingLine(due.filter { it.plant.id in waiting && it.plant.id !in beforeYouGo })
+        WaitingLine(due.filter { it.plant.id in waiting })
         val shown = if (resting.size > HOME_SEARCH_THRESHOLD) {
             OutlinedTextField(
                 value = query,
@@ -353,7 +355,7 @@ internal fun HomeScreen(
             onDone = { e -> answered += e.key; act { g.garden.done(e); g.scheduler.cancelEvent(e) } },
             onDismiss = { e -> answered += e.key; act { g.garden.dismiss(e); g.scheduler.cancelEvent(e) } },
             onOpen = onAlert,
-            paused = away?.first?.pauses(today) == true,
+            back = away?.first?.takeIf { it.pauses(today) }?.back,
             beforeYouGo = before?.let { plan -> (plan.water.map { it.status } + plan.held.map { it.status }).map { it.plant.id }.toSet() }.orEmpty(),
             notices = {
                 welcome?.takeUnless { closed }?.let { w -> WelcomeBackCard(w, onPlant = onPlant, onClose = { closed = true; g.homecoming.close(w.trip) }) }

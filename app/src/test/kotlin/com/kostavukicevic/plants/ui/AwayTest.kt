@@ -180,7 +180,8 @@ class AwayTest {
         runBlocking { g.settings.setAway(AwayPeriod(LocalDate(2026, 11, 24), LocalDate(2026, 11, 30))) }
         showToday()
         waitFor(s(R.string.before_title))
-        compose.onNodeWithText(s(R.string.tile_waits)).assertExists()
+        // Before you go asks for the fern, so neither the line nor its tile says it waits.
+        compose.onNodeWithText(s(R.string.tile_waits)).assertDoesNotExist()
         compose.onNodeWithText(due).assertDoesNotExist()
     }
 

@@ -229,10 +229,10 @@ internal fun RestingTile(s: PlantStatus, today: LocalDate, modifier: Modifier = 
     val res = LocalResources.current
     val colors = Overgrown.colors
     val line = when {
+        // Due, but a trip pauses today (D147): never "Fine." on a plant that waits, and a feed or repot reminder waits too.
+        waiting -> stringResource(R.string.tile_waits)
         s.reminders.isNotEmpty() -> s.reminders.map { Texts.reminder(c, it) }.reduce { a, b -> res.getString(R.string.two_sentences, a, b) }
         s.today is Action.Hold -> Texts.action(c, s.today)
-        // Due, but a trip pauses today (D147): never "Fine." on a plant that waits.
-        waiting -> stringResource(R.string.tile_waits)
         else -> s.nextPrompt?.let { voicedResource(R.string.tile_fine_check, Texts.day(c, it.first, today)) } ?: voicedResource(R.string.tile_fine)
     }
     Column(
