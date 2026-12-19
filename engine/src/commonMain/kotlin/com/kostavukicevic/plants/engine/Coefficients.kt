@@ -28,6 +28,16 @@ object Coefficients {
     /** FACT (FAO-56): converts MJ m-2 day-1 to mm day-1 of evaporation. */
     const val MJ_TO_MM = 0.408
 
+    /**
+     * FACT, FAO-56 eq. 11, https://www.fao.org/4/x0490e/x0490e07.htm : saturation vapour pressure
+     * e°(T) = 0.6108 exp(17.27 T / (T + 237.3)) kPa (Annex 2 Table 2.3: 1.228 kPa at 10 °C, 2.487 kPa at 21 °C).
+     * FAO-56 calls the vapour pressure deficit "an accurate indicator of the actual evaporative capacity of the air";
+     * at equal relative humidity it scales with e°(T), so e°(T) / e°(21 °C) is the floor of the indoor cold-side term (D135).
+     */
+    const val SAT_VAPOUR_PRESSURE_KPA = 0.6108
+    const val SAT_VAPOUR_PRESSURE_A = 17.27
+    const val SAT_VAPOUR_PRESSURE_B_C = 237.3
+
     // ---- Bucket -------------------------------------------------------------------------
 
     /**
@@ -161,24 +171,12 @@ object Coefficients {
     const val INDOOR_TERM_BOUND = 0.20
 
     /**
-     * FACT, FAO-56 eq. 11, https://www.fao.org/4/x0490e/x0490e07.htm : saturation vapour pressure
-     * e°(T) = 0.6108 exp(17.27 T / (T + 237.3)) kPa (Annex 2 Table 2.3: 1.228 kPa at 10 °C, 2.487 kPa at 21 °C).
-     * FAO-56 calls the vapour pressure deficit "an accurate indicator of the actual evaporative capacity of the air";
-     * at equal relative humidity it scales with e°(T), so e°(T) / e°(21 °C) is the floor of the indoor cold-side term (D135).
-     */
-    const val SAT_VAPOUR_PRESSURE_KPA = 0.6108
-    const val SAT_VAPOUR_PRESSURE_A = 17.27
-    const val SAT_VAPOUR_PRESSURE_B_C = 237.3
-
-    /**
      * PRIOR (owner decision D114): typical temperatures of an indoor spot's warmth picks. "Warm", a normal heated room,
      * is [INDOOR_TEMP_REFERENCE_C]; a cool spot by a window or behind a curtain, an unheated room, and a spot by a heater.
      */
     const val ROOM_TEMP_COOL_SPOT_C = 17.0
     const val ROOM_TEMP_COLD_ROOM_C = 14.0
-
-    /** PRIOR (owner decision D135): a very cold indoor spot, a stairwell or an unheated hall; the owner's stairwell is about 10 °C. */
-    const val ROOM_TEMP_VERY_COLD_C = 10.0
+    const val ROOM_TEMP_VERY_COLD_C = 10.0 // PRIOR (owner decision D135): a stairwell or an unheated hall, about 10 °C.
     const val ROOM_TEMP_BY_HEATER_C = 25.0
 
     /** PRIOR: dry heated air in the heating season. Within the +/-20 % bound. */
@@ -200,7 +198,7 @@ object Coefficients {
 
     /**
      * PRIOR: readily evaporable water as a share of the layer's water (REW / TEW). FAO-56 gives REW as a
-     * depth for field layers ("The depth normally ranges from 5 to 12 mm"), not a share for a pot; 0.4 is
+     * depth in field layers ("The depth normally ranges from 5 to 12 mm"), not a share of a pot; 0.4 is
      * a starting value.
      */
     const val SURFACE_REW_SHARE = 0.4
