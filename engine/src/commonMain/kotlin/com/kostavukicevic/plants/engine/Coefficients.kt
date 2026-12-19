@@ -116,6 +116,45 @@ object Coefficients {
      */
     const val PARTIAL_WATERING_DEPLETION = 0.2
 
+    /**
+     * PRIOR (D120), from FACT for the form: FAO-56 chapter 8, https://www.fao.org/4/x0490e/x0490e0e.htm :
+     * "Following heavy rain or irrigation, the soil water content in the root zone might exceed field
+     * capacity", and "the total amount of water above field capacity is assumed to be lost the same day by
+     * deep percolation". A pot drains more slowly than that, over 1-4 days. Share of the bucket
+     * ([WaterBalance.capacityMl], indoor drying share included): the excess is held in the part of the pot a
+     * watering wets, so a partly re-wetted pot holds less, and it can never exceed what that part took up. Range
+     * 0.15-0.45: owner kitchen-scale weighings, Dec 2026 (private), of a small outdoor pot showed 0.14-0.43 of its
+     * bucket above the settled full weight in the first 1-1.5 days, and pots kept evenly moist 0.10-0.20 of their
+     * volume, 0.29-0.57 of a bucket at AWF 0.35. 0.2 is the value inside that range that keeps the three indoor
+     * calibration anchors of D112 within their bands (`IndoorCalibrationTest`; about 0.18-0.26 do). It is not
+     * plant-available storage, so the bucket's capacity and the dose ignore it.
+     *
+     * It does not depend on how dry the pot was. FACT: peat that is too dry takes up less of a pour, and the rest runs
+     * out (Fields, Fonteno and Jackson 2014, HortScience 49(3):336-342: "initial moisture was the predominant effect").
+     * Schulker, Jackson, Fonteno, Heitman and Albano (2020), Agronomy 10:1389, Table 2: surface-irrigated peat took up
+     * 17.8 %, 21.1 % and 67.6 % by volume in its first irrigation from 33 %, 50 % and 67 % initial moisture by weight,
+     * and "an IMC of 50% (by weight) was actually 12% to 15% v v-1 (moisture) for peat". Moisture by weight m is
+     * m / (1 - m) g of water per g of peat, so the three levels are 0.49, 1.0 and 2.0 times the 13.5 % v/v of the
+     * middle one: 6.6 %, 13.5 % and 27 % v/v. Only below 27 % v/v did peat take up less. PRIOR (the same relation as
+     * [AWF_PER_CM_BELOW_REFERENCE]): container capacity is about twice the available water, so a pot at the end of its
+     * bucket still holds about its available-water fraction, at least 0.30 by volume, above that point. Within the
+     * bucket a drained watering always takes up the full excess.
+     */
+    const val EXCESS_WATER_SHARE = 0.2
+
+    /**
+     * PRIOR (D120): share of the excess that leaves in a day, by drainage and evaporation from the wet top, on its
+     * own time course: the plant's use does not draw on it. Range 0.4-0.7. Field weighings (D120): most of it went in
+     * the first day, nearly all by the third; 0.5 leaves a quarter after two days.
+     */
+    const val EXCESS_DRAIN_PER_DAY = 0.5
+
+    /**
+     * PRIOR (D120): an excess below this share of what a drained watering forms is gone, so none outlasts the fourth
+     * day at [EXCESS_DRAIN_PER_DAY] (0.5^4 = 0.06). The weighings saw none past day 4.
+     */
+    const val EXCESS_GONE_SHARE = 0.1
+
     // ---- Pot material -------------------------------------------------------------------
 
     /** PRIOR: unglazed terracotta loses water through its walls. No measured ratio found. */
@@ -251,6 +290,16 @@ object Coefficients {
      * field soils; a pot is shallow and dries from the top, so the planner set 2 cm.
      */
     const val SURFACE_LAYER_DEPTH_CM = 2.0
+
+    /**
+     * PRIOR (D120), from FACT: share of the top layer's water a dry-out-fully plant's gritty mix holds.
+     * Clemson HGIC, Indoor Cacti, https://hgic.clemson.edu/factsheet/indoor-cacti/ : "Their soil must be
+     * very well-drained."; a mix can be made "by combining equal volumes of peat-based potting soil and very
+     * coarse sand or grit." FAO-56 Table 19, https://www.fao.org/4/x0490e/x0490e0c.htm , gives TEW for a
+     * 0.10 m layer of 6-12 mm in sand against 16-22 mm in loam: about half. Field weighings (D120): the
+     * succulent pot lost far less from its top than the 2 cm layer at the full fraction predicted.
+     */
+    const val SURFACE_LAYER_SHARE_DRY_OUT_FULLY = 0.5
 
     /**
      * PRIOR: readily evaporable water as a share of the layer's water (REW / TEW). FAO-56 gives REW as a

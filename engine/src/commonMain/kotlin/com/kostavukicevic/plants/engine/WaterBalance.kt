@@ -175,11 +175,14 @@ object WaterBalance {
 
     /**
      * Water the top [Coefficients.SURFACE_LAYER_DEPTH_CM] of the pot can lose to evaporation, ml: the
-     * layer's available water, FAO-56's TEW in the bucket's terms. Never more than the plant's bucket.
+     * layer's available water, FAO-56's TEW in the bucket's terms, times
+     * [Coefficients.SURFACE_LAYER_SHARE_DRY_OUT_FULLY] for a dry-out-fully plant's gritty mix. Never more
+     * than the plant's bucket.
      */
     fun surfaceLayerMl(plant: Plant): Double {
         val depthCm = min(C.SURFACE_LAYER_DEPTH_CM, potHeightCm(plant.pot))
-        return min(potTopAreaM2(plant.pot) * 10_000 * depthCm * availableWaterFraction(plant.pot), capacityMl(plant))
+        val mix = if (plant.profile.waterStrategy == WaterStrategy.DRY_OUT_FULLY) C.SURFACE_LAYER_SHARE_DRY_OUT_FULLY else 1.0
+        return min(potTopAreaM2(plant.pot) * 10_000 * depthCm * availableWaterFraction(plant.pot) * mix, capacityMl(plant))
     }
 
     /** Share of the pot top under the canopy, 0 to 1. */
@@ -295,6 +298,17 @@ object WaterBalance {
         val start = max(d, p)
         val daysAbove = if (d >= p) 1.0 else 1.0 - (p - d) / rate
         return 1 - (1 - start) * exp(-rate * daysAbove / (1 - p))
+    }
+
+    /**
+     * Water a drained pot holds above its settled full weight just after a drained watering, ml (D120): a share of the
+     * bucket, the part of the pot a watering wets ([capacityMl], indoor drying share included). A pot without drainage
+     * holes keeps none: nothing runs out, so nothing waits to drain. It is the same from any depletion: the bucket
+     * never reaches the dryness at which peat takes up less of a pour ([Coefficients.EXCESS_WATER_SHARE]).
+     */
+    fun excessMl(plant: Plant): Double {
+        if (!plant.pot.drainageHoles) return 0.0
+        return capacityMl(plant) * C.EXCESS_WATER_SHARE
     }
 
     /** Dose to bring the pot back to full: more if it drains so some runs through, less if it has no holes. */

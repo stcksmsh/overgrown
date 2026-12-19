@@ -173,6 +173,26 @@ class SurfaceEvaporationTest {
         assertTrue(after.surface > after.depletion, "top ${after.surface}, pot ${after.depletion}")
     }
 
+    /** D120: a dry-out-fully plant's gritty mix holds less water in its top layer, so less evaporates from it. */
+    @Test
+    fun anIndoorSucculentPotEvaporatesLessFromItsTopThanAMoistureLovingOne() {
+        val succulent = indoor(WaterStrategy.DRY_OUT_FULLY)
+        val moist = indoor(WaterStrategy.EVENLY_MOIST)
+        fun evaporated(plant: Plant): Double {
+            var s = Engine.initial(plant)
+            var total = 0.0
+            for (i in 0 until 7) {
+                val day = indoorDay.copy(date = dec1.plus(DatePeriod(days = i)))
+                total += WaterBalance.surfaceEvaporationMl(plant, day, s.surface)
+                s = Engine.advance(plant, s, day)
+            }
+            return total
+        }
+        val dry = evaporated(succulent)
+        val wet = evaporated(moist)
+        assertTrue(dry < 0.8 * wet, "succulent $dry ml, moisture-loving $wet ml")
+    }
+
     @Test
     fun theLayerIsNeverMoreThanTheBucket() {
         for (litres in listOf(0.05, 0.2, 1.0, 10.0)) for (h in listOf(1.0, 2.0, 5.0, 30.0)) {

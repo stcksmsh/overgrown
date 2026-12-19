@@ -6,6 +6,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.daysUntil
 import kotlin.math.exp
 import kotlin.math.max
+import kotlin.math.min
 import kotlin.math.roundToInt
 
 /** Where a plant is, for its learned K: an outdoor plant brought inside for a while keeps one K for each (D116). */
@@ -41,6 +42,11 @@ data class EngineState(
      * wetter than [depletion], so a state made with a depletion alone has a top as dry as the pot.
      */
     val surfaceDepletion: Double = 0.0,
+    /**
+     * Water above the pot's settled full weight, ml, left by a drained watering or by rain on a full pot (D120).
+     * It is not in the bucket and meets none of the plant's use: it drains and evaporates away within days.
+     */
+    val excessMl: Double = 0.0,
 ) {
     /** The top layer as the engine reads it. */
     val surface: Double get() = max(surfaceDepletion, depletion)
@@ -93,7 +99,15 @@ object Engine : WateringModel<EngineState> {
         val refill = WaterBalance.rainRefillMl(plant, day)
         val capacity = WaterBalance.capacityMl(plant)
         val evaporation = WaterBalance.surfaceEvaporationMl(plant, day, state.surface)
-        val depletion = WaterBalance.stepDepletion(state.depletion, use, refill, capacity, WaterBalance.dryFraction(plant.profile), evaporation)
+        // Water above the settled full weight leaves on its own time course, by drainage and from the wet top, and
+        // the plant draws on the bucket as it would without it, so learning reads the bucket alone.
+        val beforeRain = WaterBalance.stepDepletion(state.depletion, use, 0.0, capacity, WaterBalance.dryFraction(plant.profile), evaporation)
+        val depletion = (beforeRain - refill / capacity).coerceIn(0.0, 1.0)
+        // Rain beyond what fills the bucket runs through the pot as a watering does.
+        val overflow = refill - beforeRain * capacity
+        var excess = state.excessMl * (1 - C.EXCESS_DRAIN_PER_DAY)
+        if (overflow > 0) excess = max(excess, min(overflow, WaterBalance.excessMl(plant)))
+        if (excess < WaterBalance.excessMl(plant) * C.EXCESS_GONE_SHARE) excess = 0.0
         val surface = WaterBalance.stepSurface(state.surface, evaporation, refill, WaterBalance.surfaceLayerMl(plant), depletion)
 
         var belief = Learning.addVariance(state.belief, C.PROCESS_VARIANCE_PER_DAY)
@@ -103,6 +117,7 @@ object Engine : WateringModel<EngineState> {
         return state.copy(
             depletion = depletion,
             surfaceDepletion = surface,
+            excessMl = excess,
             belief = belief,
             // The plant's K away from here can drift as well; the weather-gap bump is about this context's weather only.
             parked = state.parked?.let { Learning.addVariance(it, C.PROCESS_VARIANCE_PER_DAY) },
@@ -129,9 +144,14 @@ object Engine : WateringModel<EngineState> {
             val checked = event.moisture?.let { checkIn(plant, state, it, event.date) } ?: state
             // Water poured on top wets the top layer first. The layer still reads no wetter than the pot as a
             // whole ([EngineState.surface]), so after a partial watering it starts at the pot's depletion.
-            // A watering that did not run out never leaves the pot drier than it was (D142).
+            // A watering that did not run out never leaves the pot drier than it was (D142). A drained watering
+            // leaves water above the settled full weight (D120); a partial one adds none.
             val depletion = if (event.ranOutOfBottom) 0.0 else minOf(checked.depletion, C.PARTIAL_WATERING_DEPLETION)
-            checked.copy(depletion = depletion, surfaceDepletion = 0.0)
+            checked.copy(
+                depletion = depletion,
+                surfaceDepletion = 0.0,
+                excessMl = if (event.ranOutOfBottom) WaterBalance.excessMl(plant) else checked.excessMl,
+            )
         }
         // A move changes the demand, not the pot, so it does not repeat the repot advice.
         is Event.Moved -> state.copy(belief = Learning.addVariance(state.belief, C.VARIANCE_BUMP_CHANGE))
@@ -155,7 +175,14 @@ object Engine : WateringModel<EngineState> {
         val update = Learning.update(state.belief, state.depletion, moisture, drySideFast, fast, WaterBalance.kMax(plant))
         // The answer is read as the pot's depletion. A check-in adds no water, so the top layer keeps its own
         // state (still never read wetter than the pot); wetting it here would add evaporation that is not there.
-        return state.copy(belief = update.belief, depletion = update.depletion, lastSoilCheck = date)
+        // A pot that feels dry holds no water above its full weight (D120); a wet or moist answer leaves the excess.
+        val dry = moisture == Moisture.DRY || moisture == Moisture.BONE_DRY || moisture == Moisture.DRY_OR_BONE_DRY
+        return state.copy(
+            belief = update.belief,
+            depletion = update.depletion,
+            excessMl = if (dry) 0.0 else state.excessMl,
+            lastSoilCheck = date,
+        )
     }
 
     private fun inWinterMode(state: EngineState): Boolean =
