@@ -9,7 +9,7 @@ import kotlin.test.assertTrue
 
 /**
  * D142: the bucket of small pots against the PRIORs in [Coefficients], and what a watering that did not run out of
- * the bottom refills.
+ * the bottom leaves.
  */
 class PotCapacityTest {
 
@@ -52,25 +52,25 @@ class PotCapacityTest {
     }
 
     @Test
-    fun aWateringThatDidNotRunOutRefillsPartOfTheDeficit() {
-        val drained = plant(Pot(1.0), WaterStrategy.DRY_TOP_PART, outdoor)
-        val undrained = plant(Pot(1.0, drainageHoles = false), WaterStrategy.DRY_TOP_PART, outdoor)
-        for (d in listOf(0.1, 0.6, 1.0)) {
-            val state = EngineState(depletion = d)
-            assertEquals(0.0, Engine.apply(drained, state, Event.Watered(dec1, ranOutOfBottom = true)).depletion)
-            val partial = Engine.apply(drained, state, Event.Watered(dec1, ranOutOfBottom = false)).depletion
-            assertEquals(d * (1 - Coefficients.PARTIAL_WATERING_REFILL_SHARE), partial, 1e-12)
-            assertTrue(partial > 0.0 && partial < d, "drained, from $d")
-            // A pot without holes is refilled by the app's dose for it.
-            val noHoles = Engine.apply(undrained, state, Event.Watered(dec1, ranOutOfBottom = false)).depletion
-            assertEquals(d - WaterBalance.doseMl(d, undrained) / WaterBalance.capacityMl(undrained), noHoles, 1e-12)
-            assertTrue(noHoles > 0.0 && noHoles < d, "no holes, from $d")
+    fun aWateringThatDidNotRunOutLeavesPartOfTheDeficit() {
+        for (pot in listOf(Pot(1.0), Pot(1.0, drainageHoles = false))) {
+            val p = plant(pot, WaterStrategy.DRY_TOP_PART, outdoor)
+            for (d in listOf(0.6, 1.0)) {
+                val state = EngineState(depletion = d)
+                assertEquals(0.0, Engine.apply(p, state, Event.Watered(dec1, ranOutOfBottom = true)).depletion)
+                val partial = Engine.apply(p, state, Event.Watered(dec1, ranOutOfBottom = false)).depletion
+                assertEquals(Coefficients.PARTIAL_WATERING_DEPLETION, partial, 1e-12)
+                assertTrue(partial > 0.0, "$pot from $d is refilled to full")
+            }
         }
     }
 
+    /** Before D142 a partial watering set 0.2 even on a wetter pot, leaving it drier than before the watering. */
     @Test
-    fun aPartialWateringOnAFullPotLeavesItFull() {
+    fun aPartialWateringNeverLeavesThePotDrier() {
         val p = plant(Pot(1.0), WaterStrategy.EVENLY_MOIST, indoor)
-        assertEquals(0.0, Engine.apply(p, EngineState(depletion = 0.0), Event.Watered(dec1, ranOutOfBottom = false)).depletion)
+        for (d in listOf(0.0, 0.1)) {
+            assertEquals(d, Engine.apply(p, EngineState(depletion = d), Event.Watered(dec1, ranOutOfBottom = false)).depletion, "from $d")
+        }
     }
 }

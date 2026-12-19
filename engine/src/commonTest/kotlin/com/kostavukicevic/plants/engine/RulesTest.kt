@@ -242,7 +242,7 @@ class RulesTest {
         val plant = balconyPlant()
         val state = EngineState(depletion = 0.7)
         assertEquals(0.0, Engine.apply(plant, state, Event.Watered(june1, ranOutOfBottom = true)).depletion)
-        assertEquals(0.7 * (1 - Coefficients.PARTIAL_WATERING_REFILL_SHARE), Engine.apply(plant, state, Event.Watered(june1, ranOutOfBottom = false)).depletion, 1e-12)
+        assertEquals(0.2, Engine.apply(plant, state, Event.Watered(june1, ranOutOfBottom = false)).depletion)
     }
 
     @Test

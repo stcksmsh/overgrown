@@ -111,14 +111,10 @@ object Coefficients {
     const val DOSE_UNDRAINED_REDUCTION = 0.20
 
     /**
-     * PRIOR, range 0.6-0.9: share of the deficit a watering refills when the pot has drainage holes and the person
-     * did not see water run out (D142). The app's dose is the deficit plus [DOSE_DRAINED_EXTRA], so a pour of it that
-     * did not run out means the pot was drier than believed and a deficit is left; a smaller pour leaves more. Nothing
-     * records the amount. A pot without holes cannot run out: it is refilled by the app's dose for it, the deficit less
-     * [DOSE_UNDRAINED_REDUCTION]. Either way a partial watering never fills the pot and never leaves it drier than
-     * before. The simulation tried 0.6, 0.7 and 0.8; 0.8 had the fewest outdoor stress days (D142).
+     * PRIOR: depletion after a watering where the person did not see water run out. A pot already wetter than this
+     * keeps its depletion, so a partial watering never leaves it drier (D142).
      */
-    const val PARTIAL_WATERING_REFILL_SHARE = 0.8
+    const val PARTIAL_WATERING_DEPLETION = 0.2
 
     // ---- Pot material -------------------------------------------------------------------
 
