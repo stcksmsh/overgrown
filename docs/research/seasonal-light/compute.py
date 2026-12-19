@@ -81,7 +81,7 @@ def month_mean(f):
 
 def pvgis(site, plane, key):
     """Mean daily irradiation per month, kWh m-2 day-1: the sum of PVGIS's 24 hourly mean irradiances."""
-    rows = json.loads((HERE / "data" / f"{site}_{plane}.json").read_text())["outputs"]["daily_profile"]
+    rows = json.loads((HERE / f"pvgis_{site}_{plane}.json").read_text())["outputs"]["daily_profile"]
     return [sum(r[key] for r in rows if r["month"] == m + 1) / 1000 for m in range(12)]
 
 

@@ -3,8 +3,8 @@
 Research and proposal only; no code changed. Refines option B of [seasonality.md](seasonality.md) (#200).
 
 Every figure is either **FACT** (quoted, with a link) or **computed** by
-[`seasonal-light/compute.py`](seasonal-light/compute.py) from the PVGIS responses saved under
-[`seasonal-light/data/`](seasonal-light/data/). The script runs offline and exits 1 if any table below differs from
+[`seasonal-light/compute.py`](seasonal-light/compute.py) from the PVGIS responses saved as
+`seasonal-light/pvgis_<site>_<plane>.json`. The script runs offline and exits 1 if any table below differs from
 what it computes (`python3 docs/research/seasonal-light/compute.py`); every table between `compute.py` markers is
 its output. [`seasonal-light/fetch.py`](seasonal-light/fetch.py) re-downloads the data; it sends only the three
 sites' coordinates.

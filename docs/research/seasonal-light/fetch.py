@@ -1,4 +1,4 @@
-"""Fetch the PVGIS average daily irradiance profiles used by compute.py into data/.
+"""Fetch the PVGIS average daily irradiance profiles used by compute.py, saved next to this script.
 
 Run once with network; compute.py then works offline from the saved files. Only site coordinates are sent.
 PVGIS 5.3 DRcalc, SARAH3 radiation, 2005-2023: for each month, the mean irradiance (W/m2) of each hour on the chosen
@@ -13,8 +13,7 @@ PLANES = {"N": (90, 180), "E": (90, -90), "S": (90, 0), "W": (90, 90), "H": (0, 
 URL = ("https://re.jrc.ec.europa.eu/api/v5_3/DRcalc?lat={lat}&lon={lon}&month=0&angle={angle}&aspect={aspect}"
        "&global=1&outputformat=json")
 
-out = pathlib.Path(__file__).parent / "data"
-out.mkdir(exist_ok=True)
+out = pathlib.Path(__file__).parent
 for site, (lat, lon) in SITES.items():
     for plane, (angle, aspect) in PLANES.items():
         url = URL.format(lat=lat, lon=lon, angle=angle, aspect=aspect)
@@ -23,4 +22,4 @@ for site, (lat, lon) in SITES.items():
         az = data["inputs"]["plane"]["fixed"]["azimuth"]["value"]
         if plane != "H" and az != float(aspect):
             raise SystemExit(f"{site} {plane}: PVGIS answered azimuth {az}, asked {aspect}")
-        (out / f"{site}_{plane}.json").write_text(json.dumps(data) + "\n")
+        (out / f"pvgis_{site}_{plane}.json").write_text(json.dumps(data) + "\n")
