@@ -213,7 +213,9 @@ fun PlantScreen(
                 if (s == null || log == null) return@Column
                 val today = g.garden.today()
                 NameBlock(
-                    plant = s.plant,
+                    // A picture whose photo waits out its Undo is already gone from the card and the viewer, so the
+                    // round picture gives the glyph back too, and there is nothing for a tap to open.
+                    plant = s.plant.let { if ("photo:${it.pictureId}" in undo.hidden) it.copy(pictureId = null) else it },
                     typeAndPlace = plantType(s, careDb)?.let { stringResource(R.string.plant_type_and_place, it, s.place.name) } ?: s.place.name,
                     waterLeft = (1 - s.state.depletion).toFloat(),
                     onBack = onBack,
@@ -355,6 +357,7 @@ fun PlantScreen(
                     onDelete = { deletePhoto = it },
                     onClose = { viewing = null },
                     insets = padding,
+                    message = photoMessage,
                 )
             }
         }

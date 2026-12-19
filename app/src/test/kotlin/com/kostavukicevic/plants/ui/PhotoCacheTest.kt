@@ -73,6 +73,19 @@ class PhotoCacheTest {
     }
 
     @Test
+    fun theLargestFallsBackToASmallerDecodeWhenTheLargestIsEvicted() {
+        // Room for a 100 px decode and a 50 px one (20 000 + 5 000 bytes), not a second 50 px one on top.
+        val cache = cache(26_000)
+        val big = cache.get(a, 100)
+        val small = cache.get(a, 50)
+        assertSame(big, cache.largest(a))
+        // The least recently used entry, the large one, goes.
+        cache.get(b, 50)
+        assertSame(small, cache.largest(a))
+        assertNotNull(cache.largest(b))
+    }
+
+    @Test
     fun aFailedDecodeIsNotKept() {
         var calls = 0
         val cache = PhotoCache(1_000_000) { _, _ ->
