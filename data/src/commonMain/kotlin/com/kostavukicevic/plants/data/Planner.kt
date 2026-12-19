@@ -80,6 +80,7 @@ enum class Warmth(val roomTempC: Double) {
     WARM(Coefficients.INDOOR_TEMP_REFERENCE_C),
     COOL_SPOT(Coefficients.ROOM_TEMP_COOL_SPOT_C),
     COLD_ROOM(Coefficients.ROOM_TEMP_COLD_ROOM_C),
+    VERY_COLD(Coefficients.ROOM_TEMP_VERY_COLD_C),
     BY_HEATER(Coefficients.ROOM_TEMP_BY_HEATER_C);
 
     companion object {

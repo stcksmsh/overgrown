@@ -152,10 +152,23 @@ object Coefficients {
     const val LIGHT_HIGH_TYPICAL_LUX = 7637.0
     const val LIGHT_DIRECT_TYPICAL_LUX = 21_600.0
 
-    /** PRIOR: indoor temperature effect, per degC from the reference, bounded at +/-20 %. */
+    /**
+     * PRIOR: indoor temperature effect, per degC from the reference, bounded at +20 % on the warm side. The cold side is
+     * bounded by the saturation vapour pressure ratio instead (D135), so a very cold spot is not read as a cold room.
+     */
     const val INDOOR_TEMP_REFERENCE_C = 21.0
     const val INDOOR_TEMP_EFFECT_PER_C = 0.03
     const val INDOOR_TERM_BOUND = 0.20
+
+    /**
+     * FACT, FAO-56 eq. 11, https://www.fao.org/4/x0490e/x0490e07.htm : saturation vapour pressure
+     * e°(T) = 0.6108 exp(17.27 T / (T + 237.3)) kPa (Annex 2 Table 2.3: 1.228 kPa at 10 °C, 2.487 kPa at 21 °C).
+     * FAO-56 calls the vapour pressure deficit "an accurate indicator of the actual evaporative capacity of the air";
+     * at equal relative humidity it scales with e°(T), so e°(T) / e°(21 °C) is the floor of the indoor cold-side term (D135).
+     */
+    const val SAT_VAPOUR_PRESSURE_KPA = 0.6108
+    const val SAT_VAPOUR_PRESSURE_A = 17.27
+    const val SAT_VAPOUR_PRESSURE_B_C = 237.3
 
     /**
      * PRIOR (owner decision D114): typical temperatures of an indoor spot's warmth picks. "Warm", a normal heated room,
@@ -163,6 +176,9 @@ object Coefficients {
      */
     const val ROOM_TEMP_COOL_SPOT_C = 17.0
     const val ROOM_TEMP_COLD_ROOM_C = 14.0
+
+    /** PRIOR (owner decision D135): a very cold indoor spot, a stairwell or an unheated hall; the owner's stairwell is about 10 °C. */
+    const val ROOM_TEMP_VERY_COLD_C = 10.0
     const val ROOM_TEMP_BY_HEATER_C = 25.0
 
     /** PRIOR: dry heated air in the heating season. Within the +/-20 % bound. */

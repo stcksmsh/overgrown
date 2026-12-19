@@ -133,6 +133,7 @@ internal fun warmthName(w: Warmth) = when (w) {
     Warmth.WARM -> R.string.warmth_warm
     Warmth.COOL_SPOT -> R.string.warmth_cool_spot
     Warmth.COLD_ROOM -> R.string.warmth_cold_room
+    Warmth.VERY_COLD -> R.string.warmth_very_cold
     Warmth.BY_HEATER -> R.string.warmth_by_heater
 }
 
@@ -140,6 +141,7 @@ internal fun warmthHint(w: Warmth) = when (w) {
     Warmth.WARM -> R.string.warmth_warm_hint
     Warmth.COOL_SPOT -> R.string.warmth_cool_spot_hint
     Warmth.COLD_ROOM -> R.string.warmth_cold_room_hint
+    Warmth.VERY_COLD -> R.string.warmth_very_cold_hint
     Warmth.BY_HEATER -> R.string.warmth_by_heater_hint
 }
 
