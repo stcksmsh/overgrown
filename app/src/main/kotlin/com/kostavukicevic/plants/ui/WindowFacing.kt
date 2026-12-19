@@ -2,25 +2,12 @@
 package com.kostavukicevic.plants.ui
 
 import android.hardware.Sensor
-import android.hardware.SensorEvent
-import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import androidx.annotation.StringRes
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import com.kostavukicevic.plants.R
 import com.kostavukicevic.plants.engine.WindowFacing
-import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
 
 /**
@@ -61,46 +48,17 @@ internal fun facingOf(headingDeg: Double): WindowFacing {
  * declination do not change which of the four is nearest except right at the boundary.
  */
 @Composable
-private fun CompassCheck(selected: String?, onFacing: (WindowFacing) -> Unit) {
-    val context = LocalContext.current
-    val sensors = remember { context.getSystemService(SensorManager::class.java) }
-    val sensor = remember { sensors?.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR) }
-    if (sensors == null || sensor == null) return
-    var run by remember { mutableIntStateOf(0) }
-    var reading by remember { mutableStateOf(false) }
-    var result by remember { mutableStateOf<WindowFacing?>(null) }
-    var noReading by remember { mutableStateOf(false) }
-    // A direction picked by hand after a reading makes "Selected above" untrue, so the message goes.
-    LaunchedEffect(selected) { if (result != null && result?.name != selected) result = null }
-
-    LaunchedEffect(run) {
-        if (run == 0) return@LaunchedEffect
-        reading = true; noReading = false; result = null
-        var last: FloatArray? = null
-        // Registered without a handler, so events arrive on the main thread, like this effect.
-        val listener = object : SensorEventListener {
-            override fun onSensorChanged(event: SensorEvent) { last = event.values.clone() }
-            override fun onAccuracyChanged(sensor: Sensor, accuracy: Int) = Unit
-        }
-        sensors.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_UI)
-        // The fused reading settles within a moment of the phone being still; the last one is used.
-        try { delay(COMPASS_MS) } finally { sensors.unregisterListener(listener) }
-        reading = false
-        val vector = last ?: run { noReading = true; return@LaunchedEffect }
+private fun CompassCheck(selected: String?, onFacing: (WindowFacing) -> Unit) = SensorCheck(
+    Sensor.TYPE_ROTATION_VECTOR, SensorManager.SENSOR_DELAY_UI, COMPASS_MS,
+    SensorCheckText(R.string.compass_how, R.string.compass_use, R.string.compass_reading, R.string.compass_result, R.string.compass_none),
+    selected, { it.name }, ::facingLabel,
+    // The fused reading settles within a moment of the phone being still; the last one is used.
+    interpret = { readings ->
         val matrix = FloatArray(9)
-        SensorManager.getRotationMatrixFromVector(matrix, vector)
-        val orientation = SensorManager.getOrientation(matrix, FloatArray(3))
-        val facing = facingOf(Math.toDegrees(orientation[0].toDouble()))
-        result = facing
-        onFacing(facing)
-    }
-
-    Text(stringResource(R.string.compass_how), style = MaterialTheme.typography.bodySmall)
-    TextButton(onClick = { run++ }, enabled = !reading) {
-        Text(stringResource(if (reading) R.string.compass_reading else R.string.compass_use))
-    }
-    result?.let { Text(stringResource(R.string.compass_result, stringResource(facingLabel(it)))) }
-    if (noReading) Text(stringResource(R.string.compass_none), color = MaterialTheme.colorScheme.error)
-}
+        SensorManager.getRotationMatrixFromVector(matrix, readings.last())
+        facingOf(Math.toDegrees(SensorManager.getOrientation(matrix, FloatArray(3))[0].toDouble()))
+    },
+    onResult = onFacing,
+)
 
 private const val COMPASS_MS = 1_000L
