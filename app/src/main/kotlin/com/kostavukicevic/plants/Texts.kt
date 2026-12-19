@@ -348,41 +348,38 @@ object Texts {
     }
 
     /**
-     * What each band feels like for a plant watered this way, read at that strategy's hint. Every band has words,
-     * as the plant screen offers all four and the history shows any past answer.
+     * What each band feels like for a plant watered this way, read at that strategy's hint: what the finger or stick
+     * meets, and the pot's weight to tell dry from empty, so an answer is a felt fact rather than a judgement (D144).
+     * Every band has its own words, as the plant screen offers all four and the history shows any past answer.
      */
     fun soilWords(strategy: WaterStrategy, m: Moisture): Int = when (strategy) {
         WaterStrategy.DRY_OUT_FULLY -> when (m) {
-            Moisture.TOO_WET -> R.string.answer_still_wet
-            Moisture.OK -> R.string.answer_damp_inside
-            Moisture.DRY -> R.string.answer_damp_deep_down
-            Moisture.BONE_DRY -> R.string.answer_dry_all_the_way
-            Moisture.DRY_OR_BONE_DRY -> R.string.answer_dry
+            Moisture.TOO_WET -> R.string.answer_stick_wet
+            Moisture.OK -> R.string.answer_stick_clings
+            Moisture.DRY -> R.string.answer_stick_tip_damp
+            Moisture.BONE_DRY -> R.string.answer_stick_dry_pot_light
+            Moisture.DRY_OR_BONE_DRY -> R.string.answer_stick_dry
         }
         WaterStrategy.DRY_TOP_PART -> when (m) {
-            Moisture.TOO_WET -> R.string.answer_top_moist
-            Moisture.OK -> R.string.answer_top_dry
-            Moisture.DRY, Moisture.DRY_OR_BONE_DRY -> R.string.answer_dry_deeper
-            Moisture.BONE_DRY -> R.string.answer_dry_all_the_way
+            Moisture.TOO_WET -> R.string.answer_sticks_to_finger
+            Moisture.OK -> R.string.answer_damp_at_3cm
+            Moisture.DRY -> R.string.answer_dry_at_3cm_not_light
+            Moisture.BONE_DRY -> R.string.answer_dry_pot_light
+            Moisture.DRY_OR_BONE_DRY -> R.string.answer_dry_at_3cm
         }
-        WaterStrategy.EVENLY_MOIST -> when (m) {
-            Moisture.TOO_WET -> R.string.answer_still_wet
-            Moisture.OK -> R.string.answer_surface_drying
-            Moisture.DRY, Moisture.DRY_OR_BONE_DRY -> R.string.answer_dry
-            Moisture.BONE_DRY -> R.string.answer_dry_through
-        }
-        WaterStrategy.WET_FEET -> when (m) {
-            Moisture.TOO_WET -> R.string.answer_wet
-            Moisture.OK -> R.string.answer_just_damp
-            Moisture.DRY, Moisture.DRY_OR_BONE_DRY -> R.string.answer_dry
-            Moisture.BONE_DRY -> R.string.answer_dry_through
+        WaterStrategy.EVENLY_MOIST, WaterStrategy.WET_FEET -> when (m) {
+            Moisture.TOO_WET -> R.string.answer_sticks_to_finger
+            Moisture.OK -> R.string.answer_damp_nothing_sticks
+            Moisture.DRY -> R.string.answer_surface_dry_not_light
+            Moisture.BONE_DRY -> R.string.answer_dry_pot_light
+            Moisture.DRY_OR_BONE_DRY -> R.string.answer_surface_dry
         }
         WaterStrategy.EPIPHYTE_SOAK -> when (m) {
-            Moisture.TOO_WET -> R.string.answer_still_wet
-            Moisture.OK -> R.string.answer_still_damp
-            Moisture.DRY -> R.string.answer_nearly_dry
-            Moisture.BONE_DRY -> R.string.answer_dry_through
-            Moisture.DRY_OR_BONE_DRY -> R.string.answer_dry
+            Moisture.TOO_WET -> R.string.answer_mix_wets_finger
+            Moisture.OK -> R.string.answer_mix_damp
+            Moisture.DRY -> R.string.answer_mix_dry_not_light
+            Moisture.BONE_DRY -> R.string.answer_dry_pot_light
+            Moisture.DRY_OR_BONE_DRY -> R.string.answer_mix_dry
         }
     }
 

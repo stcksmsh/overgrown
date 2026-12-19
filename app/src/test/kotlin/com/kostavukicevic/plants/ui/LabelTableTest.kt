@@ -55,6 +55,9 @@ class LabelTableTest {
         // The quick three, the three above the wet band, the plant screen's four, and Today's wet band added to the three.
         val shownTogether = listOf(Learning.QUICK_ANSWERS, drierBands, PLANT_ANSWERS, listOf(Moisture.TOO_WET) + drierBands)
         for (strategy in WaterStrategy.entries) {
+            // Every band, the quick "dry" included, names its own felt condition, so the history never reads two
+            // different answers as one (D144).
+            distinct("$strategy all bands", labels(Moisture.entries) { Texts.soilWords(strategy, it) })
             for (answers in shownTogether) distinct("$strategy $answers", labels(answers) { Texts.soilWords(strategy, it) })
             // The history names a past answer as the buttons did.
             for (m in Moisture.entries) assertEquals(c.getString(Texts.soilWords(strategy, m)), answerLabel(c, m, strategy))

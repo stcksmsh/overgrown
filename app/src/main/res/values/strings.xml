@@ -52,8 +52,6 @@
     <string name="level_moist">Moist</string>
     <string name="level_getting_dry">Getting dry</string>
     <string name="level_dry">Dry</string>
-    <string name="answer_wet">Wet</string>
-    <string name="answer_dry">Dry</string>
     <string name="tile_fine">Fine.</string>
     <string name="tile_fine_check">Fine. Check %1$s.</string>
     <string name="forecast_fetched">Forecast fetched %1$s</string>

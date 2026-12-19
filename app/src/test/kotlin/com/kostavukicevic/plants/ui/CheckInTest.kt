@@ -79,7 +79,7 @@ class CheckInTest {
         assertEquals(WaterStrategy.EVENLY_MOIST, status(fern).engine.profile.waterStrategy)
         compose.setContent { OvergrownTheme { HomeScreen(onPlant = {}, onAdd = {}, onPlaces = {}, onSettings = {}) } }
         compose.waitUntil(15_000) { asked() }
-        compose.onNodeWithText(s(R.string.answer_surface_drying)).performScrollTo().performClick()
+        compose.onNodeWithText(s(R.string.answer_damp_nothing_sticks)).performScrollTo().performClick()
         compose.waitUntil(10_000) { checkIns(fern).size == 1 }
         assertEquals(listOf("OK"), checkIns(fern))
         compose.waitUntil(10_000) { !asked() }
@@ -93,7 +93,7 @@ class CheckInTest {
         val fern = plant("Asparagus fern", "indoor-moisture-loving", daysAgo = 7)
         compose.setContent { OvergrownTheme { HomeScreen(onPlant = {}, onAdd = {}, onPlaces = {}, onSettings = {}) } }
         compose.waitUntil(15_000) { asked() }
-        compose.onNodeWithText(s(R.string.answer_dry)).performScrollTo().performClick()
+        compose.onNodeWithText(s(R.string.answer_surface_dry)).performScrollTo().performClick()
         compose.waitUntil(10_000) { checkIns(fern).size == 1 }
         compose.waitUntil(10_000) { !asked() }
         val water = status(fern).today
@@ -120,11 +120,11 @@ class CheckInTest {
     }
 
     private val expected = mapOf(
-        WaterStrategy.DRY_OUT_FULLY to listOf(R.string.answer_damp_inside to Moisture.OK, R.string.answer_damp_deep_down to Moisture.DRY, R.string.answer_dry_all_the_way to Moisture.BONE_DRY),
-        WaterStrategy.DRY_TOP_PART to listOf(R.string.answer_top_dry to Moisture.OK, R.string.answer_dry_deeper to Moisture.DRY, R.string.answer_dry_all_the_way to Moisture.BONE_DRY),
-        WaterStrategy.EVENLY_MOIST to listOf(R.string.answer_still_wet to Moisture.TOO_WET, R.string.answer_surface_drying to Moisture.OK, R.string.answer_dry to Moisture.DRY_OR_BONE_DRY),
-        WaterStrategy.WET_FEET to listOf(R.string.answer_wet to Moisture.TOO_WET, R.string.answer_just_damp to Moisture.OK, R.string.answer_dry to Moisture.DRY_OR_BONE_DRY),
-        WaterStrategy.EPIPHYTE_SOAK to listOf(R.string.answer_still_damp to Moisture.OK, R.string.answer_nearly_dry to Moisture.DRY, R.string.answer_dry_through to Moisture.BONE_DRY),
+        WaterStrategy.DRY_OUT_FULLY to listOf(R.string.answer_stick_clings to Moisture.OK, R.string.answer_stick_tip_damp to Moisture.DRY, R.string.answer_stick_dry_pot_light to Moisture.BONE_DRY),
+        WaterStrategy.DRY_TOP_PART to listOf(R.string.answer_damp_at_3cm to Moisture.OK, R.string.answer_dry_at_3cm_not_light to Moisture.DRY, R.string.answer_dry_pot_light to Moisture.BONE_DRY),
+        WaterStrategy.EVENLY_MOIST to listOf(R.string.answer_sticks_to_finger to Moisture.TOO_WET, R.string.answer_damp_nothing_sticks to Moisture.OK, R.string.answer_surface_dry to Moisture.DRY_OR_BONE_DRY),
+        WaterStrategy.WET_FEET to listOf(R.string.answer_sticks_to_finger to Moisture.TOO_WET, R.string.answer_damp_nothing_sticks to Moisture.OK, R.string.answer_surface_dry to Moisture.DRY_OR_BONE_DRY),
+        WaterStrategy.EPIPHYTE_SOAK to listOf(R.string.answer_mix_damp to Moisture.OK, R.string.answer_mix_dry_not_light to Moisture.DRY, R.string.answer_dry_pot_light to Moisture.BONE_DRY),
     )
 
     private val hints = mapOf(
@@ -170,8 +170,8 @@ class CheckInTest {
             assertEquals(answers, Texts.soilQuestion(card).answers)
             assertEquals(answers.map { it.second.name }, answerEachOnToday(card, answers.map { it.first }))
             compose.onNodeWithText(s(hints.getValue(strategy))).assertExists()
-            // Only this strategy's answers: none of the generic words that differ from them.
-            for (generic in listOf(R.string.answer_wet, R.string.answer_dry) - answers.map { it.first }.toSet()) {
+            // Only this strategy's answers: none of the finger test's words that differ from them.
+            for (generic in Moisture.entries.map { Texts.soilWords(WaterStrategy.DRY_TOP_PART, it) }.toSet() - Texts.todaySoilAnswers(card).map { it.first }.toSet()) {
                 assertTrue("${s(generic)} on a $strategy card", compose.onAllNodes(hasText(s(generic))).fetchSemanticsNodes().isEmpty())
             }
         }
@@ -196,7 +196,7 @@ class CheckInTest {
         // The winter floor asks at any depletion, so a potted conifer gets the wet band too.
         val card = soilCard("Conifer", WaterStrategy.DRY_TOP_PART).let { it.copy(engine = it.engine.copy(profile = it.engine.profile.copy(winterRules = true))) }
         assertEquals(
-            listOf(R.string.answer_top_moist to Moisture.TOO_WET, R.string.answer_top_dry to Moisture.OK, R.string.answer_dry_deeper to Moisture.DRY_OR_BONE_DRY),
+            listOf(R.string.answer_sticks_to_finger to Moisture.TOO_WET, R.string.answer_damp_at_3cm to Moisture.OK, R.string.answer_dry_at_3cm to Moisture.DRY_OR_BONE_DRY),
             Texts.soilQuestion(card).answers,
         )
     }
@@ -206,19 +206,19 @@ class CheckInTest {
         val fern = plant("Asparagus fern", "indoor-moisture-loving", daysAgo = 7)
         compose.setContent { OvergrownTheme { PlantScreen(fern, onBack = {}, onEdit = {}) } }
         // All four bands, in an evenly moist plant's words; not the finger test's.
-        val words = listOf(R.string.answer_still_wet, R.string.answer_surface_drying, R.string.answer_dry, R.string.answer_dry_through)
-        compose.waitUntil(15_000) { compose.onAllNodes(hasText(s(R.string.answer_still_wet))).fetchSemanticsNodes().isNotEmpty() }
+        val words = listOf(R.string.answer_sticks_to_finger, R.string.answer_damp_nothing_sticks, R.string.answer_surface_dry_not_light, R.string.answer_dry_pot_light)
+        compose.waitUntil(15_000) { compose.onAllNodes(hasText(s(R.string.answer_damp_nothing_sticks))).fetchSemanticsNodes().isNotEmpty() }
         for (w in words) compose.onNodeWithText(s(w)).assertExists()
-        assertTrue(compose.onAllNodes(hasText(s(R.string.answer_top_moist))).fetchSemanticsNodes().isEmpty())
-        compose.onNodeWithText(s(R.string.answer_still_wet)).performScrollTo().performClick()
+        assertTrue(compose.onAllNodes(hasText(s(R.string.answer_damp_at_3cm))).fetchSemanticsNodes().isEmpty())
+        compose.onNodeWithText(s(R.string.answer_damp_nothing_sticks)).performScrollTo().performClick()
         compose.waitUntil(10_000) { checkIns(fern).size == 1 }
-        assertEquals(listOf("TOO_WET"), checkIns(fern))
+        assertEquals(listOf("OK"), checkIns(fern))
         val event = runBlocking { g.garden.events(fern).first() }.single { it.type == "CHECK_IN" }
         val line = historyLine(compose.activity, event, WaterStrategy.EVENLY_MOIST)
-        assertTrue(line, line.endsWith(s(R.string.answer_still_wet)))
+        assertTrue(line, line.endsWith(s(R.string.answer_damp_nothing_sticks)))
         compose.waitUntil(10_000) { compose.onAllNodes(hasText(line)).fetchSemanticsNodes().isNotEmpty() }
         // Without care data the same answer is in the finger test's words.
-        assertTrue(historyLine(compose.activity, event, WaterStrategy.DRY_TOP_PART).endsWith(s(R.string.answer_top_moist)))
+        assertTrue(historyLine(compose.activity, event, WaterStrategy.DRY_TOP_PART).endsWith(s(R.string.answer_damp_at_3cm)))
     }
 
     @Test
@@ -226,11 +226,11 @@ class CheckInTest {
         val stored = runBlocking { g.garden.plant(plant("Plant", null, daysAgo = 7))!! }
         assertEquals(CareSource.GENERIC, status(stored.id).careSource)
         val card = soilCard("Plant", null, stored)
-        val generic = listOf(R.string.answer_top_dry to Moisture.OK, R.string.answer_dry_deeper to Moisture.DRY, R.string.answer_dry_all_the_way to Moisture.BONE_DRY)
+        val generic = listOf(R.string.answer_damp_at_3cm to Moisture.OK, R.string.answer_dry_at_3cm_not_light to Moisture.DRY, R.string.answer_dry_pot_light to Moisture.BONE_DRY)
         assertEquals(generic, Texts.soilQuestion(card).answers)
         assertEquals(R.string.soil_hint_finger, Texts.soilQuestion(card).hint)
         showCards()
-        // "Dry deeper down" is the Dry band, not the open band to the bottom of the scale.
+        // "Dry at 3 cm, pot not light" is the Dry band, not the open band to the bottom of the scale.
         assertEquals(generic.map { it.second.name }, answerEachOnToday(card, generic.map { it.first }))
         compose.onNodeWithText(s(R.string.soil_hint_finger)).assertExists()
     }
