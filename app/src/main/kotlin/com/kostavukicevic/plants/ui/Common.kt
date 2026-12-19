@@ -188,10 +188,10 @@ fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
 }
 
 @Composable
-fun <T> Choice(label: String, options: List<Pair<T, String>>, selected: T, hint: (T) -> String? = { null }, onSelect: (T) -> Unit) {
+fun <T> Choice(label: String, options: List<Pair<T, String>>, selected: T, hint: (T) -> String? = { null }, labelGap: Dp = Spacing.grid, onSelect: (T) -> Unit) {
     // Options with a hint line are full-width rows, so a short one is not narrower than its neighbours.
     val rows = options.any { hint(it.first) != null }
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.grid)) {
+    Column(verticalArrangement = Arrangement.spacedBy(labelGap)) {
         // Ink on the ground in both themes (I1): the default content colour is black on the dark ground.
         Text(label, style = MaterialTheme.typography.labelLarge, color = Overgrown.colors.ink)
         // A long label at a large font size takes two lines: the chip grows around it and the rows keep a gap.

@@ -178,7 +178,8 @@ internal fun WeekSheetContent(items: List<WeekItem>, events: List<AlertEvent>, t
             // The heading sits on its own day's rows, nearer than they sit to each other, so it reads with its day (D119).
             Column {
                 WeekHeading(if (d == today) stringResource(R.string.today_title) else Texts.day(c, d, today))
-                Column(verticalArrangement = Arrangement.spacedBy(Spacing.grid * 2)) {
+                // A text row has no 48 dp touch height like a plant row, so it needs its own air under the heading.
+                Column(Modifier.padding(top = Spacing.grid), verticalArrangement = Arrangement.spacedBy(Spacing.grid * 2)) {
                     for (e in eventsByDay[d].orEmpty()) {
                         Text(Texts.eventWhat(c, e, today), style = Type.body, color = ink)
                         Text(stringResource(R.string.help_plants, Texts.eventPlants(c, e)), style = Type.secondary, color = ink)

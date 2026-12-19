@@ -2,6 +2,7 @@
 package com.kostavukicevic.plants
 
 import android.app.Application
+import android.content.res.Resources
 import android.provider.Settings
 import androidx.test.core.app.ApplicationProvider
 import com.kostavukicevic.plants.caredb.CommonName
@@ -78,22 +79,34 @@ class LocaleFormatTest {
 
     @Test @Config(qualifiers = "en")
     fun englishGramsAsBefore() {
-        assertEquals("\u22123 g, \u22121.5 g/day", massChangeText(app, MassChange(-3.0, -1.5)))
+        assertEquals("\u22123\u00A0g, \u22121.5\u00A0g/day", massChangeText(app, MassChange(-3.0, -1.5)))
         assertEquals("3 grams less, 1.5 grams a day", massChangeSpoken(app, MassChange(-3.0, -1.5)))
     }
 
     @Test @Config(qualifiers = "de")
     fun germanGramsTakeAComma() {
-        assertEquals("\u22123 g, \u22121,5 g/day", massChangeText(app, MassChange(-3.0, -1.5)))
+        assertEquals("\u22123\u00A0g, \u22121,5\u00A0g/day", massChangeText(app, MassChange(-3.0, -1.5)))
         assertEquals("3 grams less, 1,5 grams a day", massChangeSpoken(app, MassChange(-3.0, -1.5)))
-        assertEquals("+2,5 g", massChangeText(app, MassChange(2.5, null)))
+        assertEquals("+2,5\u00A0g", massChangeText(app, MassChange(2.5, null)))
+    }
+
+    /** Resources whose list pair is "|", so a join that bypasses [R.string.list_pair] shows. */
+    private fun barPairResources() = object : Resources(app.resources.assets, app.resources.displayMetrics, app.resources.configuration) {
+        override fun getString(id: Int, vararg formatArgs: Any?): String =
+            if (id == R.string.list_pair) "${formatArgs[0]}|${formatArgs[1]}" else app.resources.getString(id, *formatArgs)
     }
 
     @Test @Config(qualifiers = "en")
     fun listsJoinThroughListPair() {
         assertEquals("Balcony, Kitchen, Hall", Texts.joined(app.resources, listOf("Balcony", "Kitchen", "Hall")))
+        assertEquals("Balcony|Kitchen|Hall", Texts.joined(barPairResources(), listOf("Balcony", "Kitchen", "Hall")))
         assertEquals("Balcony", Texts.joined(app.resources, listOf("Balcony")))
         assertEquals("", Texts.joined(app.resources, emptyList()))
+    }
+
+    @Test @Config(qualifiers = "en")
+    fun aWeighingKeepsItsMassWithItsUnit() {
+        assertEquals("23 Nov: 1177.0\u00A0g watered", app.getString(R.string.calibration_entry, "23 Nov", "1177.0", "watered"))
     }
 
     @Test @Config(qualifiers = "en")
