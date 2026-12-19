@@ -158,7 +158,7 @@ class PlantScreenshotTest(private val dark: Boolean, private val fontScale: Floa
     fun editEntry() {
         val id = outdoorPlant()
         start(id)
-        val line = s(R.string.plant_history_check_in, "23 Nov", s(R.string.answer_dry_at_3cm_not_light))
+        val line = s(R.string.plant_history_check_in, "23 Nov", s(R.string.answer_dry_past_3cm_not_light))
         waitFor(s(R.string.entry_menu_named, line), description = true)
         waitForStrip(s(R.string.plant_strip_frost))
         compose.openEntryMenu(line)

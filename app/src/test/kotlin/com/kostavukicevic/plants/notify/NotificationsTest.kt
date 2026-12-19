@@ -136,7 +136,7 @@ class NotificationsTest {
         val hall = place(g, "Hall")
         val fern = plant(g, "Fern", hall)
         val ivy = plant(g, "Ivy", hall)
-        val labels = listOf(R.string.answer_damp_at_3cm, R.string.answer_dry_at_3cm_not_light, R.string.answer_dry_pot_light).map { app.getString(it) }
+        val labels = listOf(R.string.answer_top_3cm_dry, R.string.answer_dry_past_3cm_not_light, R.string.answer_dry_through_pot_light).map { app.getString(it) }
         val fernActions = soilCheck(fern, "Fern").actions.toList()
         val ivyActions = soilCheck(ivy, "Ivy").actions.toList()
         assertEquals(labels, fernActions.map { it.title.toString() })
@@ -166,12 +166,12 @@ class NotificationsTest {
         allow()
         val hall = place(g, "Hall")
         val expected = mapOf(
-            WaterStrategy.DRY_OUT_FULLY to listOf(R.string.answer_stick_clings to "OK", R.string.answer_stick_tip_damp to "DRY", R.string.answer_stick_dry_pot_light to "BONE_DRY"),
-            WaterStrategy.DRY_TOP_PART to listOf(R.string.answer_damp_at_3cm to "OK", R.string.answer_dry_at_3cm_not_light to "DRY", R.string.answer_dry_pot_light to "BONE_DRY"),
-            WaterStrategy.EVENLY_MOIST to listOf(R.string.answer_sticks_to_finger to "TOO_WET", R.string.answer_damp_nothing_sticks to "OK", R.string.answer_surface_dry to "DRY_OR_BONE_DRY"),
-            WaterStrategy.WET_FEET to listOf(R.string.answer_sticks_to_finger to "TOO_WET", R.string.answer_damp_nothing_sticks to "OK", R.string.answer_surface_dry to "DRY_OR_BONE_DRY"),
-            WaterStrategy.EPIPHYTE_SOAK to listOf(R.string.answer_mix_damp to "OK", R.string.answer_mix_dry_not_light to "DRY", R.string.answer_dry_pot_light to "BONE_DRY"),
-            null to listOf(R.string.answer_damp_at_3cm to "OK", R.string.answer_dry_at_3cm_not_light to "DRY", R.string.answer_dry_pot_light to "BONE_DRY"),
+            WaterStrategy.DRY_OUT_FULLY to listOf(R.string.answer_stick_damp to "OK", R.string.answer_nearly_dry_not_light to "DRY", R.string.answer_stick_dry_pot_light to "BONE_DRY"),
+            WaterStrategy.DRY_TOP_PART to listOf(R.string.answer_top_3cm_dry to "OK", R.string.answer_dry_past_3cm_not_light to "DRY", R.string.answer_dry_through_pot_light to "BONE_DRY"),
+            WaterStrategy.EVENLY_MOIST to listOf(R.string.answer_sticks_to_finger to "TOO_WET", R.string.answer_not_sticky_damp_below to "OK", R.string.answer_dry_under_surface to "DRY_OR_BONE_DRY"),
+            WaterStrategy.WET_FEET to listOf(R.string.answer_sticks_to_finger to "TOO_WET", R.string.answer_not_sticky_damp_below to "OK", R.string.answer_dry_under_surface to "DRY_OR_BONE_DRY"),
+            WaterStrategy.EPIPHYTE_SOAK to listOf(R.string.answer_mix_still_damp to "OK", R.string.answer_mix_nearly_dry to "DRY", R.string.answer_dry_through_pot_light to "BONE_DRY"),
+            null to listOf(R.string.answer_top_3cm_dry to "OK", R.string.answer_dry_past_3cm_not_light to "DRY", R.string.answer_dry_through_pot_light to "BONE_DRY"),
         )
         assertEquals(WaterStrategy.entries.toSet() + null, expected.keys)
         for (voice in listOf(false, true)) for ((strategy, answers) in expected) {
@@ -202,7 +202,7 @@ class NotificationsTest {
             g.settings.setReminderTime(hoursAgo(1))
             g.scheduler.runPrompt(fern)
         }
-        val labels = listOf(R.string.answer_sticks_to_finger, R.string.answer_damp_nothing_sticks, R.string.answer_surface_dry).map { app.getString(it) }
+        val labels = listOf(R.string.answer_sticks_to_finger, R.string.answer_not_sticky_damp_below, R.string.answer_dry_under_surface).map { app.getString(it) }
         assertEquals(labels, nm.getNotification(Notifier.promptId(fern)).actions.map { it.title.toString() })
     }
 

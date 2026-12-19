@@ -65,6 +65,15 @@ class LabelTableTest {
     }
 
     @Test
+    fun aNotificationsThreeSoilAnswersDifferInTheirFirstTenCharacters() {
+        // A notification's action row can cut a long label to its first words; the three must still tell apart (D144).
+        val notificationSets = listOf(Learning.QUICK_ANSWERS, listOf(Moisture.OK, Moisture.DRY, Moisture.BONE_DRY))
+        for (strategy in WaterStrategy.entries) for (answers in notificationSets) {
+            distinct("$strategy $answers cut", answers.associateWith { c.getString(Texts.soilWords(strategy, it)).take(10) })
+        }
+    }
+
+    @Test
     fun everyPlacePickerValueHasItsOwnLabelAndHint() {
         distinct("light", labels(LightClass.entries, ::lightLabel))
         distinct("light hint", labels(LightClass.entries, ::lightHint))

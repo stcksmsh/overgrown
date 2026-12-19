@@ -9,22 +9,24 @@
     <string name="soil_hint_mix">Push a finger into the potting mix.</string>
 
     <!-- Translators: soil answers, also notification buttons: keep them short. Each names what a finger, the stick
-         or a lift of the pot feels, wettest first, so nobody has to judge "OK" or "dry" in the abstract (D144). -->
-    <string name="answer_stick_wet">Stick comes out wet</string>
-    <string name="answer_stick_clings">Damp soil clings to it</string>
-    <string name="answer_stick_tip_damp">Only the tip is damp</string>
+         or a lift of the pot feels, wettest first, and stands alone, as a notification shows no hint. Answers shown
+         together must differ in their first 10 characters, as a notification may cut the rest (D144). -->
+    <string name="answer_stick_wet">Wet mud on the stick</string>
+    <string name="answer_stick_damp">Stick damp most of the way</string>
+    <string name="answer_nearly_dry_not_light">Nearly dry, pot not light</string>
     <string name="answer_stick_dry_pot_light">Stick dry, pot light</string>
     <string name="answer_stick_dry">Stick comes out dry</string>
+    <string name="answer_top_still_damp">Top still damp</string>
+    <string name="answer_top_3cm_dry">Top 3\u00A0cm dry, damp below</string>
+    <string name="answer_dry_past_3cm_not_light">Dry past 3\u00A0cm, pot not light</string>
+    <string name="answer_dry_past_3cm">Dry past 3\u00A0cm</string>
     <string name="answer_sticks_to_finger">Wet, sticks to finger</string>
-    <string name="answer_damp_at_3cm">Damp at 3\u00A0cm</string>
-    <string name="answer_dry_at_3cm_not_light">Dry at 3\u00A0cm, pot not light</string>
-    <string name="answer_dry_at_3cm">Dry at 3\u00A0cm</string>
-    <string name="answer_damp_nothing_sticks">Damp, nothing sticks</string>
-    <string name="answer_surface_dry_not_light">Surface dry, pot not light</string>
-    <string name="answer_surface_dry">Surface dry</string>
+    <string name="answer_not_sticky_damp_below">Not sticky, damp below</string>
+    <string name="answer_dry_deeper_not_light">Dry deeper, pot not light</string>
+    <string name="answer_dry_under_surface">Dry under the surface</string>
     <string name="answer_mix_wets_finger">Mix leaves finger wet</string>
-    <string name="answer_mix_damp">Mix cool and damp</string>
-    <string name="answer_mix_dry_not_light">Mix dry, pot not light</string>
+    <string name="answer_mix_still_damp">Mix still damp</string>
+    <string name="answer_mix_nearly_dry">Mix nearly dry</string>
     <string name="answer_mix_dry">Mix dry</string>
-    <string name="answer_dry_pot_light">Dry, pot feels light</string>
+    <string name="answer_dry_through_pot_light">Dry through, pot light</string>
 </resources>
