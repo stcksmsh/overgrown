@@ -71,19 +71,34 @@ fun forStorage(bytes: ByteArray): ByteArray {
  * Cached bitmaps are shared and so are never recycled.
  */
 internal class PhotoCache(maxBytes: Int, private val decode: (File, Int) -> Bitmap?) {
+    // The largest decode kept for each file, maintained where entries change so that reading it copies nothing: the
+    // viewer asks while composing. Every change to [entries] happens under this object's lock, as does every read.
+    private val largestByFile = HashMap<String, Bitmap>()
+
     private val entries = object : LruCache<Pair<String, Int>, Bitmap>(maxBytes) {
         override fun sizeOf(key: Pair<String, Int>, value: Bitmap) = value.allocationByteCount
+
+        override fun entryRemoved(evicted: Boolean, key: Pair<String, Int>, oldValue: Bitmap, newValue: Bitmap?) = refresh(key.first)
+    }
+
+    private fun refresh(path: String) {
+        val largest = entries.snapshot().filterKeys { it.first == path }.values.maxByOrNull { it.width.toLong() * it.height }
+        if (largest == null) largestByFile.remove(path) else largestByFile[path] = largest
     }
 
     /** The photo decoded at [longSidePx], from memory when it is there; null if the file is gone or unreadable. */
     fun get(file: File, longSidePx: Int): Bitmap? {
         val key = file.path to longSidePx
-        return entries.get(key) ?: decode(file, longSidePx)?.also { entries.put(key, it) }
+        return entries.get(key) ?: decode(file, longSidePx)?.also {
+            synchronized(this) {
+                entries.put(key, it)
+                refresh(file.path)
+            }
+        }
     }
 
     /** The largest decode of [file] in memory, at any long side, without decoding; null if there is none. */
-    fun largest(file: File): Bitmap? =
-        entries.snapshot().filterKeys { it.first == file.path }.values.maxByOrNull { it.width.toLong() * it.height }
+    fun largest(file: File): Bitmap? = synchronized(this) { largestByFile[file.path] }
 }
 
 /** An eighth of the heap, the usual share for an image cache, so photos never crowd out the rest of the app. */

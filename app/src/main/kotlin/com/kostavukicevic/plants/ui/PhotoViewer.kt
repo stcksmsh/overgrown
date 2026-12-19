@@ -55,6 +55,7 @@ import java.io.File
 internal const val PHOTO_VIEWER_TAG = "photo_viewer"
 internal const val VIEWER_IMAGE_TAG = "photo_viewer_image"
 internal const val VIEWER_LOADING_TAG = "photo_viewer_loading"
+internal const val VIEWER_MESSAGE_TAG = "photo_viewer_message"
 
 /** How long a page may stay empty before it shows it is loading: a decode faster than this shows no spinner at all. */
 internal const val VIEWER_SPINNER_DELAY_MS = 150L
@@ -69,7 +70,7 @@ internal fun viewerLongSidePx(res: Resources): Int = maxOf(res.displayMetrics.wi
  * The plant's photos full screen on black, newest first, one per page, swiped left and right. Opens at [startId];
  * [onUse] is offered for a photo that shows and is not already the plant's [pictureId]. Closes by itself once no
  * photo is left. [insets] keeps the controls clear of the system bars while the photo fills the screen. [decode] makes the
- * screen-size bitmap, off the main thread.
+ * screen-size bitmap, off the main thread. [message] is shown over the page, as a failed save while it is open.
  */
 @Composable
 internal fun PhotoViewer(
@@ -81,6 +82,7 @@ internal fun PhotoViewer(
     onDelete: (PhotoEntity) -> Unit,
     onClose: () -> Unit,
     insets: PaddingValues = PaddingValues(),
+    message: String? = null,
     decode: (File, Int) -> Bitmap? = ::thumbnail,
 ) {
     BackHandler(enabled = LocalScreenIsTop.current, onBack = onClose)
@@ -103,14 +105,18 @@ internal fun PhotoViewer(
                     Text(stringResource(R.string.close), style = Type.label, color = Color.White)
                 }
             }
-            // Wraps at large text in a narrow window instead of squeezing the labels.
-            FlowRow(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 2, Alignment.End),
-                verticalArrangement = Arrangement.spacedBy(Spacing.grid * 2),
-            ) {
-                if (shown.id != pictureId) SecondaryButton(stringResource(R.string.photo_use), onClick = { onUse(shown) })
-                DeleteButton({ onDelete(shown) }, label = stringResource(R.string.photo_delete))
+            Column(verticalArrangement = Arrangement.spacedBy(Spacing.grid * 2)) {
+                // The plant screen's own message is behind this screen-filling page, so it is repeated here.
+                message?.let { Text(it, Modifier.testTag(VIEWER_MESSAGE_TAG), style = Type.secondary, color = Color.White) }
+                // Wraps at large text in a narrow window instead of squeezing the labels.
+                FlowRow(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 2, Alignment.End),
+                    verticalArrangement = Arrangement.spacedBy(Spacing.grid * 2),
+                ) {
+                    if (shown.id != pictureId) SecondaryButton(stringResource(R.string.photo_use), onClick = { onUse(shown) })
+                    DeleteButton({ onDelete(shown) }, label = stringResource(R.string.photo_delete))
+                }
             }
         }
     }
