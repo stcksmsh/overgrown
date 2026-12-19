@@ -407,6 +407,28 @@ object Coefficients {
     /** PRIOR: below this standard deviation of logK, the engine says "water now" instead of "check the soil". */
     const val CONFIDENT_SD = 0.2
 
+    // ---- Spring learning (D143, docs/research/spring-learning.md section 5) -------------
+
+    /**
+     * PRIOR, range 11.5-12.5 h: an outdoor spring day needs at least this day length (FAO-56 eq. 34, [Solar.dayLengthHours]),
+     * and rising. 12 h is the equinox. Swept in the research: 11.5 h cut up to 0.8 more stress days for up to 1.3 more
+     * prompts a spring, 12.5 h gave back 0.1-0.5 d.
+     */
+    const val SPRING_DAY_LENGTH_H = 12.0
+
+    /**
+     * PRIOR, range 5-10 degC: an outdoor spring day needs the mean of the last [WINTER_MODE_WINDOW_DAYS] days' mean
+     * temperature at or above this. Swept in the research: 5 and 8 degC within 0.2 stress days of each other, 10 degC
+     * up to 0.4 d worse at Belgrade, all three the same at Sydney.
+     */
+    const val SPRING_MEAN_C = 8.0
+
+    /**
+     * PRIOR, range 3-7: the fewest days of weather in that window a spring day needs, a majority of the 7. A plant
+     * added a day or two ago has too little weather to call the season.
+     */
+    const val SPRING_MIN_WEATHER_DAYS = 4
+
     // ---- Baseline model ---------------------------------------------------------------
     // From ahaverty/plants (MIT licence), https://github.com/ahaverty/plants, plants/schedule.py.
 

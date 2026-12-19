@@ -24,17 +24,19 @@ class SpringLearningTest {
         .first { it.first == "hardy shrub, dry top part" }.second
         .let { it.copy(profile = it.profile.copy(droughtAsymmetry = DroughtAsymmetry.NONE)) }
 
-    private fun <S> runs(model: WateringModel<S>, quirk: PersonQuirk): List<SpringResult> =
-        springPlants(belgrade, 2020, Kind.OUTDOOR, Start.ADDED, 2.0, wet = false, stay = false).take(5).mapIndexed { i, sp ->
+    private fun <S> runs(model: WateringModel<S>, quirk: PersonQuirk, kind: Kind = Kind.OUTDOOR): List<SpringResult> =
+        springPlants(belgrade, 2020, kind, Start.ADDED, 2.0, wet = false, stay = false).take(5).mapIndexed { i, sp ->
             SpringHarness(belgrade.weather).run(model, { sp.truth }, sp.person, quirk, belgrade.season(2020, Start.ADDED), seed = i)
         }
 
     @Test
     fun theDefaultConfigIsMainsEngine() {
         val quirk = PersonQuirk("add day", answersOnAddDay = true, unknownStartMax = 1.0)
-        val main = runs(Engine, quirk)
-        assertTrue(main.any { it.prompts > 0 }, "the runs must prompt, or the comparison shows nothing")
-        assertEquals(main, runs(SpringModel(MAIN), quirk))
+        val indoor = runs(Engine, quirk, Kind.INDOOR)
+        assertTrue(indoor.any { it.prompts > 0 }, "the runs must prompt, or the comparison shows nothing")
+        assertEquals(indoor, runs(SpringModel(MAIN), quirk, Kind.INDOOR))
+        // Outdoors the engine learns fast in spring (D143); the default config keeps the rule the research measured.
+        assertTrue(runs(Engine, quirk) != runs(SpringModel(MAIN), quirk))
     }
 
     /** Seven warm May days at Belgrade: a spring day (over 12 h of day and rising, 7-day mean over 8 °C). */
