@@ -144,6 +144,18 @@ class InsideTest {
     }
 
     @Test
+    fun broughtInItPlansWithItsOwnLightOverTheLightItsSpotStored() {
+        val dim = livingRoom.copy(lightClass = LightClass.LOW.name)
+        val events = listOf(ev(1, 1, 0, "WATERED"), ev(2, 1, 1, "BROUGHT_IN", placeId = 2))
+        val own = status(plant(1, light = LightClass.HIGH.name), events, 3, listOf(balcony, dim))
+        assertEquals(LightClass.HIGH, (own.engine.place as Place.Indoor).lightClass)
+        // A plant brought in before it had a light of its own keeps the light the spot stored then.
+        val older = status(plant(1), events, 3, listOf(balcony, dim))
+        assertEquals(LightClass.LOW, (older.engine.place as Place.Indoor).lightClass)
+        assertNotEquals(older.state.depletion, own.state.depletion)
+    }
+
+    @Test
     fun aDeletedPlaceLeavesThePlantOutside() {
         val events = listOf(ev(1, 1, 0, "WATERED"), ev(2, 1, 2, "BROUGHT_IN", placeId = 2))
         val gone = status(plant(1), events, 5, listOf(balcony))

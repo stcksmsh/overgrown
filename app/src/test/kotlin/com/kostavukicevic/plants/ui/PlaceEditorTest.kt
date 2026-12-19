@@ -39,6 +39,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.TimeZone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -53,7 +54,7 @@ import org.robolectric.shadows.ShadowSensor
 import java.io.File
 import kotlin.time.Clock
 
-/** The place editor: an indoor place's light is a choice again, with no light check; an outdoor place has none. */
+/** The place editor: no place has a light setting, as light is each plant's own (D136). */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w400dp-h800dp-xhdpi")
@@ -76,7 +77,7 @@ class PlaceEditorTest {
 
     @OptIn(ExperimentalRoborazziApi::class)
     @Test
-    fun anIndoorPlaceShowsItsLightWithNoLightCheckAndSavingKeepsIt() {
+    fun anIndoorPlaceShowsNoLightAndSavingKeepsTheLightItStored() {
         // With a sensor the light check would show if the editor still had it.
         shadowOf(compose.activity.getSystemService(SensorManager::class.java)).addSensor(ShadowSensor.newInstance(Sensor.TYPE_LIGHT))
         val id = runBlocking {
@@ -86,7 +87,7 @@ class PlaceEditorTest {
         compose.waitUntil(5_000) { compose.onAllNodes(hasText("Living room")).fetchSemanticsNodes().isNotEmpty() }
 
         compose.onNodeWithText(s(R.string.light_check)).assertDoesNotExist()
-        compose.onNodeWithText(s(R.string.wizard_light_high)).assertIsSelected()
+        assertNoLight()
         compose.onNodeWithContentDescription(s(R.string.field_dry_air)).assertExists()
         captureScreenRoboImage(
             "src/test/snapshots/place_editor_indoor_light_1.0x.png",
@@ -126,27 +127,40 @@ class PlaceEditorTest {
         assertEquals("PARTIAL", p.rainExposure)
     }
 
-    @Test
-    fun anIndoorPlaceLightCanBeChangedAndAMissingOneReadsAsMedium() {
-        val id = runBlocking { g.garden.savePlace(PlaceEntity(name = "Shelf", outdoor = false, latitude = 44.8, longitude = 20.5, lightClass = "MEDIUM")) }
-        compose.setContent { OvergrownTheme { EditPlaceScreen(id, onDone = { done = true }) } }
-        compose.waitUntil(5_000) { compose.onAllNodes(hasText("Shelf")).fetchSemanticsNodes().isNotEmpty() }
-        compose.waitUntil(5_000) { runCatching { compose.onNodeWithText(s(R.string.wizard_light_medium)).assertIsSelected() }.isSuccess }
-        compose.onNodeWithText(s(R.string.wizard_light_low)).performScrollTo().performClick()
-        compose.onNodeWithText(s(R.string.save)).performScrollTo().performClick()
-        compose.waitUntil(5_000) { done }
-        assertEquals("LOW", runBlocking { g.garden.place(id) }!!.lightClass)
+    /** Neither the light question nor any of its answers is on the editor. */
+    private fun assertNoLight() {
+        compose.onNodeWithText(s(R.string.wizard_light)).assertDoesNotExist()
+        for (l in listOf(R.string.wizard_light_direct, R.string.wizard_light_high, R.string.wizard_light_medium, R.string.wizard_light_low)) {
+            compose.onNodeWithText(s(l)).assertDoesNotExist()
+        }
     }
 
     @Test
-    fun anIndoorPlaceWithNoLightShowsMediumAndSavesIt() {
+    fun anIndoorPlaceWithNoLightSavesNone() {
         val id = runBlocking { g.garden.savePlace(PlaceEntity(name = "Shelf", outdoor = false, latitude = 44.8, longitude = 20.5)) }
         compose.setContent { OvergrownTheme { EditPlaceScreen(id, onDone = { done = true }) } }
         compose.waitUntil(5_000) { compose.onAllNodes(hasText("Shelf")).fetchSemanticsNodes().isNotEmpty() }
-        compose.waitUntil(5_000) { runCatching { compose.onNodeWithText(s(R.string.wizard_light_medium)).assertIsSelected() }.isSuccess }
+        assertNoLight()
         compose.onNodeWithText(s(R.string.save)).performScrollTo().performClick()
         compose.waitUntil(5_000) { done }
-        assertEquals("MEDIUM", runBlocking { g.garden.place(id) }!!.lightClass)
+        assertNull(runBlocking { g.garden.place(id) }!!.lightClass)
+    }
+
+    @Test
+    fun aNewIndoorPlaceAsksNoLightAndStoresNone() {
+        compose.setContent { OvergrownTheme { EditPlaceScreen(null, onDone = { done = true }) } }
+        val field = { label: Int -> compose.onNode(hasSetTextAction() and hasText(s(label))) }
+        field(R.string.field_name).performTextInput("Hall")
+        compose.onNodeWithText(s(R.string.place_indoor)).performClick()
+        compose.onNodeWithText(s(R.string.warmth_warm)).performScrollTo().assertExists()
+        assertNoLight()
+        field(R.string.field_latitude).performScrollTo().performTextInput("44.8")
+        field(R.string.field_longitude).performScrollTo().performTextInput("20.5")
+        compose.onNodeWithText(s(R.string.save)).performScrollTo().performClick()
+        compose.waitUntil(5_000) { done }
+        val p = runBlocking { g.garden.places.first() }.single()
+        assertFalse(p.outdoor)
+        assertNull(p.lightClass)
     }
 
     @Test

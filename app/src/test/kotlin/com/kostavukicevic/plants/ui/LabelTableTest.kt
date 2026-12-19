@@ -77,13 +77,13 @@ class LabelTableTest {
 
     @Test
     fun aSpotIsNamedWithThePickersWords() {
+        // Only the warmth: a light the spot stored before light became each plant's is not shown (D136).
         for (w in Warmth.entries) for (l in LightClass.entries) {
             val spot = PlaceEntity(name = "Spot", outdoor = false, latitude = 0.0, longitude = 0.0, warmth = w.name, lightClass = l.name)
-            assertEquals("${c.getString(warmthName(w))} · ${c.getString(lightLabel(l))}", spotWords(c, spot))
+            assertEquals(c.getString(warmthName(w)), spotWords(c, spot))
         }
-        // The light says it is light, not only "Medium".
         val cool = PlaceEntity(name = "Spot", outdoor = false, latitude = 0.0, longitude = 0.0, warmth = Warmth.COOL_SPOT.name, lightClass = LightClass.MEDIUM.name)
-        assertEquals("Cool spot · Medium light", spotWords(c, cool))
+        assertEquals("Cool spot", spotWords(c, cool))
     }
 
     @Test

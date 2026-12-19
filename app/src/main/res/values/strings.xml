@@ -159,12 +159,14 @@
     <string name="spot_name_optional">Name (optional)</string>
     <!-- Stores the new spot and that the plant is in it. -->
     <string name="spot_put_here">Brought in here</string>
+    <!-- The light asked for a saved spot just picked; the answer is the plant's own light. %1$s is the plant's name, e.g. "How much light does Boris get here?". -->
+    <string name="bring_in_light">How much light does %1$s get here?</string>
+    <!-- Under the light asked for a saved spot just picked: back to the list of spots. -->
+    <string name="spot_other">Another spot</string>
     <!-- The default name of a first new indoor spot. -->
     <string name="new_spot_name">Indoors</string>
     <!-- The default name of a later one. %1$d is a number from 2, e.g. "Indoors 2". -->
     <string name="new_spot_name_n">Indoors %1$d</string>
-    <!-- A saved spot's warmth and light in words, as the pickers name them. %1$s is a warmth name, e.g. "Cool spot"; %2$s a light, e.g. "Medium light". -->
-    <string name="spot_words" translatable="false">%1$s · %2$s</string>
     <!-- Once the cold nights are over. %1$s is the plant's name, %2$s its outdoor place's, e.g. "Take Boris back out to Balcony". -->
     <string name="take_out_title">Take %1$s back out to %2$s</string>
     <!-- On the bring-in card, the Details page and the cold notification: asks where each plant went. -->

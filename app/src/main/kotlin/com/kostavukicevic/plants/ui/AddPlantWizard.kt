@@ -632,7 +632,8 @@ private suspend fun savePlantAndPlace(g: Graph, st: WizardState, plantId: Long?,
             potWidthCm = if (potKept) base.potWidthCm else potWidth,
             potShape = if (potKept) base.potShape else shape, potMaterial = st.material, drainageHoles = st.drainage, inNurseryPot = st.nursery,
             acquiredOn = st.acquiredOn,
-            lightClass = if (outdoor) null else st.light,
+            // Outdoors the light is the one asked when it was last brought in (D136), kept for the next time.
+            lightClass = if (outdoor) base.lightClass else st.light,
             // A stored lux wins over the class in WaterBalance, so a changed class clears it (D28).
             lux = if (!outdoor && st.light == base.lightClass) base.lux else null,
         ),
@@ -1111,8 +1112,8 @@ internal fun <T> TileChoice(label: String, options: List<Triple<T, String, Strin
 }
 
 @Composable
-internal fun LightChoice(value: String, onSelect: (String) -> Unit) = TileChoice(
-    stringResource(R.string.wizard_light),
+internal fun LightChoice(value: String, label: String = stringResource(R.string.wizard_light), onSelect: (String) -> Unit) = TileChoice(
+    label,
     lightOrder.map { Triple(it.name, stringResource(lightLabel(it)), stringResource(lightHint(it))) },
     value, onSelect,
 )
