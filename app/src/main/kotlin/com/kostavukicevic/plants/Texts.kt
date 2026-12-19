@@ -149,18 +149,19 @@ object Texts {
     /**
      * A cold event's one name, by its severity, on the card, the Today line and the notification: severe frost for
      * roots freezing hard in the pot, frost for a tender plant's frost or the milder root freeze, and cold nights below
-     * a plant's own minimum. [title] gives the notification title's form, "Frost Mon-Wed: Boris"; else "Frost Mon-Wed.".
+     * a plant's own minimum. [title] gives the notification title's form, "Frost Mon–Wed. Bring Boris in."; else "Frost Mon-Wed.".
      */
     @StringRes
     fun coldName(severity: AlertType, title: Boolean = false): Int = when (severity) {
         AlertType.COLD -> if (title) R.string.notif_event_cold else R.string.event_cold_nights
-        AlertType.ROOT_FREEZE_STRONG -> if (title) R.string.notif_event_cold_strong else R.string.event_cold_strong
-        else -> if (title) R.string.notif_event_frost else R.string.event_cold
+        AlertType.ROOT_FREEZE_STRONG -> if (title) R.string.notif_event_cold_strong_bring else R.string.event_cold_strong
+        else -> if (title) R.string.notif_event_frost_bring else R.string.event_cold
     }
 
     /** An event's days: "Wed" or "Wed-Fri". An event is one run of consecutive days. */
-    fun eventDays(c: Context, e: AlertEvent, today: LocalDate): String =
-        if (e.start == e.end) day(c, e.start, today) else c.getString(R.string.today_day_range, day(c, e.start, today), day(c, e.end, today))
+    fun eventDays(c: Context, e: AlertEvent, today: LocalDate, enDash: Boolean = false): String =
+        if (e.start == e.end) day(c, e.start, today)
+        else c.getString(if (enDash) R.string.today_day_range_title else R.string.today_day_range, day(c, e.start, today), day(c, e.end, today))
 
     /** Every plant in the event in one phrase: "Boris", "Boris and Fern", "Boris, Fern and Ivy". */
     fun eventPlants(c: Context, e: AlertEvent): String {
@@ -171,7 +172,7 @@ object Texts {
 
     private val AlertEvent.strong get() = severity == AlertType.ROOT_FREEZE_STRONG
 
-    /** Cold or frost for a plant's own limit, not its pot's: bring it in or cover it. */
+    /** Cold or frost for a plant's own limit, not its pot's: bring it in. */
     private val AlertEvent.tender get() = severity == AlertType.COLD || severity == AlertType.FROST
 
     /** What to do about the event: "Move Boris and Fern against a wall." [boris] voices it, for the notification only. */
@@ -255,9 +256,9 @@ object Texts {
      */
     private fun tenths(c: Context, t: Double) = String.format(c.resources.configuration.locales[0], "%.1f", abs(t))
 
-    /** The alert notification's title, starting with the event: "Frost Mon-Wed: Boris". */
+    /** The alert notification's title, starting with the event: "Frost Mon–Wed. Bring Boris in.", the range with an en dash. */
     fun eventTitle(c: Context, e: AlertEvent, today: LocalDate): String {
-        val days = eventDays(c, e, today)
+        val days = eventDays(c, e, today, enDash = true)
         val plants = eventPlants(c, e)
         return when (e.kind) {
             AlertKind.COLD -> c.getString(coldName(e.severity, title = true), days, plants)

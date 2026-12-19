@@ -18,9 +18,9 @@
     <string name="event_do_waterlogging">Tip the standing water out of %1$s.</string>
     <!-- Plant names: "Boris and Fern"; three or more use today_day_list before the last. -->
     <string name="event_names_last">%1$s and %2$s</string>
-    <!-- Notification titles start with the event, named as on the card: "Frost Mon-Wed: Boris". -->
-    <string name="notif_event_frost">Frost %1$s: %2$s</string>
-    <string name="notif_event_cold_strong">Severe frost %1$s: %2$s</string>
+    <!-- Frost titles say what to do: the days, then the plants: "Frost Mon–Wed. Bring Boris in." -->
+    <string name="notif_event_frost_bring">Frost %1$s. Bring %2$s in.</string>
+    <string name="notif_event_cold_strong_bring">Severe frost %1$s. Bring %2$s in.</string>
     <string name="notif_event_heat">Heat %1$s: %2$s</string>
     <string name="notif_event_heavy_rain">Heavy rain %1$s: %2$s</string>
     <string name="notif_event_wind">Wind %1$s: %2$s</string>

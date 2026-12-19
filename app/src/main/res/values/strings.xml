@@ -37,6 +37,7 @@
     <string name="today_alert_wind">Wind %1$s.</string>
     <string name="today_alert_waterlogging">Roots may be waterlogged.</string>
     <string name="today_day_range" translatable="false">%1$s-%2$s</string>
+    <string name="today_day_range_title" translatable="false">%1$s–%2$s</string>
     <string name="today_day_list" translatable="false">%1$s, %2$s</string>
     <!-- Format-only joins: kept out of translation. A language that writes these differently flips one to translatable. -->
     <string name="two_sentences" translatable="false">%1$s %2$s</string>

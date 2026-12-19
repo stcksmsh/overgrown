@@ -233,14 +233,8 @@ private const val DEFAULT_RAIN = "PARTIAL"
 private const val DEFAULT_WIND = "NORMAL"
 private const val DEFAULT_LIGHT = "MEDIUM"
 
-/** The wizard's pot-material entry for concrete, fabric and wood; the engine has no such material. */
+/** The pot-material entry for concrete, fabric and wood: saved as its own value so the edit screen reopens it, and the engine treats it like unglazed terracotta. */
 internal const val POROUS = "POROUS"
-
-/**
- * The material stored for a wizard choice. Concrete, fabric and wood lose water through the pot wall like unglazed
- * terracotta, and the engine has no separate factor for them, so porous is stored as terracotta.
- */
-internal fun storedMaterial(choice: String) = if (choice == POROUS) "UNGLAZED_TERRACOTTA" else choice
 
 /** The pot-material answers, in the order the wizard lists them. */
 internal val materialChoices = listOf("PLASTIC", "GLAZED_CERAMIC", "UNGLAZED_TERRACOTTA", POROUS)
@@ -299,6 +293,9 @@ internal class WizardState(acquiredOn: String) {
     var rain by mutableStateOf(DEFAULT_RAIN)
     var wind by mutableStateOf(DEFAULT_WIND)
     var light by mutableStateOf(DEFAULT_LIGHT)
+
+    /** Set once the light question has been on screen; until then the default must not trigger the "needs more light" warning. */
+    var lightSeen by mutableStateOf(false)
 
     /** A new indoor place's answers, which the place editor asks too. */
     var warmth by mutableStateOf(Warmth.WARM.name)
@@ -434,7 +431,7 @@ internal class WizardState(acquiredOn: String) {
                     s.step, s.loaded, s.showErrors, s.name, s.speciesSlug, s.speciesLabel, s.archetype, s.look?.ordinal, s.lookGroupOutdoor,
                     s.outdoor, s.placeId, s.newPlace, s.placeName, s.cityQuery, s.cityPicked, s.lat, s.lon, s.placeAdvanced,
                     s.potWidth, s.storedPotWidth, s.potHeight, s.shape, s.material, s.drainage, s.nursery, s.canopy, s.volumeOverride, s.potAdvanced, s.acquiredOn,
-                    s.rain, s.wind, s.light, s.warmth, s.dryAir, s.savedPlantId, s.heightBeforeClear,
+                    s.rain, s.wind, s.light, s.warmth, s.dryAir, s.savedPlantId, s.heightBeforeClear, s.lightSeen,
                 )
             },
             restore = { saved ->
@@ -452,6 +449,7 @@ internal class WizardState(acquiredOn: String) {
                     volumeOverride = str(); potAdvanced = bool(); acquiredOn = str()
                     rain = str(); wind = str(); light = str(); warmth = str(); dryAir = bool(); savedPlantId = v.next() as Long?
                     heightBeforeClear = v.next() as Double?
+                    lightSeen = bool()
                     // The field is not focused after a restore, so a cleared height counts as left.
                     leaveHeight()
                 }
@@ -632,7 +630,7 @@ private suspend fun savePlantAndPlace(g: Graph, st: WizardState, plantId: Long?,
             potVolumeL = if (potKept) base.potVolumeL else volume,
             potHeightCm = if (potKept) base.potHeightCm else st.potHeightValue() ?: (potWidth * heightToWidth(shape)),
             potWidthCm = if (potKept) base.potWidthCm else potWidth,
-            potShape = if (potKept) base.potShape else shape, potMaterial = storedMaterial(st.material), drainageHoles = st.drainage, inNurseryPot = st.nursery,
+            potShape = if (potKept) base.potShape else shape, potMaterial = st.material, drainageHoles = st.drainage, inNurseryPot = st.nursery,
             acquiredOn = st.acquiredOn,
             lightClass = if (outdoor) null else st.light,
             // A stored lux wins over the class in WaterBalance, so a changed class clears it (D28).
@@ -1070,12 +1068,13 @@ private fun ExposureStep(st: WizardState, places: List<PlaceEntity>, plants: Lis
         RainChoice(st.rain) { st.rain = it }
         WindChoice(st.wind) { st.wind = it }
     } else {
+        LaunchedEffect(Unit) { st.lightSeen = true }
         LightChoice(st.light) { st.light = it }
         LightCheck(st.light) { st.light = it.name }
         // A place made in this wizard has the dry-air answer given on the place step.
         val dryAir = if (st.creating(places)) st.dryAir else places.firstOrNull { it.id == st.placeId }?.dryAir == true
         PlantNeeds(
-            Planner.careGroups(st.speciesSlug, st.archetype, outdoor = false, db = careDb), outdoor = false, light = st.light,
+            Planner.careGroups(st.speciesSlug, st.archetype, outdoor = false, db = careDb), outdoor = false, light = st.light.takeIf { st.lightSeen },
             dryAir = dryAir, forecastRead = false, forecastMinC = null,
         )
     }
