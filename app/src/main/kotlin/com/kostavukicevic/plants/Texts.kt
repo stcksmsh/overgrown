@@ -329,7 +329,7 @@ object Texts {
 
     fun soilQuestion(strategy: WaterStrategy, profile: CareProfile): SoilQuestion {
         val hint = when (strategy) {
-            WaterStrategy.DRY_OUT_FULLY -> R.string.soil_hint_stick
+            WaterStrategy.DRY_OUT_FULLY -> R.string.soil_hint_deep
             WaterStrategy.DRY_TOP_PART -> R.string.soil_hint_finger
             WaterStrategy.EVENLY_MOIST, WaterStrategy.WET_FEET -> R.string.soil_hint_surface
             WaterStrategy.EPIPHYTE_SOAK -> R.string.soil_hint_mix
@@ -348,41 +348,38 @@ object Texts {
     }
 
     /**
-     * What each band feels like for a plant watered this way, read at that strategy's hint. Every band has words,
-     * as the plant screen offers all four and the history shows any past answer.
+     * What each band feels like for a plant watered this way, read at that strategy's hint: the soil's feel and
+     * the pot's weight, in D82's bands, so an answer is a felt fact rather than a judgement (D144).
+     * Every band has its own words, as the plant screen offers all four and the history shows any past answer.
      */
     fun soilWords(strategy: WaterStrategy, m: Moisture): Int = when (strategy) {
         WaterStrategy.DRY_OUT_FULLY -> when (m) {
-            Moisture.TOO_WET -> R.string.answer_still_wet
-            Moisture.OK -> R.string.answer_damp_inside
-            Moisture.DRY -> R.string.answer_damp_deep_down
-            Moisture.BONE_DRY -> R.string.answer_dry_all_the_way
-            Moisture.DRY_OR_BONE_DRY -> R.string.answer_dry
+            Moisture.TOO_WET -> R.string.answer_wet_near_top
+            Moisture.OK -> R.string.answer_damp_most_of_the_way
+            Moisture.DRY -> R.string.answer_damp_deep_or_pot_heavy
+            Moisture.BONE_DRY -> R.string.answer_dry_deep_pot_light
+            Moisture.DRY_OR_BONE_DRY -> R.string.answer_dry_deep_down
         }
         WaterStrategy.DRY_TOP_PART -> when (m) {
-            Moisture.TOO_WET -> R.string.answer_top_moist
-            Moisture.OK -> R.string.answer_top_dry
-            Moisture.DRY, Moisture.DRY_OR_BONE_DRY -> R.string.answer_dry_deeper
-            Moisture.BONE_DRY -> R.string.answer_dry_all_the_way
+            Moisture.TOO_WET -> R.string.answer_top_still_damp
+            Moisture.OK -> R.string.answer_top_3cm_dry
+            Moisture.DRY -> R.string.answer_dry_past_3cm_not_light
+            Moisture.BONE_DRY -> R.string.answer_dry_through_pot_light
+            Moisture.DRY_OR_BONE_DRY -> R.string.answer_dry_past_3cm
         }
-        WaterStrategy.EVENLY_MOIST -> when (m) {
-            Moisture.TOO_WET -> R.string.answer_still_wet
-            Moisture.OK -> R.string.answer_surface_drying
-            Moisture.DRY, Moisture.DRY_OR_BONE_DRY -> R.string.answer_dry
-            Moisture.BONE_DRY -> R.string.answer_dry_through
-        }
-        WaterStrategy.WET_FEET -> when (m) {
-            Moisture.TOO_WET -> R.string.answer_wet
-            Moisture.OK -> R.string.answer_just_damp
-            Moisture.DRY, Moisture.DRY_OR_BONE_DRY -> R.string.answer_dry
-            Moisture.BONE_DRY -> R.string.answer_dry_through
+        WaterStrategy.EVENLY_MOIST, WaterStrategy.WET_FEET -> when (m) {
+            Moisture.TOO_WET -> R.string.answer_sticks_to_finger
+            Moisture.OK -> R.string.answer_not_sticky_damp_below
+            Moisture.DRY -> R.string.answer_dry_deeper_not_light
+            Moisture.BONE_DRY -> R.string.answer_dry_through_pot_light
+            Moisture.DRY_OR_BONE_DRY -> R.string.answer_dry_under_surface
         }
         WaterStrategy.EPIPHYTE_SOAK -> when (m) {
-            Moisture.TOO_WET -> R.string.answer_still_wet
-            Moisture.OK -> R.string.answer_still_damp
-            Moisture.DRY -> R.string.answer_nearly_dry
-            Moisture.BONE_DRY -> R.string.answer_dry_through
-            Moisture.DRY_OR_BONE_DRY -> R.string.answer_dry
+            Moisture.TOO_WET -> R.string.answer_mix_wets_finger
+            Moisture.OK -> R.string.answer_mix_still_damp
+            Moisture.DRY -> R.string.answer_mix_nearly_dry
+            Moisture.BONE_DRY -> R.string.answer_dry_through_pot_light
+            Moisture.DRY_OR_BONE_DRY -> R.string.answer_mix_dry
         }
     }
 
