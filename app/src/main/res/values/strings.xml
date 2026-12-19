@@ -256,6 +256,8 @@
     <string name="warmth_cool_spot_hint">By a window or behind a curtain</string>
     <string name="warmth_cold_room">Cold room</string>
     <string name="warmth_cold_room_hint">A room with no heating</string>
+    <string name="warmth_very_cold">Very cold</string>
+    <string name="warmth_very_cold_hint">A stairwell or an unheated hall, around 10 °C</string>
     <string name="warmth_by_heater">By a heater</string>
     <string name="warmth_by_heater_hint">Next to a radiator or heater</string>
     <string name="invalid_coordinates">Pick a city or enter valid coordinates.</string>

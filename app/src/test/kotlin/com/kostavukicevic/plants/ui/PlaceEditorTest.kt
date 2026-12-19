@@ -162,7 +162,7 @@ class PlaceEditorTest {
 
         val chip = { w: Int -> compose.onNodeWithText(s(w)) }
         chip(R.string.warmth_warm).assertIsSelected()
-        for (hint in listOf(R.string.warmth_warm_hint, R.string.warmth_cool_spot_hint, R.string.warmth_cold_room_hint, R.string.warmth_by_heater_hint)) {
+        for (hint in listOf(R.string.warmth_warm_hint, R.string.warmth_cool_spot_hint, R.string.warmth_cold_room_hint, R.string.warmth_very_cold_hint, R.string.warmth_by_heater_hint)) {
             compose.onNodeWithText(s(hint)).assertExists()
         }
         chip(R.string.warmth_cool_spot).performScrollTo().performClick()
@@ -183,9 +183,21 @@ class PlaceEditorTest {
         compose.waitUntil(5_000) { compose.onAllNodes(hasText("Balcony")).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText(s(R.string.field_warmth)).assertDoesNotExist()
         compose.onNodeWithText(s(R.string.field_light)).assertDoesNotExist()
-        for (w in listOf(R.string.warmth_warm, R.string.warmth_cool_spot, R.string.warmth_cold_room, R.string.warmth_by_heater)) {
+        for (w in listOf(R.string.warmth_warm, R.string.warmth_cool_spot, R.string.warmth_cold_room, R.string.warmth_very_cold, R.string.warmth_by_heater)) {
             compose.onNodeWithText(s(w)).assertDoesNotExist()
         }
+    }
+
+    @Test
+    fun aVeryColdSpotIsPickedAndSaved() {
+        val indoor = runBlocking { g.garden.savePlace(PlaceEntity(name = "Stairwell", outdoor = false, latitude = 44.8, longitude = 20.5)) }
+        compose.setContent { OvergrownTheme { EditPlaceScreen(indoor, onDone = { done = true }) } }
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText("Stairwell")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(s(R.string.warmth_very_cold_hint)).performScrollTo().assertExists()
+        compose.onNodeWithText(s(R.string.warmth_very_cold)).performScrollTo().performClick()
+        compose.onNodeWithText(s(R.string.save)).performScrollTo().performClick()
+        compose.waitUntil(5_000) { done }
+        assertEquals("VERY_COLD", runBlocking { g.garden.place(indoor) }!!.warmth)
     }
 
     @Test

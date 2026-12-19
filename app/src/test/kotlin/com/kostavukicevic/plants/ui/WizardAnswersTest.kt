@@ -121,7 +121,7 @@ class WizardAnswersTest : WizardTestSupport() {
         indoorToStep4()
         // The place editor's defaults: Warm, dry air off.
         compose.onNodeWithText(s(R.string.warmth_warm)).performScrollTo().assertIsSelected()
-        for (hint in listOf(R.string.warmth_warm_hint, R.string.warmth_cool_spot_hint, R.string.warmth_cold_room_hint, R.string.warmth_by_heater_hint)) {
+        for (hint in listOf(R.string.warmth_warm_hint, R.string.warmth_cool_spot_hint, R.string.warmth_cold_room_hint, R.string.warmth_very_cold_hint, R.string.warmth_by_heater_hint)) {
             compose.onNodeWithText(s(hint)).assertExists()
         }
         tap(R.string.warmth_cool_spot)
@@ -132,6 +132,16 @@ class WizardAnswersTest : WizardTestSupport() {
         val place = places().single()
         assertEquals("COOL_SPOT", place.warmth)
         assertTrue(place.dryAir)
+    }
+
+    @Test
+    fun aNewVeryColdSpotIsStoredAsVeryCold() {
+        indoorToStep4()
+        compose.onNodeWithText(s(R.string.warmth_very_cold_hint)).performScrollTo().assertExists()
+        tap(R.string.warmth_very_cold)
+        potToStep4()
+        saveAndWait()
+        assertEquals("VERY_COLD", places().single().warmth)
     }
 
     @Test

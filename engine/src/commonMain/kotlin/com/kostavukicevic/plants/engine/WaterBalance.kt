@@ -108,8 +108,21 @@ object WaterBalance {
 
     private fun bounded(x: Double) = x.coerceIn(1 - C.INDOOR_TERM_BOUND, 1 + C.INDOOR_TERM_BOUND)
 
-    fun indoorTempTerm(roomTempC: Double?): Double =
-        if (roomTempC == null) 1.0 else bounded(1 + C.INDOOR_TEMP_EFFECT_PER_C * (roomTempC - C.INDOOR_TEMP_REFERENCE_C))
+    /** Saturation vapour pressure, kPa (FAO-56 eq. 11). */
+    fun saturationVapourPressureKpa(tempC: Double): Double =
+        C.SAT_VAPOUR_PRESSURE_KPA * exp(C.SAT_VAPOUR_PRESSURE_A * tempC / (tempC + C.SAT_VAPOUR_PRESSURE_B_C))
+
+    /**
+     * Linear in the room temperature; warm side bounded at +20 %, cold side floored at the drop in the air's evaporative
+     * capacity at equal relative humidity, e°(T) / e°(reference) (D135). Above about -8 °C the linear term is the
+     * higher, so indoors the floor only keeps the term positive.
+     */
+    fun indoorTempTerm(roomTempC: Double?): Double {
+        if (roomTempC == null) return 1.0
+        val linear = 1 + C.INDOOR_TEMP_EFFECT_PER_C * (roomTempC - C.INDOOR_TEMP_REFERENCE_C)
+        if (roomTempC >= C.INDOOR_TEMP_REFERENCE_C) return bounded(linear)
+        return max(linear, saturationVapourPressureKpa(roomTempC) / saturationVapourPressureKpa(C.INDOOR_TEMP_REFERENCE_C))
+    }
 
     fun indoorHumidityTerm(dryAir: Boolean): Double = bounded(if (dryAir) C.INDOOR_DRY_AIR_FACTOR else 1.0)
 
