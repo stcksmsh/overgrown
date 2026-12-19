@@ -47,7 +47,8 @@ depending on spot/orientation it's different."
 - **Isotropic sky** (Sandia): "The isotropic sky diffuse model assumes that the diffuse radiation from the sky dome
   is uniform across the sky", `E_d,iso = DHI x (1 + cos θT) / 2`
   ([isotropic sky](https://pvpmc.sandia.gov/modeling-guide/1-weather-design-inputs/plane-of-array-poa-irradiance/calculating-poa-irradiance/poa-sky-diffuse/isotropic-sky-diffuse-model/)).
-  For a vertical window θT = 90°, so the sky share is 0.5. FACT.
+  For a vertical window θT = 90°, so the sky share is 0.5. FACT for the model's form only: option G uses Ra as a
+  stand-in for sky light, so this 0.5 merges into the fitted weight w (section 3) and is not a constant of its own.
 - **CIE daylight factor**: the "quotient of the illuminance at a point on a given plane due to the light received
   directly and indirectly" from the sky to the outdoor horizontal illuminance from the same sky
   ([CIE e-ILV 17-29-105](https://cie.co.at/node/7614)), as quoted in #200. A spot lit by sky light alone keeps a
@@ -70,22 +71,28 @@ All computed, in `compute.py`:
   (`WaterBalance.kt:106-107`, exponent `INDOOR_LIGHT_EXPONENT = 0.8`, `Coefficients.kt:141`). Its June/December
   swing is (day length Jun / Dec)^0.8.
 - **Option B** (#200): DLI scales by Ra(day) / Ra(readDay), so the term swings (Ra Jun / Dec)^0.8.
-- **Option G** (new here): the window's share of the sun's path, from geometry, plus sky light:
+- **Option G** (new here): Ra plus a weighted share of the sun's path across the window:
 
-  `S_o(day) = f x Rv_o(day) + (1 - f) x 0.5 x Ra(day)`
+  `S_o(day) = Ra(day) + w x Rv_o(day)`
 
   Rv_o is the extraterrestrial beam on a vertical plane facing o: the solar constant x dr (FAO-56 eq. 21's terms)
   x the sum over the day of cos(AOI) while the sun is up and in front of the plane (Sandia's AOI with θT = 90°),
-  integrated by minute. 0.5 x Ra stands for the sky and ground light a vertical window sees (isotropic sky). f is
-  the beam share, fitted (below). Like B, G uses no weather and no network, only latitude, date and direction.
+  integrated by minute. Ra stands in for the sky and ground light the window sees (the isotropic-sky form, with its
+  0.5 folded into w). w = 0 is option B. Like B, G uses no weather and no network, only latitude, date and
+  direction. Only the shape of S matters (the reading fixes the level), so w is the one free number.
+- **Variants of G**, to see whether one w for all directions is the right split:
+  - **G**: one w for all four directions.
+  - **G-dir**: a w fitted per direction (four numbers).
+  - **G-NS**: one w for north and south windows; east and west windows use Ra alone (w = 0, i.e. option B).
 - **True term**: (PVGIS plane Jun/Dec)^0.8, i.e. the plant at the window sees a fixed share of the light on the
   glass (CIE daylight factor). **Miss** = true term / model term; 1.00 is right, above 1 the model swings too
-  little.
+  little, below 1 too much.
 - **Carry error**: a reading taken in one month is carried to every other month by the model's curve. For each
   site and direction, the worst pair of months gives the largest error factor, in light-term units
   (exp(max − min of ln(truth / model)))^0.8. This is the number that matters for a reading taken on any day.
-- **f**: the value in 0.00-0.99 minimising the summed squared log carry error over the 12 site-window pairs, and
-  per site for the range.
+- **w**: the value in 0.00-3.00 (step 0.01) minimising the summed squared log carry error over the chosen
+  site-window pairs. The fit is in-sample (section 4.3 says how much that flatters it, with a leave-one-site-out
+  check).
 
 ## 4. Results
 
@@ -145,28 +152,28 @@ Model curves by month (computed): day length (h), Ra and the vertical-plane beam
 | Seville | Rv W | 12.9 | 15.3 | 18.3 | 20.7 | 21.9 | 22.2 | 22.0 | 21.0 | 19.1 | 16.1 | 13.3 | 12.0 | 1.85 |
 <!-- /compute.py:curves -->
 
-### 4.2 Swing against today's engine and option B
+### 4.2 Swing against today's engine, option B and option G
 
-June over December, monthly means. "Today term" is day length^0.8; "B term" Ra^0.8; "G term" option G at f below.
+June over December, monthly means, light-term units.
 
 <!-- compute.py:ratios -->
-| site | plane | PVGIS Jun/Dec | diffuse only | true term | today term | B term | G term | miss today | miss B | miss G |
-|---|---|---|---|---|---|---|---|---|---|---|
-| Belgrade | N | 5.35 | 4.44 | 3.83 | 1.58 | 2.95 | 3.30 | 2.42 | 1.30 | 1.16 |
-| Belgrade | E | 4.46 | 3.88 | 3.31 | 1.58 | 2.95 | 2.57 | 2.09 | 1.12 | 1.29 |
-| Belgrade | S | 1.39 | 2.11 | 1.30 | 1.58 | 2.95 | 1.29 | 0.82 | 0.44 | 1.01 |
-| Belgrade | W | 4.33 | 3.96 | 3.23 | 1.58 | 2.95 | 2.57 | 2.04 | 1.09 | 1.26 |
-| Belgrade | H | 5.67 | 3.88 | 4.00 | 1.58 | 2.95 | 2.95 | 2.54 | 1.36 | 1.36 |
-| Edinburgh | N | 14.19 | 12.39 | 8.35 | 2.11 | 6.09 | 7.13 | 3.97 | 1.37 | 1.17 |
-| Edinburgh | E | 9.08 | 10.49 | 5.84 | 2.11 | 6.09 | 4.61 | 2.77 | 0.96 | 1.27 |
-| Edinburgh | S | 2.42 | 4.82 | 2.03 | 2.11 | 6.09 | 1.77 | 0.96 | 0.33 | 1.14 |
-| Edinburgh | W | 10.42 | 10.57 | 6.52 | 2.11 | 6.09 | 4.61 | 3.10 | 1.07 | 1.41 |
-| Edinburgh | H | 12.33 | 11.14 | 7.46 | 2.11 | 6.09 | 6.09 | 3.54 | 1.23 | 1.23 |
-| Seville | N | 4.55 | 3.15 | 3.36 | 1.41 | 2.22 | 2.46 | 2.38 | 1.51 | 1.37 |
-| Seville | E | 2.41 | 2.46 | 2.02 | 1.41 | 2.22 | 2.02 | 1.44 | 0.91 | 1.00 |
-| Seville | S | 0.54 | 1.01 | 0.61 | 1.41 | 2.22 | 1.11 | 0.43 | 0.27 | 0.55 |
-| Seville | W | 2.56 | 2.54 | 2.12 | 1.41 | 2.22 | 2.02 | 1.50 | 0.95 | 1.05 |
-| Seville | H | 3.19 | 2.61 | 2.53 | 1.41 | 2.22 | 2.22 | 1.79 | 1.14 | 1.14 |
+| site | plane | PVGIS Jun/Dec | diffuse only | true term | today term | B term | G term | G-dir term | miss today | miss B | miss G | miss G-dir | miss G-NS |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Belgrade | N | 5.35 | 4.44 | 3.83 | 1.58 | 2.95 | 3.30 | 3.76 | 2.42 | 1.30 | 1.16 | 1.02 | 1.10 |
+| Belgrade | E | 4.46 | 3.88 | 3.31 | 1.58 | 2.95 | 2.57 | 2.92 | 2.09 | 1.12 | 1.29 | 1.13 | 1.12 |
+| Belgrade | S | 1.39 | 2.11 | 1.30 | 1.58 | 2.95 | 1.29 | 1.09 | 0.82 | 0.44 | 1.00 | 1.19 | 1.22 |
+| Belgrade | W | 4.33 | 3.96 | 3.23 | 1.58 | 2.95 | 2.57 | 2.95 | 2.04 | 1.09 | 1.26 | 1.09 | 1.09 |
+| Belgrade | H | 5.67 | 3.88 | 4.00 | 1.58 | 2.95 | 2.95 | 2.95 | 2.54 | 1.36 | 1.36 | 1.36 | 1.36 |
+| Edinburgh | N | 14.19 | 12.39 | 8.35 | 2.11 | 6.09 | 7.13 | 8.49 | 3.97 | 1.37 | 1.17 | 0.98 | 1.09 |
+| Edinburgh | E | 9.08 | 10.49 | 5.84 | 2.11 | 6.09 | 4.61 | 5.93 | 2.77 | 0.96 | 1.27 | 0.99 | 0.96 |
+| Edinburgh | S | 2.42 | 4.82 | 2.03 | 2.11 | 6.09 | 1.78 | 1.48 | 0.96 | 0.33 | 1.14 | 1.37 | 1.41 |
+| Edinburgh | W | 10.42 | 10.57 | 6.52 | 2.11 | 6.09 | 4.61 | 6.09 | 3.10 | 1.07 | 1.41 | 1.07 | 1.07 |
+| Edinburgh | H | 12.33 | 11.14 | 7.46 | 2.11 | 6.09 | 6.09 | 6.09 | 3.54 | 1.23 | 1.23 | 1.23 | 1.23 |
+| Seville | N | 4.55 | 3.15 | 3.36 | 1.41 | 2.22 | 2.46 | 2.78 | 2.38 | 1.51 | 1.37 | 1.21 | 1.30 |
+| Seville | E | 2.41 | 2.46 | 2.02 | 1.41 | 2.22 | 2.02 | 2.21 | 1.44 | 0.91 | 1.00 | 0.92 | 0.91 |
+| Seville | S | 0.54 | 1.01 | 0.61 | 1.41 | 2.22 | 1.11 | 0.94 | 0.43 | 0.27 | 0.55 | 0.65 | 0.67 |
+| Seville | W | 2.56 | 2.54 | 2.12 | 1.41 | 2.22 | 2.02 | 2.22 | 1.50 | 0.95 | 1.05 | 0.95 | 0.95 |
+| Seville | H | 3.19 | 2.61 | 2.53 | 1.41 | 2.22 | 2.22 | 2.22 | 1.79 | 1.14 | 1.14 | 1.14 | 1.14 |
 <!-- /compute.py:ratios -->
 
 On the solstice days, as #200 quoted them (computed):
@@ -185,46 +192,112 @@ On the solstice days, as #200 quoted them (computed):
 - **Option B**: north, east, west within 0.91-1.51 everywhere. South windows get a swing 2.3-3.7x too large
   (miss 0.44, 0.33, 0.27): a south window read in December would be predicted to use about 2.3x (Belgrade) to 3.0x
   (Edinburgh) too much in June. For a south window B is worse than today.
-- **Option G**: within 0.55-1.41 everywhere; within 1.00-1.41 except the Seville south window (0.55), the only
-  plane whose light falls from winter to summer.
+- **Option G (one w)** fixes south windows (miss 1.00, 1.14, 0.55) and helps north ones (1.16, 1.17, 1.37 against
+  B's 1.30, 1.37, 1.51), but **it is worse than B for east and west windows at Belgrade and Edinburgh**: Belgrade E
+  1.29 against 1.12, W 1.26 against 1.09; Edinburgh E 1.27 against 0.96, W 1.41 against 1.07. At Seville the two
+  are about equal (E 1.00 against 0.91, W 1.05 against 0.95). The beam term flattens an east or west window's
+  year, and the measured year is not flatter than Ra's, because winters are also cloudier.
+- **G-NS** keeps B's numbers for east and west, and for north and south is about as good as G: north 1.10, 1.09,
+  1.30; south 1.22, 1.41, 0.67.
+- **Low-latitude south windows** stay the weak spot of every option. At Seville the true June light on a south
+  window is 0.61 of December's in light-term units; G-NS gives 0.91, G 1.11, B 2.22. Read in December, G-NS
+  predicts June use about 1.5x too high (0.91 / 0.61; G 1.8x, B 3.6x), so the person reports "still wet" and K
+  comes down; read in June, it predicts December use about 1.5x too low, so the plant runs dry in winter until a
+  "dry" answer raises K. Where the sun stands high in summer (Seville's noon sun is 76° on 21 June, 4.5), a south
+  window's summer light is set more by the steep angle than any of these curves capture.
 - **Diffuse only** (a spot that never gets the sun's beam): the directions converge, 2.11-4.44x at Belgrade against
   1.39-5.35x for the full light. See 4.5.
 
 ### 4.3 Carry error for a reading taken in any month
 
 <!-- compute.py:carry -->
-| site | true plane | today | B | G, own direction | G, Not sure |
-|---|---|---|---|---|---|
-| Belgrade | N | 2.42 | 1.30 | 1.16 | 1.78 |
-| Belgrade | E | 2.24 | 1.24 | 1.38 | 1.66 |
-| Belgrade | S | 1.66 | 2.51 | 1.40 | 1.94 |
-| Belgrade | W | 2.23 | 1.27 | 1.42 | 1.68 |
-| Belgrade | H | 2.70 | 1.46 | 1.46 | - |
-| Edinburgh | N | 3.97 | 1.37 | 1.19 | 2.43 |
-| Edinburgh | E | 2.99 | 1.21 | 1.45 | 1.94 |
-| Edinburgh | S | 1.35 | 3.03 | 1.40 | 1.97 |
-| Edinburgh | W | 3.32 | 1.25 | 1.55 | 2.08 |
-| Edinburgh | H | 3.67 | 1.33 | 1.33 | - |
-| Seville | N | 2.38 | 1.59 | 1.43 | 1.97 |
-| Seville | E | 1.48 | 1.14 | 1.11 | 1.25 |
-| Seville | S | 2.33 | 3.64 | 1.83 | 2.87 |
-| Seville | W | 1.59 | 1.12 | 1.14 | 1.29 |
-| Seville | H | 1.86 | 1.19 | 1.19 | - |
+| site | true plane | today | B | G | G-dir | G-NS | G Not sure | G-NS Not sure |
+|---|---|---|---|---|---|---|---|---|
+| Belgrade | N | 2.42 | 1.30 | 1.16 | 1.05 | 1.10 | 1.78 | 1.96 |
+| Belgrade | E | 2.24 | 1.24 | 1.38 | 1.25 | 1.24 | 1.65 | 1.82 |
+| Belgrade | S | 1.66 | 2.51 | 1.40 | 1.47 | 1.48 | 1.94 | 1.86 |
+| Belgrade | W | 2.23 | 1.27 | 1.42 | 1.27 | 1.27 | 1.68 | 1.85 |
+| Belgrade | H | 2.70 | 1.46 | 1.46 | 1.46 | 1.46 | - | - |
+| Edinburgh | N | 3.97 | 1.37 | 1.19 | 1.18 | 1.16 | 2.43 | 2.80 |
+| Edinburgh | E | 2.99 | 1.21 | 1.45 | 1.19 | 1.21 | 1.94 | 2.25 |
+| Edinburgh | S | 1.35 | 3.03 | 1.40 | 1.60 | 1.63 | 1.98 | 1.78 |
+| Edinburgh | W | 3.32 | 1.25 | 1.55 | 1.25 | 1.25 | 2.08 | 2.41 |
+| Edinburgh | H | 3.67 | 1.33 | 1.33 | 1.33 | 1.33 | - | - |
+| Seville | N | 2.38 | 1.59 | 1.43 | 1.27 | 1.36 | 1.97 | 2.11 |
+| Seville | E | 1.48 | 1.14 | 1.11 | 1.14 | 1.14 | 1.24 | 1.33 |
+| Seville | S | 2.33 | 3.64 | 1.83 | 1.56 | 1.52 | 2.87 | 2.65 |
+| Seville | W | 1.59 | 1.12 | 1.14 | 1.12 | 1.12 | 1.29 | 1.40 |
+| Seville | H | 1.86 | 1.19 | 1.19 | 1.19 | 1.19 | - | - |
 <!-- /compute.py:carry -->
 
-Fitted f:
+With the direction known, over all 12 site-windows:
+
+<!-- compute.py:own -->
+| model, direction known | worst carry, 12 site-windows | rms carry |
+|---|---|---|
+| today | 3.97 | 2.35 |
+| B | 3.64 | 1.83 |
+| G | 1.83 | 1.40 |
+| G-dir | 1.60 | 1.31 |
+| G-NS | 1.63 | 1.32 |
+<!-- /compute.py:own -->
+
+Fitted w:
 
 <!-- compute.py:fit -->
-| fitted on | f |
+| fitted on | w |
 |---|---|
-| all three | 0.26 |
-| Belgrade | 0.26 |
-| Edinburgh | 0.21 |
-| Seville | 0.55 |
+| all 12 site-windows | 0.70 |
+| Belgrade only | 0.69 |
+| Edinburgh only | 0.53 |
+| Seville only | 2.44 |
+| N windows only (G-dir) | 1.66 |
+| E windows only (G-dir) | 0.04 |
+| S windows only (G-dir) | 1.02 |
+| W windows only (G-dir) | 0.00 |
+| all but Belgrade | 0.89 |
+| all but Edinburgh | 1.19 |
+| all but Seville | 0.54 |
+| N and S windows, all sites (G-NS) | 1.08 |
+| N and S windows, all but Belgrade | 1.55 |
+| N and S windows, all but Edinburgh | 1.55 |
+| N and S windows, all but Seville | 0.69 |
 <!-- /compute.py:fit -->
 
-f = 0.26 fits Belgrade and Edinburgh; the sunnier Seville fits 0.55. With 0.26 everywhere, G's worst carry error
-is 1.83 (Seville south), against 3.64 for B (Seville south) and 3.97 for today (Edinburgh north).
+- The honest trade for G: it removes B's large south-window error (B's worst 3.64 to G's 1.83) and trims north,
+  but costs east and west windows at two of three sites (carry Edinburgh E 1.45 against 1.21, W 1.55 against 1.25;
+  Belgrade E 1.38 against 1.24, W 1.42 against 1.27). The gain is almost all south windows, paid for with one
+  question and one PRIOR.
+- The per-direction fit says why: w for east and west comes out 0.04 and 0.00, i.e. B, while north wants 1.66 and
+  south 1.02. G-dir (four fitted numbers) reaches worst 1.60. **G-NS** reaches worst 1.63 with one fitted number,
+  equals B for east and west, and beats B for every north and south site-window. It is the variant recommended in
+  section 6. It adds no unsourced constant beyond G's: one fitted PRIOR either way.
+- **The fit is in-sample**: 12 points (6 for G-NS) at 3 sites, the same points then scored. Per-site fits of G's w
+  run 0.53-2.44; Seville, the sunniest, is the outlier. Because PVGIS measures the light on the glass under real
+  skies while Rv and Ra are the sun's light above the atmosphere, w also absorbs each site's cloud pattern; it is a
+  calibration, not a physical beam share.
+- **Leave-one-site-out**: each site scored with w fitted on the other two:
+
+<!-- compute.py:holdout -->
+| held-out site | window | B | G w, other two | G in-sample | G held out | G-NS w, other two | G-NS in-sample | G-NS held out |
+|---|---|---|---|---|---|---|---|---|
+| Belgrade | N | 1.30 | 0.89 | 1.16 | 1.13 | 1.55 | 1.10 | 1.05 |
+| Belgrade | E | 1.24 | 0.89 | 1.38 | 1.41 | 1.55 | 1.24 | 1.24 |
+| Belgrade | S | 2.51 | 0.89 | 1.40 | 1.44 | 1.55 | 1.48 | 1.67 |
+| Belgrade | W | 1.27 | 0.89 | 1.42 | 1.44 | 1.55 | 1.27 | 1.27 |
+| Edinburgh | N | 1.37 | 1.19 | 1.19 | 1.16 | 1.55 | 1.16 | 1.16 |
+| Edinburgh | E | 1.21 | 1.19 | 1.45 | 1.55 | 1.55 | 1.21 | 1.21 |
+| Edinburgh | S | 3.03 | 1.19 | 1.40 | 1.68 | 1.55 | 1.63 | 1.81 |
+| Edinburgh | W | 1.25 | 1.19 | 1.55 | 1.66 | 1.55 | 1.25 | 1.25 |
+| Seville | N | 1.59 | 0.54 | 1.43 | 1.46 | 0.69 | 1.36 | 1.43 |
+| Seville | E | 1.14 | 0.54 | 1.11 | 1.10 | 0.69 | 1.14 | 1.14 |
+| Seville | S | 3.64 | 0.54 | 1.83 | 2.02 | 0.69 | 1.52 | 1.84 |
+| Seville | W | 1.12 | 0.54 | 1.14 | 1.13 | 0.69 | 1.12 | 1.12 |
+<!-- /compute.py:holdout -->
+
+  Held out, G-NS's worst is 1.84 (Seville S) and G's 2.02 (Seville S); G-NS stays at or below B on every
+  site-window (equal for east and west by construction). Held-out w for G-NS spans 0.69-1.55, which is the PRIOR
+  range given in section 6.
 
 ### 4.4 "Not sure"
 
@@ -237,19 +310,21 @@ carry error over the 12 site-direction pairs:
 | today (day length) | 3.97 | 2.35 |
 | B (Ra) | 3.64 | 1.83 |
 | G average of N, E, S, W | 2.87 | 1.93 |
+| G-dir average of N, E, S, W | 2.75 | 2.01 |
+| G-NS average of N, E, S, W | 2.80 | 2.04 |
 <!-- /compute.py:not-sure -->
 
-The average of the four G curves has the smallest worst case (2.87, against 3.64 for B); B has a slightly smaller
-typical error (1.83 against 1.93) because three of the four directions follow Ra. The worst case for B is a south
-window read in winter and over-watered in summer, which the person cannot correct by answering until the pot
-stays wet. Recommended: the average of the four G curves.
+Every average of four direction curves has a smaller worst case than B (2.75-2.87 against 3.64); B has the smaller
+typical error (1.83 against 1.93-2.04) because three of the four directions follow Ra. B's worst case is a south
+window read in winter and over-watered in summer. Recommended: the average of the four G-NS curves (worst 2.80),
+to stay with one model.
 
 ### 4.5 Edges from the brief
 
 - **North windows**: the diffuse-only swing of a north window is 4.44, 12.39 and 3.15x (4.2). Its full
   swing (5.35, 14.19, 4.55x) is larger than Ra's (3.87, 9.56, 2.71x by month): summer mornings and
   evenings put the sun's beam on north glass (Rv N is zero from October to March at all three sites and up to 8.1-12.8
-  MJ/m² in June, 4.1). G comes closer (miss 1.16-1.37); B under-states it (miss 1.30-1.51).
+  MJ/m² in June, 4.1). G-NS comes closer (miss 1.09-1.30); B under-states it (miss 1.30-1.51).
 - **South windows at high latitude**: the noon sun's beam reaches this far into the room per metre of window head
   height above the plant (1 / tan of noon elevation, computed):
 
@@ -262,20 +337,43 @@ stays wet. Recommended: the average of the four G curves.
 <!-- /compute.py:geometry -->
 
   At Edinburgh in December the beam lies 5.3 m deep per metre of window height; in June 0.64 m. That is why the
-  south window's swing (2.42x) is a quarter of Ra's (9.56x). G models the angle on the glass (G term 1.77 against
-  true 2.03); it does not model where in the room the beam lands, which K absorbs per spot.
+  south window's swing (2.42x) is a quarter of Ra's (9.56x). G-NS models the angle on the glass; it does not model
+  where in the room the beam lands, which K absorbs per spot.
 - **A reading taken in one season**: with any curve S, `DLI(day) = DLI(lux, dayLength(readDay)) x S(day) /
   S(readDay)`. The engine must then know the day the light was set. A plant's light is set on add and on bring-in
   (D136); `Place.Indoor` stores no date today (`Inputs.kt:54-63`). A light class (no reading) is also the person's
   judgement on the day they chose it, so the same date anchors it.
 - **Spots away from the window**: the beam reaches only the first metre or so in summer (table above) and the
   "diffuse only" swings are closer together across directions (Belgrade 2.11-4.44x) than the full light
-  (1.39-5.35x). Deep in a room the curve tends to the sky curve, i.e. f -> 0, where G becomes B. Direction still
+  (1.39-5.35x). Deep in a room the curve tends to the sky curve, i.e. w -> 0, where G becomes B. Direction still
   matters there (diffuse swing S 2.11 against N 4.44 at Belgrade) but less than at the glass. No source gives a
-  rule for how f falls with distance; that stays with K (see open questions).
-- **Southern hemisphere**: G and B take signed latitude, so a north window there is the sunny one with no
-  special case. PVGIS SARAH3 does not cover Australia, so this is untested against data here; the sim's southern
-  site tests it (section 7).
+  rule for how w falls with distance; that stays with K (see open questions).
+- **Polar night**: Ra and every Rv are zero on days the sun does not rise, so S(lightSetDay) can be zero. Lowest
+  daily Ra in the year by latitude (computed):
+
+<!-- compute.py:polar -->
+| latitude | lowest daily Ra in the year, MJ/m² |
+|---|---|
+| 60.0 | 2.12 |
+| 65.0 | 0.27 |
+| 66.0 | 0.06 |
+| 66.5 | 0.00 |
+| 67.0 | 0.00 |
+<!-- /compute.py:polar -->
+
+  Up to 66.0° Ra stays above zero every day; FAO-56's declination amplitude 0.409 rad (23.4°) puts the polar circle
+  at 66.6°. The engine should evaluate S at the latitude clamped to ±66.0°, so the ratio is always defined. This is
+  a numerical guard, not a model constant; north of it the seasonal curve is the one for 66°.
+- **Southern hemisphere**: G and B take signed latitude, so the sunny direction flips with no special case. PVGIS
+  SARAH3 does not cover Australia, so this is not tested against data here; the curves alone (w = W_ALL of G,
+  computed) show the flip, with Sydney's north window swinging least and its south window most:
+
+<!-- compute.py:southern -->
+| site | latitude | Ra Jun/Dec | G N Jun/Dec | G E Jun/Dec | G S Jun/Dec | G W Jun/Dec |
+|---|---|---|---|---|---|---|
+| Sydney | -33.9 | 0.37 | 0.84 | 0.41 | 0.33 | 0.41 |
+| Belgrade mirrored | -44.8 | 0.23 | 0.64 | 0.27 | 0.20 | 0.27 |
+<!-- /compute.py:southern -->
 
 ## 5. What the engine can learn
 
@@ -316,50 +414,77 @@ watering time.
 | 21 Jun | 14 | 1.0 | 0.48 | 0.35 |
 <!-- /compute.py:learn -->
 
-- By day 120 the sd of b is 0.30-0.48, against a starting 0.50: the first season barely moves it, because log K and
+Sensitivity to the prior on b (plant added on 21 December, answer error 0.5; the gap is Belgrade's S-N difference in b,
+1.00):
+
+<!-- compute.py:learn-prior -->
+| prior sd(b) | days between answers | sd(b) day 120 | share of prior left | sd(b) day 365 | S-N gap / sd, day 120 | S-N gap / sd, day 365 |
+|---|---|---|---|---|---|---|
+| 0.25 | 7 | 0.21 | 0.84 | 0.15 | 4.8 | 6.5 |
+| 0.25 | 14 | 0.23 | 0.91 | 0.18 | 4.4 | 5.6 |
+| 0.50 | 7 | 0.30 | 0.61 | 0.18 | 3.3 | 5.5 |
+| 0.50 | 14 | 0.37 | 0.73 | 0.23 | 2.7 | 4.4 |
+| 1.00 | 7 | 0.36 | 0.36 | 0.19 | 2.8 | 5.3 |
+| 1.00 | 14 | 0.47 | 0.47 | 0.25 | 2.1 | 4.0 |
+<!-- /compute.py:learn-prior -->
+
+- By day 120 the sd of b is 0.30-0.48 from a prior of 0.5: the first season barely moves it, because log K and
   the seasonal term change together from the add date (the curve is anchored at zero on that day) and the season
   bends slowly. A plant added in March learns least, as the light then changes almost linearly with time and log K
   drift absorbs it.
-- By day 365 it is 0.18-0.36. At Belgrade that separates a south window (b 0.24) from a north one (1.24) at
-  2.8-5.6 sd under the optimistic model, after a full year in which the plant was mis-watered for
-  the season it was learning from.
+- The prior does not rescue it. A tight prior (0.25) leaves 84-91 % of its sd after 120 days: the small sd is the
+  prior's, and a prior that tight cannot hold a south window 1.0 away from a north one anyway. A wide prior (1.0)
+  learns more in relative terms (36-47 % left) but is still at 0.36-0.47 on day 120.
+- By day 365 it is 0.18-0.36 across the main table, which separates a Belgrade south window (b 0.24) from a north
+  one (1.24) at 2.8-5.6 sd under the optimistic model, after a full year in which the plant was mis-watered for the
+  season it was learning from.
 - Learning b would add a second state per plant (a schema and export change) for an answer the person can give in
   one tap.
 
 **Recommendation: fix by orientation; do not learn b now.** K keeps learning the level, as today. Whether a learned
-residual on top of the orientation curve ("both") is worth it is for the sim to show after G is in (section 7).
+residual on top of the orientation curve ("both") is worth it is for the sim to show after G-NS is in (section 7).
 
 ## 6. Recommendation
 
 ### Options
 
-| option | form | new constants | consequence |
+| option | form | new constants | consequence (carry, direction known) |
 |---|---|---|---|
-| A. today | DLI from day length | none | indoor swing 1.4-2.1x by month at the three sites; N/E/W windows miss 1.4-4.0x, Seville south has the sign wrong |
-| B. Ra (#200) | S = Ra | none | N/E/W/open within 0.91-1.51; south windows swing 2.3-3.7x too much; worse than today for south |
-| G. orientation | S = f Rv_o + (1-f) 0.5 Ra | f (PRIOR); direction per plant | within 0.55-1.41, 1.00-1.41 except Seville south; one more question on add and bring-in |
-| L. learn b | log use = log K + b x(t) | prior sd of b (PRIOR) | sd(b) 0.30-0.48 by day 120 even with optimistic answers; second learned state per plant |
+| A. today | DLI from day length | none | worst 3.97, rms 2.35; N/E/W windows miss 1.4-4.0x; Seville south has the sign wrong |
+| B. Ra (#200) | S = Ra | none | worst 3.64, rms 1.83; best for E/W; south windows 2.3-3.7x too swingy, worse than today |
+| G. one w | S = Ra + w Rv_o | w (PRIOR) | worst 1.83, rms 1.40; fixes south, worse than B for E/W at Belgrade and Edinburgh |
+| G-dir | w per direction | 4 x w (PRIOR) | worst 1.60, rms 1.31; four fitted numbers from three points each |
+| **G-NS** | S = Ra + w Rv_o for N, S; Ra for E, W | w (PRIOR) | worst 1.63, rms 1.32; never worse than B in-sample or held out |
+| L. learn b | log use = log K + b x(t) | prior sd of b (PRIOR) | sd(b) 0.30-0.48 by day 120 even with optimistic answers; second learned state |
 
-### Recommended: option G
+### Recommended: G-NS
 
 Engine form (replaces the day-length factor in the DLI; does not stack on it):
 
 ```
-S_o(day)  = f x Rv_o(day) + (1 - f) x 0.5 x Ra(day)            o in {N, E, S, W}
-S_?(day)  = (S_N + S_E + S_S + S_W) / 4                         "Not sure"
+lat'      = latitude clamped to [-66.0, 66.0]                    numerical guard (4.5)
+S_N(day)  = Ra(lat', day) + w x Rv_N(lat', day)
+S_S(day)  = Ra(lat', day) + w x Rv_S(lat', day)
+S_E(day)  = S_W(day) = Ra(lat', day)
+S_?(day)  = (S_N + S_E + S_S + S_W) / 4                          "Not sure"
 DLI(day)  = DLI(lux, dayLength(lightSetDay)) x S_o(day) / S_o(lightSetDay)
 lightTerm = max(INDOOR_LIGHT_TERM_FLOOR, (DLI(day) / referenceDli)^INDOOR_LIGHT_EXPONENT)   unchanged
 Rv_o(day) = Gsc x dr(day) x sum over minutes with the sun up of max(0, cos AOI_o)          cos AOI with tilt 90°
 ```
 
+N and S are the window's own direction: in the southern hemisphere the same two get the term, and the signed
+latitude flips which of them is sunny.
+
 Constants, all in `Coefficients.kt`:
 
-- `WINDOW_BEAM_SHARE` f = 0.26. PRIOR: fitted to PVGIS SARAH3 2005-2023 at Belgrade, Edinburgh and Seville
-  (this document, computed); per-site fits 0.21-0.55.
-- `VERTICAL_SKY_VIEW` = 0.5. FACT: isotropic sky, (1 + cos 90°) / 2 (Sandia, linked above).
+- `WINDOW_SUN_WEIGHT` w = 1.08. PRIOR: the one fitted number of this model, weight of the window's extraterrestrial
+  beam against Ra, fitted in-sample to PVGIS SARAH3 2005-2023 north and south windows at Belgrade, Edinburgh and
+  Seville (this document, computed); leave-one-site-out fits 0.69-1.55. It absorbs the isotropic-sky 0.5 and the
+  sites' cloud pattern; it is not a physical beam share.
 - Window azimuths N 180, E -90, S 0, W 90 (degrees from south, west positive). FACT: PVGIS convention, quoted
   above; a definition, not a measurement.
 - Solar constant, dr, declination, sunset angle: already in `Solar.kt` (FAO-56). FACT.
+- The ±66.0° clamp is a numerical guard derived from FAO-56's declination (4.5), not a model constant.
 - No other new constant. The engine stays deterministic: S depends only on latitude, date and the stored direction.
 
 Direction question, asked with the light on add and on bring-in (D136), indoor plants only:
@@ -375,9 +500,12 @@ Amends `docs/BRIEF.md:139` and `:141` (light term from lux and day length) as op
 
 ### Not recommended now
 
-- B alone: no new question, but south windows are worse than today (4.2).
+- B alone: no new question, best for east and west, but south windows are worse than today (4.2).
+- G with one w for all four: worse than B for east and west at two of three sites (4.2, 4.3).
+- G-dir: barely better than G-NS (worst 1.60 against 1.63) for three more fitted numbers, two of which come out as
+  zero.
 - L: too slow and a second learned state (5). Revisit as "both" if the sim shows a residual per spot.
-- Measured radiation (B2 of #200) on top of G: would add cloud seasonality (the remaining miss of open ground,
+- Measured radiation (B2 of #200) on top: would add cloud seasonality (the remaining miss of open ground,
   1.14-1.36), but needs weather for indoor plants. Not first.
 
 ## 7. Sim check plan
@@ -386,27 +514,38 @@ The sim's indoor truth uses `trueLux` x day length (`engine-sim/.../Truth.kt:195
 so the truth changes first:
 
 1. **Truth gains a window.** Per indoor truth plant draw a continuous azimuth (uniform 0-360°, not just the four
-   directions), a true beam share f_true wider than the PRIOR range (0.10-0.65), and a light-set day = add day.
-   True daily light: `trueLux x P(day) / P(addDay)` with `P = f_true x Rv(az_true) x (Rs / Ra) + (1 - f_true) x 0.5
-   x Rs`, Rs the archive's measured daily radiation (`radiation_mj`), so truth carries clouds the engine does not.
+   directions) and a true weight w_true wider than the PRIOR range (0.3-2.5), with the light-set day = add day.
+   True daily light: `trueLux x P(day) / P(addDay)` with `P = (Rs / Ra) x (Ra + w_true x Rv(az_true))`, Rs the
+   archive's measured daily radiation (`radiation_mj`), so truth carries clouds and east-west sun the engine does
+   not.
 2. **The person answers the direction** with the nearest of N/E/S/W, Not sure on a drawn share (for example 30 %),
    and a wrong neighbouring direction on a small drawn share.
-3. **Runs**: options A (today), B and G side by side on the same seeds; Belgrade, Edinburgh, Seville and a southern
-   site fetched with `engine-sim/tools/fetch_weather.py`; every archetype added on 21 December and on 21 June, as
-   #200 section 6 planned.
+3. **Runs**: options A (today), B, G and G-NS side by side on the same seeds; Belgrade, Edinburgh, Seville and
+   Sydney (-33.9, fetched with `engine-sim/tools/fetch_weather.py`) so the southern hemisphere is tested on real
+   weather; every archetype added on 21 December and on 21 June, as #200 section 6 planned.
 4. **Metrics**, per month and per true direction bucket: median ratio of predicted to true days between
    waterings; stress days; "still wet" answers; days until the two add-date runs' log K agree within 0.1.
-5. **Pass lines** (set before the run): G's monthly median interval ratio within 0.8-1.25 for every direction
-   bucket at every site after day 60; G not worse than A for any bucket; south-bucket stress days not above A's.
+5. **Pass lines** (set before the run): G-NS's monthly median interval ratio within 0.8-1.25 for every direction
+   bucket at every site after day 60; G-NS not worse than B for the east and west buckets nor than A for any
+   bucket; south-bucket stress days not above A's.
 6. **Engine unit tests**: Rv_N is zero on 21 December at 45 N and positive on 21 June; S for a south window at 37.4
-   N is larger in December than in June; a December-set and a June-set plant give the same use on the same day;
-   Not sure equals the mean of the four curves; a southern latitude mirrors north and south.
+   N is larger in December than in June; at Sydney (-33.9) S_N's June/December ratio is above Ra's (0.84 against
+   0.37, 4.5) and S_S's is below it; a December-set and a June-set
+   plant give the same use on the same day; Not sure equals the mean of the four curves; at 70 N the curve equals
+   the 66 N one and no division by zero occurs.
 
 ## 8. Open questions for the owner
 
-1. Accept option G (window direction question, Not sure as default) over option B, and the brief amendment it
-   needs?
-2. "Not sure" as the average of the four directions (smallest worst case) or as B (slightly smaller typical
-   error)? Recommended: the average.
-3. Spots away from the window: keep one curve per direction for every spot (K absorbs the rest), or let a Low light
-   spot use the sky curve (f = 0, i.e. B)? Recommended: one curve now; let the sim's per-bucket results decide.
+1. Should the app ask "Which way does the window face?" (north, east, south, west, or not sure) when a plant is
+   added or brought in? With an answer, a plant by a south window keeps nearly the same watering rhythm all year,
+   while one by a north, east or west window is expected to drink much more in summer than in winter. Without the
+   question, the app has to treat every window alike, and plants by south windows would be predicted to need far
+   more water in summer than they do.
+2. If you tick "not sure", should the app assume a mix of all four directions? That keeps the worst mistake
+   smaller (it never assumes a full summer jump for a plant that might be at a south window), at the cost of being
+   a little less exact for the most common, non-south windows. The alternative is to assume a north, east or west
+   window, which is usually closer but badly wrong for a south window.
+3. For a plant well back from the window, should the app use the same window direction as for one on the sill, or
+   treat it as getting only soft sky light, which changes with the seasons in a way closer to the same for every
+   direction? Recommended: the same direction for now, and let the simulator show whether back-of-room plants
+   need their own rule.

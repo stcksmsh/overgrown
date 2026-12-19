@@ -30,7 +30,6 @@ INDOOR_LIGHT_EXPONENT = 0.8
 LOGK_INITIAL_SD = 0.5
 PROCESS_VARIANCE_PER_DAY = 0.0001
 GSC = 0.082  # solar constant, MJ m-2 min-1 (FAO-56 eq. 21)
-SKY_VIEW_VERTICAL = (1 + math.cos(math.radians(90))) / 2  # isotropic sky, tilt 90 degrees
 
 
 def declination(j):
@@ -96,9 +95,9 @@ def carry(truth, model):
     return term(math.exp(max(r) - min(r)))
 
 
-def geometric(f, ra_h, ra_v):
-    """Option G: f x beam on the vertical plane + (1 - f) x isotropic sky share of Ra."""
-    return [f * v + (1 - f) * SKY_VIEW_VERTICAL * h for v, h in zip(ra_v, ra_h, strict=True)]
+def geometric(w, ra_h, ra_v):
+    """Option G: w x the extraterrestrial beam on the vertical plane + Ra. w = 0 is option B."""
+    return [w * v + h for v, h in zip(ra_v, ra_h, strict=True)]
 
 
 GLOBAL, DIFFUSE, RA, DL, RAV = {}, {}, {}, {}, {}
@@ -115,21 +114,38 @@ def jd(xs):
     return xs[JUN] / xs[DEC]
 
 
-def fit_f(keys):
-    """The f in 0.00-0.99 that minimises the summed squared log carry error over the given site-window pairs."""
+def fit_w(keys):
+    """The w in 0.00-3.00 (step 0.01) that minimises the summed squared log carry error over the site-window pairs.
+    In-sample: the same pairs are then scored."""
     best = None
-    for k in range(100):
-        f = k / 100
-        err = sum(math.log(carry(GLOBAL[s, p], geometric(f, RA[s], RAV[s, p]))) ** 2 for s, p in keys)
+    for k in range(301):
+        w = k / 100
+        err = sum(math.log(carry(GLOBAL[s, p], geometric(w, RA[s], RAV[s, p]))) ** 2 for s, p in keys)
         if best is None or err < best[1]:
-            best = (f, err)
+            best = (w, err)
     return best[0]
 
 
-F_ALL = fit_f([(s, p) for s in SITES for p in WINDOWS])
-F_SITE = {s: fit_f([(s, p) for p in WINDOWS]) for s in SITES}
-MODEL_G = {(s, p): geometric(F_ALL, RA[s], RAV[s, p]) if p in ASPECT else RA[s] for s in SITES for p in PLANES}
+W_ALL = fit_w([(s, p) for s in SITES for p in WINDOWS])
+W_SITE = {s: fit_w([(s, p) for p in WINDOWS]) for s in SITES}
+W_DIR = {p: fit_w([(s, p) for s in SITES]) for p in WINDOWS}
+W_LOSO = {s: fit_w([(o, p) for o in SITES if o != s for p in WINDOWS]) for s in SITES}
+MODEL_G = {(s, p): geometric(W_ALL, RA[s], RAV[s, p]) if p in ASPECT else RA[s] for s in SITES for p in PLANES}
+MODEL_D = {(s, p): geometric(W_DIR[p], RA[s], RAV[s, p]) if p in ASPECT else RA[s] for s in SITES for p in PLANES}
 NOT_SURE = {s: [sum(MODEL_G[s, p][m] for p in WINDOWS) / 4 for m in range(12)] for s in SITES}
+NOT_SURE_D = {s: [sum(MODEL_D[s, p][m] for p in WINDOWS) / 4 for m in range(12)] for s in SITES}
+# G-NS: the sun term on north and south windows only, one w fitted on those six pairs; east and west stay on Ra (B).
+SUN_WINDOWS = ["N", "S"]
+W_NS = fit_w([(s, p) for s in SITES for p in SUN_WINDOWS])
+W_NS_LOSO = {s: fit_w([(o, p) for o in SITES if o != s for p in SUN_WINDOWS]) for s in SITES}
+
+
+def ns_curve(w, s, p):
+    return geometric(w if p in SUN_WINDOWS else 0.0, RA[s], RAV[s, p])
+
+
+MODEL_NS = {(s, p): ns_curve(W_NS, s, p) if p in ASPECT else RA[s] for s in SITES for p in PLANES}
+NOT_SURE_NS = {s: [sum(MODEL_NS[s, p][m] for p in WINDOWS) / 4 for m in range(12)] for s in SITES}
 
 
 def table(header, rows):
@@ -160,11 +176,13 @@ def t_ratios():
         for p in PLANES:
             truth = term(jd(GLOBAL[s, p]))
             today, b, g = term(jd(DL[s])), term(jd(RA[s])), term(jd(MODEL_G[s, p]))
+            d, ns = term(jd(MODEL_D[s, p])), term(jd(MODEL_NS[s, p]))
             rows.append([s.capitalize(), p, f"{jd(GLOBAL[s, p]):.2f}", f"{jd(DIFFUSE[s, p]):.2f}", f"{truth:.2f}",
-                         f"{today:.2f}", f"{b:.2f}", f"{g:.2f}",
-                         f"{truth / today:.2f}", f"{truth / b:.2f}", f"{truth / g:.2f}"])
+                         f"{today:.2f}", f"{b:.2f}", f"{g:.2f}", f"{d:.2f}",
+                         f"{truth / today:.2f}", f"{truth / b:.2f}", f"{truth / g:.2f}", f"{truth / d:.2f}",
+                         f"{truth / ns:.2f}"])
     return table(["site", "plane", "PVGIS Jun/Dec", "diffuse only", "true term", "today term", "B term", "G term",
-                  "miss today", "miss B", "miss G"], rows)
+                  "G-dir term", "miss today", "miss B", "miss G", "miss G-dir", "miss G-NS"], rows)
 
 
 def t_solstice():
@@ -177,8 +195,28 @@ def t_solstice():
 
 
 def t_fit():
-    rows = [["all three", f"{F_ALL:.2f}"]] + [[s.capitalize(), f"{F_SITE[s]:.2f}"] for s in SITES]
-    return table(["fitted on", "f"], rows)
+    rows = [["all 12 site-windows", f"{W_ALL:.2f}"]]
+    rows += [[f"{s.capitalize()} only", f"{W_SITE[s]:.2f}"] for s in SITES]
+    rows += [[f"{p} windows only (G-dir)", f"{W_DIR[p]:.2f}"] for p in WINDOWS]
+    rows += [[f"all but {s.capitalize()}", f"{W_LOSO[s]:.2f}"] for s in SITES]
+    rows += [["N and S windows, all sites (G-NS)", f"{W_NS:.2f}"]]
+    rows += [[f"N and S windows, all but {s.capitalize()}", f"{W_NS_LOSO[s]:.2f}"] for s in SITES]
+    return table(["fitted on", "w"], rows)
+
+
+def t_holdout():
+    """Each site scored with the w fitted on the other two."""
+    rows = []
+    for s in SITES:
+        for p in WINDOWS:
+            g = GLOBAL[s, p]
+            held = geometric(W_LOSO[s], RA[s], RAV[s, p])
+            held_ns = ns_curve(W_NS_LOSO[s], s, p)
+            rows.append([s.capitalize(), p, f"{carry(g, RA[s]):.2f}", f"{W_LOSO[s]:.2f}",
+                         f"{carry(g, MODEL_G[s, p]):.2f}", f"{carry(g, held):.2f}", f"{W_NS_LOSO[s]:.2f}",
+                         f"{carry(g, MODEL_NS[s, p]):.2f}", f"{carry(g, held_ns):.2f}"])
+    return table(["held-out site", "window", "B", "G w, other two", "G in-sample", "G held out",
+                  "G-NS w, other two", "G-NS in-sample", "G-NS held out"], rows)
 
 
 def t_carry():
@@ -187,15 +225,30 @@ def t_carry():
         for p in PLANES:
             g = GLOBAL[s, p]
             rows.append([s.capitalize(), p, f"{carry(g, DL[s]):.2f}", f"{carry(g, RA[s]):.2f}",
-                         f"{carry(g, MODEL_G[s, p]):.2f}",
-                         f"{carry(g, NOT_SURE[s]):.2f}" if p in ASPECT else "-"])
-    return table(["site", "true plane", "today", "B", "G, own direction", "G, Not sure"], rows)
+                         f"{carry(g, MODEL_G[s, p]):.2f}", f"{carry(g, MODEL_D[s, p]):.2f}",
+                         f"{carry(g, MODEL_NS[s, p]):.2f}",
+                         f"{carry(g, NOT_SURE[s]):.2f}" if p in ASPECT else "-",
+                         f"{carry(g, NOT_SURE_NS[s]):.2f}" if p in ASPECT else "-"])
+    return table(["site", "true plane", "today", "B", "G", "G-dir", "G-NS", "G Not sure", "G-NS Not sure"], rows)
+
+
+def t_own():
+    """Each model with the right direction: worst and rms carry over the 12 site-windows."""
+    rows = []
+    for name, model in [("today", lambda s, _p: DL[s]), ("B", lambda s, _p: RA[s]), ("G", lambda s, p: MODEL_G[s, p]),
+                        ("G-dir", lambda s, p: MODEL_D[s, p]), ("G-NS", lambda s, p: MODEL_NS[s, p])]:
+        errs = [math.log(carry(GLOBAL[s, p], model(s, p))) for s in SITES for p in WINDOWS]
+        rms = math.exp(math.sqrt(sum(e * e for e in errs) / len(errs)))
+        rows.append([name, f"{math.exp(max(errs)):.2f}", f"{rms:.2f}"])
+    return table(["model, direction known", "worst carry, 12 site-windows", "rms carry"], rows)
 
 
 def t_not_sure():
     rows = []
     for name, model in [("today (day length)", lambda s: DL[s]), ("B (Ra)", lambda s: RA[s]),
-                        ("G average of N, E, S, W", lambda s: NOT_SURE[s])]:
+                        ("G average of N, E, S, W", lambda s: NOT_SURE[s]),
+                        ("G-dir average of N, E, S, W", lambda s: NOT_SURE_D[s]),
+                        ("G-NS average of N, E, S, W", lambda s: NOT_SURE_NS[s])]:
         errs = [math.log(carry(GLOBAL[s, p], model(s))) for s in SITES for p in WINDOWS]
         rms = math.exp(math.sqrt(sum(e * e for e in errs) / len(errs)))
         rows.append([name, f"{math.exp(max(errs)):.2f}", f"{rms:.2f}"])
@@ -242,6 +295,42 @@ def posterior_sd_b(start, interval, obs_sd, days, lat=SITES["belgrade"], prior_b
     return math.sqrt(p11)
 
 
+def t_learn_prior():
+    rows = []
+    for prior in (0.25, 0.5, 1.0):
+        for interval in (7, 14):
+            sd120 = posterior_sd_b(SOLSTICE_DEC, interval, 0.5, 120, prior_b_sd=prior)
+            sd365 = posterior_sd_b(SOLSTICE_DEC, interval, 0.5, 365, prior_b_sd=prior)
+            rows.append([f"{prior:.2f}", str(interval), f"{sd120:.2f}", f"{sd120 / prior:.2f}", f"{sd365:.2f}",
+                         f"{1.0 / sd120:.1f}", f"{1.0 / sd365:.1f}"])
+    return table(["prior sd(b)", "days between answers", "sd(b) day 120", "share of prior left", "sd(b) day 365",
+                  "S-N gap / sd, day 120", "S-N gap / sd, day 365"], rows)
+
+
+SOUTHERN = {"Sydney": -33.9, "Belgrade mirrored": -44.8}
+
+
+def t_southern():
+    """No PVGIS data south of the equator here: the curves only, to show they mirror."""
+    rows = []
+    for name, lat in SOUTHERN.items():
+        r = month_mean(lambda j, lat=lat: ra(lat, j))
+        cells = [name, f"{lat:.1f}", f"{jd(r):.2f}"]
+        for p in WINDOWS:
+            v = month_mean(lambda j, lat=lat, p=p: ra_vertical(lat, j, ASPECT[p]))
+            cells.append(f"{jd(geometric(W_ALL, r, v)):.2f}")
+        rows.append(cells)
+    return table(["site", "latitude", "Ra Jun/Dec"] + [f"G {p} Jun/Dec" for p in WINDOWS], rows)
+
+
+def t_polar():
+    rows = []
+    for lat in (60.0, 65.0, 66.0, 66.5, 67.0):
+        low = min(ra(lat, j) for j in range(1, 366))
+        rows.append([f"{lat:.1f}", f"{low:.2f}"])
+    return table(["latitude", "lowest daily Ra in the year, MJ/m²"], rows)
+
+
 def t_learn():
     rows = []
     for start, label in [(SOLSTICE_DEC, "21 Dec"), (80, "21 Mar"), (SOLSTICE_JUN, "21 Jun")]:
@@ -256,6 +345,7 @@ def t_learn():
 TABLES = {
     "irradiation": t_irradiation, "curves": t_curves, "solstice": t_solstice, "ratios": t_ratios, "fit": t_fit, "carry": t_carry,
     "not-sure": t_not_sure, "geometry": t_geometry, "amplitude": t_amplitude, "learn": t_learn,
+    "learn-prior": t_learn_prior, "holdout": t_holdout, "southern": t_southern, "polar": t_polar, "own": t_own,
 }
 
 
