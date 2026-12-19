@@ -45,7 +45,6 @@ object Learning {
 
     private val maxVariance = C.LOGK_INITIAL_SD * C.LOGK_INITIAL_SD
     private val logKMin = ln(C.K_MIN)
-    private val logKMax = ln(C.K_MAX)
 
     /**
      * Depletion band for an answer, as [low, high]. A band reaching 1.0 ("Bone dry", and the quick
@@ -88,6 +87,7 @@ object Learning {
      * @param drySideFast act on "drier than predicted" at once and wait on "wetter" (drought kills
      *   faster). Otherwise the reverse: "too wet" acts at once.
      * @param fastObservation use the smaller observation noise (an undrained pot reported too wet).
+     * @param kMax upper clamp on K; [WaterBalance.kMax] for the plant (D127).
      */
     fun update(
         b: KBelief,
@@ -95,6 +95,7 @@ object Learning {
         moisture: Moisture,
         drySideFast: Boolean,
         fastObservation: Boolean = false,
+        kMax: Double = C.K_MAX,
     ): AnswerUpdate {
         val r = if (fastObservation) C.OBSERVATION_SD_FAST else C.OBSERVATION_SD
         val d = predictedDepletion.coerceAtLeast(C.MIN_PREDICTED_DEPLETION)
@@ -136,7 +137,7 @@ object Learning {
             return AnswerUpdate(b.copy(logKVariance = post.variance.coerceIn(1e-6, p)), predictedDepletion)
         }
         val belief = KBelief(
-            logKMean = (b.logKMean + post.mean).coerceIn(logKMin, logKMax),
+            logKMean = (b.logKMean + post.mean).coerceIn(logKMin, ln(kMax)),
             logKVariance = post.variance.coerceIn(1e-6, maxVariance),
             pendingIncrease = pendingIncrease,
             pendingDecrease = pendingDecrease,

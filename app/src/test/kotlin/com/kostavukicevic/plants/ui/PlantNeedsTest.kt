@@ -99,17 +99,23 @@ class PlantNeedsTest {
         press(R.string.wizard_next_pot)
         compose.onNode(hasSetTextAction() and hasText(s(R.string.wizard_pot_width))).performScrollTo().performTextInput("14")
         compose.onNode(hasSetTextAction() and hasText(s(R.string.wizard_plant_width))).performScrollTo().performTextInput("20")
-        press(R.string.wizard_next_exposure)
+        // The light question has not been shown yet: no warning on the step before it.
+        absent(s(R.string.needs_more_light))
+        press(R.string.wizard_next_light)
 
         shows(s(R.string.needs_title))
-        shows(s(R.string.needs_light, s(R.string.light_high)))
+        shows(s(R.string.needs_light, s(R.string.wizard_light_high)))
         shows(s(R.string.needs_min_temp, lowest(4.4)))
-        absent(s(R.string.needs_more_light))
-        tap(R.string.light_medium)
         shows(s(R.string.needs_more_light))
-        tap(R.string.light_high)
+        press(R.string.back)
         absent(s(R.string.needs_more_light))
-        tap(R.string.light_direct)
+        press(R.string.wizard_next_light)
+        shows(s(R.string.needs_more_light))
+        tap(R.string.wizard_light_high)
+        absent(s(R.string.needs_more_light))
+        tap(R.string.wizard_light_medium)
+        shows(s(R.string.needs_more_light))
+        tap(R.string.wizard_light_direct)
         absent(s(R.string.needs_more_light))
     }
 
@@ -131,7 +137,7 @@ class PlantNeedsTest {
         shows(s(R.string.needs_frost_tender))
         // Outdoors the light need shows without the room wording, and is not compared.
         shows(s(R.string.needs_light, s(R.string.needs_light_outdoor_high)))
-        absent(s(R.string.needs_light, s(R.string.light_high)))
+        absent(s(R.string.needs_light, s(R.string.wizard_light_high)))
         absent(s(R.string.needs_more_light))
         shows(s(R.string.needs_colder, lowest(4.0)))
         absent(s(R.string.needs_no_forecast))
@@ -150,7 +156,7 @@ class PlantNeedsTest {
         start(indoors, WizardTest.FIXTURE_DB)
         press(R.string.wizard_next_where)
         press(R.string.wizard_next_pot)
-        press(R.string.wizard_next_exposure)
+        press(R.string.wizard_next_light)
         shows(s(R.string.needs_light_none))
         shows(s(R.string.needs_min_temp_none))
         shows(s(R.string.needs_humidity_none))
@@ -181,7 +187,7 @@ class PlantNeedsTest {
         start(unknown, WizardTest.FIXTURE_DB)
         press(R.string.wizard_next_where)
         press(R.string.wizard_next_pot)
-        press(R.string.wizard_next_exposure)
+        press(R.string.wizard_next_light)
         shows(s(R.string.needs_nothing_known))
         absent(s(R.string.needs_light_none))
     }
@@ -193,11 +199,11 @@ class PlantNeedsTest {
         start(id)
         press(R.string.wizard_next_where)
         press(R.string.wizard_next_pot)
-        press(R.string.wizard_next_exposure)
+        press(R.string.wizard_next_light)
         shows(s(R.string.needs_title))
-        shows(s(R.string.needs_light, s(R.string.light_high)))
+        shows(s(R.string.needs_light, s(R.string.wizard_light_high)))
         shows(s(R.string.needs_more_light))
-        tap(R.string.light_high)
+        tap(R.string.wizard_light_high)
         absent(s(R.string.needs_more_light))
     }
 
@@ -222,7 +228,7 @@ class PlantNeedsTest {
         start(save(plant("Fern", bathroom, archetype = "indoor-moisture-loving", light = "MEDIUM")))
         press(R.string.wizard_next_where)
         press(R.string.wizard_next_pot)
-        press(R.string.wizard_next_exposure)
+        press(R.string.wizard_next_light)
         shows(s(R.string.needs_humidity_high))
     }
 
@@ -244,7 +250,7 @@ class PlantNeedsTest {
         start(save(plant("Snake plant", kitchen, slug = "dracaena-trifasciata", archetype = "indoor-succulent", light = "HIGH")))
         press(R.string.wizard_next_where)
         press(R.string.wizard_next_pot)
-        press(R.string.wizard_next_exposure)
+        press(R.string.wizard_next_light)
         shows(s(R.string.needs_humidity_low))
         absent(s(R.string.needs_humid_dry_air))
     }

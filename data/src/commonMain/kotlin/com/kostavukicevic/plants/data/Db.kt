@@ -38,8 +38,8 @@ data class PlaceEntity(
     val rainExposure: String = "OPEN",
     val windExposure: String = "NORMAL",
     /**
-     * The light at an indoor spot where an outdoor plant stays for a cold spell (a LightClass name; null reads as
-     * MEDIUM). A plant that lives indoors has its own light since version 5.
+     * The light a plant is preselected with when it is brought in here, and the fallback for a plant with no light of
+     * its own (a LightClass name; null reads as MEDIUM). The plant's own light is [PlantEntity.lightClass], since version 5 (D136).
      */
     val lightClass: String? = null,
     /** Not read since version 5: light belongs to each plant. Kept so older rows stay as they were. */
@@ -80,6 +80,10 @@ data class PlantEntity(
     val lux: Double? = null,
     /** One of the plant's own photos, shown in place of its glyph; null shows the glyph. */
     val pictureId: Long? = null,
+    /** Indoors, the way the plant's window faces: a WindowFacing name, or null where the person is not sure (D141). */
+    val windowFacing: String? = null,
+    /** The day the plant's light was last set or confirmed, which the light's seasonal curve starts from (D141). */
+    val lightSetOn: String? = null,
 )
 
 @Serializable
@@ -265,16 +269,17 @@ interface GardenDao {
         PlaceEntity::class, PlantEntity::class, EventEntity::class, WeatherDayEntity::class,
         ClimatologyEntity::class, ResponseEntity::class, CalibrationEntity::class, PhotoEntity::class,
     ],
-    version = 8,
+    version = 9,
     // 2 adds the photo table and changes nothing else. 3 adds plant.addedOn and plant.potChangedOn, null on existing rows.
     // 4 adds plant.potWidthCm, null on existing rows. 5 adds plant.lightClass and plant.lux, copied from the plant's place.
     // 6 adds plant.pictureId, null on existing rows, so every plant keeps its glyph. 7 adds event.placeId, null on
     // existing rows, so no plant is inside. 8 adds place.warmth, WARM on existing rows, the temperature the engine
-    // assumed before, so no plan changes on upgrade.
+    // assumed before, so no plan changes on upgrade. 9 adds plant.windowFacing, null (not sure), and plant.lightSetOn, the
+    // upgrade day, so the light on the upgrade day is what it was before (D141).
     autoMigrations = [
         AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4),
         AutoMigration(from = 4, to = 5, spec = LightToPlant::class), AutoMigration(from = 5, to = 6),
-        AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8),
+        AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9, spec = LightSetOnUpgrade::class),
     ],
 )
 @ConstructedBy(GardenDbConstructor::class)
@@ -293,6 +298,17 @@ class LightToPlant : AutoMigrationSpec {
             "UPDATE plant SET lightClass = (SELECT lightClass FROM place WHERE place.id = plant.placeId), " +
                 "lux = (SELECT lux FROM place WHERE place.id = plant.placeId)",
         )
+    }
+}
+
+/**
+ * Every plant's light counts as set on the upgrade day: its light that day is the day-length one it had before, the
+ * days before keep the day length, and the seasonal curve starts from there (D141). Its add day would move the plan on
+ * the upgrade day itself for a plant added in another season.
+ */
+class LightSetOnUpgrade : AutoMigrationSpec {
+    override fun onPostMigrate(connection: SQLiteConnection) {
+        connection.execSQL("UPDATE plant SET lightSetOn = date('now', 'localtime')")
     }
 }
 

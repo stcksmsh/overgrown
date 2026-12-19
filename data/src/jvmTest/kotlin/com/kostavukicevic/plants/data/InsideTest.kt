@@ -146,6 +146,18 @@ class InsideTest {
     }
 
     @Test
+    fun broughtInItPlansWithItsOwnLightOverTheLightItsSpotStored() {
+        val dim = livingRoom.copy(lightClass = LightClass.LOW.name)
+        val events = listOf(ev(1, 1, 0, "WATERED"), ev(2, 1, 1, "BROUGHT_IN", placeId = 2))
+        val own = status(plant(1, light = LightClass.HIGH.name), events, 3, listOf(balcony, dim))
+        assertEquals(LightClass.HIGH, (own.engine.place as Place.Indoor).lightClass)
+        // A plant brought in before it had a light of its own keeps the light the spot stored then.
+        val older = status(plant(1), events, 3, listOf(balcony, dim))
+        assertEquals(LightClass.LOW, (older.engine.place as Place.Indoor).lightClass)
+        assertNotEquals(older.state.depletion, own.state.depletion)
+    }
+
+    @Test
     fun aDeletedPlaceLeavesThePlantOutside() {
         val events = listOf(ev(1, 1, 0, "WATERED"), ev(2, 1, 2, "BROUGHT_IN", placeId = 2))
         val gone = status(plant(1), events, 5, listOf(balcony))
@@ -238,7 +250,7 @@ class InsideTest {
         val (plantId, inPlace) = a.seed()
         a.broughtInside(plantId, inPlace)
         val exported = a.exportJson("0.1.0")
-        assertTrue("\"version\": 4" in exported)
+        assertTrue("\"version\": 5" in exported)
 
         val b = garden("v4-b")
         b.importJson(exported)
@@ -251,7 +263,7 @@ class InsideTest {
         val a = garden("v3-a")
         val (plantId, _) = a.seed()
         a.watered(plantId, ranOutOfBottom = true)
-        val v3 = a.exportJson("0.1.0").replace("\"version\": 4", "\"version\": 3")
+        val v3 = a.exportJson("0.1.0").replace("\"version\": 5", "\"version\": 3")
 
         val b = garden("v3-b")
         b.importJson(v3)
@@ -264,7 +276,7 @@ class InsideTest {
         val a = garden("v3-bad-a")
         val (plantId, inPlace) = a.seed()
         a.broughtInside(plantId, inPlace)
-        val v3 = a.exportJson("0.1.0").replace("\"version\": 4", "\"version\": 3")
+        val v3 = a.exportJson("0.1.0").replace("\"version\": 5", "\"version\": 3")
         assertFailsWith<IllegalArgumentException> { garden("v3-bad-b").importJson(v3) }
     }
 

@@ -38,6 +38,7 @@ import com.kostavukicevic.plants.Graph
 import com.kostavukicevic.plants.R
 import com.kostavukicevic.plants.data.PlaceEntity
 import com.kostavukicevic.plants.data.PlantEntity
+import com.kostavukicevic.plants.data.alertEvents
 import com.kostavukicevic.plants.engine.Action
 import com.kostavukicevic.plants.engine.PromptReason
 import com.kostavukicevic.plants.ui.theme.Overgrown
@@ -120,13 +121,16 @@ class PictureScreenshotTest(private val dark: Boolean) {
     fun today() {
         val pothos = plant("Pothos", "indoor-tropical-foliage", picture = true)
         val fern = plant("Fern", "indoor-moisture-loving", picture = false)
+        val list = listOf(
+            fixture("Pothos", Action.WaterNow(680, PromptReason.DRY_BY_MODEL), depletion = 0.8, plant = pothos),
+            fixture("Fern", next = LocalDate(2026, 11, 28), depletion = 0.45, plant = fern),
+        )
         show {
-            TodayContent(
-                listOf(
-                    fixture("Pothos", Action.WaterNow(680, PromptReason.DRY_BY_MODEL), depletion = 0.8, plant = pothos),
-                    fixture("Fern", next = LocalDate(2026, 11, 28), depletion = 0.45, plant = fern),
-                ),
-                TODAY, onPlant = {}, onAdd = {}, onWatered = { _, _ -> }, onAnswer = { _, _ -> },
+            HomeContent(
+                list,
+                TODAY,
+                alertEvents(list, TODAY),
+                onPlant = {}, onAdd = {}, onWatered = { _, _ -> }, onAnswer = { _, _ -> },
             ) { FixedWeather() }
         }
         waitFor(hasContentDescription(s(R.string.photo_of_plant, "Pothos")))
@@ -179,6 +183,8 @@ class PictureScreenshotTest(private val dark: Boolean) {
         waitFor(hasText(s(R.string.photo_gallery)))
         compose.onNodeWithText(s(R.string.photo_gallery)).performClick()
         waitFor(hasText(s(R.string.photo_use_question, "Fern")))
+        // The Photos card decodes the new photo off the main thread; until it lands, the page behind the dialog changes.
+        waitFor(hasContentDescription(s(R.string.photo_description, ""), substring = true))
         compose.waitForIdle()
         captureScreenRoboImage("src/test/snapshots/picture_prompt_$suffix.png", roborazziOptions = exact)
     }

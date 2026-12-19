@@ -48,6 +48,7 @@ import com.kostavukicevic.plants.data.AlertEvent
 import com.kostavukicevic.plants.data.BeforeYouGo
 import com.kostavukicevic.plants.data.PlantStatus
 import com.kostavukicevic.plants.data.WaterBefore
+import com.kostavukicevic.plants.engine.Action
 import com.kostavukicevic.plants.engine.Moisture
 import com.kostavukicevic.plants.ui.theme.Overgrown
 import com.kostavukicevic.plants.ui.theme.Radius
@@ -57,7 +58,8 @@ import kotlinx.datetime.LocalDate
 
 /**
  * "Before you go" on Today, from saving a trip to the end of its leave day: the plants to water, the plants to protect
- * from the weather while away, and those fine until the return. Each line is ticked once done, by [onWatered] (which
+ * from the weather while away, those held today that are due while away, and those fine until the return, then, for a
+ * trip back after the forecast, that the later days use typical weather. Each line is ticked once done, by [onWatered] (which
  * logs a watering, with the answer to [ranOutAnswers] for a pot with holes), [onMoist] (a soil check line's "Still moist", which logs that answer) or [onTick], and a ticked
  * line is unticked by tapping it ([onUntick]). [ticked] and [unticked] are the changes not yet stored; [ticked] maps a
  * tick to true when it was "Still moist". A protect line opens its "What to do" page by [onOpen]. All ticked, the card
@@ -78,7 +80,7 @@ internal fun BeforeYouGoCard(
     val c = LocalContext.current
     val ink = Overgrown.colors.ink
     val done = plan.ticks + ticked.keys - unticked
-    val lines = plan.water.map { it.tick } + plan.protect.map { it.tick }
+    val lines = plan.lines
     // The water line whose Watered was tapped on a pot with holes: it asks whether water ran out before logging.
     var asking by remember { mutableStateOf<String?>(null) }
     Column(
@@ -134,15 +136,22 @@ internal fun BeforeYouGoCard(
                 onOpen = { onOpen(p.event) },
             )
         }
-        if (plan.fine.isNotEmpty()) {
-            val names = plan.fine.map { it.name }.reduce { acc, n -> stringResource(R.string.today_day_list, acc, n) }
-            val fine = stringResource(R.string.before_fine, names)
-            Text(
-                plan.forecastEnd?.let { stringResource(R.string.before_forecast_end, fine, Texts.night(it)) } ?: fine,
-                style = Type.secondary,
-                color = Overgrown.colors.muted,
+        for (h in plan.held) {
+            TickLine(
+                text = stringResource(R.string.before_held, h.status.plant.name, Texts.action(c, Action.Hold(h.reason))),
+                ticked = h.tick in done,
+                action = stringResource(R.string.before_held_ok),
+                actionLabel = stringResource(R.string.before_protect_label, h.status.plant.name),
+                state = stringResource(R.string.before_done),
+                onTick = { onTick(h.tick) },
+                onUntick = { onUntick(h.tick) },
             )
         }
+        if (plan.fine.isNotEmpty()) {
+            val names = plan.fine.map { it.name }.reduce { acc, n -> stringResource(R.string.today_day_list, acc, n) }
+            Text(stringResource(R.string.before_fine, names), style = Type.secondary, color = Overgrown.colors.muted)
+        }
+        plan.forecastEnd?.let { Text(stringResource(R.string.away_typical, Texts.night(c, it)), style = Type.secondary, color = Overgrown.colors.muted) }
     }
 }
 

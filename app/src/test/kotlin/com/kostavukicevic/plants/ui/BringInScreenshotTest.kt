@@ -30,7 +30,7 @@ import kotlin.time.Instant
 
 /**
  * The bring-in flow (D115): the cold event's Details page, the card on Today first time and later, the spot chooser
- * with two saved spots and with a new one, and the take-out card (D110). Light
+ * with two saved spots, the light asked for a picked one (D136) and a new one, and the take-out card (D110). Light
  * and dark at 1.0x, and light at 2.0x font scale. Any changed pixel fails.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
@@ -76,15 +76,29 @@ class BringInScreenshotTest(private val dark: Boolean, private val fontScale: Fl
     @Test
     fun chooserWithTwoSavedSpots() = capture("bring_in_chooser") {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.grid * 2)) {
-            BringInChooser(listOf(hall, kitchen), "Indoors", onSpot = {}, onChange = {}, onNewSpot = { _, _, _ -> })
+            BringInChooser("Boris", listOf(hall, kitchen), "Indoors", ownLight = null, onSpot = { _, _, _ -> }, onChange = {}, onNewSpot = { _, _, _, _ -> })
+        }
+    }
+
+    /** A saved spot just picked: the plant's light there, starting from the light the hall stored. */
+    @Test
+    fun lightStep() = capture("bring_in_light_step") {
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.grid * 2)) {
+            BringInChooser("Boris", listOf(hall, kitchen), "Indoors", ownLight = null, onSpot = { _, _, _ -> }, onChange = {}, onNewSpot = { _, _, _, _ -> }, startSpot = hall.id)
         }
     }
 
     @Test
     fun newSpot() = capture("bring_in_new_spot") {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.grid * 2)) {
-            BringInChooser(emptyList(), "Indoors", onSpot = {}, onChange = {}, onNewSpot = { _, _, _ -> }, startAdding = true)
+            BringInChooser("Boris", emptyList(), "Indoors", ownLight = null, onSpot = { _, _, _ -> }, onChange = {}, onNewSpot = { _, _, _, _ -> }, startAdding = true)
         }
+    }
+
+    /** The window's direction, asked with the light in the wizard and here, Not sure to start (D141). */
+    @Test
+    fun windowFacing() = capture("window_facing") {
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.grid * 2)) { WindowFacingChoice(null) {} }
     }
 
     @Test

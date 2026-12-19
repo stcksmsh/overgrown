@@ -6,12 +6,19 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
+import javax.xml.parsers.DocumentBuilderFactory
 
 /** The nearest-city lookup over the shipped Natural Earth list. */
 class CitiesTest {
 
     // Gradle runs unit tests from the module directory, as the screenshot tests' paths assume.
     private val cities = parseCities(File("src/main/assets/cities.tsv").readText())
+
+    /** R.string.wizard_city_far as the English strings file has it; this plain JUnit test has no Context to resolve it. */
+    private val far = DocumentBuilderFactory.newInstance().newDocumentBuilder().parse(File("src/main/res/values/strings_wizard.xml"))
+        .documentElement.getElementsByTagName("string").let { all ->
+            (0 until all.length).map { all.item(it) }.single { it.attributes.getNamedItem("name").nodeValue == "wizard_city_far" }.textContent
+        }
 
     @Test
     fun theListIsTheWholeNaturalEarthSet() {
@@ -23,7 +30,7 @@ class CitiesTest {
         val n = nearestCity(cities, 44.82, 20.46)!!
         assertEquals(City("Belgrade", "Serbia", 44.82, 20.47), n.city)
         assertEquals(0.79, n.km, 0.01)
-        assertEquals("Belgrade, Serbia", cityLabel(n))
+        assertEquals("Belgrade, Serbia", cityLabel(n, far))
     }
 
     @Test
@@ -31,7 +38,7 @@ class CitiesTest {
         val n = nearestCity(cities, 30.0, -40.0)!!
         assertEquals("Horta", n.city.name)
         assertEquals(1408.4, n.km, 0.5)
-        assertEquals("Horta, Portugal (1408 km)", cityLabel(n))
+        assertEquals("Horta, Portugal (1408 km)", cityLabel(n, far))
     }
 
     @Test

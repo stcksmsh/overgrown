@@ -35,7 +35,8 @@ import java.util.TimeZone
 import kotlin.time.Instant
 
 /**
- * Golden images of "Going away" (D95), light at 1.0x: Today with the entry, the sheet open, and the banner while away.
+ * Golden images of "Going away" (D95), light at 1.0x: Today with the entry, the sheet open, and the banner while away;
+ * and the sheet with every return day (D137) at 1.0x and 2.0x.
  * Thursday 26 November 2026 at 17:00, so the sheet leaves tomorrow.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -76,7 +77,7 @@ class AwayScreenshotTest {
     private fun s(id: Int) = compose.activity.getString(id)
 
     private fun show() = compose.setContent {
-        OvergrownTheme(dark = false) { TodayScreen(onPlant = {}, onAdd = {}, onPlaces = {}, onSettings = {}) }
+        OvergrownTheme(dark = false) { HomeScreen(onPlant = {}, onAdd = {}, onPlaces = {}, onSettings = {}) }
     }
 
     private fun waitFor(text: String) = compose.waitUntil(10_000) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
@@ -87,9 +88,18 @@ class AwayScreenshotTest {
     }
 
     @OptIn(ExperimentalRoborazziApi::class)
-    private fun capture(name: String) {
+    private fun capture(name: String, scale: String = "1.0") {
         compose.waitForIdle()
-        captureScreenRoboImage("src/test/snapshots/away_${name}_light_1.0x.png", roborazziOptions = exact)
+        captureScreenRoboImage("src/test/snapshots/away_${name}_light_${scale}x.png", roborazziOptions = exact)
+    }
+
+    /** The sheet with every return day: "Longer…" tapped. */
+    private fun openLonger() {
+        show()
+        open()
+        waitFor(s(R.string.away_longer))
+        compose.onNodeWithText(s(R.string.away_longer)).performScrollTo().performClick()
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText(s(R.string.away_longer))).fetchSemanticsNodes().isEmpty() }
     }
 
     @Test
@@ -109,8 +119,22 @@ class AwayScreenshotTest {
     }
 
     @Test
+    fun longerSheet() {
+        openLonger()
+        capture("longer")
+    }
+
+    @Test
+    @Config(qualifiers = "w400dp-h800dp-xhdpi", fontScale = 2.0f)
+    fun longerSheetAtLargeText() {
+        openLonger()
+        capture("longer", scale = "2.0")
+    }
+
+    @Test
     fun banner() {
-        runBlocking { g.garden.setAway(AwayPeriod(LocalDate(2026, 11, 27), LocalDate(2026, 11, 30))) }
+        // Left today: a trip leaving tomorrow is still upcoming (D137).
+        runBlocking { g.garden.setAway(AwayPeriod(LocalDate(2026, 11, 26), LocalDate(2026, 11, 30))) }
         show()
         waitFor(compose.activity.getString(R.string.away_until, "Monday"))
         capture("banner")

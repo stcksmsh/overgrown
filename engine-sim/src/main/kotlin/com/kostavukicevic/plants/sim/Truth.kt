@@ -7,6 +7,7 @@ import com.kostavukicevic.plants.engine.PotMaterial
 import com.kostavukicevic.plants.engine.RainExposure
 import com.kostavukicevic.plants.engine.Solar
 import com.kostavukicevic.plants.engine.WaterBalance
+import com.kostavukicevic.plants.engine.WaterStrategy
 import kotlinx.datetime.LocalDate
 import kotlin.math.PI
 import kotlin.math.cos
@@ -27,6 +28,8 @@ data class ObsDay(
     val rhPct: Double,
     /** FAO Penman-Monteith ET0 from real radiation, wind and humidity. */
     val et0Mm: Double,
+    /** Measured shortwave radiation, MJ m-2; NaN where a test gives none. */
+    val radiationMj: Double = Double.NaN,
 )
 
 /**
@@ -76,6 +79,17 @@ data class TruthPlant(
     val excessShareWhenDry: Double,
     /** How sharply the taken-up excess falls as the mix dries; 1 is linear in depletion, more falls faster at first. */
     val excessDryingExponent: Double,
+    /** Indoor only: the window's direction, degrees from south with west positive (PVGIS), any angle. */
+    val windowAzimuthDeg: Double = 0.0,
+    /** Indoor only: how much of the window's direct sun reaches the plant, against the diffuse light. */
+    val windowWeight: Double = 0.0,
+    /**
+     * The day [trueLux] was measured. Null keeps the older truth, light from day length alone; set, the light follows
+     * the window and the measured weather (D141).
+     */
+    val lightSetOn: LocalDate? = null,
+    /** The site's mean Rs/Ra, so [trueLux] stands for a day of typical weather, not the set day's own clouds. */
+    val siteClearness: Double = 1.0,
 ) {
     /**
      * Water above the settled full weight just after a drained watering of the pot at [depletionBefore], ml; none
@@ -97,7 +111,7 @@ data class TruthPlant(
 
     companion object {
         fun draw(plant: Plant, rng: Random): TruthPlant {
-            val terracotta = plant.pot.material == PotMaterial.UNGLAZED_TERRACOTTA
+            val terracotta = plant.pot.material == PotMaterial.UNGLAZED_TERRACOTTA || plant.pot.material == PotMaterial.POROUS
             val place = plant.place
             val capture = when ((place as? Place.Outdoor)?.rainExposure) {
                 RainExposure.OPEN -> rng.uniform(0.6, 1.0)
@@ -117,9 +131,10 @@ data class TruthPlant(
                 trueLux = lux,
                 lightExponent = rng.uniform(0.75, 0.95),
                 indoorUseMultiplier = exp(rng.gaussian() * 0.4),
-                // Drawn last and only where it applies, so the other plants keep their draws. Wider than
-                // and centred above the engine's INDOOR_DRYING_SHARE, so the engine is not graded against itself.
-                rewettingShare = if (dries) rng.uniform(0.4, 1.0) else 1.0,
+                // Drawn after the draws older than it and only where it applies, so the other plants keep their
+                // draws. Wider than and centred above the engine's drying shares, so the engine is not graded
+                // against itself. A plant left to dry fully reaches down to 0.3, below the field pot that kept 0.35 (D142).
+                rewettingShare = if (dries) rng.uniform(if (plant.profile.waterStrategy == WaterStrategy.DRY_OUT_FULLY) 0.3 else 0.4, 1.0) else 1.0,
                 // Sim assumption, not a FACT (D113, recentred in D117). Indoor pots left to dry used about a third of
                 // what the 73 ml study level predicts: field pots P (31 g/day wet against 96 predicted) and S (4.5
                 // against 14), D107. Since D117 the truth's 31 g/day for P is uptake plus surface evaporation (about
@@ -147,6 +162,12 @@ data class TruthPlant(
                 excessDrainPerDay = rng.uniform(0.3, 0.7),
                 excessShareWhenDry = rng.uniform(0.1, 0.6),
                 excessDryingExponent = exp(rng.uniform(0.0, ln(8.0))),
+                // Sim assumptions (D141, docs/research/seasonal-light.md section 7): any window direction, not just the
+                // four the person can answer, and a direct-sun weight wider than the engine's PRIOR range (0.69-1.55)
+                // on both sides, so the engine is not graded against its own window model. Drawn after every older
+                // draw and only indoors, so every other plant keeps its values.
+                windowAzimuthDeg = if (place is Place.Indoor) rng.uniform(-180.0, 180.0) else 0.0,
+                windowWeight = if (place is Place.Indoor) rng.uniform(0.3, 2.5) else 0.0,
             )
         }
     }
@@ -196,6 +217,21 @@ object Truth {
     }
 
     /**
+     * The day's light through the window, mol m-2: the set day's light times P(day) / P(set day), with
+     * P = (Rs / Ra) x (Ra + w x Rv(azimuth)), so it carries the measured clouds and the sun on east and west windows the
+     * engine leaves out. Null without a set day or before it.
+     */
+    private fun windowLight(tp: TruthPlant, obs: ObsDay): Double? {
+        val set = tp.lightSetOn?.takeIf { it <= obs.date } ?: return null
+        val lat = tp.plant.place.latitudeDeg
+        fun window(doy: Int) = Solar.extraterrestrialRadiation(lat, doy) + tp.windowWeight * Solar.verticalBeam(lat, doy, tp.windowAzimuthDeg)
+        val ra = Solar.extraterrestrialRadiation(lat, obs.date.dayOfYear)
+        val p = obs.radiationMj / ra * window(obs.date.dayOfYear)
+        val pSet = tp.siteClearness * window(set.dayOfYear)
+        return WaterBalance.dailyLightIntegral(tp.trueLux, Solar.dayLengthHours(lat, set.dayOfYear)) * p / pSet
+    }
+
+    /**
      * One day, hour by hour, from [startDepletion], with the top layer at [startSurface] and [startExcessMl] above
      * the settled full weight. The top is never wetter than the pot as a whole, so it starts no wetter than
      * [startDepletion]. The excess meets demand before the pot does and drains a share each hour.
@@ -226,7 +262,7 @@ object Truth {
             is Place.Outdoor -> obs.et0Mm * tp.coefficient * canopy * 1000 * tp.materialFactor *
                 (1 + tp.windSensitivity * (obs.windMs - 2.0) / 2.0).coerceIn(0.7, 1.5)
             is Place.Indoor -> {
-                val dli = WaterBalance.dailyLightIntegral(tp.trueLux, dayLength)
+                val dli = windowLight(tp, obs) ?: WaterBalance.dailyLightIntegral(tp.trueLux, dayLength)
                 val ref = WaterBalance.dailyLightIntegral(2150.0, 12.0)
                 73.0 * (canopy / 0.07) * max(0.1, (dli / ref).pow(tp.lightExponent)) *
                     tp.materialFactor * tp.indoorUseMultiplier * tp.indoorDryUseShare * (if (place.dryAir) 1.15 else 1.0)

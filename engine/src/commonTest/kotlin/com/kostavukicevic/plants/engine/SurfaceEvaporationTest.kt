@@ -113,6 +113,17 @@ class SurfaceEvaporationTest {
     }
 
     @Test
+    fun aPorousPotGivesTheSameOutputAsUnglazedTerracotta() {
+        assertEquals(WaterBalance.materialFactor(PotMaterial.UNGLAZED_TERRACOTTA), WaterBalance.materialFactor(PotMaterial.POROUS), 0.0)
+        for ((plant, day) in listOf(indoor() to indoorDay, outdoor(5.0) to summerDay)) {
+            val terracotta = plant.copy(pot = pot.copy(material = PotMaterial.UNGLAZED_TERRACOTTA))
+            val porous = plant.copy(pot = pot.copy(material = PotMaterial.POROUS))
+            assertEquals(WaterBalance.dailyUseMl(terracotta, day, 1.0), WaterBalance.dailyUseMl(porous, day, 1.0), 0.0)
+            assertEquals(WaterBalance.surfaceStageOneMl(terracotta, day), WaterBalance.surfaceStageOneMl(porous, day), 0.0)
+        }
+    }
+
+    @Test
     fun evaporationIsNotScaledByThePotMaterialOrTheWaterUseFactor() {
         val plant = indoor()
         val e = WaterBalance.surfaceStageOneMl(plant, indoorDay)

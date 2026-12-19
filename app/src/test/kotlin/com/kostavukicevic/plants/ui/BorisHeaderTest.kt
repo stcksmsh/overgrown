@@ -9,8 +9,11 @@ import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import com.kostavukicevic.plants.LocalBoris
 import com.kostavukicevic.plants.R
 import com.kostavukicevic.plants.Texts
@@ -60,6 +63,14 @@ class BorisHeaderTest {
     private val thursday = fixture("Fern", next = LocalDate(2026, 11, 26))
     private val nextWeek = fixture("Moth orchid", next = LocalDate(2026, 12, 1))
 
+    // The owner picked these sizes from captures (D131); the plain voice keeps the small app mark.
+    @Test
+    fun markSizes() {
+        assertEquals(96.dp, HEADER_MARK)
+        assertEquals(144.dp, BIG_BORIS_MARK)
+        assertEquals(44.dp, APP_MARK)
+    }
+
     @Test
     fun theWeekListsTodaysCardsThenEachPlantsNextPromptWithinSevenDays() {
         val held = fixture("Basil", Action.Hold(HoldReason.RAIN_EXPECTED), next = LocalDate(2026, 11, 27))
@@ -72,6 +83,46 @@ class BorisHeaderTest {
     }
 
     @Test
+    fun theMarkIsBorisInTheBorisVoiceAndTheAppMarkInThePlainVoice() {
+        header(listOf(water), boris = true)
+        compose.onNodeWithTag(BORIS_MARK_TAG, useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag(APP_MARK_TAG, useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun thePlainVoiceKeepsTheAppMark() {
+        header(listOf(water), boris = false)
+        compose.onNodeWithTag(APP_MARK_TAG, useUnmergedTree = true).assertExists()
+        compose.onNodeWithTag(BORIS_MARK_TAG, useUnmergedTree = true).assertDoesNotExist()
+    }
+
+    private fun whySheets(boris: Boolean) {
+        val frost = AlertEvent(AlertKind.COLD, LocalDate(2026, 11, 25), LocalDate(2026, 11, 26), AlertType.FROST, listOf(thursday.plant))
+        compose.setContent {
+            CompositionLocalProvider(LocalBoris provides boris) {
+                OvergrownTheme {
+                    Column {
+                        WhyContent { SoilWhy(PromptReason.UNCERTAIN) }
+                        WhyContent { BringInWhy(BringIn(thursday.plant, BALCONY, frost), TODAY) }
+                    }
+                }
+            }
+        }
+    }
+
+    @Test
+    fun theWhySheetsShowAPoseBesideTheHeadingInTheBorisVoice() {
+        whySheets(boris = true)
+        compose.onAllNodesWithTag(WHY_POSE_TAG, useUnmergedTree = true).assertCountEquals(2)
+    }
+
+    @Test
+    fun theWhySheetsHaveNoPoseInThePlainVoice() {
+        whySheets(boris = false)
+        compose.onAllNodesWithTag(WHY_POSE_TAG, useUnmergedTree = true).assertCountEquals(0)
+    }
+
+    @Test
     fun theLineCountsTodaysPlants() {
         header(listOf(water, soil, thursday))
         compose.onNodeWithText(p(R.plurals.week_summary_today, 2)).assertExists()
@@ -80,7 +131,7 @@ class BorisHeaderTest {
     @Test
     fun withNothingTodayTheLineNamesTheNextDay() {
         header(listOf(thursday, nextWeek))
-        compose.onNodeWithText(s(R.string.week_summary_next, Texts.day(LocalDate(2026, 11, 26), TODAY))).assertExists()
+        compose.onNodeWithText(s(R.string.week_summary_next, Texts.day(compose.activity, LocalDate(2026, 11, 26), TODAY))).assertExists()
     }
 
     @Test

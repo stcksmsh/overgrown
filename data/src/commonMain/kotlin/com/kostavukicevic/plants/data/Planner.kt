@@ -13,6 +13,7 @@ import com.kostavukicevic.plants.engine.Coefficients
 import com.kostavukicevic.plants.engine.Engine
 import com.kostavukicevic.plants.engine.EngineState
 import com.kostavukicevic.plants.engine.Event
+import com.kostavukicevic.plants.engine.HoldReason
 import com.kostavukicevic.plants.engine.LightClass
 import com.kostavukicevic.plants.engine.Moisture
 import com.kostavukicevic.plants.engine.Place
@@ -26,6 +27,7 @@ import com.kostavukicevic.plants.engine.WaterStrategy
 import com.kostavukicevic.plants.engine.WeatherDay
 import com.kostavukicevic.plants.engine.WeatherQuality
 import com.kostavukicevic.plants.engine.WindExposure
+import com.kostavukicevic.plants.engine.WindowFacing
 import com.kostavukicevic.plants.weather.Climatology
 import com.kostavukicevic.plants.weather.DailyWeather
 import com.kostavukicevic.plants.weather.Series
@@ -79,6 +81,7 @@ enum class Warmth(val roomTempC: Double) {
     WARM(Coefficients.INDOOR_TEMP_REFERENCE_C),
     COOL_SPOT(Coefficients.ROOM_TEMP_COOL_SPOT_C),
     COLD_ROOM(Coefficients.ROOM_TEMP_COLD_ROOM_C),
+    VERY_COLD(Coefficients.ROOM_TEMP_VERY_COLD_C),
     BY_HEATER(Coefficients.ROOM_TEMP_BY_HEATER_C);
 
     companion object {
@@ -100,7 +103,10 @@ object Planner {
     fun enginePlace(p: PlaceEntity, plant: PlantEntity): Place = if (p.outdoor) {
         Place.Outdoor(p.latitude, RainExposure.valueOf(p.rainExposure), WindExposure.valueOf(p.windExposure))
     } else {
-        Place.Indoor(p.latitude, plant.lightClass?.let(LightClass::valueOf) ?: LightClass.MEDIUM, plant.lux, p.dryAir, Warmth.of(p.warmth).roomTempC)
+        Place.Indoor(
+            p.latitude, plant.lightClass?.let(LightClass::valueOf) ?: LightClass.MEDIUM, plant.lux, p.dryAir, Warmth.of(p.warmth).roomTempC,
+            plant.windowFacing?.let(WindowFacing::valueOf), plant.lightSetOn?.let(LocalDate::parse),
+        )
     }
 
     /** Species data for the plant's context, else its archetype's defaults, else engine defaults. */
@@ -210,13 +216,14 @@ object Planner {
 
     /**
      * An outdoor plant brought into [inside] for a while: the same plant and care, drying as an indoor plant there.
-     * The plant's own light is for its outdoor spot, so the place's light is used, else the engine's indoor default.
-     * The warmth is the place's, as for any plant there.
+     * The light is the plant's own [light], asked when it is brought in (D136). A plant brought in before it had one
+     * keeps the light its spot stored then, else the engine's indoor default. The warmth is the place's; the window and
+     * the day the light was set are the plant's, asked with the light (D141).
      */
-    fun insidePlant(outdoor: Plant, inside: PlaceEntity): Plant = outdoor.copy(
+    fun insidePlant(outdoor: Plant, plant: PlantEntity, inside: PlaceEntity): Plant = outdoor.copy(
         place = Place.Indoor(
-            inside.latitude, inside.lightClass?.let(LightClass::valueOf) ?: LightClass.MEDIUM, null, inside.dryAir,
-            Warmth.of(inside.warmth).roomTempC,
+            inside.latitude, (plant.lightClass ?: inside.lightClass)?.let(LightClass::valueOf) ?: LightClass.MEDIUM, null, inside.dryAir,
+            Warmth.of(inside.warmth).roomTempC, plant.windowFacing?.let(WindowFacing::valueOf), plant.lightSetOn?.let(LocalDate::parse),
         ),
     )
 
@@ -230,12 +237,14 @@ object Planner {
         today: LocalDate,
         /** Every place, to find where a plant brought inside is; a place that is gone or not indoors counts as outside. */
         places: List<PlaceEntity> = emptyList(),
+        /** How many days from today to plan; past the stored forecast an outdoor place's days are typical weather. */
+        days: Int = FORECAST_DAYS,
     ): PlantStatus {
         val (profile, source) = profile(plant, place, db)
         val season = season(plant, place, db)
         val enginePlant = enginePlant(plant, place, profile)
         val start = minOf(LocalDate.parse(plant.acquiredOn), today)
-        val end = today.plus(DatePeriod(days = FORECAST_DAYS - 1))
+        val end = today.plus(DatePeriod(days = days - 1))
         val series = if (place.outdoor) {
             Series.build(
                 weather.associate { LocalDate.parse(it.date) to daily(it) },
@@ -257,7 +266,7 @@ object Planner {
         // day, and "Taken out" on the day it came in leaves that day outside.
         val indoorPlaces = if (place.outdoor) places.filter { !it.outdoor }.associateBy { it.id } else emptyMap()
         var inside: PlaceEntity? = null
-        fun current() = inside?.let { insidePlant(enginePlant, it) } ?: enginePlant
+        fun current() = inside?.let { insidePlant(enginePlant, plant, it) } ?: enginePlant
         var state = Engine.initial(enginePlant)
         val answersInside = HashSet<Long>()
         val answersOutside = HashSet<Long>()
@@ -333,6 +342,14 @@ data class ProtectBefore(val event: AlertEvent) {
     val tick: String get() = "protect-${event.kind}-${event.plants.map { it.id }.sorted().joinToString(",")}"
 }
 
+/**
+ * A plant whose watering or soil check falls due while away but is held today ([reason]): it is checked on the
+ * return, so the line says why it waits.
+ */
+data class HeldBefore(val status: PlantStatus, val reason: HoldReason) {
+    val tick: String get() = "held-${status.plant.id}"
+}
+
 /** The tick of [plantId]'s watering before a trip. */
 fun waterTick(plantId: Long) = "water-$plantId"
 
@@ -348,12 +365,13 @@ fun tickedEvent(stored: String): Long? = stored.substringAfter('#', "").substrin
 
 /**
  * What to do before a trip, from the day it is saved to the end of its leave day, and the lines ticked for it.
- * [forecastEnd] is the planner's last day when the trip runs past it: the plants in [fine] are fine only that far.
+ * [forecastEnd] is the forecast's last day when the trip runs past it: the days after it are planned on typical weather.
  */
 data class BeforeYouGo(
     val trip: AwayPeriod,
     val water: List<WaterBefore>,
     val protect: List<ProtectBefore>,
+    val held: List<HeldBefore>,
     val fine: List<PlantEntity>,
     val forecastEnd: LocalDate?,
     val ticks: Set<String>,
@@ -365,16 +383,22 @@ data class BeforeYouGo(
 
     /** Plants still to protect, over the lines not yet ticked. */
     val protectLeft: Int get() = protect.filter { it.tick !in ticks }.sumOf { it.event.plants.size }
+
+    /** Held plants whose line is not yet ticked. */
+    val heldLeft: Int get() = held.count { it.tick !in ticks }
+
+    /** Every line's tick, in the card's order. */
+    val lines: List<String> get() = water.map { it.tick } + protect.map { it.tick } + held.map { it.tick }
 }
 
 /**
  * The plan for [trip] seen on [today], or null after its leave day or with no plants. [stored] are [tickedOn] values.
  *
  * A plant is to be watered when the planner's next prompt falls before [AwayPeriod.back], unless it was watered today
- * or today's action holds watering (frost, cold); a ticked one stays listed. A watering ticked before the day before
- * leaving has dried out by then and does not count, except on the day it was ticked, so a line does not untick itself
- * as soon as it is ticked. Outdoor cold alerts count for the nights away (a cold day is the
- * night that ends on it, so the days after [AwayPeriod.leave] up to [AwayPeriod.back]), heat alerts for the days from
+ * or today's action holds watering (frost, cold); a ticked one stays listed. A held plant due before the return gets
+ * a held line instead, saying why it waits. A watering ticked before the day before leaving has dried out by then and does not count,
+ * except on the day it was ticked, so a line does not untick itself as soon as it is ticked. Outdoor cold alerts
+ * count for the nights away (a cold day is the night that ends on it, so the days after [AwayPeriod.leave] up to [AwayPeriod.back]), heat alerts for the days from
  * leave to back. Only events with a "What to do" page among [visible] count, since the line opens it.
  */
 fun beforeYouGo(statuses: List<PlantStatus>, visible: List<AlertEvent>, trip: AwayPeriod, today: LocalDate, stored: Set<String>): BeforeYouGo? {
@@ -386,9 +410,9 @@ fun beforeYouGo(statuses: List<PlantStatus>, visible: List<AlertEvent>, trip: Aw
     }
     val ticks = valid.map { it.substringBefore('@') }.toSet()
     val checked = valid.filter { it.substringAfter('#', "").startsWith("checked=") }.map { it.substringBefore('@') }.toSet()
+    val dueBeforeBack = { s: PlantStatus -> s.nextPrompt.let { it != null && it.first < trip.back } }
     val water = statuses.filter { s ->
-        s.today !is Action.Hold &&
-            (waterTick(s.plant.id) in ticks || s.lastWatered != today && s.nextPrompt.let { it != null && it.first < trip.back })
+        s.today !is Action.Hold && (waterTick(s.plant.id) in ticks || s.lastWatered != today && dueBeforeBack(s))
     }.sortedWith(compareBy({ it.plant.name }, { it.plant.id }))
         .map { WaterBefore(it, WaterBalance.doseMl(it.state.depletion, it.engine).roundToInt(), it.nextPrompt?.second is Action.CheckSoil) }
     val away = statuses.filter { it.place.outdoor }.map { s ->
@@ -401,8 +425,11 @@ fun beforeYouGo(statuses: List<PlantStatus>, visible: List<AlertEvent>, trip: Aw
         })
     }
     val protect = alertEvents(away, today).filter { eventFor(visible, it.kind, it.start, today) != null }.map(::ProtectBefore)
-    val busy = water.map { it.status.plant.id }.toSet() + protect.flatMap { p -> p.event.plants.map { it.id } }
+    // A plant held today gets no water line; with a check or watering due before the return it gets a held line.
+    val held = statuses.filter { it.today is Action.Hold && dueBeforeBack(it) }.sortedWith(compareBy({ it.plant.name }, { it.plant.id }))
+        .map { HeldBefore(it, (it.today as Action.Hold).reason) }
+    val busy = (water.map { it.status } + held.map { it.status }).map { it.plant.id }.toSet() + protect.flatMap { p -> p.event.plants.map { it.id } }
     val fine = statuses.map { it.plant }.filter { it.id !in busy }.sortedWith(compareBy({ it.name }, { it.id }))
     val end = today.plus(DatePeriod(days = Planner.FORECAST_DAYS - 1))
-    return BeforeYouGo(trip, water, protect, fine, end.takeIf { trip.back > it.plus(DatePeriod(days = 1)) }, ticks, checked)
+    return BeforeYouGo(trip, water, protect, held, fine, end.takeIf { trip.back > it.plus(DatePeriod(days = 1)) }, ticks, checked)
 }

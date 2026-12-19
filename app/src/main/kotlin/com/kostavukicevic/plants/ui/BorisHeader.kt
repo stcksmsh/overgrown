@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.kostavukicevic.plants.ui
 
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -36,7 +37,9 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.kostavukicevic.plants.LocalBoris
 import com.kostavukicevic.plants.R
 import com.kostavukicevic.plants.Texts
 import com.kostavukicevic.plants.data.AlertEvent
@@ -56,11 +59,11 @@ import kotlinx.datetime.plus
 /** The days the header and its sheet cover: today and the six after it. */
 internal const val WEEK_DAYS = 7
 
-/**
- * The mark's footprint at the start of the header (D114: 44-48 dp). The Boris art, when it comes, takes this slot at
- * this size, so the header's height and the text's place do not change.
- */
-internal val HEADER_MARK = 44.dp
+/** Boris's mark in the header when nothing is asked, away mode too (D131: the owner's pick from captures). */
+internal val HEADER_MARK = 96.dp
+
+/** [AppMark]'s footprint in the plain voice (D114: 44-48 dp); the Boris sizes do not apply to it. */
+internal val APP_MARK = 44.dp
 
 /** The week's last day. */
 private fun weekEnd(today: LocalDate) = today.plus(DatePeriod(days = WEEK_DAYS - 1))
@@ -89,9 +92,10 @@ internal fun weekEvents(events: List<AlertEvent>, today: LocalDate): List<AlertE
 }
 
 /**
- * At the top of Today: a quiet row with the mark and one line on the week, in the chosen voice. A tap opens the
+ * At the top of home: a quiet row with the mark and one line on the week, in the chosen voice. A tap opens the
  * "This week" sheet. No card, no fill: it sits on the ground like the page title. [onPlant] opens a plant from the
- * sheet. [mark] is the placeholder until the Boris art exists (no Boris image yet).
+ * sheet. [mark] is the Boris front pose (v3 art, replaced by v4 under the same file name) in the Boris voice and
+ * [AppMark] in the plain voice, at [HEADER_MARK] and [APP_MARK].
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -100,14 +104,15 @@ internal fun BorisHeader(
     events: List<AlertEvent>,
     today: LocalDate,
     onPlant: (Long) -> Unit,
-    mark: @Composable () -> Unit = { AppMark() },
+    mark: @Composable () -> Unit = { if (LocalBoris.current) BorisMotionPose(R.drawable.boris_front, Modifier.fillMaxSize().testTag(BORIS_MARK_TAG)) else AppMark() },
 ) {
+    val c = LocalContext.current
     var open by rememberSaveable { mutableStateOf(false) }
     val items = weekItems(list, today)
     val dueToday = items.count { it.date == today }
     val line = when {
         dueToday > 0 -> voicedPlural(R.plurals.week_summary_today, dueToday, dueToday)
-        items.isNotEmpty() -> voicedResource(R.string.week_summary_next, Texts.day(items.first().date, today))
+        items.isNotEmpty() -> voicedResource(R.string.week_summary_next, Texts.day(c, items.first().date, today))
         else -> voicedResource(R.string.week_summary_none)
     }
     Row(
@@ -118,7 +123,7 @@ internal fun BorisHeader(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 3),
     ) {
-        Box(Modifier.size(HEADER_MARK)) { mark() }
+        Box(Modifier.size(if (LocalBoris.current) HEADER_MARK else APP_MARK)) { mark() }
         // No line limit: at a large font the line wraps and the row grows, so it is never cut.
         Text(line, Modifier.weight(1f), style = Type.body, color = Overgrown.colors.ink)
     }
@@ -129,13 +134,23 @@ internal fun BorisHeader(
     }
 }
 
+/** Test tags of the two header marks. */
+internal const val BORIS_MARK_TAG = "boris-mark"
+internal const val APP_MARK_TAG = "app-mark"
+
+/** A Boris pose, decorative: the text beside it says everything. */
+@Composable
+internal fun BorisPose(@DrawableRes id: Int, modifier: Modifier = Modifier) {
+    Image(painterResource(id), contentDescription = null, modifier)
+}
+
 /**
- * The placeholder mark: the app's own icon, a drop over a leaf on moss, drawn round. Not Boris: there is no Boris
- * image until the art exists. Decorative, as the line beside it says everything.
+ * The plain-voice mark: the app's own icon, a drop over a leaf on moss, drawn round. Not Boris. Decorative, as the
+ * line beside it says everything.
  */
 @Composable
 internal fun AppMark() {
-    Box(Modifier.fillMaxSize().clip(CircleShape).background(StateBlock.Moss.fill)) {
+    Box(Modifier.fillMaxSize().testTag(APP_MARK_TAG).clip(CircleShape).background(StateBlock.Moss.fill)) {
         Image(painterResource(R.drawable.ic_launcher_foreground), contentDescription = null, Modifier.fillMaxSize())
     }
 }
@@ -160,21 +175,27 @@ internal fun WeekSheetContent(items: List<WeekItem>, events: List<AlertEvent>, t
         Text(stringResource(R.string.week_title), Modifier.semantics { heading() }, style = Type.cardTitle, color = ink)
         if (days.isEmpty()) Text(stringResource(R.string.week_nothing), style = Type.body, color = ink)
         for (d in days) {
-            WeekHeading(if (d == today) stringResource(R.string.today_title) else Texts.day(d, today))
-            for (e in eventsByDay[d].orEmpty()) {
-                Text(Texts.eventWhat(c, e, today), style = Type.body, color = ink)
-                Text(stringResource(R.string.help_plants, Texts.eventPlants(c, e)), style = Type.secondary, color = ink)
-            }
-            for (item in items.filter { it.date == d }) {
-                Text(
-                    stringResource(weekLine(item.action), item.plant.name),
-                    // Clickable before wrapContentHeight, so the whole 48 dp row opens the plant.
-                    Modifier.fillMaxWidth().heightIn(min = Spacing.minTouchTarget)
-                        .clickable(onClickLabel = stringResource(R.string.week_open_plant), role = Role.Button) { onPlant(item.plant.id) }
-                        .wrapContentHeight(),
-                    style = Type.body,
-                    color = ink,
-                )
+            // The heading sits on its own day's rows, nearer than they sit to each other, so it reads with its day (D119).
+            Column {
+                WeekHeading(if (d == today) stringResource(R.string.today_title) else Texts.day(c, d, today))
+                // A text row has no 48 dp touch height like a plant row, so it needs its own air under the heading.
+                Column(Modifier.padding(top = Spacing.grid), verticalArrangement = Arrangement.spacedBy(Spacing.grid * 2)) {
+                    for (e in eventsByDay[d].orEmpty()) {
+                        Text(Texts.eventWhat(c, e, today), style = Type.body, color = ink)
+                        Text(stringResource(R.string.help_plants, Texts.eventPlants(c, e)), style = Type.secondary, color = ink)
+                    }
+                    for (item in items.filter { it.date == d }) {
+                        Text(
+                            stringResource(weekLine(item.action), item.plant.name),
+                            // Clickable before wrapContentHeight, so the whole 48 dp row opens the plant.
+                            Modifier.fillMaxWidth().heightIn(min = Spacing.minTouchTarget)
+                                .clickable(onClickLabel = stringResource(R.string.week_open_plant), role = Role.Button) { onPlant(item.plant.id) }
+                                .wrapContentHeight(),
+                            style = Type.body,
+                            color = ink,
+                        )
+                    }
+                }
             }
         }
         if (days.isNotEmpty()) Text(stringResource(R.string.week_forecast_note), style = Type.secondary, color = Overgrown.colors.muted)

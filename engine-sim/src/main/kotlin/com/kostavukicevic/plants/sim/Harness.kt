@@ -19,7 +19,7 @@ fun loadWeather(site: String): List<ObsDay> {
     val text = checkNotNull(ObsDay::class.java.getResource("/weather/$site.csv")) { "no weather for $site" }.readText()
     return text.lineSequence().drop(1).filter { it.isNotBlank() }.map { line ->
         val c = line.split(',')
-        ObsDay(LocalDate.parse(c[0]), c[1].toDouble(), c[2].toDouble(), c[3].toDouble(), c[4].toDouble(), c[5].toDouble(), c[6].toDouble())
+        ObsDay(LocalDate.parse(c[0]), c[1].toDouble(), c[2].toDouble(), c[3].toDouble(), c[4].toDouble(), c[5].toDouble(), c[6].toDouble(), c[7].toDouble())
     }.toList()
 }
 

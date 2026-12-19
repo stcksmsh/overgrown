@@ -384,6 +384,21 @@ class PlantScreenTest {
     }
 
     @Test
+    fun comingBackFromEditingDoesNotAskTheWateredQuestionAgain() {
+        compose.setContent { OvergrownTheme { App(null, openAlert = Screen.Plant(plantId, askWatered = true)) } }
+        waitFor(s(R.string.plant_watered_question))
+        compose.onNodeWithText(s(R.string.no)).performClick()
+        compose.waitUntil(10_000) { stored().any { it.type == "WATERED" } && compose.onAllNodesWithText(s(R.string.plant_watered_question)).fetchSemanticsNodes().isEmpty() }
+        compose.onNodeWithText(s(R.string.edit)).performClick()
+        compose.waitUntil(10_000) { compose.onAllNodesWithText(s(R.string.plant_watered)).fetchSemanticsNodes().isEmpty() }
+        compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+        waitFor(s(R.string.plant_watered))
+        compose.waitForIdle()
+        compose.onNodeWithText(s(R.string.plant_watered_question)).assertDoesNotExist()
+        assertEquals(1, stored().count { it.type == "WATERED" })
+    }
+
+    @Test
     fun wateringThenLeavingAtOnceStillRecordsAndReschedules() {
         val onScreen = mutableStateOf(true)
         compose.setContent { OvergrownTheme { if (onScreen.value) PlantScreen(plantId, onBack = {}, onEdit = {}) } }

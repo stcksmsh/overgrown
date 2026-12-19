@@ -12,7 +12,6 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -28,6 +27,7 @@ import com.kostavukicevic.plants.data.GardenDb
 import com.kostavukicevic.plants.data.PlantEntity
 import com.kostavukicevic.plants.data.WaterBefore
 import com.kostavukicevic.plants.data.WeatherDayEntity
+import com.kostavukicevic.plants.engine.Action
 import com.kostavukicevic.plants.engine.Moisture
 import com.kostavukicevic.plants.ui.theme.OvergrownTheme
 import kotlinx.coroutines.CoroutineScope
@@ -46,7 +46,6 @@ import org.junit.Test
 import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import java.util.concurrent.CompletableFuture
 import kotlin.time.Instant
 
 /** "Before you go" on the real Today screen, from saving a trip to the end of its leave day. */
@@ -103,7 +102,7 @@ class BeforeYouGoCardTest {
     private fun plan(): BeforeYouGo? = read { readPlan() }
 
     private fun showToday() = compose.setContent {
-        OvergrownTheme { if (shown) TodayScreen(onPlant = {}, onAdd = {}, onPlaces = {}, onSettings = {}) else Text("Elsewhere") }
+        OvergrownTheme { if (shown) HomeScreen(onPlant = {}, onAdd = {}, onPlaces = {}, onSettings = {}) else Text("Elsewhere") }
     }
 
     private fun waitFor(text: String) = compose.waitUntil(10_000) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
@@ -237,6 +236,37 @@ class BeforeYouGoCardTest {
     }
 
     @Test
+    fun aPlantHeldForFrostGetsItsOwnLineAndIsNotReadyUntilTicked() {
+        garden()
+        // Boris found bone dry on the balcony with frost from tonight: held today, due again while away.
+        val placeId = runBlocking { g.garden.savePlace(BALCONY.copy(id = 0)) }
+        val days = (0..9).map { n ->
+            WeatherDayEntity(placeId, day(n).toString(), if (n >= 1) -2.0 else 5.0, 8.0, 0.0, provider = "OPEN_METEO", fetchedAtEpochMs = now.toEpochMilliseconds())
+        }
+        runBlocking {
+            db.dao().upsertWeather(days)
+            val boris = g.garden.savePlant(PlantEntity(name = "Boris", placeId = placeId, archetypeId = "hardy-potted-conifer", canopyWidthCm = 30.0, potVolumeL = 2.0, acquiredOn = "2026-01-01"))
+            g.garden.checkIn(boris, "BONE_DRY")
+        }
+        plant(g, "Fern", place(g, "Hall"))
+        trip(TODAY, day(3))
+        val p = plan()!!
+        val reason = p.held.single().reason
+        val held = s(R.string.before_held, "Boris", Texts.action(compose.activity, Action.Hold(reason)))
+        // The line is one sentence with one colon and no capital after it.
+        assertEquals("Boris. Due, but wait: frost tonight. Check it when you're back", held)
+        showToday()
+        waitFor(held)
+
+        waterFern()
+        compose.waitUntil(10_000) { waterTicked("Fern") }
+        assertTrue(compose.onAllNodes(hasText(s(R.string.before_ready))).fetchSemanticsNodes().isEmpty())
+
+        compose.onNodeWithContentDescription(s(R.string.before_protect_label, "Boris")).performScrollTo().performClick()
+        waitFor(s(R.string.before_ready))
+    }
+
+    @Test
     fun tappingADoneLineMarksItNotDone() {
         garden()
         coldBoris()
@@ -290,12 +320,12 @@ class BeforeYouGoCardTest {
         garden()
         val fern = plant(g, "Fern", place(g, "Hall"))
         trip(TODAY, day(3))
-        val earlier = runBlocking { withContext(Dispatchers.IO) { g.garden.watered(fern, ranOutOfBottom = false) } }
+        val earlier = read { g.garden.watered(fern, ranOutOfBottom = false) }
         // Watered today before the card, Fern needs nothing more; a tick of its line logs a second watering.
         assertTrue(plan()!!.water.isEmpty())
-        runBlocking { withContext(Dispatchers.IO) { g.garden.tickBefore("water-$fern", g.garden.watered(fern, ranOutOfBottom = false)) } }
+        read { g.garden.tickBefore("water-$fern", g.garden.watered(fern, ranOutOfBottom = false)) }
         assertEquals(2, logged(fern, "WATERED").size)
-        runBlocking { withContext(Dispatchers.IO) { g.garden.untickBefore("water-$fern") } }
+        read { g.garden.untickBefore("water-$fern") }
         assertEquals(listOf(earlier), logged(fern, "WATERED").map { it.id })
     }
 
@@ -341,6 +371,22 @@ class BeforeYouGoCardTest {
     }
 
     @Test
+    fun aTripBackPastTheForecastSaysTheLaterDaysUseTypicalWeather() {
+        garden()
+        plant(g, "Fern", place(g, "Hall"))
+        val note = s(R.string.away_typical, Texts.night(compose.activity, day(9)))
+        trip(TODAY, day(20))
+        showToday()
+        waitFor(s(R.string.before_title))
+        waitFor(note)
+        // Back within the forecast: no note.
+        trip(TODAY, day(7))
+        g.changed()
+        waitGone(note)
+        compose.onNodeWithText(s(R.string.before_title)).assertExists()
+    }
+
+    @Test
     fun imBackOrANewTripClearsTheCardAndItsTicks() {
         garden()
         plant(g, "Fern", place(g, "Hall"))
@@ -362,21 +408,5 @@ class BeforeYouGoCardTest {
 
         compose.onNodeWithText(s(R.string.away_im_back)).performScrollTo().performClick()
         waitGone(s(R.string.before_title))
-    }
-}
-
-/**
- * Waits until [check] holds, reading it off the main thread. Under Robolectric the test thread is the main looper: a
- * blocking read there can wait on work only that looper runs, and then hangs the run instead of timing out.
- */
-internal fun ComposeTestRule.waitUntilRead(timeoutMillis: Long = 10_000, check: suspend () -> Boolean) {
-    var read: CompletableFuture<Boolean>? = null
-    waitUntil(timeoutMillis) {
-        val r = read ?: CoroutineScope(Dispatchers.IO).future { check() }.also { read = it }
-        when {
-            !r.isDone -> false
-            r.get() -> true
-            else -> { read = null; false }
-        }
     }
 }

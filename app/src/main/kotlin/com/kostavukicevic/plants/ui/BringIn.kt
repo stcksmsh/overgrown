@@ -2,7 +2,6 @@
 package com.kostavukicevic.plants.ui
 
 import android.content.Context
-import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -88,7 +87,7 @@ internal fun bringInReason(c: Context, b: BringIn, today: LocalDate): String {
     val low = b.coldest?.value ?: return Texts.eventWhat(c, b.event, today)
     val whole = low.roundToInt()
     val degrees = c.getString(R.string.help_low, if (whole < 0) "\u2212${-whole}" else "$whole")
-    return c.getString(R.string.bring_in_reason, degrees, Texts.night(b.coldest.date))
+    return c.getString(R.string.bring_in_reason, degrees, Texts.night(c, b.coldest.date))
 }
 
 /**
@@ -106,14 +105,15 @@ internal fun BringInCard(b: BringIn, today: LocalDate, explain: Boolean, onBroug
         Text(stringResource(R.string.bring_in_title, b.plant.name, b.from.name), style = Type.label, color = block.text)
         Text(bringInReason(c, b, today), style = Type.body, color = block.text)
         if (explain) Text(stringResource(R.string.bring_in_explainer), style = Type.secondary, color = block.text)
-        // Wraps: three buttons do not fit one line at large text sizes.
+        // Wraps: two buttons do not always fit one line at large text sizes.
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 2), verticalArrangement = Arrangement.spacedBy(Spacing.grid * 2)) {
             OnBlockButton(stringResource(R.string.notif_action_brought_in), onBroughtIn)
             TextButton(onClick = onDetails, modifier = Modifier.heightIn(min = Spacing.minTouchTarget)) {
                 Text(stringResource(R.string.bring_in_details), style = Type.label, color = block.text)
             }
-            WhyButton(stringResource(R.string.why_bring_in_spoken, b.plant.name), block.text) { BringInWhy(b, today) }
         }
+        // On its own row, so its word starts at the first button's edge at any font size.
+        WhyButton(stringResource(R.string.why_bring_in_spoken, b.plant.name), block.text, flushStart = true) { BringInWhy(b, today) }
     }
 }
 
@@ -130,9 +130,9 @@ internal fun rememberBringInExplainer(cardShown: Boolean): Boolean {
 }
 
 /**
- * Where each plant of [plantIds] that is still outside went, one plant at a time: a tap on a saved spot or a new one
- * stores it, then the next plant is asked; with none left it goes back. Asked every time, because the spot can differ
- * from the last time. [onChange] opens a spot's editor.
+ * Where each plant of [plantIds] that is still outside went, one plant at a time: a saved spot or a new one, and the
+ * light the plant gets there, which is stored as the plant's own (D136); then the next plant is asked; with none left
+ * it goes back. Asked every time, because the spot can differ from the last time. [onChange] opens a spot's editor.
  */
 @Composable
 fun BringInScreen(plantIds: List<Long>, onBack: () -> Unit, onChange: (Long) -> Unit) {
@@ -155,23 +155,27 @@ fun BringInScreen(plantIds: List<Long>, onBack: () -> Unit, onChange: (Long) -> 
     Page(stringResource(R.string.bring_in_where_named, current?.plant?.name ?: ""), onBack = onBack) {
         val s = current ?: return@Page
         val all = places ?: return@Page
-        fun put(placeId: suspend () -> Long) {
+        fun put(light: LightClass, facing: String?, placeId: suspend () -> Long) {
             if (s.plant.id in stored) return
             stored += s.plant.id
-            g.scope.launch { g.scheduler.broughtIn(s.plant.id, placeId()); g.scheduler.reschedule(); g.changed() }
+            g.scope.launch {
+                // Answered again at this spot, so the light counts as set today even when it is the same as before (D141).
+                g.garden.plant(s.plant.id)?.let { g.garden.savePlant(it.copy(lightClass = light.name, windowFacing = facing), confirmedLight = true) }
+                g.scheduler.broughtIn(s.plant.id, placeId()); g.scheduler.reschedule(); g.changed()
+            }
         }
         BringInChooser(
+            plantName = s.plant.name,
             spots = all.filter { !it.outdoor }.sortedByDescending { it.id == last },
             newSpotName = newSpotName(c, all.map { it.name }),
-            onSpot = { p -> put { p.id } },
+            ownLight = s.plant.lightClass?.let { n -> LightClass.entries.find { it.name == n } },
+            ownFacing = s.plant.windowFacing,
+            onSpot = { p, light, facing -> put(light, facing) { p.id } },
             onChange = { onChange(it.id) },
-            onNewSpot = { name, warmth, light ->
-                put {
+            onNewSpot = { name, warmth, light, facing ->
+                put(light, facing) {
                     g.garden.savePlace(
-                        PlaceEntity(
-                            name = name, outdoor = false, latitude = s.place.latitude, longitude = s.place.longitude,
-                            lightClass = light.name, warmth = warmth.name,
-                        ),
+                        PlaceEntity(name = name, outdoor = false, latitude = s.place.latitude, longitude = s.place.longitude, warmth = warmth.name),
                     )
                 }
             },
@@ -186,30 +190,53 @@ internal fun newSpotName(c: Context, taken: Collection<String>): String =
     generateSequence(1) { it + 1 }.map { if (it == 1) c.getString(R.string.new_spot_name) else c.getString(R.string.new_spot_name_n, it) }.first { it !in taken }
 
 /**
- * The saved indoor [spots], each one tap with its warmth and light in words and "Change" beside it, and "New spot",
- * which shows warmth and light by taps, Warm and Medium to start; the name is optional and defaults to [newSpotName]. With no spot yet only
- * "New spot" shows.
+ * The saved indoor [spots], each with its warmth in words and "Change" beside it, and "New spot", which shows warmth
+ * and the plant's light by taps, Warm to start; the name is optional and defaults to [newSpotName]. With no spot yet
+ * only "New spot" shows. A tap on a saved spot asks the plant's light there before it is stored. The light starts at
+ * the plant's own [ownLight] from an earlier stay, else the light the spot stored before light became the plant's,
+ * else Medium, so one more tap keeps the plan as it was (D136). The window's direction, asked with the light, starts at
+ * the plant's own [ownFacing] from an earlier stay, else Not sure (D141).
  */
 @Composable
 internal fun BringInChooser(
+    plantName: String,
     spots: List<PlaceEntity>,
     newSpotName: String,
-    onSpot: (PlaceEntity) -> Unit,
+    ownLight: LightClass?,
+    onSpot: (PlaceEntity, LightClass, String?) -> Unit,
     onChange: (PlaceEntity) -> Unit,
-    onNewSpot: (String, Warmth, LightClass) -> Unit,
+    onNewSpot: (String, Warmth, LightClass, String?) -> Unit,
+    ownFacing: String? = null,
     key: Long = 0,
     startAdding: Boolean = false,
+    startSpot: Long? = null,
 ) {
     val colors = Overgrown.colors
+    var picked by rememberSaveable(key) { mutableStateOf(startSpot) }
+    fun startLight(p: PlaceEntity?) = ownLight ?: p?.lightClass?.let { n -> LightClass.entries.find { it.name == n } } ?: LightClass.MEDIUM
+    var light by rememberSaveable(key) { mutableStateOf(startLight(spots.find { it.id == startSpot })) }
+    var facing by rememberSaveable(key) { mutableStateOf(ownFacing) }
+    val spot = spots.find { it.id == picked }
+    if (spot != null) {
+        // The light step, on the page as New spot is: the plant's light at the spot just picked.
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.cardGap)) {
+            Text(spot.name, style = Type.cardTitle, color = colors.ink)
+            LightChoice(light.name, stringResource(R.string.bring_in_light, plantName)) { light = LightClass.valueOf(it) }
+            WindowFacingChoice(facing) { facing = it }
+            PrimaryButton(stringResource(R.string.spot_put_here), onClick = { onSpot(spot, light, facing) }, Modifier.fillMaxWidth())
+            SecondaryButton(stringResource(R.string.spot_other), onClick = { picked = null }, Modifier.fillMaxWidth())
+        }
+        return
+    }
     for (p in spots) {
         Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.card)).background(colors.surface)
-                .clickable(role = Role.Button) { onSpot(p) }.padding(start = Spacing.cardPadding, top = Spacing.grid * 2, bottom = Spacing.grid * 2),
+                .clickable(role = Role.Button) { light = startLight(p); picked = p.id }.padding(start = Spacing.cardPadding, top = Spacing.grid * 2, bottom = Spacing.grid * 2),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.grid)) {
                 Text(p.name, style = Type.label, color = colors.ink)
-                Text(spotWords(p), style = Type.secondary, color = colors.muted)
+                Text(spotWords(LocalContext.current, p), style = Type.secondary, color = colors.muted)
             }
             TextButton(onClick = { onChange(p) }, modifier = Modifier.heightIn(min = Spacing.minTouchTarget)) {
                 Text(stringResource(R.string.spot_change), style = Type.label, color = colors.ink)
@@ -218,42 +245,30 @@ internal fun BringInChooser(
     }
     var adding by rememberSaveable(key) { mutableStateOf(startAdding) }
     var warmth by rememberSaveable(key) { mutableStateOf(Warmth.WARM) }
-    var light by rememberSaveable(key) { mutableStateOf(LightClass.MEDIUM) }
     var name by rememberSaveable(key) { mutableStateOf("") }
     if (!adding) {
-        SecondaryButton(stringResource(R.string.spot_new), onClick = { adding = true })
+        SecondaryButton(stringResource(R.string.spot_new), onClick = { light = startLight(null); adding = true })
         return
     }
-    SurfaceCard {
+    // On the page, not in a card: the wizard's tiles are the card colour and would not show on one.
+    Column(verticalArrangement = Arrangement.spacedBy(Spacing.cardGap)) {
         Text(stringResource(R.string.spot_new), style = Type.cardTitle, color = colors.ink)
-        val hints = Warmth.entries.associateWith { stringResource(warmthHint(it)) }
-        Choice(stringResource(R.string.field_warmth), Warmth.entries.map { it to stringResource(warmthName(it)) }, warmth, hint = { it?.let(hints::get) }) { warmth = it }
-        Choice(stringResource(R.string.field_light), LightClass.entries.map { it to stringResource(lightLabel(it)) }, light) { light = it }
+        WarmthChoice(warmth) { warmth = it }
+        LightChoice(light.name, stringResource(R.string.bring_in_light, plantName)) { light = LightClass.valueOf(it) }
+        WindowFacingChoice(facing) { facing = it }
         OutlinedTextField(
             name, { name = it },
             label = { Text(stringResource(R.string.spot_name_optional)) },
             placeholder = { Text(newSpotName) },
             modifier = Modifier.fillMaxWidth(),
         )
-        // Warm and medium are what the engine assumes for an indoor place, so one tap stores the spot and the plant in it.
-        PrimaryButton(stringResource(R.string.spot_put_here), onClick = { onNewSpot(name.trim().ifEmpty { newSpotName }, warmth, light) }, Modifier.fillMaxWidth())
+        // Warm is what the engine assumes for an indoor place, so with the light preselected one tap stores the spot and the plant in it.
+        PrimaryButton(stringResource(R.string.spot_put_here), onClick = { onNewSpot(name.trim().ifEmpty { newSpotName }, warmth, light, facing) }, Modifier.fillMaxWidth())
     }
 }
 
-/** A spot's warmth and light in words: "Cool spot, medium light". A spot with no light set reads as the light used for it. */
-@Composable
-private fun spotWords(p: PlaceEntity): String {
-    val light = p.lightClass?.let { n -> LightClass.entries.find { it.name == n } } ?: LightClass.MEDIUM
-    return stringResource(R.string.spot_words, stringResource(warmthName(Warmth.of(p.warmth))), stringResource(spotLight(light)))
-}
-
-@StringRes
-private fun spotLight(c: LightClass) = when (c) {
-    LightClass.LOW -> R.string.spot_light_low
-    LightClass.MEDIUM -> R.string.spot_light_medium
-    LightClass.HIGH -> R.string.spot_light_high
-    LightClass.DIRECT -> R.string.spot_light_direct
-}
+/** A spot's warmth in words, named as in the picker: "Cool spot". Its light is not shown: light is each plant's (D136). */
+internal fun spotWords(c: Context, p: PlaceEntity): String = c.getString(warmthName(Warmth.of(p.warmth)))
 
 /** On Today once the cold has passed: "Take Boris back out to Balcony", with "Taken out" (D110). */
 @Composable

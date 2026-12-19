@@ -2,10 +2,14 @@
 package com.kostavukicevic.plants.ui
 
 import android.content.Context
+import android.content.res.Resources
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -47,6 +51,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -64,6 +69,7 @@ import com.kostavukicevic.plants.R
 import com.kostavukicevic.plants.Texts
 import com.kostavukicevic.plants.data.EventEntity
 import com.kostavukicevic.plants.data.OutlookDay
+import com.kostavukicevic.plants.engine.AlertType
 import com.kostavukicevic.plants.data.PlaceEntity
 import com.kostavukicevic.plants.data.PlantEntity
 import com.kostavukicevic.plants.engine.Moisture
@@ -78,7 +84,6 @@ import com.kostavukicevic.plants.ui.theme.Type
 import com.kostavukicevic.plants.ui.theme.waterLeftPercent
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
-import kotlinx.datetime.format.DayOfWeekNames
 import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
@@ -99,7 +104,7 @@ fun answerLabel(c: Context, m: Moisture, strategy: WaterStrategy): String = c.ge
 
 /** [places] names the indoor place a plant was brought into; one since deleted is left unnamed. */
 fun historyLine(c: Context, e: EventEntity, strategy: WaterStrategy, places: List<PlaceEntity> = emptyList()): String {
-    val d = Texts.date(LocalDate.parse(e.date))
+    val d = Texts.date(c, LocalDate.parse(e.date))
     return when (e.type) {
         "WATERED" -> c.getString(if (e.ranOutOfBottom == true) R.string.history_watered_ran_out else R.string.history_watered, d)
         "CHECK_IN" -> c.getString(R.string.plant_history_check_in, d, e.moisture?.let { answerLabel(c, Moisture.valueOf(it), strategy) } ?: "")
@@ -125,11 +130,11 @@ fun weekHeading(c: Context, monday: LocalDate, today: LocalDate): String {
     return when (monday) {
         thisWeek -> c.getString(R.string.plant_week_this)
         thisWeek.minus(DatePeriod(days = 7)) -> c.getString(R.string.plant_week_last)
-        else -> c.getString(R.string.plant_week_of, Texts.date(monday))
+        else -> c.getString(R.string.plant_week_of, Texts.date(c, monday))
     }
 }
 
-private fun dayName(d: LocalDate) = DayOfWeekNames.ENGLISH_ABBREVIATED.names[d.dayOfWeek.isoDayNumber - 1]
+private fun dayName(res: Resources, d: LocalDate) = Texts.dateNames(res).weekdayShort(d)
 
 @Composable
 fun SurfaceCard(content: @Composable ColumnScope.() -> Unit) {
@@ -139,6 +144,25 @@ fun SurfaceCard(content: @Composable ColumnScope.() -> Unit) {
         content = content,
     )
 }
+
+/**
+ * A list inside a card that scrolls within [Spacing.listCap] once it is longer, so it no longer pushes the rest of the
+ * page down; a shorter one takes only its own height. Spaced like the card around it.
+ */
+@Composable
+internal fun CappedList(tag: String, content: @Composable ColumnScope.() -> Unit) {
+    val scroll = rememberScrollState()
+    Column(
+        // A list that fits is no scroll container of its own, so TalkBack does not call it scrollable and the page's
+        // scroll reaches its rows.
+        Modifier.fillMaxWidth().heightIn(max = Spacing.listCap).testTag(tag).verticalScroll(scroll, enabled = scroll.maxValue > 0),
+        verticalArrangement = Arrangement.spacedBy(Spacing.cardGap),
+        content = content,
+    )
+}
+
+internal const val HISTORY_LIST_TAG = "history_list"
+internal const val WEIGHING_LIST_TAG = "weighing_list"
 
 @Composable
 fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
@@ -166,7 +190,14 @@ fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modi
 
 /** The full moss card at the top: back and edit, name, type and place, glyph, and the 84 dp gauge. */
 @Composable
-fun NameBlock(plant: PlantEntity, typeAndPlace: String, waterLeft: Float, onBack: () -> Unit, onEdit: () -> Unit) {
+fun NameBlock(
+    plant: PlantEntity,
+    typeAndPlace: String,
+    waterLeft: Float,
+    onBack: () -> Unit,
+    onEdit: () -> Unit,
+    onPicture: (() -> Unit)? = null,
+) {
     val block = StateBlock.Moss
     val key = "plant:${plant.id}"
     val name = plant.name
@@ -186,7 +217,14 @@ fun NameBlock(plant: PlantEntity, typeAndPlace: String, waterLeft: Float, onBack
         BoxWithConstraints(Modifier.padding(horizontal = Spacing.grid * 3)) {
             val autoSize = WholeWords(Type.display.fontSize)
             val glyphSize = 72.dp
-            val glyph = @Composable { PlantIcon(plant, block.text, glyphSize) }
+            // Only a photo opens: the glyph has nothing larger to show.
+            val open = onPicture?.takeIf { plant.pictureId != null }
+            val openLabel = stringResource(R.string.photos_open)
+            val glyph = @Composable {
+                Box(if (open != null) Modifier.clickable(onClickLabel = openLabel, role = Role.Button, onClick = open) else Modifier) {
+                    PlantIcon(plant, block.text, glyphSize)
+                }
+            }
             val texts = @Composable {
                 Text(name, Modifier.sharedPlant("name", key).semantics { heading() }, color = block.text, autoSize = autoSize, style = Type.display)
                 Text(typeAndPlace, style = Type.label, color = block.text)
@@ -223,25 +261,32 @@ fun NameBlock(plant: PlantEntity, typeAndPlace: String, waterLeft: Float, onBack
     }
 }
 
+/** The strip's word for a frost day: the cold-name table's, so a strong root freeze reads "severe frost" as everywhere else. */
+internal fun stripFrost(res: android.content.res.Resources, d: OutlookDay): String =
+    if (d.strong) res.getString(Texts.coldName(AlertType.ROOT_FREEZE_STRONG), "").trim().removeSuffix(".").trim().lowercase()
+    else res.getString(R.string.plant_strip_frost)
+
 /** Ten days of predicted water left with frost, rain and heat marks; the next day with something to do is ink and bold. */
 @Composable
 fun DayStrip(days: List<OutlookDay>, next: LocalDate?) {
     val res = LocalResources.current
     val colors = Overgrown.colors
     val frost = days.filter { it.frost }
-    val description = buildString {
-        append(res.getString(R.string.plant_next_days)).append(". ")
+    val sentences = buildList {
+        add(res.getString(R.string.plant_next_days))
         for (d in days) {
             val parts = buildList {
-                add(res.getString(R.string.plant_strip_day, dayName(d.date), waterLeftPercent(d.waterLeft.toFloat())))
-                if (d.frost) add(res.getString(R.string.plant_strip_frost))
+                val pct = waterLeftPercent(d.waterLeft.toFloat())
+                add(res.getQuantityString(R.plurals.plant_strip_day, pct, dayName(res, d.date), pct))
+                if (d.frost) add(stripFrost(res, d))
                 if (d.rain) add(res.getString(R.string.plant_strip_rain))
                 if (d.heat) add(res.getString(R.string.plant_strip_heat))
                 if (d.date == next) add(res.getString(R.string.plant_strip_next))
             }
-            append(parts.joinToString(", ")).append(". ")
+            add(Texts.joined(res, parts))
         }
-    }.trim()
+    }
+    val description = sentences.map { res.getString(R.string.sentence, it) }.reduce { acc, s -> res.getString(R.string.two_sentences, acc, s) }
     SurfaceCard {
         Column(Modifier.clearAndSetSemantics { contentDescription = description }, verticalArrangement = Arrangement.spacedBy(Spacing.grid * 3)) {
             Row(Modifier.fillMaxWidth()) {
@@ -249,7 +294,7 @@ fun DayStrip(days: List<OutlookDay>, next: LocalDate?) {
                 if (frost.isNotEmpty()) {
                     // Runs of consecutive days, as in the alert texts: "Fri-Sun, Tue"; a gap day never sits inside a range.
                     val runs = Texts.dayRuns(frost.map { it.date }).map { (first, last) ->
-                        if (first == last) dayName(first) else res.getString(R.string.today_day_range, dayName(first), dayName(last))
+                        if (first == last) dayName(res, first) else res.getString(R.string.today_day_range, dayName(res, first), dayName(res, last))
                     }.reduce { acc, run -> res.getString(R.string.today_day_list, acc, run) }
                     Text(
                         stringResource(R.string.plant_frost_days, runs),
@@ -267,6 +312,7 @@ fun DayStrip(days: List<OutlookDay>, next: LocalDate?) {
 
 @Composable
 private fun RowScope.StripColumn(d: OutlookDay, isNext: Boolean) {
+    val res = LocalResources.current
     val colors = Overgrown.colors
     Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         WeatherMark(d, Modifier.size(STRIP_MARK_DP.dp))
@@ -275,7 +321,7 @@ private fun RowScope.StripColumn(d: OutlookDay, isNext: Boolean) {
         }
         // One letter in a tenth of the card: at 2.0x a wide letter such as W is shrunk to fit its column.
         Text(
-            dayName(d.date).take(1),
+            dayName(res, d.date).take(1),
             style = Type.secondary.copy(fontWeight = if (isNext) FontWeight.ExtraBold else FontWeight.Normal),
             color = if (isNext) colors.ink else colors.muted,
             softWrap = false,
@@ -407,7 +453,7 @@ fun EditEntryDialog(event: EventEntity, error: String?, onDismiss: () -> Unit, o
         title = { Text(stringResource(R.string.plant_edit_entry), Modifier.semantics { heading() }, style = Type.cardTitle, color = colors.ink) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.grid * 3)) {
-                Text(Texts.date(date), style = Type.cardTitle, color = colors.ink)
+                Text(Texts.date(c, date), style = Type.cardTitle, color = colors.ink)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 2), verticalArrangement = Arrangement.spacedBy(Spacing.grid * 2)) {
                     OutlineButton(stringResource(R.string.plant_day_before)) { date = date.minus(DatePeriod(days = 1)) }
                     OutlineButton(stringResource(R.string.plant_day_after)) { date = date.plus(DatePeriod(days = 1)) }

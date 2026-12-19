@@ -188,18 +188,21 @@ fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
 }
 
 @Composable
-fun <T> Choice(label: String, options: List<Pair<T, String>>, selected: T, hint: (T) -> String? = { null }, onSelect: (T) -> Unit) {
+fun <T> Choice(label: String, options: List<Pair<T, String>>, selected: T, hint: (T) -> String? = { null }, labelGap: Dp = Spacing.grid, onSelect: (T) -> Unit) {
     // Options with a hint line are full-width rows, so a short one is not narrower than its neighbours.
     val rows = options.any { hint(it.first) != null }
-    Column(verticalArrangement = Arrangement.spacedBy(Spacing.grid)) {
-        Text(label, style = MaterialTheme.typography.labelLarge)
+    Column(verticalArrangement = Arrangement.spacedBy(labelGap)) {
+        // Ink on the ground in both themes (I1): the default content colour is black on the dark ground.
+        Text(label, style = MaterialTheme.typography.labelLarge, color = Overgrown.colors.ink)
         // A long label at a large font size takes two lines: the chip grows around it and the rows keep a gap.
         // One answer of several: TalkBack says "radio button, 1 of 3" and "selected", not "checkbox".
         FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(Spacing.grid * 2)) {
             for ((value, text) in options) {
+                // The check mark, so the selection is not shown by the fill alone (I5).
                 FilterChip(
                     selected = value == selected,
                     onClick = { onSelect(value) },
+                    leadingIcon = if (value == selected) { { Check(LocalContentColor.current) } } else null,
                     label = {
                         Column(Modifier.padding(vertical = Spacing.grid * 2)) {
                             Text(text)
@@ -236,7 +239,7 @@ fun OverflowMenu(label: String, items: @Composable (close: () -> Unit) -> Unit) 
     }
 }
 
-/** One row of the Plants or Places list. [key] is what [UndoDelete] hides while its delete is pending. */
+/** One row of the Places list. [key] is what [UndoDelete] hides while its delete is pending. */
 class ListItem(
     val key: String,
     val title: String,

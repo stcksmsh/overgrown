@@ -5,6 +5,10 @@ import com.kostavukicevic.plants.engine.Coefficients.HARGREAVES_COEFFICIENT
 import com.kostavukicevic.plants.engine.Coefficients.HARGREAVES_TEMP_OFFSET_C
 import com.kostavukicevic.plants.engine.Coefficients.MJ_TO_MM
 import com.kostavukicevic.plants.engine.Coefficients.SOLAR_CONSTANT
+import com.kostavukicevic.plants.engine.Coefficients.WINDOW_AZIMUTH_NORTH_DEG
+import com.kostavukicevic.plants.engine.Coefficients.WINDOW_AZIMUTH_SOUTH_DEG
+import com.kostavukicevic.plants.engine.Coefficients.WINDOW_LATITUDE_LIMIT_DEG
+import com.kostavukicevic.plants.engine.Coefficients.WINDOW_SUN_WEIGHT
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
@@ -13,6 +17,7 @@ import kotlinx.datetime.offsetAt
 import kotlinx.datetime.toInstant
 import kotlin.math.PI
 import kotlin.math.acos
+import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.sin
 import kotlin.math.sqrt
@@ -40,6 +45,62 @@ object Solar {
         val ws = sunsetHourAngle(latitudeDeg, dayOfYear)
         return 24 * 60 / PI * SOLAR_CONSTANT * inverseRelativeDistance(dayOfYear) *
             (ws * sin(phi) * sin(decl) + cos(phi) * cos(decl) * sin(ws))
+    }
+
+    /**
+     * Extraterrestrial beam on a vertical plane facing [azimuthDeg] (degrees from south, west positive, the PVGIS
+     * convention), MJ m-2 day-1: the solar constant times dr times the cosine of incidence, integrated over the hours the
+     * sun is up and in front of the plane. The closed form of `ra_vertical` in docs/research/seasonal-light/compute.py,
+     * with FAO-56's declination and sunset hour angle; signed latitude, so the southern hemisphere needs no special case.
+     */
+    fun verticalBeam(latitudeDeg: Double, dayOfYear: Int, azimuthDeg: Double): Double {
+        val phi = latitudeDeg * PI / 180
+        val decl = declination(dayOfYear)
+        val a = azimuthDeg * PI / 180
+        // The plane's outward normal, east and north components; cos(incidence) = p + q cos h + r sin h at hour angle h.
+        val normalEast = -sin(a)
+        val normalNorth = -cos(a)
+        val p = normalNorth * cos(phi) * sin(decl)
+        val q = -normalNorth * sin(phi) * cos(decl)
+        val r = -normalEast * cos(decl)
+        val m = sqrt(q * q + r * r)
+        val ws = sunsetHourAngle(latitudeDeg, dayOfYear)
+        // p + m cos(h - theta) is positive for h within theta +- half; that arc, taken around the circle, meets the day.
+        val integral = if (m == 0.0) {
+            if (p > 0) 2 * ws * p else 0.0
+        } else {
+            val theta = atan2(r, q)
+            val c = -p / m
+            if (c >= 1) {
+                0.0
+            } else {
+                val half = if (c <= -1) PI else acos(c)
+                (-1..1).sumOf { k ->
+                    val lo = maxOf(-ws, theta - half + 2 * PI * k)
+                    val hi = minOf(ws, theta + half + 2 * PI * k)
+                    if (hi > lo) p * (hi - lo) + m * (sin(hi - theta) - sin(lo - theta)) else 0.0
+                }
+            }
+        }
+        return 24 * 60 / PI * SOLAR_CONSTANT * inverseRelativeDistance(dayOfYear) * integral / 2
+    }
+
+    /**
+     * The seasonal curve of a window's light, model G-NS of docs/research/seasonal-light.md section 6: Ra for an east or
+     * west window, Ra plus [WINDOW_SUN_WEIGHT] times the window's own [verticalBeam] for a north or south one, and the
+     * mean of the four for [facing] null (not sure). Only ratios of it are used. Evaluated at the latitude held within
+     * [WINDOW_LATITUDE_LIMIT_DEG], where the sun rises every day, so the curve never reaches zero.
+     */
+    fun windowLight(latitudeDeg: Double, dayOfYear: Int, facing: WindowFacing?): Double {
+        val lat = latitudeDeg.coerceIn(-WINDOW_LATITUDE_LIMIT_DEG, WINDOW_LATITUDE_LIMIT_DEG)
+        val ra = extraterrestrialRadiation(lat, dayOfYear)
+        fun beam(azimuthDeg: Double) = WINDOW_SUN_WEIGHT * verticalBeam(lat, dayOfYear, azimuthDeg)
+        return when (facing) {
+            WindowFacing.EAST, WindowFacing.WEST -> ra
+            WindowFacing.NORTH -> ra + beam(WINDOW_AZIMUTH_NORTH_DEG)
+            WindowFacing.SOUTH -> ra + beam(WINDOW_AZIMUTH_SOUTH_DEG)
+            null -> ra + (beam(WINDOW_AZIMUTH_NORTH_DEG) + beam(WINDOW_AZIMUTH_SOUTH_DEG)) / 4
+        }
     }
 
     /** Day length in hours (FAO-56 eq. 34). */

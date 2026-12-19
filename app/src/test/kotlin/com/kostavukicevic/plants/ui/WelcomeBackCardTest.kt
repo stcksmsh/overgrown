@@ -92,7 +92,7 @@ class WelcomeBackCardTest {
     private fun welcome(): WelcomeBack? = runBlocking { withContext(Dispatchers.IO) { g.homecoming.welcome() } }
 
     private fun showToday() = compose.setContent {
-        OvergrownTheme { if (shown) TodayScreen(onPlant = { opened = it }, onAdd = {}, onPlaces = {}, onSettings = {}) else Text("Elsewhere") }
+        OvergrownTheme { if (shown) HomeScreen(onPlant = { opened = it }, onAdd = {}, onPlaces = {}, onSettings = {}) else Text("Elsewhere") }
     }
 
     private fun waitFor(text: String) = compose.waitUntil(10_000) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
@@ -123,6 +123,10 @@ class WelcomeBackCardTest {
         assertEquals("Fern: due since Sat", fern)
         waitFor(fern)
         waitFor(ivy)
+        // The card sits under Boris's ask, below the fold of a small screen, where a node has no bounds. Fern last,
+        // so the two adjacent lines both end up in view.
+        compose.onNodeWithText(ivy).performScrollTo()
+        compose.onNodeWithText(fern).performScrollTo()
         assertTrue(top(fern) < top(ivy))
     }
 

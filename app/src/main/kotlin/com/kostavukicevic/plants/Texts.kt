@@ -2,6 +2,9 @@
 package com.kostavukicevic.plants
 
 import android.content.Context
+import android.content.res.Resources
+import android.text.format.DateFormat
+import androidx.annotation.StringRes
 import com.kostavukicevic.plants.data.AlertEvent
 import com.kostavukicevic.plants.data.AlertKind
 import com.kostavukicevic.plants.data.CareSource
@@ -20,6 +23,7 @@ import com.kostavukicevic.plants.engine.WaterStrategy
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.daysUntil
+import kotlinx.datetime.isoDayNumber
 import kotlinx.datetime.plus
 import kotlinx.datetime.format.DayOfWeekNames
 import kotlinx.datetime.format.MonthNames
@@ -28,23 +32,81 @@ import kotlinx.datetime.format.char
 import kotlinx.datetime.format
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
-import java.util.Locale
+import java.util.Date
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.time.Instant
 
 /** Words for what the engine says. All text comes from resources. */
 object Texts {
-    private val dayFormat = LocalDate.Format { day(Padding.NONE); char(' '); monthName(MonthNames.ENGLISH_ABBREVIATED) }
+    /**
+     * The weekday and month names in strings_dates.xml, as kotlinx-datetime takes them: weekdays Monday first,
+     * months January first. The English arrays equal its ENGLISH_ABBREVIATED and ENGLISH_FULL constants.
+     * kotlinx-datetime throws unless a list has exactly 7 or 12 different, non-blank names, so a list that a
+     * translation got wrong falls back to the English names instead of crashing the screen.
+     */
+    class DateNames(
+        weekdaysShort: List<String>,
+        weekdaysFull: List<String>,
+        monthsShort: List<String>,
+        monthsFull: List<String>,
+    ) {
+        val weekdaysShort = valid(weekdaysShort, DayOfWeekNames.ENGLISH_ABBREVIATED.names)
+        val weekdaysFull = valid(weekdaysFull, DayOfWeekNames.ENGLISH_FULL.names)
+        val monthsShort = valid(monthsShort, MonthNames.ENGLISH_ABBREVIATED.names)
+        val monthsFull = valid(monthsFull, MonthNames.ENGLISH_FULL.names)
 
-    private val weekdayFormat = LocalDate.Format { dayOfWeek(DayOfWeekNames.ENGLISH_ABBREVIATED) }
-    // A no-break space keeps "6 Dec" on one line.
-    private val shortDayFormat = LocalDate.Format { day(Padding.NONE); char('\u00A0'); monthName(MonthNames.ENGLISH_ABBREVIATED) }
+        private val weekdayShortNames = DayOfWeekNames(this.weekdaysShort)
+        private val weekdayFullNames = DayOfWeekNames(this.weekdaysFull)
+        private val monthShortNames = MonthNames(this.monthsShort)
+        private val monthFullNames = MonthNames(this.monthsFull)
 
-    fun date(d: LocalDate): String = d.format(dayFormat)
+        val dayFormat = LocalDate.Format { day(Padding.NONE); char(' '); monthName(monthShortNames) }
+        val weekdayFormat = LocalDate.Format { dayOfWeek(weekdayShortNames) }
+        val weekdayFullFormat = LocalDate.Format { dayOfWeek(weekdayFullNames) }
+        // A no-break space keeps "6 Dec" on one line.
+        val shortDayFormat = LocalDate.Format { day(Padding.NONE); char('\u00A0'); monthName(monthShortNames) }
+        val nightFormat = LocalDate.Format { dayOfWeek(weekdayShortNames); char(' '); day(Padding.NONE); char(' '); monthName(monthShortNames) }
+        val spokenNightFormat = LocalDate.Format { dayOfWeek(weekdayFullNames); char(' '); day(Padding.NONE); char(' '); monthName(monthFullNames) }
+
+        /** The short weekday name: "Mon". */
+        fun weekdayShort(d: LocalDate): String = weekdaysShort[d.dayOfWeek.isoDayNumber - 1]
+
+        /** The full weekday name: "Monday". */
+        fun weekdayFull(d: LocalDate): String = weekdaysFull[d.dayOfWeek.isoDayNumber - 1]
+
+        private fun valid(names: List<String>, english: List<String>): List<String> =
+            if (names.size == english.size && names.none { it.isBlank() } && names.distinct().size == names.size) names else english
+    }
+
+    /** The arrays the cached names were built from, and the names. */
+    @Volatile private var cachedNames: Pair<List<List<String>>, DateNames>? = null
+
+    /** The date names for [c]'s current language; rebuilt only when the resources give other names. */
+    fun dateNames(c: Context): DateNames = dateNames(c.resources)
+
+    /** As [dateNames] for a Context, for callers that hold only the resources. */
+    fun dateNames(r: Resources): DateNames {
+        val ws = r.getStringArray(R.array.weekday_names_short).toList()
+        val wf = r.getStringArray(R.array.weekday_names_full).toList()
+        val ms = r.getStringArray(R.array.month_names_short).toList()
+        val mf = r.getStringArray(R.array.month_names_full).toList()
+        val arrays = listOf(ws, wf, ms, mf)
+        cachedNames?.let { (from, names) -> if (from == arrays) return names }
+        return DateNames(ws, wf, ms, mf).also { cachedNames = arrays to it }
+    }
+
+    /** Items joined through [R.string.list_pair], so each language sets its own separator; "" for none. */
+    fun joined(r: Resources, items: List<String>): String =
+        items.reduceOrNull { a, b -> r.getString(R.string.list_pair, a, b) } ?: ""
+
+    fun date(c: Context, d: LocalDate): String = d.format(dateNames(c).dayFormat)
 
     /** A day seen from [today]: the weekday within six days, where it cannot be mistaken, else "6 Dec". */
-    fun day(d: LocalDate, today: LocalDate): String = d.format(if (today.daysUntil(d) in 0..6) weekdayFormat else shortDayFormat)
+    fun day(c: Context, d: LocalDate, today: LocalDate): String {
+        val n = dateNames(c)
+        return d.format(if (today.daysUntil(d) in 0..6) n.weekdayFormat else n.shortDayFormat)
+    }
 
     /**
      * The word for a share of water left, on the engine's check-in answer bands (as depletion, 1 - water left):
@@ -65,29 +127,41 @@ object Texts {
 
     /** One short sentence per kind of weather alert, over the days it falls on: "Frost Mon-Tue, Thu." */
     fun alertSummary(c: Context, alerts: List<Alert>, today: LocalDate): String =
-        alerts.groupBy { if (it.type == AlertType.ROOT_FREEZE_STRONG || it.type == AlertType.FROST) AlertType.ROOT_FREEZE_CAUTION else it.type }
+        alerts.groupBy { summaryLine(it.type) }
             .entries.sortedBy { (_, a) -> a.minOf { it.date } }
-            .joinToString(" ") { (type, a) ->
+            .map { (line, a) ->
                 val days = dayRuns(a.map { it.date }).map { (first, last) ->
-                    if (first == last) day(first, today) else c.getString(R.string.today_day_range, day(first, today), day(last, today))
+                    if (first == last) day(c, first, today) else c.getString(R.string.today_day_range, day(c, first, today), day(c, last, today))
                 }.reduce { acc, run -> c.getString(R.string.today_day_list, acc, run) }
-                when (type) {
-                    AlertType.ROOT_FREEZE_CAUTION, AlertType.ROOT_FREEZE_STRONG, AlertType.FROST -> c.getString(R.string.today_alert_frost, days)
-                    AlertType.COLD -> c.getString(R.string.event_cold, days)
-                    AlertType.HEAT -> c.getString(R.string.today_alert_heat, days)
-                    AlertType.HEAVY_RAIN -> c.getString(R.string.today_alert_heavy_rain, days)
-                    AlertType.WIND -> c.getString(R.string.today_alert_wind, days)
-                    AlertType.WATERLOGGING -> c.getString(R.string.today_alert_waterlogging)
-                }
+                if (line == R.string.today_alert_waterlogging) c.getString(line) else c.getString(line, days)
             }
+            .reduceOrNull { acc, next -> c.getString(R.string.two_sentences, acc, next) } ?: ""
 
-    /** [alertSummary] over alert events, so the line agrees with the cards shown above it. */
-    fun eventSummary(c: Context, events: List<AlertEvent>, today: LocalDate): String =
-        alertSummary(c, events.flatMap { e -> generateSequence(e.start) { it.plus(DatePeriod(days = 1)) }.takeWhile { it <= e.end }.map { Alert(e.severity, it) } }, today)
+    @StringRes
+    private fun summaryLine(type: AlertType) = when (type) {
+        AlertType.ROOT_FREEZE_CAUTION, AlertType.ROOT_FREEZE_STRONG, AlertType.COLD, AlertType.FROST -> coldName(type)
+        AlertType.HEAT -> R.string.today_alert_heat
+        AlertType.HEAVY_RAIN -> R.string.today_alert_heavy_rain
+        AlertType.WIND -> R.string.today_alert_wind
+        AlertType.WATERLOGGING -> R.string.today_alert_waterlogging
+    }
+
+    /**
+     * A cold event's one name, by its severity, on the card, the Today line and the notification: severe frost for
+     * roots freezing hard in the pot, frost for a tender plant's frost or the milder root freeze, and cold nights below
+     * a plant's own minimum. [title] gives the notification title's form, "Frost Mon–Wed. Bring Boris in."; else "Frost Mon-Wed.".
+     */
+    @StringRes
+    fun coldName(severity: AlertType, title: Boolean = false): Int = when (severity) {
+        AlertType.COLD -> if (title) R.string.notif_event_cold else R.string.event_cold_nights
+        AlertType.ROOT_FREEZE_STRONG -> if (title) R.string.notif_event_cold_strong_bring else R.string.event_cold_strong
+        else -> if (title) R.string.notif_event_frost_bring else R.string.event_cold
+    }
 
     /** An event's days: "Wed" or "Wed-Fri". An event is one run of consecutive days. */
-    fun eventDays(c: Context, e: AlertEvent, today: LocalDate): String =
-        if (e.start == e.end) day(e.start, today) else c.getString(R.string.today_day_range, day(e.start, today), day(e.end, today))
+    fun eventDays(c: Context, e: AlertEvent, today: LocalDate, enDash: Boolean = false): String =
+        if (e.start == e.end) day(c, e.start, today)
+        else c.getString(if (enDash) R.string.today_day_range_title else R.string.today_day_range, day(c, e.start, today), day(c, e.end, today))
 
     /** Every plant in the event in one phrase: "Boris", "Boris and Fern", "Boris, Fern and Ivy". */
     fun eventPlants(c: Context, e: AlertEvent): String {
@@ -98,7 +172,7 @@ object Texts {
 
     private val AlertEvent.strong get() = severity == AlertType.ROOT_FREEZE_STRONG
 
-    /** Cold or frost for a plant's own limit, not its pot's: bring it in or cover it. */
+    /** Cold or frost for a plant's own limit, not its pot's: bring it in. */
     private val AlertEvent.tender get() = severity == AlertType.COLD || severity == AlertType.FROST
 
     /** What to do about the event: "Move Boris and Fern against a wall." [boris] voices it, for the notification only. */
@@ -121,20 +195,14 @@ object Texts {
     )
 
     /** The alert card's text, the event and then what to do: "Cold nights Mon-Wed. Move Boris and Fern against a wall." */
-    fun eventCard(c: Context, e: AlertEvent, today: LocalDate): String = "${eventWhat(c, e, today)} ${eventAdvice(c, e)}"
+    fun eventCard(c: Context, e: AlertEvent, today: LocalDate): String =
+        c.getString(R.string.two_sentences, eventWhat(c, e, today), eventAdvice(c, e))
 
     /** What the weather does over the event's days, by its severity: "Severe frost Mon-Wed." */
     fun eventWhat(c: Context, e: AlertEvent, today: LocalDate): String {
         val days = eventDays(c, e, today)
         return when (e.kind) {
-            AlertKind.COLD -> c.getString(
-                when (e.severity) {
-                    AlertType.FROST -> R.string.today_alert_frost
-                    AlertType.ROOT_FREEZE_STRONG -> R.string.event_cold_strong
-                    else -> R.string.event_cold
-                },
-                days,
-            )
+            AlertKind.COLD -> c.getString(coldName(e.severity), days)
             AlertKind.HEAT -> c.getString(R.string.today_alert_heat, days)
             AlertKind.HEAVY_RAIN -> c.getString(R.string.today_alert_heavy_rain, days)
             AlertKind.WIND -> c.getString(R.string.today_alert_wind, days)
@@ -142,31 +210,28 @@ object Texts {
         }
     }
 
-    private val nightFormat = LocalDate.Format { dayOfWeek(DayOfWeekNames.ENGLISH_ABBREVIATED); char(' '); day(Padding.NONE); char(' '); monthName(MonthNames.ENGLISH_ABBREVIATED) }
-    private val spokenNightFormat = LocalDate.Format { dayOfWeek(DayOfWeekNames.ENGLISH_FULL); char(' '); day(Padding.NONE); char(' '); monthName(MonthNames.ENGLISH_FULL) }
-
     /** A night on the "What to do" page: "Mon 1 Dec". */
-    fun night(d: LocalDate): String = d.format(nightFormat)
+    fun night(c: Context, d: LocalDate): String = d.format(dateNames(c).nightFormat)
 
     /** A temperature as shown, with a true minus sign: "−4.5 °C". */
     fun low(c: Context, minC: Double): String {
-        val n = tenths(minC)
-        return c.getString(R.string.help_low, if (minC < 0 && n != "0.0") "\u2212$n" else n)
+        val n = tenths(c, minC)
+        return c.getString(R.string.help_low, if (minC < 0 && n != tenths(c, 0.0)) "\u2212$n" else n)
     }
 
     /** A night as TalkBack reads it, in words a screen reader cannot misread: "Monday 1 December, low minus 4.5 degrees". */
     fun spokenNight(c: Context, d: LocalDate, minC: Double?): String {
-        val day = d.format(spokenNightFormat)
+        val day = d.format(dateNames(c).spokenNightFormat)
         if (minC == null) return c.getString(R.string.help_night_spoken_none, day)
-        val n = tenths(minC)
-        return c.getString(R.string.help_night_spoken, day, if (minC < 0 && n != "0.0") c.getString(R.string.help_minus, n) else n)
+        val n = tenths(c, minC)
+        return c.getString(R.string.help_night_spoken, day, if (minC < 0 && n != tenths(c, 0.0)) c.getString(R.string.help_minus, n) else n)
     }
 
     /** A day's reading of [kind] on the "What to do" page: "−4.5 °C", "34.0 °C", "24.5 mm", "12.3 m/s". */
     fun reading(c: Context, kind: AlertKind, value: Double): String = when (kind) {
         AlertKind.COLD, AlertKind.HEAT -> low(c, value)
-        AlertKind.HEAVY_RAIN, AlertKind.WATERLOGGING -> c.getString(R.string.help_rain, tenths(value))
-        AlertKind.WIND -> c.getString(R.string.help_wind, tenths(value))
+        AlertKind.HEAVY_RAIN, AlertKind.WATERLOGGING -> c.getString(R.string.help_rain, tenths(c, value))
+        AlertKind.WIND -> c.getString(R.string.help_wind, tenths(c, value))
     }
 
     /**
@@ -175,25 +240,28 @@ object Texts {
      */
     fun spokenDay(c: Context, kind: AlertKind, d: LocalDate, value: Double?): String {
         if (kind == AlertKind.COLD) return spokenNight(c, d, value)
-        val day = d.format(spokenNightFormat)
+        val day = d.format(dateNames(c).spokenNightFormat)
         if (value == null) return if (kind == AlertKind.WATERLOGGING) day else c.getString(R.string.help_night_spoken_none, day)
         val spoken = when (kind) {
             AlertKind.HEAT -> R.string.help_heat_spoken
             AlertKind.WIND -> R.string.help_wind_spoken
             else -> R.string.help_rain_spoken
         }
-        return c.getString(spoken, day, tenths(value))
+        return c.getString(spoken, day, tenths(c, value))
     }
 
-    /** The size of a temperature to a tenth, without its sign, so -0.04 is "0.0" and never "minus 0.0". */
-    private fun tenths(t: Double) = String.format(Locale.ROOT, "%.1f", abs(t))
+    /**
+     * The size of a temperature to a tenth, without its sign, so -0.04 is "0.0" and never "minus 0.0". The decimal
+     * separator is the app's language's: "4.5" in English, "4,5" in German.
+     */
+    private fun tenths(c: Context, t: Double) = String.format(c.resources.configuration.locales[0], "%.1f", abs(t))
 
-    /** The alert notification's title, starting with the event: "Frost Mon-Wed: Boris". */
+    /** The alert notification's title, starting with the event: "Frost Mon–Wed. Bring Boris in.", the range with an en dash. */
     fun eventTitle(c: Context, e: AlertEvent, today: LocalDate): String {
-        val days = eventDays(c, e, today)
+        val days = eventDays(c, e, today, enDash = true)
         val plants = eventPlants(c, e)
         return when (e.kind) {
-            AlertKind.COLD -> c.getString(if (e.severity == AlertType.COLD) R.string.notif_event_cold else R.string.notif_event_frost, days, plants)
+            AlertKind.COLD -> c.getString(coldName(e.severity, title = true), days, plants)
             AlertKind.HEAT -> c.getString(R.string.notif_event_heat, days, plants)
             AlertKind.HEAVY_RAIN -> c.getString(R.string.notif_event_heavy_rain, days, plants)
             AlertKind.WIND -> c.getString(R.string.notif_event_wind, days, plants)
@@ -225,10 +293,11 @@ object Texts {
         return runs
     }
 
-    /** Local date and time, e.g. "23 Nov 10:04". */
-    fun dateTime(at: Instant): String {
+    /** Local date and time, e.g. "23 Nov 10:04", or "23 Nov 10:04 AM" when the phone is set to 12-hour time. */
+    fun dateTime(c: Context, at: Instant): String {
         val t = at.toLocalDateTime(TimeZone.currentSystemDefault())
-        return "${date(t.date)} ${t.hour.toString().padStart(2, '0')}:${t.minute.toString().padStart(2, '0')}"
+        val time = DateFormat.getTimeFormat(c).format(Date(at.toEpochMilliseconds()))
+        return c.getString(R.string.date_time, date(c, t.date), time)
     }
 
     /** What to do today. [boris] voices it, for the notification body only. */
@@ -325,7 +394,7 @@ object Texts {
             else -> null
         } ?: return null
         val spell = s.state.daysSinceRain.takeIf { s.place.outdoor && s.inside == null && it >= 3 }?.let { c.resources.getQuantityString(R.plurals.reason_dry_spell, it, it) }
-        return listOfNotNull(base, spell).joinToString(" ")
+        return if (spell == null) base else c.getString(R.string.two_sentences, base, spell)
     }
 
     private fun reasonFor(c: Context, r: PromptReason) = when (r) {
@@ -335,7 +404,7 @@ object Texts {
     }
 
     fun alert(c: Context, a: Alert): String {
-        val d = date(a.date)
+        val d = date(c, a.date)
         return when (a.type) {
             AlertType.ROOT_FREEZE_CAUTION -> c.getString(R.string.alert_root_freeze_caution, d)
             AlertType.ROOT_FREEZE_STRONG -> c.getString(R.string.alert_root_freeze_strong, d)

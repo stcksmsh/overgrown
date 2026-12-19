@@ -9,18 +9,18 @@
     Never add a twin for toxicity, safety, permission, data-loss, privacy, import or export text.
 -->
 <resources>
-    <!-- Translators: twin of today_all_fine. Dry, short; "not yet" is Boris's stance. Rewrite rather than translate. -->
-    <string name="today_all_fine_boris">Not yet. Nothing to water today.</string>
-    <!-- Translators: twin of today_nothing_to_water; the weather summary follows it. Rewrite rather than translate. -->
-    <string name="today_nothing_to_water_boris">Not yet. Nothing to water.</string>
+    <!-- Translators: twin of home_ask_open, a TalkBack label on the big Boris block. Rewrite rather than translate. -->
+    <string name="home_ask_open_boris">Go to what Boris wants</string>
+    <!-- Translators: twin of home_ask_water. The card under it gives the action and the amount, so no number here. Rewrite rather than translate. -->
+    <string name="home_ask_water_boris">This one first. Then leave it alone.</string>
+    <!-- Translators: twin of home_ask_check. The card under it says what to check, so keep this short. Rewrite rather than translate. -->
+    <string name="home_ask_check_boris">Finger in the soil first. Then tell me.</string>
     <!-- Translators: twin of tile_fine, on a resting plant's tile. Rewrite rather than translate. -->
     <string name="tile_fine_boris">Not yet.</string>
     <!-- Translators: twin of tile_fine_check. Keep the day (%1$s) as in the plain string. Rewrite rather than translate. -->
     <string name="tile_fine_check_boris">Not yet. Check %1$s.</string>
     <!-- Translators: twin of today_empty, the first thing a new user reads. Boris speaks as "I" for the app. Rewrite rather than translate. -->
     <string name="today_empty_boris">I tell you when each of your potted plants needs water, from its pot and the weather where it stands. Mostly they don\'t.</string>
-    <!-- Translators: twin of plants_empty. Rewrite rather than translate. -->
-    <string name="plants_empty_boris">No plants yet. Nothing to overwater.</string>
     <!-- Translators: twin of places_empty. Rewrite rather than translate. -->
     <string name="places_empty_boris">No places yet. A pot has to stand somewhere.</string>
     <!-- Translators: twin of forecast_stale. Keep the number of days and the warning sentence as in the plain string. Rewrite rather than translate. -->

@@ -40,6 +40,7 @@ import com.kostavukicevic.plants.data.GardenDb
 import com.kostavukicevic.plants.data.PlantEntity
 import com.kostavukicevic.plants.data.WeatherDayEntity
 import com.kostavukicevic.plants.engine.AlertType
+import com.kostavukicevic.plants.engine.Coefficients
 import com.kostavukicevic.plants.notify.Notifier
 import com.kostavukicevic.plants.ui.theme.Overgrown
 import com.kostavukicevic.plants.ui.theme.OvergrownTheme
@@ -50,7 +51,6 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.LocalDate
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -88,7 +88,7 @@ class TodayAlertTest {
     private var opened by mutableIntStateOf(0)
 
     private fun showToday() {
-        if (opened++ == 0) compose.setContent { OvergrownTheme { key(opened) { TodayScreen(onPlant = {}, onAdd = {}, onPlaces = {}, onSettings = {}) } } }
+        if (opened++ == 0) compose.setContent { OvergrownTheme { key(opened) { HomeScreen(onPlant = {}, onAdd = {}, onPlaces = {}, onSettings = {}) } } }
     }
 
     private fun waitForText(text: String) =
@@ -140,14 +140,16 @@ class TodayAlertTest {
     }
 
     @Test
-    fun theNothingToWaterLineFollowsTheVisibleEvents() {
-        heatWave(g, "Boris")
+    fun borisSaysTheAlertUntilItIsDone() {
+        val ids = heatWave(g, "Boris")
         val c = compose.activity
-        val line = "${s(R.string.today_nothing_to_water)} ${Texts.eventSummary(c, visible(), g.garden.today())}"
+        val week = plainWeekLine(c, runBlocking { ids.map { g.garden.status(it)!! } }, g.garden.today())
+        // The alert makes Boris big, so his line is the alert's advice until it is done and he shrinks to the week line.
+        val line = Texts.eventAdvice(c, visible().first())
         showToday()
         waitForText(line)
         compose.onNodeWithText(s(R.string.alert_done)).performScrollTo().performClick()
-        waitForText(s(R.string.today_all_fine))
+        waitForText(week)
         compose.onNodeWithText(line).assertDoesNotExist()
     }
 
@@ -229,7 +231,7 @@ class TenderColdAlertTest {
 
     private fun showsCard(g: Graph, e: AlertEvent) {
         val text = Texts.eventCard(compose.activity, e, g.garden.today())
-        compose.setContent { OvergrownTheme { TodayScreen(onPlant = {}, onAdd = {}, onPlaces = {}, onSettings = {}) } }
+        compose.setContent { OvergrownTheme { HomeScreen(onPlant = {}, onAdd = {}, onPlaces = {}, onSettings = {}) } }
         compose.waitUntil(10_000) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
     }
 
@@ -239,10 +241,38 @@ class TenderColdAlertTest {
         val today = g.garden.today()
         assertEquals(AlertKind.COLD, e.kind)
         assertEquals(AlertType.COLD, e.severity)
-        assertEquals("Cold nights Tue-Wed. Bring Basil indoors or cover for the night.", Texts.eventCard(app, e, today))
+        assertEquals("Cold nights Tue-Wed. Bring Basil indoors for the night.", Texts.eventCard(app, e, today))
         showsCard(g, e)
-        assertEquals("Cold Tue-Wed: Basil" to "Bring Basil indoors or cover for the night.", notification(e, today, boris = false))
-        assertEquals("Cold Tue-Wed: Basil" to "Bring Basil indoors or cover for the night. Tender. Not built for this.", notification(e, today, boris = true))
+        assertEquals("Cold nights Tue–Wed: Basil" to "Bring Basil indoors for the night.", notification(e, today, boris = false))
+        assertEquals("Cold nights Tue–Wed: Basil" to "Bring Basil indoors for the night. Tender. Not built for this.", notification(e, today, boris = true))
+    }
+
+    @Test
+    fun theFrostAlertAndTheDayStripMarkFrostFromTheSameTemperature() {
+        // Basil is frost-tender, so a night at the alert's threshold is a frost alert; just above it is only below its minimum.
+        for ((tMin, frost) in listOf(Coefficients.FROST_ALERT_C to true, Coefficients.FROST_ALERT_C + 0.1 to false)) {
+            val (g, e) = basilAt(tMin)
+            assertEquals("at $tMin", if (frost) AlertType.FROST else AlertType.COLD, e.severity)
+            val strip = runBlocking { g.garden.outlook(g.garden.status(e.plants.single().id)!!) }
+            assertEquals("at $tMin", listOf(frost, frost), strip.take(2).map { it.frost })
+        }
+    }
+
+    @Test
+    fun aHardyPlantGetsNoFrostMarkAtTheTenderFrostThreshold() {
+        val (g, db) = fixedClockGraph()
+        val placeId = runBlocking { g.garden.savePlace(BALCONY.copy(id = 0)) }
+        val today = g.garden.today()
+        val days = (0..1).map { n ->
+            WeatherDayEntity(placeId, LocalDate.fromEpochDays(today.toEpochDays() + n).toString(), 2.0, 10.0, 0.0, provider = "OPEN_METEO", fetchedAtEpochMs = PLANT_TEST_NOW.toEpochMilliseconds())
+        }
+        val boris = runBlocking {
+            db.dao().upsertWeather(days)
+            g.garden.savePlant(PlantEntity(name = "Boris", placeId = placeId, archetypeId = "hardy-potted-conifer", canopyWidthCm = 20.0, potVolumeL = 2.0, acquiredOn = "2026-01-01"))
+        }
+        assertEquals(emptyList<AlertEvent>(), runBlocking { g.garden.alertEvents() })
+        val strip = runBlocking { g.garden.outlook(g.garden.status(boris)!!) }
+        assertEquals(listOf(false, false), strip.take(2).map { it.frost })
     }
 
     @Test
@@ -250,10 +280,10 @@ class TenderColdAlertTest {
         val (g, e) = basilAt(-1.0)
         val today = g.garden.today()
         assertEquals(AlertType.FROST, e.severity)
-        assertEquals("Frost Tue-Wed. Bring Basil indoors or cover for the night.", Texts.eventCard(app, e, today))
+        assertEquals("Frost Tue-Wed. Bring Basil indoors for the night.", Texts.eventCard(app, e, today))
         showsCard(g, e)
-        assertEquals("Frost Tue-Wed: Basil" to "Bring Basil indoors or cover for the night.", notification(e, today, boris = false))
-        assertEquals("Frost Tue-Wed: Basil" to "Bring Basil indoors or cover for the night. Tender. Not built for this.", notification(e, today, boris = true))
+        assertEquals("Frost Tue–Wed. Bring Basil in." to "Bring Basil indoors for the night.", notification(e, today, boris = false))
+        assertEquals("Frost Tue–Wed. Bring Basil in." to "Bring Basil indoors for the night. Tender. Not built for this.", notification(e, today, boris = true))
     }
 }
 
@@ -263,14 +293,30 @@ class AlertWordsTest {
     private val c = ApplicationProvider.getApplicationContext<Application>()
 
     @Test
+    fun eachColdSeverityHasOneNameOnTheCardTheTodayLineAndTheNotification() {
+        val names = listOf(AlertType.COLD, AlertType.ROOT_FREEZE_CAUTION, AlertType.ROOT_FREEZE_STRONG, AlertType.FROST).associateWith { type ->
+            val e = event(AlertKind.COLD, type, 25, 25, "Boris")
+            val name = Texts.eventWhat(c, e, TODAY).removeSuffix(" Wed.")
+            val bring = if (type == AlertType.COLD) ": Boris" else ". Bring Boris in."
+            assertEquals("$name Wed$bring", Texts.eventTitle(c, e, TODAY))
+            name
+        }
+        assertEquals(
+            mapOf(AlertType.COLD to "Cold nights", AlertType.ROOT_FREEZE_CAUTION to "Frost", AlertType.ROOT_FREEZE_STRONG to "Severe frost", AlertType.FROST to "Frost"),
+            names,
+        )
+    }
+
+    @Test
     fun frostTitleStartsWithTheEventAndNamesEveryPlant() {
         // Seen from Monday 23 Nov; TODAY is the Tuesday after.
         val frost = event(AlertKind.COLD, AlertType.ROOT_FREEZE_CAUTION, 23, 25, "Boris")
-        assertEquals("Frost Mon-Wed: Boris", Texts.eventTitle(c, frost, LocalDate(2026, 11, 23)))
+        assertEquals("Frost Mon–Wed. Bring Boris in.", Texts.eventTitle(c, frost, LocalDate(2026, 11, 23)))
         val three = event(AlertKind.COLD, AlertType.ROOT_FREEZE_CAUTION, 25, 25, "Boris", "Fern", "Ivy")
-        assertEquals("Frost Wed: Boris, Fern and Ivy", Texts.eventTitle(c, three, TODAY))
-        assertEquals("Cold nights Wed. Bring Boris, Fern and Ivy in for the night, or at least against a wall.", Texts.eventCard(c, three, TODAY))
+        assertEquals("Frost Wed. Bring Boris, Fern and Ivy in.", Texts.eventTitle(c, three, TODAY))
+        assertEquals("Frost Wed. Bring Boris, Fern and Ivy in for the night, or at least against a wall.", Texts.eventCard(c, three, TODAY))
         val strong = event(AlertKind.COLD, AlertType.ROOT_FREEZE_STRONG, 25, 27, "Boris", "Fern")
+        assertEquals("Severe frost Wed–Fri. Bring Boris and Fern in.", Texts.eventTitle(c, strong, TODAY))
         assertEquals("Severe frost Wed-Fri. Move Boris and Fern somewhere sheltered.", Texts.eventCard(c, strong, TODAY))
     }
 }

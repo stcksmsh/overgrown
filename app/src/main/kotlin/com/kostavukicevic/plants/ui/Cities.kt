@@ -10,6 +10,7 @@ import android.os.Build
 import android.os.CancellationSignal
 import androidx.core.content.ContextCompat
 import androidx.core.location.LocationManagerCompat
+import java.util.Locale
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
@@ -26,8 +27,12 @@ import kotlin.math.sqrt
 
 /** A populated place from Natural Earth, as tools/ne_cities.py writes it into assets/cities.tsv. */
 internal data class City(val name: String, val country: String, val lat: Double, val lon: Double) {
-    val label get() = if (country.isBlank()) name else "$name, $country"
+    /** "Belgrade, Serbia" ([pair] is R.string.wizard_city_country), or the name alone when the country is blank. */
+    fun label(pair: String = CITY_COUNTRY): String = if (country.isBlank()) name else String.format(Locale.ROOT, pair, name, country)
 }
+
+/** The English form of R.string.wizard_city_country, for callers without resources. */
+internal const val CITY_COUNTRY = "%1\$s, %2\$s"
 
 internal data class NearestCity(val city: City, val km: Double)
 
@@ -54,8 +59,12 @@ internal fun haversineKm(lat1: Double, lon1: Double, lat2: Double, lon2: Double)
 internal fun nearestCity(cities: List<City>, lat: Double, lon: Double): NearestCity? =
     cities.map { NearestCity(it, haversineKm(lat, lon, it.lat, it.lon)) }.minByOrNull { it.km }
 
-/** The label the wizard shows after "Near": the city, with the distance when it is not close. */
-internal fun cityLabel(n: NearestCity): String = if (n.km <= NEAR_KM) n.city.label else "${n.city.label} (${n.km.roundToLong()} km)"
+/**
+ * The label the wizard shows after "Near": the city, with the distance when it is not close ([far] is
+ * R.string.wizard_city_far, [pair] is R.string.wizard_city_country; the distance keeps ASCII digits).
+ */
+internal fun cityLabel(n: NearestCity, far: String, pair: String = CITY_COUNTRY): String =
+    if (n.km <= NEAR_KM) n.city.label(pair) else String.format(Locale.ROOT, far, n.city.label(pair), n.km.roundToLong())
 
 /** One city per line: name, country, latitude, longitude, tab-separated. A malformed line fails, since the asset is built. */
 internal fun parseCities(text: String): List<City> = text.lineSequence().filter { it.isNotEmpty() }.map { line ->

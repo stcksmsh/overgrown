@@ -9,8 +9,10 @@ import com.kostavukicevic.plants.engine.Place
 import com.kostavukicevic.plants.engine.Plant
 import com.kostavukicevic.plants.engine.Pot
 import com.kostavukicevic.plants.engine.RainExposure
+import com.kostavukicevic.plants.engine.Solar
 import com.kostavukicevic.plants.engine.WaterStrategy
 import com.kostavukicevic.plants.engine.WeatherDay
+import com.kostavukicevic.plants.engine.WindowFacing
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.Month
 import kotlin.random.Random
@@ -40,7 +42,6 @@ class IndoorTruthTest {
         val p10 = use[200]
         val median = use[1000]
         val p90 = use[1800]
-        println("P truth p10 $p10 median $median p90 $p90 | engine $engine | measured $pMeasuredWetUse")
         assertTrue(p10 < engine && engine < p90, "engine $engine outside truth p10 $p10 - p90 $p90")
         assertTrue(median in pMeasuredWetUse * 0.85..pMeasuredWetUse * 1.15, "truth median $median against measured $pMeasuredWetUse")
     }
@@ -53,5 +54,42 @@ class IndoorTruthTest {
         assertEquals(1.0, TruthPlant.draw(f, Random(1)).indoorDryUseShare)
         assertEquals(1.0, TruthPlant.draw(outdoor, Random(1)).indoorDryUseShare)
         assertTrue(TruthPlant.draw(p, Random(1)).indoorDryUseShare < 1.0)
+    }
+
+    /** A day whose clouds are the site's typical ones: Rs = clearness x Ra. */
+    private fun typical(day: LocalDate, clearness: Double) =
+        ObsDay(day, 21.0, 21.0, 0.0, 0.0, 50.0, 0.0, radiationMj = clearness * Solar.extraterrestrialRadiation(44.8, day.dayOfYear))
+
+    private fun windowUse(azimuthDeg: Double, setOn: LocalDate, day: LocalDate): Double {
+        val tp = TruthPlant.draw(p, Random(3)).copy(windowAzimuthDeg = azimuthDeg, windowWeight = 1.0, lightSetOn = setOn, siteClearness = 0.5)
+        return Truth.day(tp, typical(day, 0.5), 0.0, 0.0).useMl
+    }
+
+    private fun dayLengthUse(day: LocalDate) = Truth.day(TruthPlant.draw(p, Random(3)), typical(day, 0.5), 0.0, 0.0).useMl
+
+    /** D141: on the day the light is set, and before it, the window truth is the older day-length truth. */
+    @Test
+    fun theWindowTruthMatchesTheDayLengthTruthOnAndBeforeTheSetDay() {
+        val june = LocalDate(2026, Month.JUNE, 21)
+        assertEquals(dayLengthUse(june), windowUse(180.0, june, june), 1e-9)
+        assertEquals(dayLengthUse(date), windowUse(180.0, LocalDate(2026, Month.DECEMBER, 21), date), 1e-9)
+    }
+
+    /** Set in June, a north window loses more light by December than day length does, and a south window less. */
+    @Test
+    fun theWindowTruthSwingsWithTheWindowsDirection() {
+        val june = LocalDate(2026, Month.JUNE, 21)
+        val december = LocalDate(2026, Month.DECEMBER, 21)
+        assertTrue(windowUse(180.0, june, december) < dayLengthUse(december))
+        assertTrue(windowUse(0.0, june, december) > dayLengthUse(december))
+    }
+
+    @Test
+    fun thePersonGivesTheNearestOfTheFourDirections() {
+        assertEquals(WindowFacing.SOUTH, nearestFacing(10.0))
+        assertEquals(WindowFacing.WEST, nearestFacing(80.0))
+        assertEquals(WindowFacing.NORTH, nearestFacing(170.0))
+        assertEquals(WindowFacing.NORTH, nearestFacing(-170.0))
+        assertEquals(WindowFacing.EAST, nearestFacing(-100.0))
     }
 }

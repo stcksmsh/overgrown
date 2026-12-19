@@ -75,27 +75,35 @@ private fun day(e: CalibrationEntity, zone: TimeZone) = Instant.fromEpochMillise
 
 /** "−3 g, −1.5 g/day", with a true minus sign, or "+180 g". */
 internal fun massChangeText(c: Context, m: MassChange): String =
-    m.perDay?.let { c.getString(R.string.weigh_change_rate, signed(m.grams), signed(it)) } ?: c.getString(R.string.weigh_change, signed(m.grams))
+    m.perDay?.let { c.getString(R.string.weigh_change_rate, signed(c, m.grams), signed(c, it)) } ?: c.getString(R.string.weigh_change, signed(c, m.grams))
 
 /** For TalkBack: "3 grams less, 1.5 grams a day". */
 internal fun massChangeSpoken(c: Context, m: MassChange): String {
-    val n = grams(m.grams)
+    val n = rounded(m.grams)
     val change = when {
         n == "0" -> c.getString(R.string.weigh_change_none)
-        m.grams < 0 -> c.resources.getQuantityString(R.plurals.weigh_change_less, quantity(n), n)
-        else -> c.resources.getQuantityString(R.plurals.weigh_change_more, quantity(n), n)
+        m.grams < 0 -> c.resources.getQuantityString(R.plurals.weigh_change_less, quantity(n), grams(c, m.grams))
+        else -> c.resources.getQuantityString(R.plurals.weigh_change_more, quantity(n), grams(c, m.grams))
     }
-    val rate = m.perDay?.let { grams(it) }?.takeIf { it != "0" } ?: return change
-    return "$change, ${c.resources.getQuantityString(R.plurals.weigh_rate_spoken, quantity(rate), rate)}"
+    val perDay = m.perDay?.takeIf { rounded(it) != "0" } ?: return change
+    val rate = rounded(perDay)
+    return c.getString(R.string.list_pair, change, c.resources.getQuantityString(R.plurals.weigh_rate_spoken, quantity(rate), grams(c, perDay)))
 }
 
-/** To the nearest tenth, without the sign and without a trailing ".0": "1.5", "180". */
-private fun grams(g: Double): String = String.format(Locale.ROOT, "%.1f", abs(g)).removeSuffix(".0")
+/** To the nearest tenth, without the sign and without a trailing ".0", in ASCII: "1.5", "180". Decides zero and plural. */
+private fun rounded(g: Double): String = String.format(Locale.ROOT, "%.1f", abs(g)).removeSuffix(".0")
 
-private fun signed(g: Double): String {
-    val n = grams(g)
+/** [rounded] as shown, with the app locale's digits and decimal separator: "1,5" in German. */
+private fun grams(c: Context, g: Double): String {
+    val locale = c.resources.configuration.locales[0]
+    val n = rounded(g)
+    return if ('.' in n) String.format(locale, "%.1f", abs(g)) else String.format(locale, "%d", n.toLong())
+}
+
+private fun signed(c: Context, g: Double): String {
+    val n = grams(c, g)
     return when {
-        n == "0" -> n
+        rounded(g) == "0" -> n
         g < 0 -> "−$n"
         else -> "+$n"
     }

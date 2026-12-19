@@ -20,6 +20,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -166,19 +167,20 @@ private fun Nights(kind: AlertKind, nights: List<EventNight>) {
         AlertKind.WIND -> R.string.help_mark_windiest
         AlertKind.HEAVY_RAIN, AlertKind.WATERLOGGING -> R.string.help_mark_wettest
     }
+    val res = LocalResources.current
     val mixed = nights.any { it.strong } && nights.any { it.severity != null && !it.strong }
     for (n in nights) {
         val marks = buildList {
             if (n.value != null && n.value == peak) add(stringResource(peakMark))
             if (mixed && n.strong) add(stringResource(if (n.severity == AlertType.FROST) R.string.help_mark_frost else R.string.help_mark_severe))
         }
-        val spoken = (listOf(Texts.spokenDay(c, kind, n.date, n.value)) + marks).joinToString(", ")
+        val spoken = Texts.joined(res, listOf(Texts.spokenDay(c, kind, n.date, n.value)) + marks)
         Row(
             Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = spoken },
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 3),
         ) {
-            Text(Texts.night(n.date), Modifier.weight(1f), style = Type.body, color = ink)
+            Text(Texts.night(c, n.date), Modifier.weight(1f), style = Type.body, color = ink)
             if (marks.isNotEmpty()) Text(marks.joinToString(" · "), style = Type.secondary, color = muted)
             val value = n.value
             if (value != null) {
@@ -193,7 +195,7 @@ private fun Nights(kind: AlertKind, nights: List<EventNight>) {
 
 /**
  * The steps for a severity, each from a public source (comments in strings_alert_help.xml). A tender plant's first
- * step is bringing it in or covering it; a pot that may freeze through starts with the strongest shelter it needs.
+ * step is bringing it in; a pot that may freeze through starts with the strongest shelter it needs.
  */
 internal fun helpSteps(severity: AlertType): List<Int> = when (severity) {
     AlertType.FROST -> TENDER_STEPS + listOf(R.string.help_step_drain, R.string.help_step_no_frozen_water)
@@ -217,7 +219,7 @@ internal fun helpWhy(severity: AlertType): Int = when (severity) {
     AlertType.WATERLOGGING -> R.string.help_why_wet
 }
 
-private val TENDER_STEPS = listOf(R.string.help_step_bring_in, R.string.help_step_cover, R.string.help_step_uncover, R.string.help_step_indoor_spot)
+private val TENDER_STEPS = listOf(R.string.help_step_bring_in, R.string.help_step_cover, R.string.help_step_indoor_spot)
 
 private val ROOT_STEPS = listOf(
     R.string.help_step_wall,

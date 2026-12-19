@@ -136,9 +136,9 @@ Each pot is a bucket of plant-available water. Each day the plant and the weathe
 
 `use_ml_per_day = reference_use x (canopy_area / reference_canopy_area) x light_term x temp_term x humidity_term x pot_material_factor x K`
 
-- `light_term = max(floor, (DLI / DLI_ref) ^ 0.8)`, where DLI (daily light integral) is derived from the light class or lux reading and day length.
+- `light_term = max(floor, (DLI / DLI_ref) ^ 0.8)`, where DLI (daily light integral) is derived from the light class or lux reading and the day length on the day the light was set, then follows the window's seasonal curve: `DLI(day) = DLI(set day) x S(day) / S(set day)`, with `S = Ra` for an east or west window, `Ra + w x Rv` for a north or south one (Rv the sun on a vertical plane facing that way) and the mean of the four when the person is not sure (D141, [research](research/seasonal-light.md)).
 - The only quantitative anchor found: a pothos in a 15 cm pot used about 73 ml per day at about 2150 lux, and the days between waterings rose from 6-8 at about 2150 lux to 16-22 at about 540 lux ([UF/IFAS](https://mrec.ifas.ufl.edu/foliage/resrpts/rh_93_15.htm)). It is the original anchor; field weighings of indoor pots moved the reference (D107): `reference_use` = 40 ml per day at a DLI corresponding to 2150 lux for 12 hours, for a plant with `reference_canopy_area` = 0.07 m2 (about 30 cm wide; the study does not give canopy size, so this figure is a PRIOR). It is one study; everything here is a PRIOR that the learning loop corrects.
-- Do **not** add a separate season factor for indoor plants; day length and temperature already carry the season.
+- Do **not** add a separate season factor for indoor plants beyond the window curve; it, day length on the set day and temperature carry the season (D141).
 - Do **not** drive demand continuously from the phone's light sensor. FACT: one study measured about 39 % error uncalibrated, worse in dim light ([Gutierrez-Martinez et al. 2017](https://mdpi.com/2076-3417/7/6/616)). Use the sensor only to pick a light class.
 
 ### 5.6 Winter and alert rules

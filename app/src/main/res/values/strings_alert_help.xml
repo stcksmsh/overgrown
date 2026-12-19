@@ -18,7 +18,7 @@
     <string name="help_bring_in">Bringing it in</string>
     <string name="help_stay_out">If it stays outside</string>
     <!-- A night's forecast minimum: "−4.5 °C". -->
-    <string name="help_low">%1$s °C</string>
+    <string name="help_low" translatable="false">%1$s °C</string>
     <!-- A night that has no fetched forecast yet: no number is shown, never 0. -->
     <string name="help_no_forecast">No forecast yet</string>
     <!-- Marks on a night: the coldest of the event, and nights at the strong level when the event has both levels. -->
@@ -30,8 +30,8 @@
     <string name="help_mark_wettest">Wettest</string>
     <string name="help_mark_windiest">Windiest</string>
     <!-- A day's reading: forecast precipitation "24.5 mm", forecast mean wind "12.3 m/s". -->
-    <string name="help_rain">%1$s mm</string>
-    <string name="help_wind">%1$s m/s</string>
+    <string name="help_rain" translatable="false">%1$s mm</string>
+    <string name="help_wind" translatable="false">%1$s m/s</string>
     <!-- TalkBack for one night: "Monday 1 December, low minus 4.5 degrees, coldest". -->
     <string name="help_night_spoken">%1$s, low %2$s degrees</string>
     <string name="help_night_spoken_none">%1$s, no forecast yet</string>
@@ -70,8 +70,6 @@
     <string name="help_step_bring_in">Bring the plant indoors for the night, or into a garage or closed porch.</string>
     <!-- Iowa State Extension: "If plants are not easily moved indoors, then they can be protected with coverings." "Potential coverings include sheets, blankets, towels, tarps, frost fabric, or row cover material." and elevate the covering so it "does not touch the foliage." https://yardandgarden.extension.iastate.edu/how-to/how-protect-plants-frost-and-freeze -->
     <string name="help_step_cover">If it cannot be moved, cover it with a sheet, blanket or frost cloth, held up so it does not touch the leaves.</string>
-    <!-- Iowa State Extension: "Remove the covering the next day when temperatures get above freezing." https://yardandgarden.extension.iastate.edu/how-to/how-protect-plants-frost-and-freeze -->
-    <string name="help_step_uncover">Take the cover off the next day, once it is above freezing.</string>
     <!-- NC State Extension: "place the containers away from cold drafts caused by outside doors and the drying air of heating ducts." https://content.ces.ncsu.edu/extension-gardener-handbook/18-plants-grown-in-containers -->
     <string name="help_step_indoor_spot">Indoors, keep it away from radiators and from cold drafts by outside doors.</string>
     <!-- NC State Extension: "In winter, many tropical plants can incur damage at temperatures below 50°F." "This damage is called chilling injury." https://content.ces.ncsu.edu/extension-gardener-handbook/18-plants-grown-in-containers -->

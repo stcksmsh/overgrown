@@ -4,8 +4,10 @@ package com.kostavukicevic.plants.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import com.kostavukicevic.plants.R
+import com.kostavukicevic.plants.Texts
 import com.kostavukicevic.plants.voicedResource
 import kotlinx.coroutines.flow.first
 
@@ -18,6 +20,7 @@ fun PlacesScreen(undo: UndoDelete, onBack: () -> Unit, onEdit: (Long) -> Unit, o
     val inUse = stringResource(R.string.place_in_use)
     val undoLabel = stringResource(R.string.undo)
     val failed = stringResource(R.string.delete_failed)
+    val res = LocalResources.current
 
     ListPage(
         title = stringResource(R.string.places_title),
@@ -40,7 +43,7 @@ fun PlacesScreen(undo: UndoDelete, onBack: () -> Unit, onEdit: (Long) -> Unit, o
                     // Plants waiting on their own Undo still count: they still exist.
                     val users = plants.orEmpty().filter { it.placeId == p.id }
                     if (users.isNotEmpty()) {
-                        undo.say(inUse.format(p.name, users.joinToString(", ") { it.name }))
+                        undo.say(inUse.format(p.name, Texts.joined(res, users.map { it.name })))
                         return@onDelete
                     }
                     undo.delete(key, deleted.format(p.name), undoLabel, failed.format(p.name)) {

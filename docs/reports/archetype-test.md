@@ -32,7 +32,7 @@ A species passes when the archetype-only run adds at most 1.0 stress day per pla
 | capsicum-annuum | outdoor-fruiting-vegetable | none (identical by construction) | 38.3 | 38.3 | 0.0 | 1.0 d (33 %) | 1.0 d (33 %) | pass |
 | chamaecyparis-lawsoniana | hardy-potted-conifer | none (identical by construction) | 14.3 | 14.3 | 0.0 | 1.0 d (17 %) | 1.0 d (17 %) | pass |
 | citrus-limon | outdoor-tender-evergreen | none (identical by construction) | 4.6 | 4.6 | 0.0 | 1.0 d (15 %), 3 with no dry-out prediction | 1.0 d (15 %), 3 with no dry-out prediction | pass |
-| dracaena-trifasciata | indoor-succulent | none (identical by construction) | 13.1 | 13.1 | 0.0 | 3.8 d (16 %), 10 with no dry-out prediction | 3.8 d (16 %), 10 with no dry-out prediction | pass |
+| dracaena-trifasciata | indoor-succulent | none (identical by construction) | 16.1 | 16.1 | 0.0 | 4.0 d (22 %), 11 with no dry-out prediction | 4.0 d (22 %), 11 with no dry-out prediction | pass |
 | impatiens-walleriana | outdoor-annual-bedding | none (identical by construction) | 38.3 | 38.3 | 0.0 | 1.0 d (33 %) | 1.0 d (33 %) | pass |
 | lavandula-angustifolia | outdoor-mediterranean-shrub | none (identical by construction) | 6.0 | 6.0 | 0.0 | 1.0 d (14 %) | 1.0 d (14 %) | pass |
 | mentha | outdoor-leafy-herb | none (identical by construction) | 39.3 | 39.3 | 0.0 | 1.0 d (32 %) | 1.0 d (32 %) | pass |

@@ -116,11 +116,27 @@ class BeforeYouGoTest {
     }
 
     @Test
-    fun aPlantHeldTodayIsNotWateredBeforeTheTrip() {
+    fun aPlantHeldTodayIsNotWateredBeforeTheTripNorFineWhenDueBeforeTheReturn() {
         val frost = status(1, "Boris", prompt = day(1), action = Action.Hold(HoldReason.FROST))
         val p = plan(frost)!!
         assertTrue(p.water.isEmpty())
-        assertEquals(listOf("Boris"), p.fine.map { it.name })
+        assertTrue(p.fine.isEmpty())
+        // It gets a held line with the reason, which counts as left to do until ticked.
+        assertEquals(listOf(HeldBefore(frost, HoldReason.FROST)), p.held)
+        assertEquals(listOf("held-1"), p.lines)
+        assertEquals(1, p.heldLeft)
+        assertEquals(0, plan(frost, ticks = setOf(tickedOn("held-1", mon)))!!.heldLeft)
+        // With everything else ticked, the held line alone is still left to do.
+        val fern = status(2, "Fern", prompt = day(1))
+        val rest = plan(frost, fern, ticks = setOf(tickedOn(waterTick(2), mon)))!!
+        assertEquals(listOf(0, 0, 1), listOf(rest.waterLeft, rest.protectLeft, rest.heldLeft))
+        // A soil check held for the cold, due while away, is not fine either; one due on the return day is.
+        val check = status(1, "Boris", prompt = day(4), check = true, action = Action.Hold(HoldReason.TOO_COLD))
+        assertTrue(plan(check)!!.fine.isEmpty())
+        assertEquals(listOf(HoldReason.TOO_COLD), plan(check)!!.held.map { it.reason })
+        val onReturn = status(1, "Boris", prompt = day(5), check = true, action = Action.Hold(HoldReason.TOO_COLD))
+        assertEquals(listOf("Boris"), plan(onReturn)!!.fine.map { it.name })
+        assertTrue(plan(onReturn)!!.held.isEmpty())
         // With a protect line instead, it is not also fine.
         val cold = status(1, "Boris", COLD to day(3), prompt = day(1), action = Action.Hold(HoldReason.TOO_COLD))
         assertTrue(plan(cold)!!.fine.isEmpty())

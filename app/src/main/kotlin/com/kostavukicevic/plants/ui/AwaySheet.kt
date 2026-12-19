@@ -10,8 +10,10 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.ModalBottomSheet
@@ -26,13 +28,17 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.unit.dp
 import com.kostavukicevic.plants.R
+import com.kostavukicevic.plants.Texts
 import com.kostavukicevic.plants.data.AwayPeriod
+import com.kostavukicevic.plants.data.Planner
 import com.kostavukicevic.plants.ui.theme.Overgrown
 import com.kostavukicevic.plants.ui.theme.Radius
 import com.kostavukicevic.plants.ui.theme.Spacing
@@ -41,38 +47,47 @@ import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.daysUntil
 import kotlinx.datetime.format
-import kotlinx.datetime.format.DayOfWeekNames
-import kotlinx.datetime.format.MonthNames
-import kotlinx.datetime.format.char
-import kotlinx.datetime.format.Padding
+import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 
-/** How many return days the sheet offers. */
-private const val AWAY_MAX_DAYS = 14
+/** How many return days the sheet offers at first; "Longer…" offers the rest up to [AWAY_MAX_DAYS] (D137). */
+private const val AWAY_FIRST_DAYS = 14
 
-private val weekdayShort = LocalDate.Format { dayOfWeek(DayOfWeekNames.ENGLISH_ABBREVIATED) }
-private val weekdayFull = LocalDate.Format { dayOfWeek(DayOfWeekNames.ENGLISH_FULL) }
-private val datedDay = LocalDate.Format {
-    dayOfWeek(DayOfWeekNames.ENGLISH_ABBREVIATED); char(' '); day(Padding.NONE); char(' '); monthName(MonthNames.ENGLISH_ABBREVIATED)
-}
+/** The longest trip, in days (D137). */
+internal const val AWAY_MAX_DAYS = 28
+
+/** The latest leave day, in days from today (D137). */
+internal const val AWAY_LATEST_LEAVE = 14
 
 /** A return chip's label: "Fri" within a week of [today], where each weekday comes once, then "Mon 14 Dec". */
-internal fun returnChipLabel(d: LocalDate, today: LocalDate): String = d.format(if (today.daysUntil(d) <= 7) weekdayShort else datedDay)
+internal fun returnChipLabel(n: Texts.DateNames, d: LocalDate, today: LocalDate): String =
+    d.format(if (today.daysUntil(d) <= 7) n.weekdayFormat else n.nightFormat)
 
 /** A return day in a sentence: "Monday" within six days of [today], else "Mon 14 Dec". */
-internal fun returnDay(d: LocalDate, today: LocalDate): String = d.format(if (today.daysUntil(d) in 0..6) weekdayFull else datedDay)
+internal fun returnDay(n: Texts.DateNames, d: LocalDate, today: LocalDate): String =
+    d.format(if (today.daysUntil(d) in 0..6) n.weekdayFullFormat else n.nightFormat)
 
-/** While away, near the top of Today (under the header): when the trip ends, and "I'm back" to end it now. */
+/**
+ * Near the top of Today (under the header) while a trip is stored: before it starts, when it runs and "Cancel trip";
+ * while away, when it ends and "I'm back". [onEnd] ends it now.
+ */
 @Composable
-internal fun AwayBanner(back: LocalDate, today: LocalDate, onBack: () -> Unit) {
+internal fun AwayBanner(trip: AwayPeriod, today: LocalDate, onEnd: () -> Unit) {
     Row(
         Modifier.fillMaxWidth().background(Overgrown.colors.surface, RoundedCornerShape(Radius.card))
             .padding(start = Spacing.cardPadding, end = Spacing.grid * 2),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(stringResource(R.string.away_until, returnDay(back, today)), Modifier.weight(1f), style = Type.label, color = Overgrown.colors.ink)
-        TextButton(onClick = onBack, modifier = Modifier.heightIn(min = Spacing.minTouchTarget)) {
-            Text(stringResource(R.string.away_im_back), style = Type.label, color = Overgrown.colors.ink)
+        val names = Texts.dateNames(LocalResources.current)
+        val upcoming = trip.leave > today
+        val text = if (upcoming) {
+            stringResource(R.string.away_upcoming, returnDay(names, trip.leave, today), returnDay(names, trip.back, today))
+        } else {
+            stringResource(R.string.away_until, returnDay(names, trip.back, today))
+        }
+        Text(text, Modifier.weight(1f), style = Type.label, color = Overgrown.colors.ink)
+        TextButton(onClick = onEnd, modifier = Modifier.heightIn(min = Spacing.minTouchTarget)) {
+            Text(stringResource(if (upcoming) R.string.away_cancel else R.string.away_im_back), style = Type.label, color = Overgrown.colors.ink)
         }
     }
 }
@@ -93,7 +108,8 @@ internal fun GoingAway(today: LocalDate, defaultLeave: LocalDate, onSave: (AwayP
     ModalBottomSheet(onDismissRequest = { open = false }, sheetState = sheet, containerColor = Overgrown.colors.ground) {
         val save = { p: AwayPeriod -> open = false; onSave(p) }
         Column(
-            Modifier.fillMaxWidth().padding(start = Spacing.screen, end = Spacing.screen, bottom = Spacing.screen),
+            // Scrolls when every leave and return day is shown at large text sizes.
+            Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = Spacing.screen, end = Spacing.screen, bottom = Spacing.screen),
             verticalArrangement = Arrangement.spacedBy(Spacing.grid * 4),
         ) {
             ChipsSheet(today, defaultLeave, save)
@@ -102,29 +118,78 @@ internal fun GoingAway(today: LocalDate, defaultLeave: LocalDate, onSave: (AwayP
     }
 }
 
-/** "Back on…", leaving today or tomorrow, and one chip per return day; a tap saves. */
+/**
+ * "Back on…", the leave day, and one chip per return day; a tap on a return day saves. Leaving today or tomorrow is one
+ * tap; "Later…" offers the days after, up to [AWAY_LATEST_LEAVE] from today. The first [AWAY_FIRST_DAYS] return days
+ * show at once and "Longer…" adds the rest up to [AWAY_MAX_DAYS]. Return days after the forecast come under a line
+ * saying they are planned on typical weather, and TalkBack says it on each.
+ */
 @Composable
 private fun ChipsSheet(today: LocalDate, defaultLeave: LocalDate, onSave: (AwayPeriod) -> Unit) {
     var leave by remember { mutableStateOf(defaultLeave) }
+    var later by remember { mutableStateOf(false) }
+    var longer by remember { mutableStateOf(false) }
     val tomorrow = today.plus(DatePeriod(days = 1))
+    val names = Texts.dateNames(LocalResources.current)
+    val gap = Arrangement.spacedBy(Spacing.grid * 2)
     Text(stringResource(R.string.away_back_on), style = Type.cardTitle, color = Overgrown.colors.ink)
-    Row(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 2)) {
+    FlowRow(Modifier.selectableGroup(), horizontalArrangement = gap, verticalArrangement = gap) {
         LeaveChip(stringResource(R.string.away_leaving_today), leave == today) { leave = today }
         LeaveChip(stringResource(R.string.away_leaving_tomorrow), leave == tomorrow) { leave = tomorrow }
+        LeaveChip(stringResource(R.string.away_leaving_later), leave > tomorrow) { later = !later }
     }
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 2), verticalArrangement = Arrangement.spacedBy(Spacing.grid * 2)) {
-        for (n in 1..AWAY_MAX_DAYS) {
-            val back = leave.plus(DatePeriod(days = n))
+    if (later) {
+        FlowRow(Modifier.selectableGroup(), horizontalArrangement = gap, verticalArrangement = gap) {
+            for (n in 2..AWAY_LATEST_LEAVE) {
+                val day = today.plus(DatePeriod(days = n))
+                LeaveChip(returnChipLabel(names, day, today), leave == day) { leave = day }
+            }
+        }
+    }
+    // Back on this day or before, every night away is in the forecast, which ends the day before.
+    val forecastBack = today.plus(DatePeriod(days = Planner.FORECAST_DAYS))
+    val backs = (1..if (longer) AWAY_MAX_DAYS else AWAY_FIRST_DAYS).map { leave.plus(DatePeriod(days = it)) }
+    val (forecast, typical) = backs.partition { it <= forecastBack }
+    if (forecast.isNotEmpty()) ReturnChips(forecast, today, names, null) { onSave(AwayPeriod(leave, it)) }
+    // Never empty: the first return days reach past the forecast even when leaving today.
+    Text(
+        stringResource(R.string.away_typical, forecastBack.minus(DatePeriod(days = 1)).format(names.nightFormat)),
+        style = Type.secondary,
+        color = Overgrown.colors.muted,
+    )
+    val onLonger = { longer = true }
+    ReturnChips(typical, today, names, stringResource(R.string.away_typical_day), onLonger.takeUnless { longer }) { onSave(AwayPeriod(leave, it)) }
+}
+
+/**
+ * A chip per return day in [days]; a tap passes the day to [onBack]. TalkBack reads [state], if any, after each.
+ * [onMore], if any, is a last "Longer…" chip.
+ */
+@Composable
+private fun ReturnChips(
+    days: List<LocalDate>, today: LocalDate, names: Texts.DateNames, state: String?, onMore: (() -> Unit)? = null, onBack: (LocalDate) -> Unit,
+) {
+    val gap = Arrangement.spacedBy(Spacing.grid * 2)
+    FlowRow(horizontalArrangement = gap, verticalArrangement = gap) {
+        for (back in days) {
             FilterChip(
                 selected = false,
-                onClick = { onSave(AwayPeriod(leave, back)) },
-                label = { Text(returnChipLabel(back, today), Modifier.padding(vertical = Spacing.grid * 2), style = Type.label) },
+                onClick = { onBack(back) },
+                label = { Text(returnChipLabel(names, back, today), Modifier.padding(vertical = Spacing.grid * 2), style = Type.label) },
+                modifier = if (state != null) Modifier.semantics { stateDescription = state } else Modifier,
+            )
+        }
+        if (onMore != null) {
+            FilterChip(
+                selected = false,
+                onClick = onMore,
+                label = { Text(stringResource(R.string.away_longer), Modifier.padding(vertical = Spacing.grid * 2), style = Type.label) },
             )
         }
     }
 }
 
-/** One of the two leave days: a radio choice, so TalkBack says which is selected. */
+/** A leave day: a radio choice, so TalkBack says which is selected. */
 @Composable
 private fun LeaveChip(label: String, selected: Boolean, onClick: () -> Unit) = FilterChip(
     selected = selected,
