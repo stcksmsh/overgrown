@@ -26,9 +26,9 @@
     <string name="weigh_numbers_not_used">The app does not use these weights for its advice yet. They are collected to tune it.</string>
 
     <!-- Beside a logged weight: the change from the entry before it, "−3 g" or "+180 g". -->
-    <string name="weigh_change" translatable="false">%1$s g</string>
+    <string name="weigh_change" translatable="false">%1$s&#160;g</string>
     <!-- The same, with the change per day when the two entries are on different days: "−3 g, −1.5 g/day". -->
-    <string name="weigh_change_rate">%1$s g, %2$s g/day</string>
+    <string name="weigh_change_rate">%1$s&#160;g, %2$s&#160;g/day</string>
     <!-- For TalkBack, in words: "3 grams less", "180 grams more". -->
     <plurals name="weigh_change_less">
         <item quantity="one">%1$s gram less</item>

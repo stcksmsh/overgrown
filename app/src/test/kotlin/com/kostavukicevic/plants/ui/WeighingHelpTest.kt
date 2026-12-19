@@ -126,9 +126,9 @@ class WeighingHelpTest {
     @Test
     fun aChangeIsShownSignedAndReadInWords() {
         val c = compose.activity
-        assertEquals("−3 g, −1.5 g/day", massChangeText(c, MassChange(-3.0, -1.5)))
-        assertEquals("+180 g", massChangeText(c, MassChange(180.0, null)))
-        assertEquals("0 g", massChangeText(c, MassChange(0.01, null)))
+        assertEquals("−3\u00A0g, −1.5\u00A0g/day", massChangeText(c, MassChange(-3.0, -1.5)))
+        assertEquals("+180\u00A0g", massChangeText(c, MassChange(180.0, null)))
+        assertEquals("0\u00A0g", massChangeText(c, MassChange(0.01, null)))
         assertEquals("3 grams less, 1.5 grams a day", massChangeSpoken(c, MassChange(-3.0, -1.5)))
         assertEquals("180 grams more", massChangeSpoken(c, MassChange(180.0, null)))
         assertEquals("1 gram less, 1 gram a day", massChangeSpoken(c, MassChange(-1.0, -1.0)))
@@ -141,12 +141,12 @@ class WeighingHelpTest {
         val id = plant(g, "Boris", place(g, "Balcony"))
         runBlocking { calibrationFixture(id).forEach { db.dao().insertCalibration(it) } }
         compose.setContent { OvergrownTheme { SurfaceCard { Calibration(id, onHelp = {}, undo = testUndo()) } } }
-        waitFor("+180 g")
-        compose.onNodeWithText("−3 g, −1.5 g/day").assertExists()
+        waitFor("+180\u00A0g")
+        compose.onNodeWithText("−3\u00A0g, −1.5\u00A0g/day").assertExists()
         compose.onNode(hasContentDescription("180 grams more")).assertExists()
         compose.onNode(hasContentDescription("3 grams less, 1.5 grams a day")).assertExists()
         // The first entry has no change beside it.
-        compose.onNodeWithText("1000.0 g full", substring = true).assertExists()
+        compose.onNodeWithText("1000.0\u00A0g full", substring = true).assertExists()
         compose.onAllNodes(hasContentDescription("grams", substring = true)).fetchSemanticsNodes().let { assertEquals(2, it.size) }
         compose.onAllNodes(hasText("g/day", substring = true)).fetchSemanticsNodes().let { assertEquals(1, it.size) }
     }
@@ -215,7 +215,7 @@ class WeighingHelpScreenshotTest(private val dark: Boolean) {
                 }
             }
         }
-        compose.waitUntil(10_000) { compose.onAllNodes(hasText("+180 g")).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(10_000) { compose.onAllNodes(hasText("+180\u00A0g")).fetchSemanticsNodes().isNotEmpty() }
         compose.onRoot().captureRoboImage("src/test/snapshots/weighing_card_$name.png", roborazziOptions = exact)
     }
 

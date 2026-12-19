@@ -105,14 +105,15 @@ internal fun BringInCard(b: BringIn, today: LocalDate, explain: Boolean, onBroug
         Text(stringResource(R.string.bring_in_title, b.plant.name, b.from.name), style = Type.label, color = block.text)
         Text(bringInReason(c, b, today), style = Type.body, color = block.text)
         if (explain) Text(stringResource(R.string.bring_in_explainer), style = Type.secondary, color = block.text)
-        // Wraps: three buttons do not fit one line at large text sizes.
+        // Wraps: two buttons do not always fit one line at large text sizes.
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 2), verticalArrangement = Arrangement.spacedBy(Spacing.grid * 2)) {
             OnBlockButton(stringResource(R.string.notif_action_brought_in), onBroughtIn)
             TextButton(onClick = onDetails, modifier = Modifier.heightIn(min = Spacing.minTouchTarget)) {
                 Text(stringResource(R.string.bring_in_details), style = Type.label, color = block.text)
             }
-            WhyButton(stringResource(R.string.why_bring_in_spoken, b.plant.name), block.text) { BringInWhy(b, today) }
         }
+        // On its own row, so its word starts at the first button's edge at any font size.
+        WhyButton(stringResource(R.string.why_bring_in_spoken, b.plant.name), block.text, flushStart = true) { BringInWhy(b, today) }
     }
 }
 
