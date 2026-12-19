@@ -100,6 +100,10 @@ object Texts {
     fun joined(r: Resources, items: List<String>): String =
         items.reduceOrNull { a, b -> r.getString(R.string.list_pair, a, b) } ?: ""
 
+    /** Items in a sentence: "Fern", "Fern and Aloe", "Fern, Pachira and Aloe"; "" for none. */
+    fun listed(r: Resources, items: List<String>): String =
+        if (items.size < 2) items.firstOrNull() ?: "" else r.getString(R.string.list_last, joined(r, items.dropLast(1)), items.last())
+
     fun date(c: Context, d: LocalDate): String = d.format(dateNames(c).dayFormat)
 
     /** A day seen from [today]: the weekday within six days, where it cannot be mistaken, else "6 Dec". */
@@ -358,7 +362,7 @@ object Texts {
             Moisture.OK -> R.string.answer_damp_most_of_the_way
             Moisture.DRY -> R.string.answer_damp_deep_or_pot_heavy
             Moisture.BONE_DRY -> R.string.answer_dry_deep_pot_light
-            Moisture.DRY_OR_BONE_DRY -> R.string.answer_dry_deep_down
+            Moisture.DRY_OR_BONE_DRY -> R.string.answer_dry_most_or_all
         }
         WaterStrategy.DRY_TOP_PART -> when (m) {
             Moisture.TOO_WET -> R.string.answer_top_still_damp

@@ -42,6 +42,8 @@
     <!-- Format-only joins: kept out of translation. A language that writes these differently flips one to translatable. -->
     <string name="two_sentences" translatable="false">%1$s %2$s</string>
     <string name="list_pair" translatable="false">%1$s, %2$s</string>
+    <!-- The last two items of a list in a sentence: "Fern, Pachira and Aloe". -->
+    <string name="list_last">%1$s and %2$s</string>
     <string name="sentence" translatable="false">%1$s.</string>
     <!-- A date and a time of day, e.g. "23 Nov 10:04"; the time is already in the phone's 12- or 24-hour form. -->
     <string name="date_time">%1$s %2$s</string>
@@ -54,6 +56,11 @@
     <string name="level_dry">Dry</string>
     <string name="tile_fine">Fine.</string>
     <string name="tile_fine_check">Fine. Check %1$s.</string>
+    <!-- Today while a trip pauses the day (D147): the due plants (%1$s, joined by list_last), in place of their cards. -->
+    <plurals name="away_due">
+        <item quantity="one">%1$s is due. It waits until you\'re back.</item>
+        <item quantity="other">%1$s are due. They wait until you\'re back.</item>
+    </plurals>
     <string name="forecast_fetched">Forecast fetched %1$s</string>
     <string name="forecast_never">No forecast yet. Connect to the internet and open the app.</string>
     <!-- Add-plant search, above results that matched by the same name (%2$s) but are different plants (%1$d of them, always 2 or more). -->

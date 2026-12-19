@@ -14,6 +14,7 @@ import com.kostavukicevic.plants.data.Warmth
 import com.kostavukicevic.plants.engine.Action
 import com.kostavukicevic.plants.engine.Alert
 import com.kostavukicevic.plants.engine.AlertType
+import com.kostavukicevic.plants.engine.CareProfile
 import com.kostavukicevic.plants.engine.HoldReason
 import com.kostavukicevic.plants.engine.Learning
 import com.kostavukicevic.plants.engine.LightClass
@@ -24,6 +25,7 @@ import com.kostavukicevic.plants.engine.WindExposure
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.plus
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -61,6 +63,27 @@ class LabelTableTest {
             for (answers in shownTogether) distinct("$strategy $answers", labels(answers) { Texts.soilWords(strategy, it) })
             // The history names a past answer as the buttons did.
             for (m in Moisture.entries) assertEquals(c.getString(Texts.soilWords(strategy, m)), answerLabel(c, m, strategy))
+        }
+    }
+
+    @Test
+    fun theQuickDryCoversTheDryBandAndNotOnlyBoneDry() {
+        // Under the winter rules the quick three span the whole pot, so the quick "dry" must also fit the Dry band
+        // (D82): words that only extend into the Bone dry label leave soil damp only deep down with no answer (D147).
+        for (strategy in WaterStrategy.entries) {
+            val quick = c.getString(Texts.soilWords(strategy, Moisture.DRY_OR_BONE_DRY))
+            val boneDry = c.getString(Texts.soilWords(strategy, Moisture.BONE_DRY))
+            assertFalse("$strategy quick dry \"$quick\" names only \"$boneDry\"", boneDry.startsWith(quick))
+        }
+    }
+
+    @Test
+    fun theSurfaceHintAsksForTheFeelBelowWhereItsAnswersDo() {
+        // "Not sticky, damp below" and "Dry under the surface" need a finger in the soil, not only on it (D147).
+        val profile = CareProfile(WaterStrategy.EVENLY_MOIST)
+        for (strategy in listOf(WaterStrategy.EVENLY_MOIST, WaterStrategy.WET_FEET)) {
+            val hint = c.getString(Texts.soilQuestion(strategy, profile).hint!!)
+            assertTrue("$strategy hint \"$hint\"", hint.contains("2–3\u00A0cm"))
         }
     }
 

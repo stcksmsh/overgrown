@@ -119,7 +119,9 @@ private fun HomeAsk.pose(): Int = if (this is HomeAsk.Check) R.drawable.boris_qu
  * One home screen (D128): Boris on top, the asks under him, every other
  * plant as a tile. [notices] (welcome back, away, before you go, reminders
  * off) sit under Boris; [prompts] (bring in, take out) sit right under the
- * alerts they answer and above the water and soil asks (D110).
+ * alerts they answer and above the water and soil asks (D110). While a trip
+ * [paused] today, the water and soil asks give way to [WaitingLine] (D147);
+ * alerts stay.
  */
 @Composable
 internal fun HomeContent(
@@ -136,6 +138,7 @@ internal fun HomeContent(
     onOpen: (AlertEvent) -> Unit = {},
     notices: @Composable () -> Unit = {},
     prompts: @Composable () -> Unit = {},
+    paused: Boolean = false,
     weather: @Composable () -> Unit,
 ) {
     if (list.isEmpty()) {
@@ -145,8 +148,10 @@ internal fun HomeContent(
         return
     }
     val c = LocalContext.current
-    val asks = homeAsks(list, events)
-    val asked = asks.mapNotNull { (it as? HomeAsk.Water)?.status ?: (it as? HomeAsk.Check)?.status }.map { it.plant.id }.toSet()
+    val all = homeAsks(list, events)
+    val due = all.mapNotNull { (it as? HomeAsk.Water)?.status ?: (it as? HomeAsk.Check)?.status }
+    val asks = if (paused) all.filterIsInstance<HomeAsk.Alert>() else all
+    val asked = due.map { it.plant.id }.toSet()
     val resting = list.filter { it.plant.id !in asked }
     var query by rememberSaveable { mutableStateOf("") }
 
@@ -210,6 +215,7 @@ internal fun HomeContent(
             prompts()
             for (a in plants) AskCard(a)
         }
+        if (paused) WaitingLine(due)
         val shown = if (resting.size > HOME_SEARCH_THRESHOLD) {
             OutlinedTextField(
                 value = query,
@@ -343,6 +349,7 @@ internal fun HomeScreen(
             onDone = { e -> answered += e.key; act { g.garden.done(e); g.scheduler.cancelEvent(e) } },
             onDismiss = { e -> answered += e.key; act { g.garden.dismiss(e); g.scheduler.cancelEvent(e) } },
             onOpen = onAlert,
+            paused = away?.first?.pauses(today) == true,
             notices = {
                 welcome?.takeUnless { closed }?.let { w -> WelcomeBackCard(w, onPlant = onPlant, onClose = { closed = true; g.homecoming.close(w.trip) }) }
                 // The reschedule in act moves or restores the prompts and reminders of the days away.
