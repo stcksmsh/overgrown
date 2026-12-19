@@ -120,8 +120,9 @@ private fun HomeAsk.pose(): Int = if (this is HomeAsk.Check) R.drawable.boris_qu
  * plant as a tile. [notices] (welcome back, away, before you go, reminders
  * off) sit under Boris; [prompts] (bring in, take out) sit right under the
  * alerts they answer and above the water and soil asks (D110). While a trip
- * [paused] today, the water and soil asks give way to [WaitingLine] (D147);
- * alerts stay.
+ * [paused] today, the water and soil asks give way to [WaitingLine] (D147)
+ * and the due plants keep their tiles; alerts stay. The line leaves out the
+ * plants [beforeYouGo] lists, as that card already asks for them.
  */
 @Composable
 internal fun HomeContent(
@@ -139,6 +140,7 @@ internal fun HomeContent(
     notices: @Composable () -> Unit = {},
     prompts: @Composable () -> Unit = {},
     paused: Boolean = false,
+    beforeYouGo: Set<Long> = emptySet(),
     weather: @Composable () -> Unit,
 ) {
     if (list.isEmpty()) {
@@ -151,8 +153,9 @@ internal fun HomeContent(
     val all = homeAsks(list, events)
     val due = all.mapNotNull { (it as? HomeAsk.Water)?.status ?: (it as? HomeAsk.Check)?.status }
     val asks = if (paused) all.filterIsInstance<HomeAsk.Alert>() else all
-    val asked = due.map { it.plant.id }.toSet()
+    val asked = if (paused) emptySet() else due.map { it.plant.id }.toSet()
     val resting = list.filter { it.plant.id !in asked }
+    val waiting = if (paused) due.map { it.plant.id }.toSet() else emptySet()
     var query by rememberSaveable { mutableStateOf("") }
 
     @Composable
@@ -165,7 +168,8 @@ internal fun HomeContent(
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.cardGap)) {
         when (borisSize(asks)) {
             // Compact means nothing is asked, and an alert is an ask, so there is never a weather note here.
-            BorisSize.Compact -> BorisHeader(list, events, today, onPlant)
+            // While paused the waiting plants are not today's to-dos, so the line does not count them.
+            BorisSize.Compact -> BorisHeader(list.filter { it.plant.id !in waiting }, events, today, onPlant)
             BorisSize.Big -> {
                 val top = asks.first()
                 val boris = LocalBoris.current
@@ -215,7 +219,7 @@ internal fun HomeContent(
             prompts()
             for (a in plants) AskCard(a)
         }
-        if (paused) WaitingLine(due)
+        WaitingLine(due.filter { it.plant.id in waiting && it.plant.id !in beforeYouGo })
         val shown = if (resting.size > HOME_SEARCH_THRESHOLD) {
             OutlinedTextField(
                 value = query,
@@ -229,7 +233,7 @@ internal fun HomeContent(
         // Two tiles to a row; a name whose longest word won't fit half the width, as at 2.0x font scale, takes the
         // whole width instead of breaking.
         EvenRows(2, Modifier.fillMaxWidth(), gap = Spacing.cardGap) {
-            for (s in shown) RestingTile(s, today, Modifier.fillMaxHeight(), onOpen = { onPlant(s.plant.id) }, onTakenOut = { onTakenOut(s) })
+            for (s in shown) RestingTile(s, today, Modifier.fillMaxHeight(), waiting = s.plant.id in waiting, onOpen = { onPlant(s.plant.id) }, onTakenOut = { onTakenOut(s) })
         }
         weather()
     }
@@ -350,6 +354,7 @@ internal fun HomeScreen(
             onDismiss = { e -> answered += e.key; act { g.garden.dismiss(e); g.scheduler.cancelEvent(e) } },
             onOpen = onAlert,
             paused = away?.first?.pauses(today) == true,
+            beforeYouGo = before?.let { plan -> (plan.water.map { it.status } + plan.held.map { it.status }).map { it.plant.id }.toSet() }.orEmpty(),
             notices = {
                 welcome?.takeUnless { closed }?.let { w -> WelcomeBackCard(w, onPlant = onPlant, onClose = { closed = true; g.homecoming.close(w.trip) }) }
                 // The reschedule in act moves or restores the prompts and reminders of the days away.

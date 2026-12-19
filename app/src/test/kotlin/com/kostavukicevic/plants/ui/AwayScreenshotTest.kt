@@ -155,10 +155,14 @@ class AwayScreenshotTest {
         }
     }
 
-    /** Away since today with [twoDue] and the two resting plants due too: the quiet line in place of their cards. */
+    /**
+     * Away since yesterday with [twoDue] and the two resting plants due too: the quiet line in place of their cards, and
+     * their tiles saying they wait. Since yesterday, as on the leave day "Before you go" lists them and the line leaves
+     * them out.
+     */
     private fun dueWhileAway(scale: String) {
         twoDue()
-        runBlocking { g.garden.setAway(AwayPeriod(LocalDate(2026, 11, 26), LocalDate(2026, 11, 30))) }
+        runBlocking { g.garden.setAway(AwayPeriod(LocalDate(2026, 11, 25), LocalDate(2026, 11, 30))) }
         show()
         compose.waitUntil(10_000) { compose.onAllNodes(hasTestTag(AWAY_WAITING_TAG)).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithTag(AWAY_WAITING_TAG).performScrollTo()

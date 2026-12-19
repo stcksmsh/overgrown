@@ -31,11 +31,10 @@ class TextsTest {
 
     @Test
     fun aListInASentenceEndsWithAnd() {
-        val r = app.resources
-        assertEquals("", Texts.listed(r, emptyList()))
-        assertEquals("Fern", Texts.listed(r, listOf("Fern")))
-        assertEquals("Fern and Aloe", Texts.listed(r, listOf("Fern", "Aloe")))
-        assertEquals("Fern, Pachira and Aloe", Texts.listed(r, listOf("Fern", "Pachira", "Aloe")))
+        assertEquals("", Texts.plantNames(app, emptyList()))
+        assertEquals("Fern", Texts.plantNames(app, listOf("Fern")))
+        assertEquals("Fern and Aloe", Texts.plantNames(app, listOf("Fern", "Aloe")))
+        assertEquals("Fern, Pachira and Aloe", Texts.plantNames(app, listOf("Fern", "Pachira", "Aloe")))
     }
 
     @Test

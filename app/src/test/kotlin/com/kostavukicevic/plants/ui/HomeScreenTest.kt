@@ -19,6 +19,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.platform.testTag
 import com.kostavukicevic.plants.LocalBoris
@@ -63,16 +64,55 @@ class HomeScreenTest {
         boris: Boolean = true,
         onPlant: (Long) -> Unit = {},
         onOpen: (AlertEvent) -> Unit = {},
+        paused: Boolean = false,
+        beforeYouGo: () -> Set<Long> = { emptySet() },
     ) = compose.setContent {
         CompositionLocalProvider(LocalBoris provides boris) {
             OvergrownTheme {
                 HomeContent(
                     list(), TODAY, events,
                     onPlant = onPlant, onAdd = {}, onWatered = { _, _ -> }, onAnswer = { _, _ -> },
-                    onOpen = onOpen, weather = {},
+                    onOpen = onOpen, paused = paused, beforeYouGo = beforeYouGo(), weather = {},
                 )
             }
         }
+    }
+
+    private val soil = fixture("Snake plant", Action.CheckSoil(PromptReason.UNCERTAIN), depletion = 0.6)
+    private fun waiting(n: Int, names: String) = compose.activity.resources.getQuantityString(R.plurals.away_due, n, names)
+
+    private fun headerWhilePaused(boris: Boolean) {
+        show({ listOf(pothos, soil, fixture("Fern")) }, boris = boris, paused = true)
+        compose.onAllNodesWithTag(HOME_BORIS_BLOCK_TAG).assertCountEquals(0)
+        val today = if (boris) R.plurals.week_summary_today_boris else R.plurals.week_summary_today
+        compose.onAllNodesWithText(compose.activity.resources.getQuantityString(today, 2, 2)).assertCountEquals(0)
+        compose.onAllNodesWithText(s(R.string.tile_waits), substring = true).assertCountEquals(2)
+    }
+
+    @Test
+    fun whilePausedThePlainHeaderDoesNotCountWaitingPlantsAsTodays() = headerWhilePaused(boris = false)
+
+    @Test
+    fun whilePausedBorisDoesNotCountWaitingPlantsAsTodays() = headerWhilePaused(boris = true)
+
+    @Test
+    fun whilePausedWithAnAlertADuePlantStillOpensFromItsTile() {
+        var opened: Long? = null
+        show({ listOf(pothos, fixture("Fern")) }, events = listOf(frost), onPlant = { opened = it }, paused = true)
+        compose.onAllNodesWithTag(HOME_BORIS_BLOCK_TAG).assertCountEquals(1)
+        compose.onNodeWithText(waiting(1, "Pothos")).assertExists()
+        compose.onNodeWithText("Pothos").performClick()
+        assertEquals(pothos.plant.id, opened)
+    }
+
+    @Test
+    fun theWaitingLineLeavesOutWhatBeforeYouGoLists() {
+        var listed by mutableStateOf(setOf(pothos.plant.id))
+        show({ listOf(pothos, soil) }, paused = true, beforeYouGo = { listed })
+        compose.onNodeWithText(waiting(1, "Snake plant")).assertExists()
+        listed = setOf(pothos.plant.id, soil.plant.id)
+        compose.waitForIdle()
+        compose.onAllNodesWithTag(AWAY_WAITING_TAG).assertCountEquals(0)
     }
 
     @Test

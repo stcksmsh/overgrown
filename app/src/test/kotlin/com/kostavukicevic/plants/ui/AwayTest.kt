@@ -169,6 +169,19 @@ class AwayTest {
         waitFor(due)
         compose.onNodeWithText(s(R.string.today_soil_question)).assertDoesNotExist()
         assertTrue("an answer button while away", answers().isEmpty())
+        // The plant keeps its tile, which says it waits, and the header does not count it as today's.
+        compose.onNodeWithText(s(R.string.tile_waits)).assertExists()
+        compose.onNodeWithText(compose.activity.resources.getQuantityString(R.plurals.week_summary_today, 1, 1)).assertDoesNotExist()
+    }
+
+    @Test
+    fun onTheLeaveDayALineDoesNotRepeatWhatBeforeYouGoAsks() {
+        dueFern()
+        runBlocking { g.settings.setAway(AwayPeriod(LocalDate(2026, 11, 24), LocalDate(2026, 11, 30))) }
+        showToday()
+        waitFor(s(R.string.before_title))
+        compose.onNodeWithText(s(R.string.tile_waits)).assertExists()
+        compose.onNodeWithText(due).assertDoesNotExist()
     }
 
     @Test
