@@ -68,9 +68,7 @@ class InsideTest {
             ev(4, 1, 7, "TAKEN_OUT"), ev(5, 1, 7, "WATERED"),
         )
         val stayed = listOf(ev(1, 1, 0, "WATERED"), ev(3, 1, 3, "WATERED"), ev(5, 1, 7, "WATERED"))
-        // Acquired the day the moved plant comes in, so both are watered at the same depletion (none) and keep the
-        // same water above their full weight (D120).
-        val indoor = plant(9, placeId = 2, light = "HIGH").copy(acquiredOn = day(3).toString())
+        val indoor = plant(9, placeId = 2, light = "HIGH")
         val indoorEvents = listOf(ev(10, 9, 3, "WATERED"))
 
         // Before: the same as a plant that never moved.

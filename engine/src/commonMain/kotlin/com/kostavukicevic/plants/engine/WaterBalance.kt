@@ -5,7 +5,6 @@ import com.kostavukicevic.plants.engine.Coefficients as C
 import kotlinx.datetime.LocalDate
 import kotlin.math.PI
 import kotlin.math.exp
-import kotlin.math.ln
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
@@ -310,22 +309,6 @@ object WaterBalance {
     fun excessMl(plant: Plant): Double {
         if (!plant.pot.drainageHoles) return 0.0
         return capacityMl(plant) * C.EXCESS_WATER_SHARE
-    }
-
-    /**
-     * One day of the excess, [excessMl] at the start, meeting a steady [demandMl] while it drains at the steady rate
-     * that leaves 1 - [Coefficients.EXCESS_DRAIN_PER_DAY] of it after a day with no demand: dE/dt = -rE - demand.
-     * Returns the ml of the demand it met and the ml left at the end of the day.
-     */
-    fun drainExcess(excessMl: Double, demandMl: Double): Pair<Double, Double> {
-        if (excessMl <= 0.0) return 0.0 to 0.0
-        val r = -ln(1 - C.EXCESS_DRAIN_PER_DAY)
-        if (demandMl <= 0.0) return 0.0 to excessMl * (1 - C.EXCESS_DRAIN_PER_DAY)
-        val q = demandMl / r
-        val end = (excessMl + q) * exp(-r) - q
-        if (end >= 0.0) return demandMl to end
-        // Gone before the day ends: it met the demand until then.
-        return demandMl * ln(1 + excessMl / q) / r to 0.0
     }
 
     /** Dose to bring the pot back to full: more if it drains so some runs through, less if it has no holes. */

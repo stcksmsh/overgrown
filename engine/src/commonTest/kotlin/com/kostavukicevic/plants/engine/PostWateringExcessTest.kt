@@ -5,8 +5,6 @@ import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.Month
 import kotlinx.datetime.plus
-import kotlin.math.min
-import kotlin.math.pow
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertTrue
@@ -24,27 +22,21 @@ class PostWateringExcessTest {
 
     private fun days(n: Int) = (0 until n).map { indoorDay.copy(date = dec1.plus(DatePeriod(days = it))) }
 
-    /** The excess meets the first days' demand, so the bucket stays full, then it is gone within the window and the bucket draws down. */
+    /** The excess leaves on its own: half of it a day, most of it within two days and none past the fourth. */
     @Test
-    fun aDrainedWateringLeavesAnExcessThatIsGoneWithinDays() {
+    fun aDrainedWateringLeavesAnExcessThatIsGoneByTheFourthDay() {
         var s = Engine.apply(indoor, moist, Event.Watered(dec1, ranOutOfBottom = true))
         assertEquals(full, s.excessMl, 1e-9)
         assertEquals(0.0, s.depletion, 1e-12)
-        val demand = Engine.predictedUseMl(indoor, s, indoorDay)
-        assertTrue(demand < full, "demand $demand, excess $full")
-
-        s = Engine.advance(indoor, s, indoorDay)
-        assertEquals(0.0, s.depletion, 1e-12)
-        assertEquals(WaterBalance.drainExcess(full, demand).second, s.excessMl, 1e-9)
-
-        val excess = mutableListOf(s.excessMl)
-        for (day in days(6).drop(1)) {
+        val excess = mutableListOf<Double>()
+        for (day in days(4)) {
             s = Engine.advance(indoor, s, day)
             excess += s.excessMl
         }
-        assertTrue(excess.zipWithNext().all { (a, b) -> b < a || b == 0.0 }, "excess by day $excess")
-        assertEquals(0.0, excess.last(), "excess by day $excess")
-        assertTrue(s.depletion > 0.0, "pot ${s.depletion}")
+        assertEquals(full * (1 - Coefficients.EXCESS_DRAIN_PER_DAY), excess[0], 1e-9)
+        assertTrue(excess[1] <= full * 0.3, "excess by day $excess")
+        assertTrue(excess[2] > 0.0, "excess by day $excess")
+        assertEquals(0.0, excess[3], "excess by day $excess")
     }
 
     @Test
@@ -90,21 +82,19 @@ class PostWateringExcessTest {
         }
     }
 
-    /** The excess drains while it meets demand, as the truth's hour-by-hour day does; not before it or after it. */
+    /**
+     * The plant draws on the bucket as it would with no excess, so learning reads the bucket alone, and the excess
+     * leaves at the same pace on a cool day and a hot one.
+     */
     @Test
-    fun theExcessDrainsWhileItMeetsTheDaysDemand() {
-        val hourlyRate = 1 - (1 - Coefficients.EXCESS_DRAIN_PER_DAY).pow(1.0 / 2400)
-        for ((excess, demand) in listOf(150.0 to 20.0, 150.0 to 0.0, 30.0 to 60.0, 10.0 to 200.0)) {
-            var e = excess
-            var met = 0.0
-            repeat(2400) {
-                val take = min(e, demand / 2400)
-                met += take
-                e = (e - take) * (1 - hourlyRate)
-            }
-            val (fromExcess, left) = WaterBalance.drainExcess(excess, demand)
-            assertEquals(met, fromExcess, 0.05, "met from $excess against $demand")
-            assertEquals(e, left, 0.05, "left from $excess against $demand")
+    fun theExcessLeavesTheBucketsDrawAsItWas() {
+        val hot = WeatherDay(LocalDate(2026, Month.JULY, 1), 22.0, 34.0, 0.0, et0Mm = 7.0)
+        for ((plant, day) in listOf(indoor to indoorDay, outdoor to hot, outdoor to indoorDay)) {
+            val watered = Engine.apply(plant, moist, Event.Watered(day.date, ranOutOfBottom = true))
+            val with = Engine.advance(plant, watered, day)
+            val without = Engine.advance(plant, watered.copy(excessMl = 0.0), day)
+            assertEquals(without.depletion, with.depletion, 1e-12, "${plant.place} on ${day.date}")
+            assertEquals(WaterBalance.excessMl(plant) * (1 - Coefficients.EXCESS_DRAIN_PER_DAY), with.excessMl, 1e-9, "${plant.place} on ${day.date}")
         }
     }
 
@@ -125,7 +115,7 @@ class PostWateringExcessTest {
         val inside = Engine.advance(indoor, watered, indoorDay)
         assertEquals(KContext.INDOOR, inside.kContext)
         assertTrue(inside.excessMl > 0.0, "excess ${inside.excessMl}")
-        assertEquals(0.0, inside.depletion, 1e-12)
+        assertEquals(Engine.advance(indoor, watered.copy(excessMl = 0.0), indoorDay).depletion, inside.depletion, 1e-12)
     }
 
     @Test

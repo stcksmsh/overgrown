@@ -21,6 +21,8 @@ class SurfaceEvaporationTest {
         Plant(CareProfile(strategy), canopyCm, pot, Place.Indoor(44.8, LightClass.MEDIUM))
     private fun outdoor(canopyCm: Double = 30.0) = Plant(CareProfile(WaterStrategy.EVENLY_MOIST), canopyCm, pot, Place.Outdoor(44.8, RainExposure.OPEN))
 
+    private fun watered(plant: Plant) = Engine.apply(plant, Engine.initial(plant), Event.Watered(dec1, ranOutOfBottom = true))
+
     @Test
     fun aWetTopEvaporatesAtTheStageOneRateOverTheExposedShare() {
         val plant = indoor()
@@ -51,8 +53,7 @@ class SurfaceEvaporationTest {
         val plant = indoor().copy(pot = Pot(20.0, heightCm = 30.0))
         assertEquals(1.0, WaterBalance.canopyCover(plant), 1e-12)
         val capacity = WaterBalance.capacityMl(plant)
-        // Full and wet without the excess a drained watering leaves (D120), which would meet the first days' demand.
-        var s = Engine.initial(plant)
+        var s = watered(plant)
         val days = (0 until 20).map { indoorDay.copy(date = dec1.plus(DatePeriod(days = it))) }
         val use = days.map { day ->
             val before = s.depletion

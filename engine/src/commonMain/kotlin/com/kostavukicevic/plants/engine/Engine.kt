@@ -44,7 +44,7 @@ data class EngineState(
     val surfaceDepletion: Double = 0.0,
     /**
      * Water above the pot's settled full weight, ml, left by a drained watering or by rain on a full pot (D120).
-     * It is not in the bucket: it meets the day's use and evaporation before the bucket does, then drains away.
+     * It is not in the bucket and meets none of the plant's use: it drains and evaporates away within days.
      */
     val excessMl: Double = 0.0,
 ) {
@@ -99,18 +99,15 @@ object Engine : WateringModel<EngineState> {
         val refill = WaterBalance.rainRefillMl(plant, day)
         val capacity = WaterBalance.capacityMl(plant)
         val evaporation = WaterBalance.surfaceEvaporationMl(plant, day, state.surface)
-        // Water above the settled full weight meets the day's demand while it drains, so the bucket draws only the
-        // demand left once it is gone.
-        val demand = use + evaporation
-        val (fromExcess, drained) = WaterBalance.drainExcess(state.excessMl, demand)
-        val drawn = if (demand > 0) 1 - fromExcess / demand else 1.0
-        val beforeRain = WaterBalance.stepDepletion(state.depletion, use * drawn, 0.0, capacity, WaterBalance.dryFraction(plant.profile), evaporation * drawn)
+        // Water above the settled full weight leaves on its own time course, by drainage and from the wet top, and
+        // the plant draws on the bucket as it would without it, so learning reads the bucket alone.
+        val beforeRain = WaterBalance.stepDepletion(state.depletion, use, 0.0, capacity, WaterBalance.dryFraction(plant.profile), evaporation)
         val depletion = (beforeRain - refill / capacity).coerceIn(0.0, 1.0)
         // Rain beyond what fills the bucket runs through the pot as a watering does.
         val overflow = refill - beforeRain * capacity
-        var excess = drained
+        var excess = state.excessMl * (1 - C.EXCESS_DRAIN_PER_DAY)
         if (overflow > 0) excess = max(excess, min(overflow, WaterBalance.excessMl(plant)))
-        if (excess < C.EXCESS_GONE_ML) excess = 0.0
+        if (excess < WaterBalance.excessMl(plant) * C.EXCESS_GONE_SHARE) excess = 0.0
         val surface = WaterBalance.stepSurface(state.surface, evaporation, refill, WaterBalance.surfaceLayerMl(plant), depletion)
 
         var belief = Learning.addVariance(state.belief, C.PROCESS_VARIANCE_PER_DAY)

@@ -26,14 +26,10 @@ class KMinTest {
         place = Place.Indoor(44.8, LightClass.HIGH),
     )
 
-    /**
-     * The pot uses about 0.03 of itself a day; answers given from that keep pulling K down, past the old floor of 0.3.
-     * The first days' answers agree with the engine while the watering's excess keeps its pot full (D120), so the run
-     * spans twelve days to give K nine answers that disagree.
-     */
+    /** The pot uses about 0.03 of itself a day; answers given from that keep pulling K down, past the old floor of 0.3. */
     @Test
     fun repeatedAnswersOnASlowPotKeepLoweringK() {
-        val timeline = days(nov30, 12)
+        val timeline = days(nov30, 10)
         var state = Engine.apply(pachira, Engine.initial(pachira), Event.Watered(nov30, ranOutOfBottom = true))
         state = Engine.advance(pachira, state, timeline[0])
         val ks = mutableListOf(state.belief.k)

@@ -125,8 +125,8 @@ object Coefficients {
      * watering wets, so a partly re-wetted pot holds less, and it can never exceed what that part took up. Range
      * 0.15-0.45: owner kitchen-scale weighings, Dec 2026 (private), of a small outdoor pot showed 0.14-0.43 of its
      * bucket above the settled full weight in the first 1-1.5 days, and pots kept evenly moist 0.10-0.20 of their
-     * volume, 0.29-0.57 of a bucket at AWF 0.35. 0.3 is the value inside that range that keeps the three indoor
-     * calibration anchors of D112 within their bands (`IndoorCalibrationTest`; about 0.28-0.33 do). It is not
+     * volume, 0.29-0.57 of a bucket at AWF 0.35. 0.2 is the value inside that range that keeps the three indoor
+     * calibration anchors of D112 within their bands (`IndoorCalibrationTest`; about 0.18-0.26 do). It is not
      * plant-available storage, so the bucket's capacity and the dose ignore it.
      *
      * It does not depend on how dry the pot was. FACT: peat that is too dry takes up less of a pour, and the rest runs
@@ -140,17 +140,20 @@ object Coefficients {
      * bucket still holds about its available-water fraction, at least 0.30 by volume, above that point. Within the
      * bucket a drained watering always takes up the full excess.
      */
-    const val EXCESS_WATER_SHARE = 0.3
+    const val EXCESS_WATER_SHARE = 0.2
 
     /**
-     * PRIOR (D120): share of the excess that drains or evaporates in a day with no demand on it. It drains at
-     * the matching steady rate while it meets the day's use and evaporation. Field weighings (D120): most of it
-     * went in the first day, nearly all by the third.
+     * PRIOR (D120): share of the excess that leaves in a day, by drainage and evaporation from the wet top, on its
+     * own time course: the plant's use does not draw on it. Range 0.4-0.7. Field weighings (D120): most of it went in
+     * the first day, nearly all by the third; 0.5 leaves a quarter after two days.
      */
     const val EXCESS_DRAIN_PER_DAY = 0.5
 
-    /** PRIOR (D120): an excess below this, ml, is gone. A gram scale cannot see it. */
-    const val EXCESS_GONE_ML = 1.0
+    /**
+     * PRIOR (D120): an excess below this share of what a drained watering forms is gone, so none outlasts the fourth
+     * day at [EXCESS_DRAIN_PER_DAY] (0.5^4 = 0.06). The weighings saw none past day 4.
+     */
+    const val EXCESS_GONE_SHARE = 0.1
 
     // ---- Pot material -------------------------------------------------------------------
 

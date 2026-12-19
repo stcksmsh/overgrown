@@ -73,7 +73,7 @@ data class TruthPlant(
     val kcMax: Double,
     /** Water above the settled full weight a drained watering of a moist pot leaves, share of [capacityMl]. */
     val excessShare: Double,
-    /** Share of the excess, after the day's demand, that drains or evaporates each day. */
+    /** Share of the excess that drains or evaporates each day, whatever the plant uses. */
     val excessDrainPerDay: Double,
     /** Share of [excessShare] the mix takes up when watered dry; it re-wets poorly once dry. */
     val excessShareWhenDry: Double,
@@ -153,22 +153,22 @@ data class TruthPlant(
                 surfaceIndoorMm = rng.uniform(1.0, 4.0),
                 surfaceShadeMax = rng.uniform(0.25, 0.75),
                 kcMax = rng.uniform(1.05, 1.3),
-                // Sim assumptions around the engine's PRIORs (D120), drawn after every older draw. The excess share of
-                // a moist pot spans 0.15-0.45 of its true bucket (engine 0.3) and drains 0.3-0.7 of itself a day (engine
-                // 0.5). A pot watered dry takes up 0.1-0.6 of that (the papers' driest peat: 0.26 and 0.38), falling
-                // with depletion along a curve from linear to as sharp as Schulker et al. (2020)'s peat, whose uptake
-                // collapses within the driest part of its range (exponent 1-8). The engine assumes no fall: its bucket
-                // ends wetter than where peat's uptake falls (D120). The share is the mix's; the bucket is the truth's own.
-                excessShare = rng.uniform(0.15, 0.45),
-                excessDrainPerDay = rng.uniform(0.3, 0.7),
-                excessShareWhenDry = rng.uniform(0.1, 0.6),
-                excessDryingExponent = exp(rng.uniform(0.0, ln(8.0))),
                 // Sim assumptions (D141, docs/research/seasonal-light.md section 7): any window direction, not just the
                 // four the person can answer, and a direct-sun weight wider than the engine's PRIOR range (0.69-1.55)
                 // on both sides, so the engine is not graded against its own window model. Drawn after every older
                 // draw and only indoors, so every other plant keeps its values.
                 windowAzimuthDeg = if (place is Place.Indoor) rng.uniform(-180.0, 180.0) else 0.0,
                 windowWeight = if (place is Place.Indoor) rng.uniform(0.3, 2.5) else 0.0,
+                // Sim assumptions around the engine's PRIORs (D120), drawn after every older draw. The excess share of
+                // a moist pot spans 0.15-0.45 of its true bucket (engine 0.2) and drains 0.4-0.7 of itself a day (engine
+                // 0.5). A pot watered dry takes up 0.1-0.6 of that (the papers' driest peat: 0.26 and 0.38), falling
+                // with depletion along a curve from linear to as sharp as Schulker et al. (2020)'s peat, whose uptake
+                // collapses within the driest part of its range (exponent 1-8). The engine assumes no fall: its bucket
+                // ends wetter than where peat's uptake falls (D120). The share is the mix's; the bucket is the truth's own.
+                excessShare = rng.uniform(0.15, 0.45),
+                excessDrainPerDay = rng.uniform(0.4, 0.7),
+                excessShareWhenDry = rng.uniform(0.1, 0.6),
+                excessDryingExponent = exp(rng.uniform(0.0, ln(8.0))),
             )
         }
     }
@@ -235,7 +235,7 @@ object Truth {
     /**
      * One day, hour by hour, from [startDepletion], with the top layer at [startSurface] and [startExcessMl] above
      * the settled full weight. The top is never wetter than the pot as a whole, so it starts no wetter than
-     * [startDepletion]. The excess meets demand before the pot does and drains a share each hour.
+     * [startDepletion]. The excess drains and evaporates a share each hour on its own; the plant draws on the pot.
      */
     fun day(tp: TruthPlant, obs: ObsDay, startDepletion: Double, startSurface: Double, startExcessMl: Double = 0.0): DayResult {
         val plant = tp.plant
@@ -287,9 +287,8 @@ object Truth {
             val kr = if (s <= tp.surfaceRewShare) 1.0 else (1 - s) / (1 - tp.surfaceRewShare)
             val evaporation = kotlin.math.min(surfaceRateMl(tp, obs, kr) * weights[h], (1 - s) * layer)
             used += uptake + evaporation
-            val fromExcess = kotlin.math.min(excess, uptake + evaporation)
-            excess = (excess - fromExcess) * (1 - drainPerHour)
-            d = (d + (uptake + evaporation - fromExcess) / tp.capacityMl).coerceIn(0.0, 1.0)
+            excess *= 1 - drainPerHour
+            d = (d + (uptake + evaporation) / tp.capacityMl).coerceIn(0.0, 1.0)
             s = if (layer > 0) (s + evaporation / layer).coerceIn(0.0, 1.0) else 1.0
             maxD = max(maxD, d)
             if (h == rainAt && rainMl > 0) {
@@ -301,6 +300,8 @@ object Truth {
             }
             s = max(s, d)
         }
+        // A gram scale saw none past the fourth day; 0.6^4 is under this share at the slowest drain.
+        if (excess < tp.capacityMl * tp.excessShare * 0.15) excess = 0.0
         return DayResult(d, maxD, used, s, excess)
     }
 }
