@@ -302,15 +302,14 @@ object WaterBalance {
     }
 
     /**
-     * Water a drained pot holds above its settled full weight just after it is filled from [depletionBefore], ml
-     * (D120). A pot without drainage holes keeps none: nothing runs out, so nothing waits to drain. It is the same
-     * from any depletion: the bucket never reaches the dryness at which peat takes up less of a pour
-     * ([Coefficients.EXCESS_WATER_SHARE]). It depends on the pot only, never on where the plant stands or how it is
-     * watered.
+     * Water a drained pot holds above its settled full weight just after a drained watering, ml (D120): a share of the
+     * bucket, the part of the pot a watering wets ([capacityMl], indoor drying share included). A pot without drainage
+     * holes keeps none: nothing runs out, so nothing waits to drain. It is the same from any depletion: the bucket
+     * never reaches the dryness at which peat takes up less of a pour ([Coefficients.EXCESS_WATER_SHARE]).
      */
     fun excessMl(plant: Plant): Double {
         if (!plant.pot.drainageHoles) return 0.0
-        return plant.pot.substrateVolumeL * 1000 * C.EXCESS_WATER_SHARE
+        return capacityMl(plant) * C.EXCESS_WATER_SHARE
     }
 
     /**

@@ -120,9 +120,13 @@ object Coefficients {
      * PRIOR (D120), from FACT for the form: FAO-56 chapter 8, https://www.fao.org/4/x0490e/x0490e0e.htm :
      * "Following heavy rain or irrigation, the soil water content in the root zone might exceed field
      * capacity", and "the total amount of water above field capacity is assumed to be lost the same day by
-     * deep percolation". A pot drains more slowly than that: field weighings (D120) of drained pots kept
-     * evenly moist or outdoors showed 0.10-0.20 of their volume above the settled full weight after the
-     * drained watering, gone over 1-4 days; 0.15 is the middle. Share of the substrate volume. It is not
+     * deep percolation". A pot drains more slowly than that, over 1-4 days. Share of the bucket
+     * ([WaterBalance.capacityMl], indoor drying share included): the excess is held in the part of the pot a
+     * watering wets, so a partly re-wetted pot holds less, and it can never exceed what that part took up. Range
+     * 0.15-0.45: owner kitchen-scale weighings, Dec 2026 (private), of a small outdoor pot showed 0.14-0.43 of its
+     * bucket above the settled full weight in the first 1-1.5 days, and pots kept evenly moist 0.10-0.20 of their
+     * volume, 0.29-0.57 of a bucket at AWF 0.35. 0.3 is the value inside that range that keeps the three indoor
+     * calibration anchors of D112 within their bands (`IndoorCalibrationTest`; about 0.28-0.33 do). It is not
      * plant-available storage, so the bucket's capacity and the dose ignore it.
      *
      * It does not depend on how dry the pot was. FACT: peat that is too dry takes up less of a pour, and the rest runs
@@ -136,7 +140,7 @@ object Coefficients {
      * bucket still holds about its available-water fraction, at least 0.30 by volume, above that point. Within the
      * bucket a drained watering always takes up the full excess.
      */
-    const val EXCESS_WATER_SHARE = 0.15
+    const val EXCESS_WATER_SHARE = 0.3
 
     /**
      * PRIOR (D120): share of the excess that drains or evaporates in a day with no demand on it. It drains at

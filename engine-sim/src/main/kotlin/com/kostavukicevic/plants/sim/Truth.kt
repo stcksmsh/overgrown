@@ -71,7 +71,7 @@ data class TruthPlant(
     val surfaceShadeMax: Double,
     /** FAO-56 Kc max, outdoor pots. */
     val kcMax: Double,
-    /** Water above the settled full weight a drained watering of a moist pot leaves, share of the substrate volume. */
+    /** Water above the settled full weight a drained watering of a moist pot leaves, share of [capacityMl]. */
     val excessShare: Double,
     /** Share of the excess, after the day's demand, that drains or evaporates each day. */
     val excessDrainPerDay: Double,
@@ -93,12 +93,13 @@ data class TruthPlant(
 ) {
     /**
      * Water above the settled full weight just after a drained watering of the pot at [depletionBefore], ml; none
-     * without drainage holes. A drier mix holds less of the water poured through it.
+     * without drainage holes. It is held in the part of the pot a watering wets, the true bucket, and a drier mix holds
+     * less of the water poured through it.
      */
     fun excessMl(depletionBefore: Double): Double {
         if (!plant.pot.drainageHoles) return 0.0
         val taken = excessShareWhenDry + (1 - excessShareWhenDry) * (1 - depletionBefore.coerceIn(0.0, 1.0)).pow(excessDryingExponent)
-        return plant.pot.substrateVolumeL * 1000 * excessShare * taken
+        return capacityMl * excessShare * taken
     }
 
     val capacityMl: Double get() = plant.pot.substrateVolumeL * 1000 * availableWaterFraction * rewettingShare
@@ -153,12 +154,12 @@ data class TruthPlant(
                 surfaceShadeMax = rng.uniform(0.25, 0.75),
                 kcMax = rng.uniform(1.05, 1.3),
                 // Sim assumptions around the engine's PRIORs (D120), drawn after every older draw. The excess share of
-                // a moist pot spans 0.05-0.25 of the volume (engine 0.15) and drains 0.3-0.7 of itself a day (engine
+                // a moist pot spans 0.15-0.45 of its true bucket (engine 0.3) and drains 0.3-0.7 of itself a day (engine
                 // 0.5). A pot watered dry takes up 0.1-0.6 of that (the papers' driest peat: 0.26 and 0.38), falling
                 // with depletion along a curve from linear to as sharp as Schulker et al. (2020)'s peat, whose uptake
                 // collapses within the driest part of its range (exponent 1-8). The engine assumes no fall: its bucket
-                // ends wetter than where peat's uptake falls (D120). The mix varies, the place and strategy do not.
-                excessShare = rng.uniform(0.05, 0.25),
+                // ends wetter than where peat's uptake falls (D120). The share is the mix's; the bucket is the truth's own.
+                excessShare = rng.uniform(0.15, 0.45),
                 excessDrainPerDay = rng.uniform(0.3, 0.7),
                 excessShareWhenDry = rng.uniform(0.1, 0.6),
                 excessDryingExponent = exp(rng.uniform(0.0, ln(8.0))),

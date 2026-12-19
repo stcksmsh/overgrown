@@ -5,7 +5,6 @@ import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.Month
 import kotlinx.datetime.plus
-import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.pow
 import kotlin.test.Test
@@ -21,7 +20,7 @@ class PostWateringExcessTest {
     private val indoor = Plant(CareProfile(WaterStrategy.EVENLY_MOIST), 30.0, pot, Place.Indoor(44.8, LightClass.MEDIUM))
     private val outdoor = Plant(CareProfile(WaterStrategy.EVENLY_MOIST), 30.0, pot, Place.Outdoor(44.8, RainExposure.OPEN))
     private val moist = EngineState(depletion = 0.3, surfaceDepletion = 0.5)
-    private val full = 1500 * Coefficients.EXCESS_WATER_SHARE
+    private val full = WaterBalance.capacityMl(indoor) * Coefficients.EXCESS_WATER_SHARE
 
     private fun days(n: Int) = (0 until n).map { indoorDay.copy(date = dec1.plus(DatePeriod(days = it))) }
 
@@ -57,18 +56,24 @@ class PostWateringExcessTest {
         assertEquals(0.0, Engine.apply(noHoles, moist, Event.Watered(dec1, ranOutOfBottom = true)).excessMl)
     }
 
-    /** The excess depends on the pot's moisture when watered, not on where it stands or how it is kept. */
+    /**
+     * The excess is held in the part of the pot a watering wets: one share of the bucket for every place and strategy,
+     * so an indoor pot left to dry, whose watering re-wets only part of it, holds less than the same pot outdoors.
+     */
     @Test
-    fun theSamePotWateredAtTheSameDepletionFormsTheSameExcessAnywhere() {
+    fun theExcessIsTheSameShareOfTheBucketAnywhere() {
         for (depletion in listOf(0.0, 0.3, 0.7, 1.0)) {
             val state = EngineState(depletion = depletion, surfaceDepletion = 1.0)
-            val excesses = WaterStrategy.entries.flatMap { strategy ->
-                listOf(indoor, outdoor).map { plant ->
-                    Engine.apply(plant.copy(profile = CareProfile(strategy)), state, Event.Watered(dec1, ranOutOfBottom = true)).excessMl
-                }
+            for (strategy in WaterStrategy.entries) for (base in listOf(indoor, outdoor)) {
+                val plant = base.copy(profile = CareProfile(strategy))
+                val excess = Engine.apply(plant, state, Event.Watered(dec1, ranOutOfBottom = true)).excessMl
+                assertEquals(WaterBalance.capacityMl(plant) * Coefficients.EXCESS_WATER_SHARE, excess, 1e-9, "$strategy at $depletion")
             }
-            assertTrue(excesses.all { abs(it - excesses.first()) < 1e-9 }, "at $depletion: $excesses")
         }
+        val dryTop = CareProfile(WaterStrategy.DRY_TOP_PART)
+        val inside = Engine.apply(indoor.copy(profile = dryTop), moist, Event.Watered(dec1, ranOutOfBottom = true)).excessMl
+        val outside = Engine.apply(outdoor.copy(profile = dryTop), moist, Event.Watered(dec1, ranOutOfBottom = true)).excessMl
+        assertTrue(inside < outside, "indoor $inside, outdoor $outside")
     }
 
     /**
@@ -80,7 +85,8 @@ class PostWateringExcessTest {
         val succulent = indoor.copy(profile = CareProfile(WaterStrategy.DRY_OUT_FULLY))
         for (plant in listOf(indoor, succulent)) for (depletion in listOf(0.0, 0.5, 1.0)) {
             val watered = Engine.apply(plant, EngineState(depletion = depletion, surfaceDepletion = 1.0), Event.Watered(dec1, ranOutOfBottom = true))
-            assertEquals(full, watered.excessMl, 1e-9, "${plant.profile.waterStrategy} at depletion $depletion")
+            val expected = WaterBalance.capacityMl(plant) * Coefficients.EXCESS_WATER_SHARE
+            assertEquals(expected, watered.excessMl, 1e-9, "${plant.profile.waterStrategy} at depletion $depletion")
         }
     }
 
