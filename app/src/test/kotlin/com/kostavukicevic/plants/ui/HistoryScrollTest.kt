@@ -42,6 +42,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
+import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -51,6 +52,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.util.TimeZone
 import kotlin.time.Instant
 
 /**
@@ -71,8 +73,13 @@ class HistoryScrollTest {
     private var plantId = 0L
     private val day = 86_400_000L
 
+    private var zone: TimeZone? = null
+
+    // Weighing times are shown in the device's zone; pin it so the goldens match on every machine.
     @Before
     fun setUp() {
+        zone = TimeZone.getDefault()
+        TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
         val (graph, database) = fixedClockGraph()
         g = graph
         db = database
@@ -81,6 +88,9 @@ class HistoryScrollTest {
             g.garden.savePlant(PlantEntity(name = "Fern", placeId = placeId, canopyWidthCm = 27.0, potVolumeL = 2.0, acquiredOn = "2026-01-01"))
         }
     }
+
+    @After
+    fun restoreZone() = TimeZone.setDefault(zone)
 
     private fun s(id: Int, vararg args: Any) = compose.activity.getString(id, *args)
 
