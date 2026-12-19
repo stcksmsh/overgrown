@@ -18,8 +18,11 @@ Truth onsets: 2016-04-03, 2017-03-23, 2018-04-04, 2019-03-09, 2020-04-11, 2021-0
 | spring q 0.003 | 12.0 | 44.7 | 54 % | 2.3 | 1.2 | 1.05 | 17.7 |
 | spring bump 0.10 | 10.1 | 32.2 | 37 % | 2.7 | 1.6 | 1.00 | 17.7 |
 | spring both-fast | 8.7 | 28.7 | 29 % | 2.1 | 0.9 | 1.05 | 17.7 |
-| spring both-fast, 5 °C | 8.7 | 28.9 | 29 % | 2.1 | 0.9 | 1.05 | 17.7 |
-| spring both-fast, 10 °C | 8.8 | 28.9 | 29 % | 2.1 | 1.0 | 1.05 | 17.7 |
+| spring both-fast, outdoor | 8.7 | 28.7 | 29 % | 2.1 | 0.9 | 1.05 | 17.7 |
+| spring both-fast, outdoor, 5 °C | 8.7 | 28.9 | 29 % | 2.1 | 0.9 | 1.05 | 17.7 |
+| spring both-fast, outdoor, 10 °C | 8.8 | 28.9 | 29 % | 2.1 | 1.0 | 1.05 | 17.7 |
+| spring both-fast, outdoor, 11.5 h | 8.7 | 28.7 | 29 % | 2.0 | 0.9 | 1.05 | 17.7 |
+| spring both-fast, outdoor, 12.5 h | 8.8 | 28.8 | 29 % | 2.1 | 1.0 | 1.06 | 17.7 |
 | both-fast all year | 7.0 | 29.7 | 29 % | 2.1 | 0.4 | 1.12 | 17.9 |
 | spring dry-side fast, outdoor | 8.1 | 29.7 | 31 % | 1.9 | 0.7 | 1.09 | 17.7 |
 | dry-side fast all year, outdoor | 5.1 | 32.2 | 31 % | 1.8 | -0.9 | 1.20 | 20.1 |
@@ -38,8 +41,11 @@ Truth onsets: 2016-04-03, 2017-03-23, 2018-04-04, 2019-03-09, 2020-04-11, 2021-0
 | spring q 0.003 | 17.1 | 44.9 | 44 % | 2.4 | 2.1 | 0.97 | 17.7 |
 | spring bump 0.10 | 18.0 | 35.6 | 31 % | 3.0 | 2.7 | 0.85 | 17.7 |
 | spring both-fast | 17.4 | 32.9 | 25 % | 2.3 | 1.9 | 0.93 | 17.7 |
-| spring both-fast, 5 °C | 17.4 | 33.0 | 25 % | 2.3 | 1.9 | 0.91 | 17.7 |
-| spring both-fast, 10 °C | 17.8 | 32.6 | 24 % | 2.4 | 2.1 | 0.91 | 17.7 |
+| spring both-fast, outdoor | 17.4 | 32.9 | 25 % | 2.3 | 1.9 | 0.93 | 17.7 |
+| spring both-fast, outdoor, 5 °C | 17.4 | 33.0 | 25 % | 2.3 | 1.9 | 0.91 | 17.7 |
+| spring both-fast, outdoor, 10 °C | 17.8 | 32.6 | 24 % | 2.4 | 2.1 | 0.91 | 17.7 |
+| spring both-fast, outdoor, 11.5 h | 17.4 | 33.0 | 25 % | 2.3 | 1.9 | 0.93 | 17.7 |
+| spring both-fast, outdoor, 12.5 h | 17.6 | 33.0 | 25 % | 2.4 | 2.1 | 0.91 | 17.7 |
 | both-fast all year | 15.1 | 33.7 | 25 % | 2.2 | 1.6 | 0.95 | 17.9 |
 | spring dry-side fast, outdoor | 16.5 | 33.4 | 25 % | 2.2 | 1.8 | 0.95 | 17.7 |
 | dry-side fast all year, outdoor | 12.0 | 36.0 | 27 % | 1.5 | 0.7 | 0.99 | 20.1 |
@@ -58,8 +64,11 @@ Truth onsets: 2016-04-03, 2017-03-23, 2018-04-04, 2019-03-09, 2020-04-11, 2021-0
 | spring q 0.003 | 22.6 | 45.4 | 37 % | 2.6 | 2.4 | 0.96 | 17.7 |
 | spring bump 0.10 | 25.4 | 38.2 | 27 % | 3.3 | 3.1 | 0.83 | 17.7 |
 | spring both-fast | 25.6 | 35.9 | 21 % | 2.4 | 2.2 | 0.87 | 17.7 |
-| spring both-fast, 5 °C | 25.4 | 35.8 | 21 % | 2.4 | 2.2 | 0.87 | 17.7 |
-| spring both-fast, 10 °C | 25.9 | 35.6 | 21 % | 2.5 | 2.4 | 0.86 | 17.7 |
+| spring both-fast, outdoor | 25.6 | 35.9 | 21 % | 2.4 | 2.2 | 0.87 | 17.7 |
+| spring both-fast, outdoor, 5 °C | 25.4 | 35.8 | 21 % | 2.4 | 2.2 | 0.87 | 17.7 |
+| spring both-fast, outdoor, 10 °C | 25.9 | 35.6 | 21 % | 2.5 | 2.4 | 0.86 | 17.7 |
+| spring both-fast, outdoor, 11.5 h | 25.3 | 36.0 | 21 % | 2.4 | 2.2 | 0.88 | 17.7 |
+| spring both-fast, outdoor, 12.5 h | 25.7 | 35.8 | 21 % | 2.5 | 2.3 | 0.87 | 17.7 |
 | both-fast all year | 22.1 | 37.3 | 21 % | 2.3 | 1.9 | 0.89 | 17.9 |
 | spring dry-side fast, outdoor | 24.9 | 36.3 | 21 % | 2.5 | 2.2 | 0.88 | 17.7 |
 | dry-side fast all year, outdoor | 19.0 | 39.3 | 23 % | 1.7 | 1.1 | 0.95 | 20.1 |
@@ -78,8 +87,11 @@ Truth onsets: 2016-04-03, 2017-03-23, 2018-04-04, 2019-03-09, 2020-04-11, 2021-0
 | spring q 0.003 | 10.5 | 47.9 | 57 % | 2.5 | 1.7 | 1.05 | 0.0 |
 | spring bump 0.10 | 9.2 | 35.7 | 43 % | 2.4 | 1.6 | 1.04 | 0.0 |
 | spring both-fast | 7.5 | 32.8 | 38 % | 2.1 | 0.7 | 1.08 | 0.0 |
-| spring both-fast, 5 °C | 7.4 | 32.9 | 37 % | 2.1 | 0.6 | 1.08 | 0.0 |
-| spring both-fast, 10 °C | 7.7 | 33.0 | 38 % | 2.2 | 0.8 | 1.07 | 0.0 |
+| spring both-fast, outdoor | 7.5 | 32.8 | 38 % | 2.1 | 0.7 | 1.08 | 0.0 |
+| spring both-fast, outdoor, 5 °C | 7.4 | 32.9 | 37 % | 2.1 | 0.6 | 1.08 | 0.0 |
+| spring both-fast, outdoor, 10 °C | 7.7 | 33.0 | 38 % | 2.2 | 0.8 | 1.07 | 0.0 |
+| spring both-fast, outdoor, 11.5 h | 7.1 | 33.2 | 38 % | 2.1 | 0.5 | 1.10 | 0.0 |
+| spring both-fast, outdoor, 12.5 h | 7.6 | 32.8 | 38 % | 2.1 | 0.7 | 1.07 | 0.0 |
 | both-fast all year | 6.0 | 33.6 | 37 % | 2.0 | 0.2 | 1.13 | 0.0 |
 | spring dry-side fast, outdoor | 6.9 | 34.1 | 39 % | 1.9 | 0.1 | 1.15 | 0.0 |
 | dry-side fast all year, outdoor | 5.1 | 36.6 | 40 % | 2.0 | -0.7 | 1.23 | 0.0 |
@@ -98,8 +110,11 @@ Truth onsets: 2016-04-03, 2017-03-23, 2018-04-04, 2019-03-09, 2020-04-11, 2021-0
 | spring q 0.003 | 15.5 | 48.5 | 49 % | 2.2 | 1.9 | 0.98 | 0.0 |
 | spring bump 0.10 | 17.1 | 39.6 | 38 % | 2.8 | 2.6 | 0.89 | 0.0 |
 | spring both-fast | 14.5 | 37.8 | 33 % | 2.0 | 1.6 | 0.97 | 0.0 |
-| spring both-fast, 5 °C | 14.6 | 37.8 | 33 % | 2.0 | 1.6 | 0.96 | 0.0 |
-| spring both-fast, 10 °C | 14.7 | 37.9 | 33 % | 2.1 | 1.7 | 0.97 | 0.0 |
+| spring both-fast, outdoor | 14.5 | 37.8 | 33 % | 2.0 | 1.6 | 0.97 | 0.0 |
+| spring both-fast, outdoor, 5 °C | 14.6 | 37.8 | 33 % | 2.0 | 1.6 | 0.96 | 0.0 |
+| spring both-fast, outdoor, 10 °C | 14.7 | 37.9 | 33 % | 2.1 | 1.7 | 0.97 | 0.0 |
+| spring both-fast, outdoor, 11.5 h | 14.0 | 37.9 | 33 % | 1.9 | 1.4 | 0.96 | 0.0 |
+| spring both-fast, outdoor, 12.5 h | 14.9 | 37.6 | 33 % | 2.0 | 1.6 | 0.97 | 0.0 |
 | both-fast all year | 13.1 | 37.8 | 33 % | 1.8 | 1.3 | 0.95 | 0.0 |
 | spring dry-side fast, outdoor | 13.5 | 38.3 | 34 % | 1.8 | 1.3 | 0.98 | 0.0 |
 | dry-side fast all year, outdoor | 11.0 | 40.1 | 35 % | 1.6 | 0.9 | 1.02 | 0.0 |
@@ -118,8 +133,11 @@ Truth onsets: 2016-04-03, 2017-03-23, 2018-04-04, 2019-03-09, 2020-04-11, 2021-0
 | spring q 0.003 | 20.3 | 49.3 | 42 % | 2.5 | 2.3 | 0.96 | 0.0 |
 | spring bump 0.10 | 23.8 | 42.1 | 33 % | 3.0 | 2.8 | 0.85 | 0.0 |
 | spring both-fast | 22.2 | 40.8 | 30 % | 2.1 | 1.9 | 0.91 | 0.0 |
-| spring both-fast, 5 °C | 22.1 | 40.7 | 30 % | 2.1 | 1.9 | 0.91 | 0.0 |
-| spring both-fast, 10 °C | 22.3 | 40.8 | 30 % | 2.3 | 2.1 | 0.90 | 0.0 |
+| spring both-fast, outdoor | 22.2 | 40.8 | 30 % | 2.1 | 1.9 | 0.91 | 0.0 |
+| spring both-fast, outdoor, 5 °C | 22.1 | 40.7 | 30 % | 2.1 | 1.9 | 0.91 | 0.0 |
+| spring both-fast, outdoor, 10 °C | 22.3 | 40.8 | 30 % | 2.3 | 2.1 | 0.90 | 0.0 |
+| spring both-fast, outdoor, 11.5 h | 21.6 | 40.9 | 30 % | 2.1 | 1.8 | 0.92 | 0.0 |
+| spring both-fast, outdoor, 12.5 h | 22.4 | 40.6 | 30 % | 2.2 | 2.0 | 0.91 | 0.0 |
 | both-fast all year | 20.5 | 41.0 | 29 % | 2.0 | 1.6 | 0.92 | 0.0 |
 | spring dry-side fast, outdoor | 21.0 | 41.4 | 30 % | 2.0 | 1.7 | 0.92 | 0.0 |
 | dry-side fast all year, outdoor | 17.6 | 44.0 | 32 % | 1.6 | 1.2 | 0.98 | 0.0 |
@@ -138,8 +156,11 @@ Truth onsets: 2016-04-03, 2017-03-23, 2018-04-04, 2019-03-09, 2020-04-11, 2021-0
 | spring q 0.003 | 9.9 | 42.6 | 50 % | 5.6 | -1.6 | 0.80 | 29.6 |
 | spring bump 0.10 | 8.3 | 32.6 | 33 % | 5.6 | -1.7 | 0.83 | 29.6 |
 | spring both-fast | 8.7 | 28.9 | 25 % | 6.0 | -2.6 | 0.83 | 29.6 |
-| spring both-fast, 5 °C | 8.8 | 28.8 | 25 % | 6.0 | -2.6 | 0.83 | 29.6 |
-| spring both-fast, 10 °C | 8.7 | 28.9 | 25 % | 6.0 | -2.5 | 0.83 | 29.6 |
+| spring both-fast, outdoor | 8.9 | 29.3 | 27 % | 6.0 | -2.3 | 0.84 | 29.6 |
+| spring both-fast, outdoor, 5 °C | 8.9 | 29.3 | 27 % | 6.0 | -2.3 | 0.84 | 29.6 |
+| spring both-fast, outdoor, 10 °C | 8.9 | 29.3 | 27 % | 6.0 | -2.3 | 0.84 | 29.6 |
+| spring both-fast, outdoor, 11.5 h | 8.9 | 29.3 | 27 % | 6.0 | -2.3 | 0.84 | 29.6 |
+| spring both-fast, outdoor, 12.5 h | 8.9 | 29.3 | 27 % | 6.0 | -2.3 | 0.84 | 29.6 |
 | both-fast all year | 9.5 | 27.9 | 24 % | 5.9 | -2.4 | 0.82 | 27.9 |
 | spring dry-side fast, outdoor | 8.9 | 29.3 | 27 % | 6.0 | -2.3 | 0.84 | 29.6 |
 | dry-side fast all year, outdoor | 8.9 | 29.3 | 27 % | 6.0 | -2.3 | 0.84 | 29.6 |
@@ -158,8 +179,11 @@ Truth onsets: 2016-04-03, 2017-03-23, 2018-04-04, 2019-03-09, 2020-04-11, 2021-0
 | spring q 0.003 | 13.6 | 42.2 | 44 % | 5.4 | 0.8 | 0.72 | 29.6 |
 | spring bump 0.10 | 13.8 | 34.4 | 29 % | 5.5 | 1.4 | 0.73 | 29.6 |
 | spring both-fast | 15.3 | 30.9 | 22 % | 5.8 | 1.0 | 0.74 | 29.6 |
-| spring both-fast, 5 °C | 15.5 | 30.7 | 22 % | 5.8 | 1.0 | 0.74 | 29.6 |
-| spring both-fast, 10 °C | 15.5 | 30.8 | 22 % | 5.8 | 1.0 | 0.74 | 29.6 |
+| spring both-fast, outdoor | 15.4 | 31.0 | 24 % | 5.8 | 1.1 | 0.74 | 29.6 |
+| spring both-fast, outdoor, 5 °C | 15.4 | 31.0 | 24 % | 5.8 | 1.1 | 0.74 | 29.6 |
+| spring both-fast, outdoor, 10 °C | 15.4 | 31.0 | 24 % | 5.8 | 1.1 | 0.74 | 29.6 |
+| spring both-fast, outdoor, 11.5 h | 15.4 | 31.0 | 24 % | 5.8 | 1.1 | 0.74 | 29.6 |
+| spring both-fast, outdoor, 12.5 h | 15.4 | 31.0 | 24 % | 5.8 | 1.1 | 0.74 | 29.6 |
 | both-fast all year | 15.8 | 30.4 | 22 % | 5.9 | 1.0 | 0.74 | 27.9 |
 | spring dry-side fast, outdoor | 15.4 | 31.0 | 24 % | 5.8 | 1.1 | 0.74 | 29.6 |
 | dry-side fast all year, outdoor | 15.4 | 31.0 | 24 % | 5.8 | 1.1 | 0.74 | 29.6 |
@@ -178,8 +202,11 @@ Truth onsets: 2016-04-03, 2017-03-23, 2018-04-04, 2019-03-09, 2020-04-11, 2021-0
 | spring q 0.003 | 16.9 | 41.4 | 39 % | 6.2 | 3.1 | 0.68 | 29.6 |
 | spring bump 0.10 | 19.1 | 35.4 | 27 % | 6.0 | 3.1 | 0.67 | 29.6 |
 | spring both-fast | 21.5 | 31.8 | 20 % | 6.2 | 3.2 | 0.66 | 29.6 |
-| spring both-fast, 5 °C | 21.7 | 31.8 | 20 % | 6.3 | 3.2 | 0.66 | 29.6 |
-| spring both-fast, 10 °C | 21.7 | 31.8 | 20 % | 6.3 | 3.2 | 0.65 | 29.6 |
+| spring both-fast, outdoor | 21.4 | 31.9 | 21 % | 6.3 | 3.2 | 0.65 | 29.6 |
+| spring both-fast, outdoor, 5 °C | 21.4 | 31.9 | 21 % | 6.3 | 3.2 | 0.65 | 29.6 |
+| spring both-fast, outdoor, 10 °C | 21.4 | 31.9 | 21 % | 6.3 | 3.2 | 0.65 | 29.6 |
+| spring both-fast, outdoor, 11.5 h | 21.4 | 31.9 | 21 % | 6.3 | 3.2 | 0.65 | 29.6 |
+| spring both-fast, outdoor, 12.5 h | 21.4 | 31.9 | 21 % | 6.3 | 3.2 | 0.65 | 29.6 |
 | both-fast all year | 22.4 | 31.3 | 19 % | 6.4 | 3.2 | 0.68 | 28.0 |
 | spring dry-side fast, outdoor | 21.4 | 31.9 | 21 % | 6.3 | 3.2 | 0.65 | 29.6 |
 | dry-side fast all year, outdoor | 21.4 | 31.9 | 21 % | 6.3 | 3.2 | 0.65 | 29.6 |
@@ -198,8 +225,11 @@ Truth onsets: 2016-04-03, 2017-03-23, 2018-04-04, 2019-03-09, 2020-04-11, 2021-0
 | spring q 0.003 | 10.3 | 45.3 | 54 % | 5.9 | -2.6 | 0.83 | 0.0 |
 | spring bump 0.10 | 8.9 | 35.1 | 39 % | 6.1 | -2.6 | 0.88 | 0.0 |
 | spring both-fast | 9.1 | 32.3 | 33 % | 6.6 | -3.4 | 0.90 | 0.0 |
-| spring both-fast, 5 °C | 9.1 | 32.2 | 33 % | 6.6 | -3.3 | 0.90 | 0.0 |
-| spring both-fast, 10 °C | 9.0 | 32.3 | 33 % | 6.6 | -3.3 | 0.91 | 0.0 |
+| spring both-fast, outdoor | 8.8 | 32.7 | 34 % | 6.5 | -3.2 | 0.89 | 0.0 |
+| spring both-fast, outdoor, 5 °C | 8.8 | 32.7 | 34 % | 6.5 | -3.2 | 0.89 | 0.0 |
+| spring both-fast, outdoor, 10 °C | 8.8 | 32.7 | 34 % | 6.5 | -3.2 | 0.89 | 0.0 |
+| spring both-fast, outdoor, 11.5 h | 8.8 | 32.7 | 34 % | 6.5 | -3.2 | 0.89 | 0.0 |
+| spring both-fast, outdoor, 12.5 h | 8.8 | 32.7 | 34 % | 6.5 | -3.2 | 0.89 | 0.0 |
 | both-fast all year | 9.5 | 31.9 | 33 % | 6.7 | -3.3 | 0.89 | 0.0 |
 | spring dry-side fast, outdoor | 8.8 | 32.7 | 34 % | 6.5 | -3.2 | 0.89 | 0.0 |
 | dry-side fast all year, outdoor | 8.8 | 32.7 | 34 % | 6.5 | -3.2 | 0.89 | 0.0 |
@@ -218,8 +248,11 @@ Truth onsets: 2016-04-03, 2017-03-23, 2018-04-04, 2019-03-09, 2020-04-11, 2021-0
 | spring q 0.003 | 13.7 | 45.2 | 48 % | 5.1 | 0.4 | 0.74 | 0.0 |
 | spring bump 0.10 | 13.8 | 37.1 | 35 % | 5.6 | 0.4 | 0.77 | 0.0 |
 | spring both-fast | 14.2 | 34.5 | 30 % | 5.2 | -0.0 | 0.77 | 0.0 |
-| spring both-fast, 5 °C | 14.4 | 34.3 | 30 % | 5.2 | 0.0 | 0.77 | 0.0 |
-| spring both-fast, 10 °C | 14.2 | 34.4 | 30 % | 5.3 | 0.0 | 0.76 | 0.0 |
+| spring both-fast, outdoor | 14.1 | 34.7 | 31 % | 5.7 | 0.1 | 0.75 | 0.0 |
+| spring both-fast, outdoor, 5 °C | 14.1 | 34.7 | 31 % | 5.7 | 0.1 | 0.75 | 0.0 |
+| spring both-fast, outdoor, 10 °C | 14.1 | 34.7 | 31 % | 5.7 | 0.1 | 0.75 | 0.0 |
+| spring both-fast, outdoor, 11.5 h | 14.1 | 34.7 | 31 % | 5.7 | 0.1 | 0.75 | 0.0 |
+| spring both-fast, outdoor, 12.5 h | 14.1 | 34.7 | 31 % | 5.7 | 0.1 | 0.75 | 0.0 |
 | both-fast all year | 14.9 | 33.7 | 29 % | 5.3 | 0.0 | 0.75 | 0.0 |
 | spring dry-side fast, outdoor | 14.1 | 34.7 | 31 % | 5.7 | 0.1 | 0.75 | 0.0 |
 | dry-side fast all year, outdoor | 14.1 | 34.7 | 31 % | 5.7 | 0.1 | 0.75 | 0.0 |
@@ -238,8 +271,11 @@ Truth onsets: 2016-04-03, 2017-03-23, 2018-04-04, 2019-03-09, 2020-04-11, 2021-0
 | spring q 0.003 | 17.2 | 44.6 | 43 % | 5.2 | 2.0 | 0.70 | 0.0 |
 | spring bump 0.10 | 19.0 | 37.9 | 32 % | 5.8 | 2.5 | 0.71 | 0.0 |
 | spring both-fast | 19.5 | 36.1 | 28 % | 5.1 | 1.6 | 0.73 | 0.0 |
-| spring both-fast, 5 °C | 19.7 | 35.9 | 28 % | 5.2 | 1.7 | 0.73 | 0.0 |
-| spring both-fast, 10 °C | 19.5 | 36.0 | 28 % | 5.2 | 1.7 | 0.72 | 0.0 |
+| spring both-fast, outdoor | 19.4 | 35.9 | 29 % | 5.5 | 2.0 | 0.72 | 0.0 |
+| spring both-fast, outdoor, 5 °C | 19.4 | 35.9 | 29 % | 5.5 | 2.0 | 0.72 | 0.0 |
+| spring both-fast, outdoor, 10 °C | 19.4 | 35.9 | 29 % | 5.5 | 2.0 | 0.72 | 0.0 |
+| spring both-fast, outdoor, 11.5 h | 19.4 | 35.9 | 29 % | 5.5 | 2.0 | 0.72 | 0.0 |
+| spring both-fast, outdoor, 12.5 h | 19.4 | 35.9 | 29 % | 5.5 | 2.0 | 0.72 | 0.0 |
 | both-fast all year | 20.1 | 35.3 | 27 % | 5.1 | 1.6 | 0.71 | 0.0 |
 | spring dry-side fast, outdoor | 19.4 | 35.9 | 29 % | 5.5 | 2.0 | 0.72 | 0.0 |
 | dry-side fast all year, outdoor | 19.4 | 35.9 | 29 % | 5.5 | 2.0 | 0.72 | 0.0 |
@@ -259,6 +295,7 @@ Truth onsets: 2016-04-03, 2017-03-23, 2018-04-04, 2019-03-09, 2020-04-11, 2021-0
 | mixture 0.1 | 10.5 | 29.3 | 32 % | 2.6 | 1.7 | 1.03 | 18.6 |
 | no K before watering + mixture 0.1 | 10.5 | 29.9 | 33 % | 2.6 | 1.2 | 1.01 | 24.2 |
 | spring dry-side fast, outdoor | 8.1 | 29.7 | 31 % | 1.9 | 0.7 | 1.09 | 17.7 |
+| spring both-fast, outdoor | 8.7 | 28.7 | 29 % | 2.1 | 0.9 | 1.05 | 17.7 |
 
 ### belgrade, OUTDOOR, CARRIED, honest, truth x2.0
 
@@ -269,6 +306,7 @@ Truth onsets: 2016-04-03, 2017-03-23, 2018-04-04, 2019-03-09, 2020-04-11, 2021-0
 | mixture 0.1 | 28.1 | 34.3 | 21 % | 3.5 | 3.3 | 0.78 | 18.6 |
 | no K before watering + mixture 0.1 | 27.8 | 35.4 | 25 % | 3.1 | 2.9 | 0.80 | 24.3 |
 | spring dry-side fast, outdoor | 24.9 | 36.3 | 21 % | 2.5 | 2.2 | 0.88 | 17.7 |
+| spring both-fast, outdoor | 25.6 | 35.9 | 21 % | 2.4 | 2.2 | 0.87 | 17.7 |
 
 ### belgrade, OUTDOOR, ADDED, answers on add day, pot at unknown depletion, truth x1.0
 
@@ -279,6 +317,7 @@ Truth onsets: 2016-04-03, 2017-03-23, 2018-04-04, 2019-03-09, 2020-04-11, 2021-0
 | mixture 0.1 | 10.0 | 36.1 | 41 % | 2.3 | -0.2 | 1.09 | 0.0 |
 | no K before watering + mixture 0.1 | 11.8 | 35.3 | 42 % | 2.6 | 1.2 | 0.99 | 0.0 |
 | spring dry-side fast, outdoor | 6.0 | 35.4 | 37 % | 2.1 | -0.8 | 1.18 | 0.0 |
+| spring both-fast, outdoor | 6.9 | 34.1 | 37 % | 2.1 | -0.3 | 1.14 | 0.0 |
 
 ### belgrade, OUTDOOR, ADDED, answers on add day, pot at unknown depletion, truth x2.0
 
@@ -289,6 +328,7 @@ Truth onsets: 2016-04-03, 2017-03-23, 2018-04-04, 2019-03-09, 2020-04-11, 2021-0
 | mixture 0.1 | 24.8 | 42.0 | 31 % | 2.2 | 1.7 | 0.86 | 0.0 |
 | no K before watering + mixture 0.1 | 28.0 | 40.6 | 32 % | 3.0 | 2.7 | 0.82 | 0.0 |
 | spring dry-side fast, outdoor | 19.3 | 42.8 | 29 % | 1.6 | 1.0 | 0.97 | 0.0 |
+| spring both-fast, outdoor | 20.9 | 41.7 | 29 % | 1.8 | 1.2 | 0.93 | 0.0 |
 
 ### belgrade, OUTDOOR, CARRIED, 10 % random answers, truth x1.0
 
@@ -299,6 +339,7 @@ Truth onsets: 2016-04-03, 2017-03-23, 2018-04-04, 2019-03-09, 2020-04-11, 2021-0
 | mixture 0.1 | 10.3 | 29.5 | 31 % | 2.2 | 1.2 | 0.98 | 18.4 |
 | no K before watering + mixture 0.1 | 10.2 | 29.7 | 33 % | 2.2 | 1.2 | 1.01 | 22.8 |
 | spring dry-side fast, outdoor | 8.2 | 30.7 | 32 % | 1.9 | 0.6 | 1.12 | 17.6 |
+| spring both-fast, outdoor | 9.2 | 29.2 | 30 % | 2.0 | 0.9 | 1.03 | 17.6 |
 
 ### belgrade, OUTDOOR, CARRIED, 10 % random answers, truth x2.0
 
@@ -309,6 +350,7 @@ Truth onsets: 2016-04-03, 2017-03-23, 2018-04-04, 2019-03-09, 2020-04-11, 2021-0
 | mixture 0.1 | 27.8 | 34.6 | 23 % | 3.4 | 3.2 | 0.78 | 18.4 |
 | no K before watering + mixture 0.1 | 27.6 | 34.4 | 24 % | 3.1 | 2.9 | 0.77 | 22.8 |
 | spring dry-side fast, outdoor | 24.4 | 37.5 | 23 % | 2.3 | 2.1 | 0.91 | 17.5 |
+| spring both-fast, outdoor | 25.8 | 36.4 | 23 % | 2.5 | 2.3 | 0.90 | 17.5 |
 
 ### belgrade, OUTDOOR, CARRIED, answers 0.2 wetter than the soil, truth x1.0
 
@@ -319,6 +361,7 @@ Truth onsets: 2016-04-03, 2017-03-23, 2018-04-04, 2019-03-09, 2020-04-11, 2021-0
 | mixture 0.1 | 29.3 | 23.2 | 35 % | 6.1 | 5.9 | 0.79 | 17.0 |
 | no K before watering + mixture 0.1 | 28.2 | 24.4 | 39 % | 5.2 | 4.6 | 0.79 | 27.4 |
 | spring dry-side fast, outdoor | 26.5 | 24.4 | 35 % | 4.5 | 4.3 | 0.86 | 16.0 |
+| spring both-fast, outdoor | 27.9 | 23.4 | 33 % | 4.9 | 4.8 | 0.82 | 16.0 |
 
 ### belgrade, OUTDOOR, CARRIED, answers 0.2 wetter than the soil, truth x2.0
 
@@ -329,6 +372,7 @@ Truth onsets: 2016-04-03, 2017-03-23, 2018-04-04, 2019-03-09, 2020-04-11, 2021-0
 | mixture 0.1 | 54.4 | 25.6 | 27 % | 7.4 | 7.4 | 0.64 | 17.0 |
 | no K before watering + mixture 0.1 | 51.7 | 27.2 | 31 % | 6.9 | 6.7 | 0.64 | 27.4 |
 | spring dry-side fast, outdoor | 51.3 | 28.0 | 26 % | 5.7 | 5.6 | 0.70 | 16.0 |
+| spring both-fast, outdoor | 52.0 | 27.5 | 26 % | 5.7 | 5.6 | 0.70 | 16.0 |
 
 ### belgrade, INDOOR, CARRIED, honest, truth x1.0
 
@@ -339,6 +383,7 @@ Truth onsets: 2016-04-03, 2017-03-23, 2018-04-04, 2019-03-09, 2020-04-11, 2021-0
 | mixture 0.1 | 9.0 | 29.4 | 28 % | 5.9 | -1.5 | 0.81 | 30.4 |
 | no K before watering + mixture 0.1 | 9.2 | 31.4 | 32 % | 6.5 | -2.7 | 0.85 | 38.9 |
 | spring dry-side fast, outdoor | 8.9 | 29.3 | 27 % | 6.0 | -2.3 | 0.84 | 29.6 |
+| spring both-fast, outdoor | 8.9 | 29.3 | 27 % | 6.0 | -2.3 | 0.84 | 29.6 |
 
 ### belgrade, INDOOR, CARRIED, honest, truth x2.0
 
@@ -349,6 +394,7 @@ Truth onsets: 2016-04-03, 2017-03-23, 2018-04-04, 2019-03-09, 2020-04-11, 2021-0
 | mixture 0.1 | 21.5 | 32.0 | 22 % | 6.3 | 3.8 | 0.65 | 30.4 |
 | no K before watering + mixture 0.1 | 21.5 | 33.7 | 25 % | 6.3 | 2.9 | 0.68 | 38.9 |
 | spring dry-side fast, outdoor | 21.4 | 31.9 | 21 % | 6.3 | 3.2 | 0.65 | 29.6 |
+| spring both-fast, outdoor | 21.4 | 31.9 | 21 % | 6.3 | 3.2 | 0.65 | 29.6 |
 
 ### belgrade, INDOOR, ADDED, answers on add day, pot at unknown depletion, truth x1.0
 
@@ -359,6 +405,7 @@ Truth onsets: 2016-04-03, 2017-03-23, 2018-04-04, 2019-03-09, 2020-04-11, 2021-0
 | mixture 0.1 | 10.7 | 35.8 | 36 % | 7.6 | -5.9 | 0.97 | 0.0 |
 | no K before watering + mixture 0.1 | 12.1 | 36.7 | 39 % | 7.9 | -4.1 | 0.88 | 0.0 |
 | spring dry-side fast, outdoor | 8.3 | 35.9 | 35 % | 8.2 | -6.2 | 1.00 | 0.0 |
+| spring both-fast, outdoor | 8.3 | 35.9 | 35 % | 8.2 | -6.2 | 1.00 | 0.0 |
 
 ### belgrade, INDOOR, ADDED, answers on add day, pot at unknown depletion, truth x2.0
 
@@ -369,6 +416,7 @@ Truth onsets: 2016-04-03, 2017-03-23, 2018-04-04, 2019-03-09, 2020-04-11, 2021-0
 | mixture 0.1 | 20.8 | 38.2 | 30 % | 5.6 | -1.0 | 0.75 | 0.0 |
 | no K before watering + mixture 0.1 | 21.2 | 39.0 | 33 % | 6.2 | 0.6 | 0.71 | 0.0 |
 | spring dry-side fast, outdoor | 17.9 | 38.8 | 29 % | 5.7 | -1.1 | 0.76 | 0.0 |
+| spring both-fast, outdoor | 17.9 | 38.8 | 29 % | 5.7 | -1.1 | 0.76 | 0.0 |
 
 ### belgrade, INDOOR, CARRIED, 10 % random answers, truth x1.0
 
@@ -379,6 +427,7 @@ Truth onsets: 2016-04-03, 2017-03-23, 2018-04-04, 2019-03-09, 2020-04-11, 2021-0
 | mixture 0.1 | 9.6 | 29.5 | 29 % | 5.9 | -1.6 | 0.84 | 31.3 |
 | no K before watering + mixture 0.1 | 9.9 | 30.9 | 31 % | 6.7 | -2.4 | 0.87 | 35.8 |
 | spring dry-side fast, outdoor | 9.8 | 29.4 | 27 % | 6.3 | -1.7 | 0.84 | 30.2 |
+| spring both-fast, outdoor | 9.8 | 29.4 | 27 % | 6.3 | -1.7 | 0.84 | 30.2 |
 
 ### belgrade, INDOOR, CARRIED, 10 % random answers, truth x2.0
 
@@ -389,6 +438,7 @@ Truth onsets: 2016-04-03, 2017-03-23, 2018-04-04, 2019-03-09, 2020-04-11, 2021-0
 | mixture 0.1 | 22.0 | 31.7 | 22 % | 6.1 | 3.7 | 0.65 | 31.3 |
 | no K before watering + mixture 0.1 | 21.5 | 33.2 | 25 % | 6.3 | 2.6 | 0.68 | 35.8 |
 | spring dry-side fast, outdoor | 21.8 | 32.1 | 22 % | 6.3 | 3.3 | 0.67 | 30.2 |
+| spring both-fast, outdoor | 21.8 | 32.1 | 22 % | 6.3 | 3.3 | 0.67 | 30.2 |
 
 ### belgrade, INDOOR, CARRIED, answers 0.2 wetter than the soil, truth x1.0
 
@@ -399,6 +449,7 @@ Truth onsets: 2016-04-03, 2017-03-23, 2018-04-04, 2019-03-09, 2020-04-11, 2021-0
 | mixture 0.1 | 21.8 | 25.6 | 34 % | 8.0 | 4.4 | 0.72 | 28.4 |
 | no K before watering + mixture 0.1 | 23.3 | 28.6 | 41 % | 7.7 | 2.7 | 0.72 | 40.5 |
 | spring dry-side fast, outdoor | 23.0 | 25.1 | 33 % | 8.0 | 4.0 | 0.70 | 27.4 |
+| spring both-fast, outdoor | 23.0 | 25.1 | 33 % | 8.0 | 4.0 | 0.70 | 27.4 |
 
 ### belgrade, INDOOR, CARRIED, answers 0.2 wetter than the soil, truth x2.0
 
@@ -409,6 +460,7 @@ Truth onsets: 2016-04-03, 2017-03-23, 2018-04-04, 2019-03-09, 2020-04-11, 2021-0
 | mixture 0.1 | 37.3 | 27.5 | 28 % | 10.3 | 8.9 | 0.56 | 28.4 |
 | no K before watering + mixture 0.1 | 37.5 | 30.6 | 36 % | 9.5 | 7.4 | 0.59 | 40.5 |
 | spring dry-side fast, outdoor | 39.1 | 27.1 | 27 % | 9.9 | 8.4 | 0.56 | 27.4 |
+| spring both-fast, outdoor | 39.1 | 27.1 | 27 % | 9.9 | 8.4 | 0.56 | 27.4 |
 
 ## belgrade: question 4, wet-pot loss
 
@@ -455,6 +507,7 @@ Truth onsets: 2016-04-03, 2017-03-23, 2018-04-04, 2019-03-09, 2020-04-11, 2021-0
 | take-out reset | 7.6 | 28.1 | 39 % | 2.6 | 0.9 | 1.04 | 40.0 |
 | spring q 0.003 | 9.5 | 39.3 | 56 % | 2.3 | 1.2 | 1.05 | 40.9 |
 | spring dry-side fast, outdoor | 5.4 | 27.1 | 34 % | 2.2 | 0.5 | 1.13 | 40.0 |
+| spring both-fast, outdoor | 6.6 | 25.7 | 32 % | 2.3 | 0.9 | 1.06 | 40.0 |
 | take-out bump 0.10 + spring q 0.003 | 9.3 | 39.5 | 56 % | 2.6 | 1.6 | 1.06 | 40.9 |
 
 ### belgrade, outdoor plants inside for the winter, truth x2.0
@@ -466,6 +519,7 @@ Truth onsets: 2016-04-03, 2017-03-23, 2018-04-04, 2019-03-09, 2020-04-11, 2021-0
 | take-out reset | 22.6 | 33.9 | 28 % | 2.8 | 2.5 | 0.85 | 40.1 |
 | spring q 0.003 | 20.0 | 40.1 | 38 % | 2.6 | 2.5 | 0.96 | 41.0 |
 | spring dry-side fast, outdoor | 21.3 | 33.1 | 23 % | 2.4 | 2.1 | 0.93 | 40.1 |
+| spring both-fast, outdoor | 22.1 | 32.3 | 22 % | 2.7 | 2.5 | 0.92 | 40.1 |
 | take-out bump 0.10 + spring q 0.003 | 19.9 | 41.4 | 40 % | 2.6 | 2.5 | 0.95 | 41.0 |
 
 ## sydney: questions 1 and 2, growth through spring
@@ -482,8 +536,11 @@ Truth onsets: 2015-08-28, 2016-07-23, 2017-09-13, 2018-09-13, 2019-09-19, 2020-0
 | spring q 0.003 | 12.9 | 51.6 | 50 % | 2.0 | 1.4 | 1.00 | 30.6 |
 | spring bump 0.10 | 10.7 | 39.1 | 34 % | 2.3 | 1.6 | 0.92 | 30.6 |
 | spring both-fast | 8.8 | 35.3 | 26 % | 1.8 | 1.2 | 0.98 | 30.6 |
-| spring both-fast, 5 °C | 8.8 | 35.3 | 26 % | 1.8 | 1.2 | 0.98 | 30.6 |
-| spring both-fast, 10 °C | 8.8 | 35.3 | 26 % | 1.8 | 1.2 | 0.98 | 30.6 |
+| spring both-fast, outdoor | 8.8 | 35.3 | 26 % | 1.8 | 1.2 | 0.98 | 30.6 |
+| spring both-fast, outdoor, 5 °C | 8.8 | 35.3 | 26 % | 1.8 | 1.2 | 0.98 | 30.6 |
+| spring both-fast, outdoor, 10 °C | 8.8 | 35.3 | 26 % | 1.8 | 1.2 | 0.98 | 30.6 |
+| spring both-fast, outdoor, 11.5 h | 8.6 | 35.5 | 26 % | 1.8 | 1.1 | 0.98 | 30.6 |
+| spring both-fast, outdoor, 12.5 h | 8.9 | 35.4 | 26 % | 1.9 | 1.2 | 0.99 | 30.6 |
 | both-fast all year | 7.5 | 35.8 | 25 % | 1.7 | 0.7 | 1.01 | 30.6 |
 | spring dry-side fast, outdoor | 8.3 | 36.7 | 28 % | 1.7 | 0.8 | 1.02 | 30.6 |
 | dry-side fast all year, outdoor | 5.5 | 38.6 | 28 % | 1.3 | -0.4 | 1.12 | 33.3 |
@@ -502,8 +559,11 @@ Truth onsets: 2015-08-28, 2016-07-23, 2017-09-13, 2018-09-13, 2019-09-19, 2020-0
 | spring q 0.003 | 20.5 | 53.9 | 40 % | 1.9 | 1.8 | 0.98 | 30.6 |
 | spring bump 0.10 | 21.3 | 44.6 | 27 % | 2.4 | 2.2 | 0.86 | 30.6 |
 | spring both-fast | 20.3 | 42.2 | 21 % | 2.0 | 1.8 | 0.89 | 30.6 |
-| spring both-fast, 5 °C | 20.3 | 42.2 | 21 % | 2.0 | 1.8 | 0.89 | 30.6 |
-| spring both-fast, 10 °C | 20.3 | 42.2 | 21 % | 2.0 | 1.8 | 0.89 | 30.6 |
+| spring both-fast, outdoor | 20.3 | 42.2 | 21 % | 2.0 | 1.8 | 0.89 | 30.6 |
+| spring both-fast, outdoor, 5 °C | 20.3 | 42.2 | 21 % | 2.0 | 1.8 | 0.89 | 30.6 |
+| spring both-fast, outdoor, 10 °C | 20.3 | 42.2 | 21 % | 2.0 | 1.8 | 0.89 | 30.6 |
+| spring both-fast, outdoor, 11.5 h | 19.8 | 42.5 | 21 % | 2.0 | 1.8 | 0.90 | 30.6 |
+| spring both-fast, outdoor, 12.5 h | 20.7 | 42.3 | 22 % | 2.1 | 1.9 | 0.87 | 30.6 |
 | both-fast all year | 17.8 | 43.5 | 22 % | 1.7 | 1.4 | 0.92 | 30.7 |
 | spring dry-side fast, outdoor | 19.8 | 43.3 | 23 % | 1.9 | 1.7 | 0.92 | 30.6 |
 | dry-side fast all year, outdoor | 14.5 | 45.6 | 23 % | 1.3 | 0.8 | 0.99 | 33.4 |
@@ -522,8 +582,11 @@ Truth onsets: 2015-08-28, 2016-07-23, 2017-09-13, 2018-09-13, 2019-09-19, 2020-0
 | spring q 0.003 | 27.9 | 56.4 | 32 % | 2.2 | 2.1 | 0.99 | 30.6 |
 | spring bump 0.10 | 30.6 | 49.1 | 22 % | 2.4 | 2.3 | 0.84 | 30.6 |
 | spring both-fast | 31.8 | 47.3 | 19 % | 2.1 | 2.0 | 0.87 | 30.6 |
-| spring both-fast, 5 °C | 31.8 | 47.3 | 19 % | 2.1 | 2.0 | 0.87 | 30.6 |
-| spring both-fast, 10 °C | 31.8 | 47.3 | 19 % | 2.1 | 2.0 | 0.87 | 30.6 |
+| spring both-fast, outdoor | 31.8 | 47.3 | 19 % | 2.1 | 2.0 | 0.87 | 30.6 |
+| spring both-fast, outdoor, 5 °C | 31.8 | 47.3 | 19 % | 2.1 | 2.0 | 0.87 | 30.6 |
+| spring both-fast, outdoor, 10 °C | 31.8 | 47.3 | 19 % | 2.1 | 2.0 | 0.87 | 30.6 |
+| spring both-fast, outdoor, 11.5 h | 31.1 | 47.6 | 18 % | 2.1 | 1.9 | 0.87 | 30.6 |
+| spring both-fast, outdoor, 12.5 h | 31.9 | 47.0 | 19 % | 2.2 | 2.0 | 0.89 | 30.6 |
 | both-fast all year | 28.7 | 48.5 | 19 % | 1.8 | 1.6 | 0.90 | 30.8 |
 | spring dry-side fast, outdoor | 30.9 | 47.8 | 19 % | 2.1 | 1.9 | 0.89 | 30.6 |
 | dry-side fast all year, outdoor | 25.1 | 50.9 | 20 % | 1.5 | 1.2 | 0.94 | 33.5 |
@@ -542,8 +605,11 @@ Truth onsets: 2015-08-28, 2016-07-23, 2017-09-13, 2018-09-13, 2019-09-19, 2020-0
 | spring q 0.003 | 13.1 | 55.1 | 53 % | 2.1 | 1.6 | 1.00 | 0.0 |
 | spring bump 0.10 | 10.5 | 42.2 | 39 % | 2.2 | 1.5 | 0.92 | 0.0 |
 | spring both-fast | 8.6 | 39.4 | 33 % | 1.7 | 0.8 | 0.97 | 0.0 |
-| spring both-fast, 5 °C | 8.6 | 39.4 | 33 % | 1.7 | 0.8 | 0.97 | 0.0 |
-| spring both-fast, 10 °C | 8.6 | 39.4 | 33 % | 1.7 | 0.8 | 0.97 | 0.0 |
+| spring both-fast, outdoor | 8.6 | 39.4 | 33 % | 1.7 | 0.8 | 0.97 | 0.0 |
+| spring both-fast, outdoor, 5 °C | 8.6 | 39.4 | 33 % | 1.7 | 0.8 | 0.97 | 0.0 |
+| spring both-fast, outdoor, 10 °C | 8.6 | 39.4 | 33 % | 1.7 | 0.8 | 0.97 | 0.0 |
+| spring both-fast, outdoor, 11.5 h | 7.8 | 39.8 | 33 % | 1.5 | 0.4 | 1.01 | 0.0 |
+| spring both-fast, outdoor, 12.5 h | 9.0 | 39.3 | 34 % | 1.7 | 0.9 | 0.97 | 0.0 |
 | both-fast all year | 7.4 | 39.7 | 33 % | 1.5 | 0.4 | 1.02 | 0.0 |
 | spring dry-side fast, outdoor | 8.1 | 40.6 | 35 % | 1.6 | 0.5 | 1.04 | 0.0 |
 | dry-side fast all year, outdoor | 6.8 | 43.0 | 36 % | 1.5 | -0.6 | 1.15 | 0.0 |
@@ -562,8 +628,11 @@ Truth onsets: 2015-08-28, 2016-07-23, 2017-09-13, 2018-09-13, 2019-09-19, 2020-0
 | spring q 0.003 | 20.0 | 57.8 | 44 % | 1.7 | 1.6 | 0.99 | 0.0 |
 | spring bump 0.10 | 20.0 | 48.0 | 32 % | 2.1 | 1.9 | 0.88 | 0.0 |
 | spring both-fast | 18.0 | 45.9 | 28 % | 1.7 | 1.4 | 0.94 | 0.0 |
-| spring both-fast, 5 °C | 18.0 | 45.9 | 28 % | 1.7 | 1.4 | 0.94 | 0.0 |
-| spring both-fast, 10 °C | 18.0 | 45.9 | 28 % | 1.7 | 1.4 | 0.94 | 0.0 |
+| spring both-fast, outdoor | 18.0 | 45.9 | 28 % | 1.7 | 1.4 | 0.94 | 0.0 |
+| spring both-fast, outdoor, 5 °C | 18.0 | 45.9 | 28 % | 1.7 | 1.4 | 0.94 | 0.0 |
+| spring both-fast, outdoor, 10 °C | 18.0 | 45.9 | 28 % | 1.7 | 1.4 | 0.94 | 0.0 |
+| spring both-fast, outdoor, 11.5 h | 17.2 | 47.2 | 28 % | 1.6 | 1.2 | 0.93 | 0.0 |
+| spring both-fast, outdoor, 12.5 h | 18.5 | 45.6 | 28 % | 1.7 | 1.4 | 0.96 | 0.0 |
 | both-fast all year | 16.9 | 46.9 | 28 % | 1.6 | 1.2 | 0.93 | 0.0 |
 | spring dry-side fast, outdoor | 17.3 | 46.9 | 29 % | 1.5 | 1.2 | 0.99 | 0.0 |
 | dry-side fast all year, outdoor | 14.5 | 49.4 | 30 % | 1.1 | 0.5 | 1.06 | 0.0 |
@@ -582,8 +651,11 @@ Truth onsets: 2015-08-28, 2016-07-23, 2017-09-13, 2018-09-13, 2019-09-19, 2020-0
 | spring q 0.003 | 27.2 | 60.3 | 37 % | 1.7 | 1.6 | 0.99 | 0.0 |
 | spring bump 0.10 | 28.7 | 52.7 | 27 % | 2.1 | 2.0 | 0.87 | 0.0 |
 | spring both-fast | 27.4 | 51.5 | 23 % | 1.7 | 1.5 | 0.91 | 0.0 |
-| spring both-fast, 5 °C | 27.4 | 51.5 | 23 % | 1.7 | 1.5 | 0.91 | 0.0 |
-| spring both-fast, 10 °C | 27.4 | 51.5 | 23 % | 1.7 | 1.5 | 0.91 | 0.0 |
+| spring both-fast, outdoor | 27.4 | 51.5 | 23 % | 1.7 | 1.5 | 0.91 | 0.0 |
+| spring both-fast, outdoor, 5 °C | 27.4 | 51.5 | 23 % | 1.7 | 1.5 | 0.91 | 0.0 |
+| spring both-fast, outdoor, 10 °C | 27.4 | 51.5 | 23 % | 1.7 | 1.5 | 0.91 | 0.0 |
+| spring both-fast, outdoor, 11.5 h | 26.7 | 51.6 | 24 % | 1.6 | 1.4 | 0.92 | 0.0 |
+| spring both-fast, outdoor, 12.5 h | 27.8 | 51.1 | 23 % | 1.8 | 1.6 | 0.92 | 0.0 |
 | both-fast all year | 26.3 | 51.6 | 24 % | 1.6 | 1.4 | 0.92 | 0.0 |
 | spring dry-side fast, outdoor | 26.7 | 52.4 | 24 % | 1.5 | 1.3 | 0.95 | 0.0 |
 | dry-side fast all year, outdoor | 23.4 | 54.1 | 26 % | 1.1 | 0.9 | 0.99 | 0.0 |
@@ -602,8 +674,11 @@ Truth onsets: 2015-08-28, 2016-07-23, 2017-09-13, 2018-09-13, 2019-09-19, 2020-0
 | spring q 0.003 | 9.9 | 40.6 | 49 % | 5.6 | -1.0 | 0.84 | 31.8 |
 | spring bump 0.10 | 8.8 | 30.3 | 31 % | 5.6 | -1.2 | 0.82 | 31.8 |
 | spring both-fast | 9.1 | 26.6 | 23 % | 5.9 | -2.0 | 0.86 | 31.8 |
-| spring both-fast, 5 °C | 9.1 | 26.6 | 23 % | 5.9 | -2.0 | 0.86 | 31.8 |
-| spring both-fast, 10 °C | 9.1 | 26.6 | 23 % | 5.9 | -2.0 | 0.86 | 31.8 |
+| spring both-fast, outdoor | 8.9 | 27.1 | 24 % | 5.9 | -1.8 | 0.87 | 31.8 |
+| spring both-fast, outdoor, 5 °C | 8.9 | 27.1 | 24 % | 5.9 | -1.8 | 0.87 | 31.8 |
+| spring both-fast, outdoor, 10 °C | 8.9 | 27.1 | 24 % | 5.9 | -1.8 | 0.87 | 31.8 |
+| spring both-fast, outdoor, 11.5 h | 8.9 | 27.1 | 24 % | 5.9 | -1.8 | 0.87 | 31.8 |
+| spring both-fast, outdoor, 12.5 h | 8.9 | 27.1 | 24 % | 5.9 | -1.8 | 0.87 | 31.8 |
 | both-fast all year | 9.3 | 26.9 | 23 % | 6.6 | -2.0 | 0.88 | 30.5 |
 | spring dry-side fast, outdoor | 8.9 | 27.1 | 24 % | 5.9 | -1.8 | 0.87 | 31.8 |
 | dry-side fast all year, outdoor | 8.9 | 27.1 | 24 % | 5.9 | -1.8 | 0.87 | 31.8 |
@@ -622,8 +697,11 @@ Truth onsets: 2015-08-28, 2016-07-23, 2017-09-13, 2018-09-13, 2019-09-19, 2020-0
 | spring q 0.003 | 14.1 | 40.8 | 41 % | 5.7 | 2.1 | 0.75 | 31.8 |
 | spring bump 0.10 | 14.2 | 33.2 | 27 % | 5.9 | 2.1 | 0.73 | 31.8 |
 | spring both-fast | 16.2 | 29.3 | 19 % | 5.8 | 1.4 | 0.74 | 31.8 |
-| spring both-fast, 5 °C | 16.2 | 29.3 | 19 % | 5.8 | 1.4 | 0.74 | 31.8 |
-| spring both-fast, 10 °C | 16.2 | 29.3 | 19 % | 5.8 | 1.4 | 0.74 | 31.8 |
+| spring both-fast, outdoor | 16.2 | 29.7 | 20 % | 6.0 | 1.7 | 0.74 | 31.8 |
+| spring both-fast, outdoor, 5 °C | 16.2 | 29.7 | 20 % | 6.0 | 1.7 | 0.74 | 31.8 |
+| spring both-fast, outdoor, 10 °C | 16.2 | 29.7 | 20 % | 6.0 | 1.7 | 0.74 | 31.8 |
+| spring both-fast, outdoor, 11.5 h | 16.2 | 29.7 | 20 % | 6.0 | 1.7 | 0.74 | 31.8 |
+| spring both-fast, outdoor, 12.5 h | 16.2 | 29.7 | 20 % | 6.0 | 1.7 | 0.74 | 31.8 |
 | both-fast all year | 17.0 | 29.6 | 21 % | 6.1 | 1.6 | 0.76 | 30.6 |
 | spring dry-side fast, outdoor | 16.2 | 29.7 | 20 % | 6.0 | 1.7 | 0.74 | 31.8 |
 | dry-side fast all year, outdoor | 16.2 | 29.7 | 20 % | 6.0 | 1.7 | 0.74 | 31.8 |
@@ -642,8 +720,11 @@ Truth onsets: 2015-08-28, 2016-07-23, 2017-09-13, 2018-09-13, 2019-09-19, 2020-0
 | spring q 0.003 | 18.8 | 39.8 | 34 % | 6.4 | 4.5 | 0.70 | 31.9 |
 | spring bump 0.10 | 20.5 | 34.3 | 23 % | 6.5 | 4.6 | 0.66 | 31.9 |
 | spring both-fast | 23.6 | 31.3 | 18 % | 6.0 | 3.7 | 0.68 | 31.9 |
-| spring both-fast, 5 °C | 23.6 | 31.3 | 18 % | 6.0 | 3.7 | 0.68 | 31.9 |
-| spring both-fast, 10 °C | 23.6 | 31.3 | 18 % | 6.0 | 3.7 | 0.68 | 31.9 |
+| spring both-fast, outdoor | 23.6 | 31.3 | 18 % | 6.3 | 4.0 | 0.69 | 31.9 |
+| spring both-fast, outdoor, 5 °C | 23.6 | 31.3 | 18 % | 6.3 | 4.0 | 0.69 | 31.9 |
+| spring both-fast, outdoor, 10 °C | 23.6 | 31.3 | 18 % | 6.3 | 4.0 | 0.69 | 31.9 |
+| spring both-fast, outdoor, 11.5 h | 23.6 | 31.3 | 18 % | 6.3 | 4.0 | 0.69 | 31.9 |
+| spring both-fast, outdoor, 12.5 h | 23.6 | 31.3 | 18 % | 6.3 | 4.0 | 0.69 | 31.9 |
 | both-fast all year | 24.0 | 31.3 | 17 % | 6.2 | 4.0 | 0.70 | 30.6 |
 | spring dry-side fast, outdoor | 23.6 | 31.3 | 18 % | 6.3 | 4.0 | 0.69 | 31.9 |
 | dry-side fast all year, outdoor | 23.6 | 31.3 | 18 % | 6.3 | 4.0 | 0.69 | 31.9 |
@@ -662,8 +743,11 @@ Truth onsets: 2015-08-28, 2016-07-23, 2017-09-13, 2018-09-13, 2019-09-19, 2020-0
 | spring q 0.003 | 10.3 | 43.7 | 52 % | 5.9 | -2.4 | 0.86 | 0.0 |
 | spring bump 0.10 | 8.7 | 33.7 | 37 % | 6.0 | -2.2 | 0.89 | 0.0 |
 | spring both-fast | 8.7 | 31.0 | 32 % | 6.4 | -3.5 | 0.88 | 0.0 |
-| spring both-fast, 5 °C | 8.7 | 31.0 | 32 % | 6.4 | -3.5 | 0.88 | 0.0 |
-| spring both-fast, 10 °C | 8.7 | 31.0 | 32 % | 6.4 | -3.5 | 0.88 | 0.0 |
+| spring both-fast, outdoor | 8.5 | 31.6 | 33 % | 6.6 | -3.0 | 0.90 | 0.0 |
+| spring both-fast, outdoor, 5 °C | 8.5 | 31.6 | 33 % | 6.6 | -3.0 | 0.90 | 0.0 |
+| spring both-fast, outdoor, 10 °C | 8.5 | 31.6 | 33 % | 6.6 | -3.0 | 0.90 | 0.0 |
+| spring both-fast, outdoor, 11.5 h | 8.5 | 31.6 | 33 % | 6.6 | -3.0 | 0.90 | 0.0 |
+| spring both-fast, outdoor, 12.5 h | 8.5 | 31.6 | 33 % | 6.6 | -3.0 | 0.90 | 0.0 |
 | both-fast all year | 8.6 | 30.9 | 32 % | 6.3 | -3.7 | 0.91 | 0.0 |
 | spring dry-side fast, outdoor | 8.5 | 31.6 | 33 % | 6.6 | -3.0 | 0.90 | 0.0 |
 | dry-side fast all year, outdoor | 8.5 | 31.6 | 33 % | 6.6 | -3.0 | 0.90 | 0.0 |
@@ -682,8 +766,11 @@ Truth onsets: 2015-08-28, 2016-07-23, 2017-09-13, 2018-09-13, 2019-09-19, 2020-0
 | spring q 0.003 | 13.7 | 44.0 | 45 % | 5.1 | 0.7 | 0.77 | 0.0 |
 | spring bump 0.10 | 13.8 | 36.0 | 32 % | 5.2 | 0.5 | 0.77 | 0.0 |
 | spring both-fast | 13.4 | 33.9 | 27 % | 5.1 | -0.7 | 0.78 | 0.0 |
-| spring both-fast, 5 °C | 13.4 | 33.9 | 27 % | 5.1 | -0.7 | 0.78 | 0.0 |
-| spring both-fast, 10 °C | 13.4 | 33.9 | 27 % | 5.1 | -0.7 | 0.78 | 0.0 |
+| spring both-fast, outdoor | 13.6 | 34.2 | 28 % | 5.2 | -0.2 | 0.78 | 0.0 |
+| spring both-fast, outdoor, 5 °C | 13.6 | 34.2 | 28 % | 5.2 | -0.2 | 0.78 | 0.0 |
+| spring both-fast, outdoor, 10 °C | 13.6 | 34.2 | 28 % | 5.2 | -0.2 | 0.78 | 0.0 |
+| spring both-fast, outdoor, 11.5 h | 13.6 | 34.2 | 28 % | 5.2 | -0.2 | 0.78 | 0.0 |
+| spring both-fast, outdoor, 12.5 h | 13.6 | 34.2 | 28 % | 5.2 | -0.2 | 0.78 | 0.0 |
 | both-fast all year | 13.7 | 33.7 | 27 % | 5.0 | -0.9 | 0.77 | 0.0 |
 | spring dry-side fast, outdoor | 13.6 | 34.2 | 28 % | 5.2 | -0.2 | 0.78 | 0.0 |
 | dry-side fast all year, outdoor | 13.6 | 34.2 | 28 % | 5.2 | -0.2 | 0.78 | 0.0 |
@@ -702,8 +789,11 @@ Truth onsets: 2015-08-28, 2016-07-23, 2017-09-13, 2018-09-13, 2019-09-19, 2020-0
 | spring q 0.003 | 18.1 | 43.7 | 39 % | 4.8 | 2.7 | 0.70 | 0.0 |
 | spring bump 0.10 | 19.7 | 37.1 | 27 % | 5.1 | 3.0 | 0.70 | 0.0 |
 | spring both-fast | 19.8 | 35.5 | 24 % | 5.1 | 2.1 | 0.72 | 0.0 |
-| spring both-fast, 5 °C | 19.8 | 35.5 | 24 % | 5.1 | 2.1 | 0.72 | 0.0 |
-| spring both-fast, 10 °C | 19.8 | 35.5 | 24 % | 5.1 | 2.1 | 0.72 | 0.0 |
+| spring both-fast, outdoor | 19.9 | 35.6 | 24 % | 5.3 | 2.5 | 0.71 | 0.0 |
+| spring both-fast, outdoor, 5 °C | 19.9 | 35.6 | 24 % | 5.3 | 2.5 | 0.71 | 0.0 |
+| spring both-fast, outdoor, 10 °C | 19.9 | 35.6 | 24 % | 5.3 | 2.5 | 0.71 | 0.0 |
+| spring both-fast, outdoor, 11.5 h | 19.9 | 35.6 | 24 % | 5.3 | 2.5 | 0.71 | 0.0 |
+| spring both-fast, outdoor, 12.5 h | 19.9 | 35.6 | 24 % | 5.3 | 2.5 | 0.71 | 0.0 |
 | both-fast all year | 19.8 | 35.5 | 24 % | 4.9 | 1.8 | 0.72 | 0.0 |
 | spring dry-side fast, outdoor | 19.9 | 35.6 | 24 % | 5.3 | 2.5 | 0.71 | 0.0 |
 | dry-side fast all year, outdoor | 19.9 | 35.6 | 24 % | 5.3 | 2.5 | 0.71 | 0.0 |
@@ -723,6 +813,7 @@ Truth onsets: 2015-08-28, 2016-07-23, 2017-09-13, 2018-09-13, 2019-09-19, 2020-0
 | mixture 0.1 | 10.3 | 35.6 | 28 % | 1.9 | 1.3 | 0.93 | 31.8 |
 | no K before watering + mixture 0.1 | 11.4 | 35.6 | 28 % | 2.3 | 1.8 | 0.93 | 36.4 |
 | spring dry-side fast, outdoor | 8.3 | 36.7 | 28 % | 1.7 | 0.8 | 1.02 | 30.6 |
+| spring both-fast, outdoor | 8.8 | 35.3 | 26 % | 1.8 | 1.2 | 0.98 | 30.6 |
 
 ### sydney, OUTDOOR, CARRIED, honest, truth x2.0
 
@@ -733,6 +824,7 @@ Truth onsets: 2015-08-28, 2016-07-23, 2017-09-13, 2018-09-13, 2019-09-19, 2020-0
 | mixture 0.1 | 34.8 | 45.4 | 19 % | 2.7 | 2.6 | 0.79 | 32.0 |
 | no K before watering + mixture 0.1 | 35.4 | 44.8 | 19 % | 3.1 | 3.0 | 0.80 | 36.5 |
 | spring dry-side fast, outdoor | 30.9 | 47.8 | 19 % | 2.1 | 1.9 | 0.89 | 30.6 |
+| spring both-fast, outdoor | 31.8 | 47.3 | 19 % | 2.1 | 2.0 | 0.87 | 30.6 |
 
 ### sydney, OUTDOOR, ADDED, answers on add day, pot at unknown depletion, truth x1.0
 
@@ -743,6 +835,7 @@ Truth onsets: 2015-08-28, 2016-07-23, 2017-09-13, 2018-09-13, 2019-09-19, 2020-0
 | mixture 0.1 | 11.0 | 41.7 | 36 % | 1.6 | 0.2 | 1.00 | 0.0 |
 | no K before watering + mixture 0.1 | 12.4 | 40.7 | 37 % | 2.0 | 1.1 | 0.93 | 0.0 |
 | spring dry-side fast, outdoor | 7.8 | 41.6 | 34 % | 1.5 | -0.2 | 1.10 | 0.0 |
+| spring both-fast, outdoor | 8.5 | 40.3 | 33 % | 1.5 | 0.2 | 1.03 | 0.0 |
 
 ### sydney, OUTDOOR, ADDED, answers on add day, pot at unknown depletion, truth x2.0
 
@@ -753,6 +846,7 @@ Truth onsets: 2015-08-28, 2016-07-23, 2017-09-13, 2018-09-13, 2019-09-19, 2020-0
 | mixture 0.1 | 30.0 | 52.5 | 26 % | 1.6 | 1.3 | 0.87 | 0.0 |
 | no K before watering + mixture 0.1 | 32.5 | 51.4 | 26 % | 2.0 | 1.8 | 0.85 | 0.0 |
 | spring dry-side fast, outdoor | 25.9 | 53.3 | 25 % | 1.3 | 1.0 | 0.96 | 0.0 |
+| spring both-fast, outdoor | 26.8 | 52.6 | 24 % | 1.4 | 1.0 | 0.93 | 0.0 |
 
 ### sydney, OUTDOOR, CARRIED, 10 % random answers, truth x1.0
 
@@ -763,6 +857,7 @@ Truth onsets: 2015-08-28, 2016-07-23, 2017-09-13, 2018-09-13, 2019-09-19, 2020-0
 | mixture 0.1 | 11.5 | 35.6 | 29 % | 2.1 | 1.4 | 0.90 | 31.9 |
 | no K before watering + mixture 0.1 | 12.6 | 35.8 | 30 % | 2.3 | 1.7 | 0.90 | 35.4 |
 | spring dry-side fast, outdoor | 8.1 | 38.0 | 30 % | 1.6 | 0.7 | 1.04 | 30.5 |
+| spring both-fast, outdoor | 9.1 | 36.3 | 28 % | 1.7 | 0.9 | 0.97 | 30.5 |
 
 ### sydney, OUTDOOR, CARRIED, 10 % random answers, truth x2.0
 
@@ -773,6 +868,7 @@ Truth onsets: 2015-08-28, 2016-07-23, 2017-09-13, 2018-09-13, 2019-09-19, 2020-0
 | mixture 0.1 | 36.0 | 44.4 | 20 % | 2.9 | 2.9 | 0.77 | 32.0 |
 | no K before watering + mixture 0.1 | 37.1 | 43.6 | 20 % | 3.5 | 3.4 | 0.77 | 35.5 |
 | spring dry-side fast, outdoor | 30.6 | 48.5 | 20 % | 2.1 | 2.0 | 0.96 | 30.6 |
+| spring both-fast, outdoor | 32.1 | 47.1 | 19 % | 2.2 | 2.1 | 0.90 | 30.6 |
 
 ### sydney, OUTDOOR, CARRIED, answers 0.2 wetter than the soil, truth x1.0
 
@@ -783,6 +879,7 @@ Truth onsets: 2015-08-28, 2016-07-23, 2017-09-13, 2018-09-13, 2019-09-19, 2020-0
 | mixture 0.1 | 30.6 | 28.5 | 31 % | 4.9 | 4.8 | 0.73 | 27.7 |
 | no K before watering + mixture 0.1 | 31.0 | 29.2 | 34 % | 5.0 | 4.8 | 0.72 | 38.1 |
 | spring dry-side fast, outdoor | 26.6 | 29.4 | 30 % | 4.4 | 4.3 | 0.78 | 26.5 |
+| spring both-fast, outdoor | 28.1 | 28.4 | 29 % | 4.6 | 4.5 | 0.75 | 26.5 |
 
 ### sydney, OUTDOOR, CARRIED, answers 0.2 wetter than the soil, truth x2.0
 
@@ -793,6 +890,7 @@ Truth onsets: 2015-08-28, 2016-07-23, 2017-09-13, 2018-09-13, 2019-09-19, 2020-0
 | mixture 0.1 | 63.2 | 32.6 | 23 % | 6.1 | 6.1 | 0.62 | 27.7 |
 | no K before watering + mixture 0.1 | 62.4 | 33.7 | 25 % | 6.2 | 6.1 | 0.61 | 38.2 |
 | spring dry-side fast, outdoor | 59.8 | 36.5 | 22 % | 5.5 | 5.5 | 0.69 | 26.6 |
+| spring both-fast, outdoor | 60.6 | 35.7 | 22 % | 5.5 | 5.5 | 0.68 | 26.6 |
 
 ### sydney, INDOOR, CARRIED, honest, truth x1.0
 
@@ -803,6 +901,7 @@ Truth onsets: 2015-08-28, 2016-07-23, 2017-09-13, 2018-09-13, 2019-09-19, 2020-0
 | mixture 0.1 | 8.8 | 28.1 | 27 % | 5.5 | -1.8 | 0.86 | 32.6 |
 | no K before watering + mixture 0.1 | 8.4 | 29.4 | 29 % | 5.8 | -2.3 | 0.89 | 40.8 |
 | spring dry-side fast, outdoor | 8.9 | 27.1 | 24 % | 5.9 | -1.8 | 0.87 | 31.8 |
+| spring both-fast, outdoor | 8.9 | 27.1 | 24 % | 5.9 | -1.8 | 0.87 | 31.8 |
 
 ### sydney, INDOOR, CARRIED, honest, truth x2.0
 
@@ -813,6 +912,7 @@ Truth onsets: 2015-08-28, 2016-07-23, 2017-09-13, 2018-09-13, 2019-09-19, 2020-0
 | mixture 0.1 | 23.4 | 32.0 | 20 % | 6.1 | 4.3 | 0.65 | 32.7 |
 | no K before watering + mixture 0.1 | 22.9 | 33.9 | 23 % | 6.5 | 4.1 | 0.68 | 41.0 |
 | spring dry-side fast, outdoor | 23.6 | 31.3 | 18 % | 6.3 | 4.0 | 0.69 | 31.9 |
+| spring both-fast, outdoor | 23.6 | 31.3 | 18 % | 6.3 | 4.0 | 0.69 | 31.9 |
 
 ### sydney, INDOOR, ADDED, answers on add day, pot at unknown depletion, truth x1.0
 
@@ -823,6 +923,7 @@ Truth onsets: 2015-08-28, 2016-07-23, 2017-09-13, 2018-09-13, 2019-09-19, 2020-0
 | mixture 0.1 | 11.0 | 34.1 | 35 % | 8.0 | -5.5 | 0.97 | 0.0 |
 | no K before watering + mixture 0.1 | 11.9 | 34.6 | 37 % | 7.9 | -4.2 | 0.94 | 0.0 |
 | spring dry-side fast, outdoor | 8.5 | 34.4 | 33 % | 8.0 | -4.9 | 0.98 | 0.0 |
+| spring both-fast, outdoor | 8.5 | 34.4 | 33 % | 8.0 | -4.9 | 0.98 | 0.0 |
 
 ### sydney, INDOOR, ADDED, answers on add day, pot at unknown depletion, truth x2.0
 
@@ -833,6 +934,7 @@ Truth onsets: 2015-08-28, 2016-07-23, 2017-09-13, 2018-09-13, 2019-09-19, 2020-0
 | mixture 0.1 | 22.2 | 37.6 | 26 % | 5.4 | -0.1 | 0.78 | 0.0 |
 | no K before watering + mixture 0.1 | 23.3 | 37.8 | 28 % | 5.9 | 1.3 | 0.73 | 0.0 |
 | spring dry-side fast, outdoor | 19.3 | 37.8 | 26 % | 5.9 | 0.6 | 0.75 | 0.0 |
+| spring both-fast, outdoor | 19.3 | 37.8 | 26 % | 5.9 | 0.6 | 0.75 | 0.0 |
 
 ### sydney, INDOOR, CARRIED, 10 % random answers, truth x1.0
 
@@ -843,6 +945,7 @@ Truth onsets: 2015-08-28, 2016-07-23, 2017-09-13, 2018-09-13, 2019-09-19, 2020-0
 | mixture 0.1 | 9.4 | 28.5 | 27 % | 6.1 | -2.8 | 0.90 | 33.5 |
 | no K before watering + mixture 0.1 | 9.3 | 29.4 | 30 % | 6.1 | -2.1 | 0.89 | 37.5 |
 | spring dry-side fast, outdoor | 10.0 | 28.0 | 26 % | 5.8 | -2.5 | 0.90 | 31.6 |
+| spring both-fast, outdoor | 10.0 | 28.0 | 26 % | 5.8 | -2.5 | 0.90 | 31.6 |
 
 ### sydney, INDOOR, CARRIED, 10 % random answers, truth x2.0
 
@@ -853,6 +956,7 @@ Truth onsets: 2015-08-28, 2016-07-23, 2017-09-13, 2018-09-13, 2019-09-19, 2020-0
 | mixture 0.1 | 24.1 | 31.9 | 20 % | 6.3 | 4.3 | 0.68 | 33.5 |
 | no K before watering + mixture 0.1 | 23.7 | 33.0 | 23 % | 6.1 | 4.0 | 0.66 | 37.6 |
 | spring dry-side fast, outdoor | 25.0 | 31.7 | 20 % | 6.0 | 4.1 | 0.67 | 31.7 |
+| spring both-fast, outdoor | 25.0 | 31.7 | 20 % | 6.0 | 4.1 | 0.67 | 31.7 |
 
 ### sydney, INDOOR, CARRIED, answers 0.2 wetter than the soil, truth x1.0
 
@@ -863,6 +967,7 @@ Truth onsets: 2015-08-28, 2016-07-23, 2017-09-13, 2018-09-13, 2019-09-19, 2020-0
 | mixture 0.1 | 21.0 | 24.1 | 32 % | 8.5 | 4.8 | 0.70 | 30.6 |
 | no K before watering + mixture 0.1 | 21.1 | 27.5 | 40 % | 8.5 | 2.5 | 0.72 | 41.9 |
 | spring dry-side fast, outdoor | 23.0 | 23.7 | 31 % | 8.7 | 4.5 | 0.71 | 29.7 |
+| spring both-fast, outdoor | 23.0 | 23.7 | 31 % | 8.7 | 4.5 | 0.71 | 29.7 |
 
 ### sydney, INDOOR, CARRIED, answers 0.2 wetter than the soil, truth x2.0
 
@@ -873,6 +978,7 @@ Truth onsets: 2015-08-28, 2016-07-23, 2017-09-13, 2018-09-13, 2019-09-19, 2020-0
 | mixture 0.1 | 41.9 | 27.0 | 25 % | 11.2 | 10.5 | 0.57 | 30.6 |
 | no K before watering + mixture 0.1 | 40.1 | 29.8 | 32 % | 10.0 | 7.7 | 0.61 | 41.9 |
 | spring dry-side fast, outdoor | 42.1 | 26.9 | 25 % | 10.7 | 10.0 | 0.59 | 29.7 |
+| spring both-fast, outdoor | 42.1 | 26.9 | 25 % | 10.7 | 10.0 | 0.59 | 29.7 |
 
 ## sydney: question 4, wet-pot loss
 
@@ -919,6 +1025,7 @@ Truth onsets: 2015-08-28, 2016-07-23, 2017-09-13, 2018-09-13, 2019-09-19, 2020-0
 | take-out reset | 9.0 | 31.5 | 36 % | 2.3 | 1.1 | 0.96 | 42.9 |
 | spring q 0.003 | 10.6 | 42.5 | 52 % | 2.2 | 1.4 | 0.98 | 44.6 |
 | spring dry-side fast, outdoor | 6.3 | 30.7 | 32 % | 1.7 | 0.5 | 1.04 | 42.9 |
+| spring both-fast, outdoor | 7.0 | 29.5 | 29 % | 2.0 | 1.1 | 0.98 | 42.9 |
 | take-out bump 0.10 + spring q 0.003 | 10.8 | 43.2 | 53 % | 2.6 | 1.7 | 0.99 | 44.6 |
 
 ### sydney, outdoor plants inside for the winter, truth x2.0
@@ -930,5 +1037,6 @@ Truth onsets: 2015-08-28, 2016-07-23, 2017-09-13, 2018-09-13, 2019-09-19, 2020-0
 | take-out reset | 25.1 | 41.2 | 23 % | 2.0 | 1.9 | 0.87 | 43.3 |
 | spring q 0.003 | 24.3 | 45.7 | 32 % | 2.0 | 1.9 | 0.97 | 44.6 |
 | spring dry-side fast, outdoor | 24.9 | 40.3 | 20 % | 1.9 | 1.7 | 0.95 | 43.3 |
+| spring both-fast, outdoor | 25.9 | 39.5 | 19 % | 2.0 | 1.9 | 0.90 | 43.3 |
 | take-out bump 0.10 + spring q 0.003 | 24.1 | 48.0 | 34 % | 2.0 | 1.9 | 0.97 | 44.6 |
 

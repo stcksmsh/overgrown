@@ -48,6 +48,8 @@ data class SpringConfig(
     val springBump: Double = 0.0,
     /** On spring days an answer moves K at once in either direction, without the second answer the slow side waits for. */
     val springBothFast: Boolean = false,
+    /** The same, outdoors only. */
+    val springBothFastOutdoor: Boolean = false,
     /** The same, on every day of the year. */
     val bothFastAlways: Boolean = false,
     /** Outdoors on spring days a drier answer moves K at once and a wetter one waits, as for [DroughtAsymmetry.ALWAYS]. */
@@ -56,6 +58,8 @@ data class SpringConfig(
     val drySideFastAlways: Boolean = false,
     /** The 7-day mean temperature a spring day needs. */
     val springMeanC: Double = SPRING_MEAN_C,
+    /** The day length a spring day needs, in hours. */
+    val springDayLengthH: Double = SPRING_DAY_LENGTH_H,
     /** A use multiplier rising from 1 to this over [SEASONAL_RAMP_DAYS] from the first spring day; 1 = none. */
     val seasonalFactor: Double = 1.0,
     /** Until the first watering, an answer sets the soil's depletion and leaves K alone. */
@@ -92,18 +96,25 @@ data class SpringState(
 )
 
 const val SPRING_MEAN_C = 8.0
+const val SPRING_DAY_LENGTH_H = 12.0
 
 /**
- * A spring day for the engine variants: day length at least 12 h and rising (from the spring equinox to midsummer, in
+ * A spring day for the engine variants: day length at least [SPRING_DAY_LENGTH_H] and rising (from the spring equinox to midsummer, in
  * either hemisphere, from signed latitude) with a 7-day mean of at least [SPRING_MEAN_C]. Deliberately not the truth's
  * onset rule ([SiteData.onset]), so a variant is not graded against itself.
  */
-fun isSpringDay(latitudeDeg: Double, date: LocalDate, recent: List<WeatherDay>, meanC: Double = SPRING_MEAN_C): Boolean {
+fun isSpringDay(
+    latitudeDeg: Double,
+    date: LocalDate,
+    recent: List<WeatherDay>,
+    meanC: Double = SPRING_MEAN_C,
+    dayLengthH: Double = SPRING_DAY_LENGTH_H,
+): Boolean {
     val doy = date.dayOfYear
     val length = Solar.dayLengthHours(latitudeDeg, doy)
     val rising = Solar.dayLengthHours(latitudeDeg, doy % 365 + 1) > length
     val warm = recent.isNotEmpty() && recent.sumOf { it.tMeanC } / recent.size >= meanC
-    return length >= 12.0 && rising && warm
+    return length >= dayLengthH && rising && warm
 }
 
 /** Main's engine with one [SpringConfig] applied around it. With the default config it is main's engine exactly. */
@@ -161,7 +172,7 @@ class SpringModel(val config: SpringConfig) : WateringModel<SpringState> {
         val extra = wetExtra(s.engine.depletion)
         if (extra > 0) e = e.copy(depletion = min(1.0, e.depletion + extra))
 
-        val spring = isSpringDay(plant.place.latitudeDeg, day.date, e.recent, config.springMeanC)
+        val spring = isSpringDay(plant.place.latitudeDeg, day.date, e.recent, config.springMeanC, config.springDayLengthH)
         val q = if (spring) config.springProcessVariancePerDay ?: config.processVariancePerDay else config.processVariancePerDay
         if (q != C.PROCESS_VARIANCE_PER_DAY) e = e.copy(belief = Learning.addVariance(e.belief, q - C.PROCESS_VARIANCE_PER_DAY))
 
@@ -193,9 +204,9 @@ class SpringModel(val config: SpringConfig) : WateringModel<SpringState> {
     /** Main's check-in (`Engine.checkIn`) with the variant's rules for which answers move K and how far. */
     private fun checkIn(plant: Plant, s: SpringState, moisture: Moisture, date: LocalDate): EngineState {
         val e = Engine.inContext(plant, s.engine)
-        val spring = isSpringDay(plant.place.latitudeDeg, date, e.recent, config.springMeanC)
-        val bothFast = config.bothFastAlways || config.springBothFast && spring
+        val spring = isSpringDay(plant.place.latitudeDeg, date, e.recent, config.springMeanC, config.springDayLengthH)
         val outdoor = plant.place is Place.Outdoor
+        val bothFast = config.bothFastAlways || spring && (config.springBothFast || outdoor && config.springBothFastOutdoor)
         val drySideFast = if (bothFast) {
             // Make the answer's own direction the fast one: an increase when the band starts above the prediction.
             Learning.band(moisture).start > e.depletion
@@ -544,8 +555,11 @@ val Q2_CONFIGS = listOf(
     SpringConfig("spring q 0.003", springProcessVariancePerDay = 0.003),
     SpringConfig("spring bump 0.10", springBump = 0.10),
     SpringConfig("spring both-fast", springBothFast = true),
-    SpringConfig("spring both-fast, 5 °C", springBothFast = true, springMeanC = 5.0),
-    SpringConfig("spring both-fast, 10 °C", springBothFast = true, springMeanC = 10.0),
+    SpringConfig("spring both-fast, outdoor", springBothFastOutdoor = true),
+    SpringConfig("spring both-fast, outdoor, 5 °C", springBothFastOutdoor = true, springMeanC = 5.0),
+    SpringConfig("spring both-fast, outdoor, 10 °C", springBothFastOutdoor = true, springMeanC = 10.0),
+    SpringConfig("spring both-fast, outdoor, 11.5 h", springBothFastOutdoor = true, springDayLengthH = 11.5),
+    SpringConfig("spring both-fast, outdoor, 12.5 h", springBothFastOutdoor = true, springDayLengthH = 12.5),
     SpringConfig("both-fast all year", bothFastAlways = true),
     SpringConfig("spring dry-side fast, outdoor", springDrySideFast = true),
     SpringConfig("dry-side fast all year, outdoor", drySideFastAlways = true),
@@ -561,6 +575,7 @@ val Q3_CONFIGS = listOf(
     SpringConfig("mixture 0.1", outlierShare = 0.1),
     SpringConfig("no K before watering + mixture 0.1", noKBeforeFirstWatering = true, outlierShare = 0.1),
     SpringConfig("spring dry-side fast, outdoor", springDrySideFast = true),
+    SpringConfig("spring both-fast, outdoor", springBothFastOutdoor = true),
 )
 
 val Q3_QUIRKS = listOf(
@@ -582,6 +597,7 @@ val Q5_CONFIGS = listOf(
     SpringConfig("take-out reset", takeOut = TakeOut.RESET),
     SpringConfig("spring q 0.003", springProcessVariancePerDay = 0.003),
     SpringConfig("spring dry-side fast, outdoor", springDrySideFast = true),
+    SpringConfig("spring both-fast, outdoor", springBothFastOutdoor = true),
     SpringConfig("take-out bump 0.10 + spring q 0.003", takeOut = TakeOut.BUMP, springProcessVariancePerDay = 0.003),
 )
 

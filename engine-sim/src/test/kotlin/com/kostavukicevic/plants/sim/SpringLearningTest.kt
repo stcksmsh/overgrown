@@ -6,7 +6,9 @@ import com.kostavukicevic.plants.engine.Engine
 import com.kostavukicevic.plants.engine.EngineState
 import com.kostavukicevic.plants.engine.Event
 import com.kostavukicevic.plants.engine.KContext
+import com.kostavukicevic.plants.engine.LightClass
 import com.kostavukicevic.plants.engine.Moisture
+import com.kostavukicevic.plants.engine.Place
 import com.kostavukicevic.plants.engine.Plant
 import com.kostavukicevic.plants.engine.WateringModel
 import kotlinx.datetime.LocalDate
@@ -51,13 +53,27 @@ class SpringLearningTest {
         assertTrue(afterBoneDry(SpringConfig("both-fast", springBothFast = true)) > k0 * 1.1)
     }
 
+    private fun afterTooWet(config: SpringConfig, plant: Plant = shrub): Double =
+        SpringModel(config).apply(plant, start.copy(engine = start.engine.copy(depletion = 0.8)), Event.CheckIn(may.last().date, Moisture.TOO_WET))
+            .engine.belief.k
+
     @Test
-    fun springDrySideFastRaisesKAtOnceAndStillWaitsOnLowering() {
+    fun springDrySideFastRaisesKAtOnceButMakesATooWetAnswerWait() {
         val config = SpringConfig("dry-side fast", springDrySideFast = true)
         val k0 = start.engine.belief.k
         assertTrue(afterBoneDry(config) > k0 * 1.1)
-        val wet = SpringModel(config).apply(shrub, start.copy(engine = start.engine.copy(depletion = 0.8)), Event.CheckIn(may.last().date, Moisture.TOO_WET))
-        assertEquals(k0, wet.engine.belief.k, 1e-9, "a wetter answer still waits for a second")
+        assertTrue(afterTooWet(MAIN) < k0 / 1.1, "main lowers K at once on a too-wet answer for this plant")
+        assertEquals(k0, afterTooWet(config), 1e-9, "dry-side fast makes that too-wet answer wait for a second")
+    }
+
+    @Test
+    fun springBothFastOutdoorMovesKAtOnceBothWaysOutdoorsOnly() {
+        val config = SpringConfig("both-fast, outdoor", springBothFastOutdoor = true)
+        val k0 = start.engine.belief.k
+        assertTrue(afterBoneDry(config) > k0 * 1.1)
+        assertTrue(afterTooWet(config) < k0 / 1.1)
+        val indoor = shrub.copy(place = Place.Indoor(belgrade.lat, LightClass.HIGH))
+        assertEquals(afterTooWet(MAIN, indoor), afterTooWet(config, indoor), 1e-9, "an indoor plant keeps main's rule")
     }
 
     @Test

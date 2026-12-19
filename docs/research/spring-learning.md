@@ -133,14 +133,21 @@ Each variant is the main engine with one change, in `SpringModel`.
   checks this.
 - A **spring day** is a day whose day length is at least 12 h and rising (from signed latitude), with a 7-day mean
   temperature of at least 8 °C. The rule needs only what the engine already has.
+- Main's `Learning.update` makes one direction wait for a second consistent answer before K moves:
+  `slow = if (drySideFast) !increase else increase`. With `drySideFast = false` (care data `droughtAsymmetry` NONE,
+  or IN_HEAT on a cool day) a drier answer waits and a "too wet" answer moves K at once; with `true` it is the other
+  way round.
 
 | Variant | Rule |
 |---|---|
 | q 0.001 / 0.003 all year | `PROCESS_VARIANCE_PER_DAY` raised all year (main 0.0001) |
 | spring q 0.003 | 0.003 a day only on spring days |
 | spring bump 0.10 | variance +0.10 once, on the first spring day |
-| spring both-fast | on spring days the answer's own direction acts at once (no waiting for a second answer either way) |
-| spring dry-side fast, outdoor | on spring days, for outdoor plants, `drySideFast = true`: a drier answer acts at once, a wetter one still waits |
+| spring both-fast | on spring days the answer's own direction acts at once: no waiting for a second answer either way, all plants |
+| **spring both-fast, outdoor** | the same for outdoor plants only; indoor plants keep main's rule |
+| spring both-fast, outdoor, 5 / 10 °C, 11.5 / 12.5 h | the same with the spring day's mean temperature or day length moved |
+| both-fast all year | both-fast every day, all plants |
+| spring dry-side fast, outdoor | on spring days, for outdoor plants, `drySideFast = true`: a drier answer acts at once, and a "too wet" answer now waits for a second one where main applied it at once (NONE, or IN_HEAT on a cool day) |
 | dry-side fast all year, outdoor | the same every day |
 | seasonal x1.3 / x1.5 | a fixed use factor ramping from 1 to 1.3 or 1.5 over 49 days from the first spring day (option C without care data) |
 
@@ -164,10 +171,10 @@ evergreen Kc is nearly flat.
 |---|---|---:|---:|---:|---:|---:|---:|
 | x1.0 | main | 9.7 | 28.6 | 30 % | 2.2 | 1.2 | 1.00 |
 | x1.0 | seasonal x1.5 | 6.9 | 32.6 | 32 % | 2.1 | -0.4 | 1.22 |
-| x1.0 | spring dry-side fast | 8.1 | 29.7 | 31 % | 1.9 | 0.7 | 1.09 |
+| x1.0 | spring both-fast, outdoor | 8.7 | 28.7 | 29 % | 2.1 | 0.9 | 1.05 |
 | x2.0 | main | 27.6 | 34.6 | 21 % | 3.2 | 3.1 | 0.80 |
 | x2.0 | seasonal x1.5 | 19.5 | 39.1 | 24 % | 1.8 | 1.5 | 0.90 |
-| x2.0 | spring dry-side fast | 24.9 | 36.3 | 21 % | 2.5 | 2.2 | 0.88 |
+| x2.0 | spring both-fast, outdoor | 25.6 | 35.9 | 21 % | 2.4 | 2.2 | 0.87 |
 
 Indoor, carried over, Belgrade:
 
@@ -200,28 +207,47 @@ and Sydney, outdoor; the full grid, including the bump and threshold variants, i
 |---|---|---:|---:|---:|---:|---:|---:|---:|
 | Belgrade carried x1.0 | main | 9.7 | 28.6 | 30 % | 2.2 | 1.2 | 1.00 | 17.7 |
 | | spring q 0.003 | 12.0 | 44.7 | 54 % | 2.3 | 1.2 | 1.05 | 17.7 |
-| | spring both-fast | 8.7 | 28.7 | 29 % | 2.1 | 0.9 | 1.05 | 17.7 |
-| | **spring dry-side fast** | 8.1 | 29.7 | 31 % | 1.9 | 0.7 | 1.09 | 17.7 |
+| | **spring both-fast, outdoor** | 8.7 | 28.7 | 29 % | 2.1 | 0.9 | 1.05 | 17.7 |
+| | spring dry-side fast | 8.1 | 29.7 | 31 % | 1.9 | 0.7 | 1.09 | 17.7 |
+| | both-fast all year | 7.0 | 29.7 | 29 % | 2.1 | 0.4 | 1.12 | 17.9 |
 | | dry-side fast all year | 5.1 | 32.2 | 31 % | 1.8 | -0.9 | 1.20 | 20.1 |
 | Belgrade carried x2.0 | main | 27.6 | 34.6 | 21 % | 3.2 | 3.1 | 0.80 | 17.7 |
 | | spring q 0.003 | 22.6 | 45.4 | 37 % | 2.6 | 2.4 | 0.96 | 17.7 |
-| | spring both-fast | 25.6 | 35.9 | 21 % | 2.4 | 2.2 | 0.87 | 17.7 |
-| | **spring dry-side fast** | 24.9 | 36.3 | 21 % | 2.5 | 2.2 | 0.88 | 17.7 |
+| | **spring both-fast, outdoor** | 25.6 | 35.9 | 21 % | 2.4 | 2.2 | 0.87 | 17.7 |
+| | spring dry-side fast | 24.9 | 36.3 | 21 % | 2.5 | 2.2 | 0.88 | 17.7 |
+| | both-fast all year | 22.1 | 37.3 | 21 % | 2.3 | 1.9 | 0.89 | 17.9 |
 | | dry-side fast all year | 19.0 | 39.3 | 23 % | 1.7 | 1.1 | 0.95 | 20.1 |
 | Belgrade added x1.0 | main | 8.7 | 33.2 | 39 % | 2.4 | 1.3 | 1.00 | 0 |
-| | **spring dry-side fast** | 6.9 | 34.1 | 39 % | 1.9 | 0.1 | 1.15 | 0 |
+| | **spring both-fast, outdoor** | 7.5 | 32.8 | 38 % | 2.1 | 0.7 | 1.08 | 0 |
+| | spring dry-side fast | 6.9 | 34.1 | 39 % | 1.9 | 0.1 | 1.15 | 0 |
 | Belgrade added x2.0 | main | 24.4 | 39.0 | 30 % | 2.9 | 2.7 | 0.82 | 0 |
-| | **spring dry-side fast** | 21.0 | 41.4 | 30 % | 2.0 | 1.7 | 0.92 | 0 |
+| | **spring both-fast, outdoor** | 22.2 | 40.8 | 30 % | 2.1 | 1.9 | 0.91 | 0 |
+| | spring dry-side fast | 21.0 | 41.4 | 30 % | 2.0 | 1.7 | 0.92 | 0 |
 | Sydney carried x1.0 | main | 9.8 | 35.4 | 27 % | 1.9 | 1.3 | 0.92 | 30.6 |
 | | spring q 0.003 | 12.9 | 51.6 | 50 % | 2.0 | 1.4 | 1.00 | 30.6 |
-| | **spring dry-side fast** | 8.3 | 36.7 | 28 % | 1.7 | 0.8 | 1.02 | 30.6 |
+| | **spring both-fast, outdoor** | 8.8 | 35.3 | 26 % | 1.8 | 1.2 | 0.98 | 30.6 |
+| | spring dry-side fast | 8.3 | 36.7 | 28 % | 1.7 | 0.8 | 1.02 | 30.6 |
 | | dry-side fast all year | 5.5 | 38.6 | 28 % | 1.3 | -0.4 | 1.12 | 33.3 |
 | Sydney carried x2.0 | main | 33.4 | 45.9 | 19 % | 2.6 | 2.5 | 0.83 | 30.6 |
 | | spring q 0.003 | 27.9 | 56.4 | 32 % | 2.2 | 2.1 | 0.99 | 30.6 |
-| | **spring dry-side fast** | 30.9 | 47.8 | 19 % | 2.1 | 1.9 | 0.89 | 30.6 |
+| | **spring both-fast, outdoor** | 31.8 | 47.3 | 19 % | 2.1 | 2.0 | 0.87 | 30.6 |
+| | spring dry-side fast | 30.9 | 47.8 | 19 % | 2.1 | 1.9 | 0.89 | 30.6 |
 | | dry-side fast all year | 25.1 | 50.9 | 20 % | 1.5 | 1.2 | 0.94 | 33.5 |
 | Sydney added x2.0 | main | 30.2 | 49.9 | 25 % | 2.2 | 2.1 | 0.85 | 0 |
-| | **spring dry-side fast** | 26.7 | 52.4 | 24 % | 1.5 | 1.3 | 0.95 | 0 |
+| | **spring both-fast, outdoor** | 27.4 | 51.5 | 23 % | 1.7 | 1.5 | 0.91 | 0 |
+| | spring dry-side fast | 26.7 | 52.4 | 24 % | 1.5 | 1.3 | 0.95 | 0 |
+
+The constants sweep on the recommended rule (spring both-fast, outdoor), stress days, outdoor:
+
+| Site, start, growth | 8 °C, 12 h (chosen) | 5 °C | 10 °C | 11.5 h | 12.5 h |
+|---|---:|---:|---:|---:|---:|
+| Belgrade carried x1.0 | 8.7 | 8.7 | 8.8 | 8.7 | 8.8 |
+| Belgrade carried x1.5 | 17.4 | 17.4 | 17.8 | 17.4 | 17.6 |
+| Belgrade carried x2.0 | 25.6 | 25.4 | 25.9 | 25.3 | 25.7 |
+| Belgrade added x2.0 | 22.2 | 22.1 | 22.3 | 21.6 | 22.4 |
+| Sydney carried x2.0 | 31.8 | 31.8 | 31.8 | 31.1 | 31.9 |
+| Sydney added x1.0 | 8.6 | 8.6 | 8.6 | 7.8 | 9.0 |
+| Sydney added x2.0 | 27.4 | 27.4 | 27.4 | 26.7 | 27.8 |
 
 **Answer.**
 
@@ -236,22 +262,34 @@ and Sydney, outdoor; the full grid, including the bump and threshold variants, i
     for a second one before K moves.
   - In spring nearly every surprise is in that direction.
   - This fits the slow K seen on a real outdoor plant (owner kitchen-scale weighings, Dec 2026 (private)).
-- **Spring dry-side fast** cuts stress at both sites, for carried and added plants, at every growth factor:
-  - 1.5-3.5 days per spring, about 7-21 %;
-  - dry-out error falls 0.2-0.9 d;
-  - for 1-2.5 more prompts;
-  - with no still-wet rise and no winter cost.
-- When nothing grows (x1.0) it still helps (9.7 to 8.1 d). Its overshoot, a late ratio of 1.09, is on the safe side:
-  the signed error stays positive, so it is still slightly late.
-- **Dry-side fast all year** gains about twice as much, but costs:
-  - about 2.4 more winter prompts;
-  - 1.20 overshoot when nothing grows;
-  - it overrides the care data's drought asymmetry all year;
-  - this experiment did not measure summer.
-- Spring both-fast and dry-side fast are close. Dry-side fast reuses the engine's existing flag and keeps "too wet
-  waits" (the conservative side for overwatering), so it is the one to build.
-- Day threshold: the 5 °C and 10 °C versions of the spring both-fast variant gave the same rows (results.md), so
-  the 7-day mean temperature is not sensitive within 5-10 °C.
+- Both answers to that are to let the spring surprise act at once. The two rules that do it differ on the other
+  direction:
+  - **Spring dry-side fast** sets `drySideFast = true` outdoors in spring. For NONE and cool-day IN_HEAT plants that
+    also makes a "too wet" answer wait for a second one, where main applies it at once. That is a new delay on the
+    overwatering side, the less conservative one.
+  - **Spring both-fast** makes the answer's own direction the fast one, so a drier answer and a "too wet" answer both
+    act at once. Nothing that main applies at once is delayed.
+- On the doc's own numbers (outdoor, both sites, carried and added, x1.0-2.0):
+  - Spring both-fast, outdoor cuts stress by 1.0-2.8 d per spring (about 5-13 %) and dry-out error by 0.1-0.8 d,
+    for -0.4 to +1.8 prompts. Its still-wet share is never above main's (0-2 points lower). When nothing grows
+    (x1.0) its overshoot is a late ratio of 1.05-1.08 at Belgrade, with the signed error still positive (0.7-0.9 d).
+  - Spring dry-side fast cuts 0.5-1.2 d more stress, but costs 0.4-1.4 more prompts than both-fast, a still-wet share
+    0-2 points above both-fast's (up to 1 point above main's, in three rows), more overshoot (1.09 against 1.05, and
+    1.15 against 1.08 at Belgrade x1.0), and the delayed "too wet" answer above.
+- Both-fast ties or wins on every measure but raw stress, and does not slow the overwatering side, so it is the
+  rule to build: **spring both-fast, outdoor**.
+- Indoors, both-fast for all plants is mixed (stress -0.2 to +0.3 d against main, still-wet 0-2 points lower), so
+  the rule stays outdoor only and indoor plants keep main's rule.
+- **Both-fast all year** gains more (Belgrade carried x1.0: 9.7 to 7.0 d), but costs 0.2 winter prompts, a 1.12-1.13
+  overshoot at Belgrade x1.0, and drops the care data's drought asymmetry all year; summer was not measured.
+  **Dry-side fast all year** gains more again at 2.4 winter prompts and 1.20-1.23 overshoot.
+- **Constants sweep** (table above; full rows in results.md):
+  - 7-day mean 5 / 8 / 10 °C: up to 0.4 d apart at Belgrade (17.4 / 17.4 / 17.8 at carried x1.5; 25.4 / 25.6 / 25.9
+    at carried x2.0) and identical at Sydney, whose spring is warm by the time the day passes 12 h. 8 °C sits in the
+    middle; 10 °C is the worst of the three in every Belgrade row.
+  - Day length 11.5 / 12 / 12.5 h: 11.5 h starts the rule earlier and cuts up to 0.8 d more stress (Sydney added
+    x1.0: 8.6 to 7.8 d) for up to 1.3 more prompts (Sydney added x1.5: 45.9 to 47.2); 12.5 h gives back 0.1-0.5 d.
+    12 h, the equinox, is a physical anchor and inside that band.
 
 ### Q3. Bad answers
 
@@ -278,14 +316,19 @@ up (later corrected, still wrong) fits that reading.
 | | no K before first watering | 8.8 | 36.3 | 42 % | 2.5 | 1.0 | 1.00 | 0 |
 | | mixture 0.1 | 10.0 | 36.1 | 41 % | 2.3 | -0.2 | 1.09 | 0 |
 | | spring dry-side fast | 6.0 | 35.4 | 37 % | 2.1 | -0.8 | 1.18 | 0 |
+| | spring both-fast, outdoor | 6.9 | 34.1 | 37 % | 2.1 | -0.3 | 1.14 | 0 |
+| 10 % random x1.0 | main | 10.7 | 29.0 | 31 % | 2.3 | 1.3 | 0.99 | 17.6 |
+| | mixture 0.1 | 10.3 | 29.5 | 31 % | 2.2 | 1.2 | 0.98 | 18.4 |
+| | spring both-fast, outdoor | 9.2 | 29.2 | 30 % | 2.0 | 0.9 | 1.03 | 17.6 |
 | wet-biased x1.0 | main | 29.8 | 23.1 | 34 % | 5.8 | 5.7 | 0.80 | 16.0 |
 | | no K before first watering | 28.3 | 24.7 | 38 % | 5.4 | 4.9 | 0.79 | 26.6 |
 | | mixture 0.1 | 29.3 | 23.2 | 35 % | 6.1 | 5.9 | 0.79 | 17.0 |
 | | spring dry-side fast | 26.5 | 24.4 | 35 % | 4.5 | 4.3 | 0.86 | 16.0 |
+| | spring both-fast, outdoor | 27.9 | 23.4 | 33 % | 4.9 | 4.8 | 0.82 | 16.0 |
 
-Sydney shows the same (added, unknown start: main 9.5 d, no-K 10.8 d, mixture 11.0 d; wet-biased: main 29.5 d,
-dry-side fast 26.6 d). Indoors, no-K before the first watering moves the added plant's signed error from -6.2 to
--4.7 d, but adds 1.3 stress days.
+Sydney shows the same (added, unknown start: main 9.5 d, no-K 10.8 d, mixture 11.0 d, both-fast 8.5 d; wet-biased:
+main 29.5 d, both-fast 28.1 d, dry-side fast 26.6 d). Indoors, no-K before the first watering moves the added plant's
+signed error from -6.2 to -4.7 d, but adds 1.3 stress days.
 
 - "No K before first watering": answers before the first watering correct the depletion but leave K alone.
 - "Mixture 0.1": a 10 % outlier component in the answer likelihood, a cheap heavy tail.
@@ -295,11 +338,14 @@ dry-side fast 26.6 d). Indoors, no-K before the first watering moves the added p
 - No K before the first watering does remove the early overshoot (late ratio 1.10 to 1.00). It costs stress (+0.7
   d), prompts (+2.3) and, for carried plants, 5.5 winter prompts. The early K error it removes is what keeps an added
   plant safe in spring.
-- The outlier mixture helps in no scenario. That includes 10 % random answers (results.md), where main's existing
-  surprise rule already widens the variance.
+- The outlier mixture helps only slightly, and only at Belgrade outdoors: with 10 % random answers stress goes from
+  10.7 to 10.3 d (x1.0) and 28.7 to 27.8 d (x2.0), and for wet-biased answers 29.8 to 29.3 d (x1.0). It is worse with
+  honest answers (9.7 to 10.5 d), with an unknown start (8.1 to 10.0 d), and at Sydney with random answers (10.7 to
+  11.5 d). Main's existing surprise rule already widens the variance on a surprising answer, and spring both-fast
+  helps more in every one of those rows.
 - A wet-biased person is the real failure: stress triples (9.7 to 29.8 d; 27.6 to 54.5 d at x2.0), and no weighting
-  rule fixes it. The answers are consistent, just shifted, so nothing in them looks like an outlier. Dry-side fast
-  softens it a little.
+  rule fixes it. The answers are consistent, just shifted, so nothing in them looks like an outlier. Both learning
+  rules soften it a little (Belgrade x1.0: 29.8 to 27.9 d with both-fast).
 - The fix is on the person's side (answer copy, or a one-time calibration against a weighing or a known-dry pot).
   That is a product decision, so it is listed as an owner question.
 - The private "OK at bone dry" plant had a roughly right K. Its problems were its dry point and top-ups, which this
@@ -352,7 +398,7 @@ Indoor light (`lightSetOn`, the window direction) belongs to the indoor place, s
 to reset. Outdoors the light is in ET0.
 
 **Sources.** Maryland and Illinois Extension: acclimatise over about two weeks, and water more often outdoors because
-of "increased photosynthesis and growth". The rise is real, and in the direction the dry-side rule speeds up.
+of "increased photosynthesis and growth". The rise is real, and in the direction a spring rule should speed up.
 
 **Sim.** Outdoor plants brought in on 1 November and taken out on 1 April (Sydney 1 May / 1 October), measured from
 the take-out day.
@@ -364,73 +410,86 @@ the take-out day.
 | | take-out reset to prior | 7.6 | 28.1 | 39 % | 2.6 | 0.9 | 1.04 |
 | | spring q 0.003 | 9.5 | 39.3 | 56 % | 2.3 | 1.2 | 1.05 |
 | | spring dry-side fast | 5.4 | 27.1 | 34 % | 2.2 | 0.5 | 1.13 |
+| | **spring both-fast, outdoor** | 6.6 | 25.7 | 32 % | 2.3 | 0.9 | 1.06 |
 | Belgrade x2.0 | main (keep parked K) | 24.5 | 30.8 | 23 % | 3.3 | 3.1 | 0.81 |
 | | take-out bump 0.10 | 23.0 | 33.1 | 27 % | 3.0 | 2.9 | 0.80 |
 | | take-out reset to prior | 22.6 | 33.9 | 28 % | 2.8 | 2.5 | 0.85 |
 | | spring dry-side fast | 21.3 | 33.1 | 23 % | 2.4 | 2.1 | 0.93 |
+| | **spring both-fast, outdoor** | 22.1 | 32.3 | 22 % | 2.7 | 2.5 | 0.92 |
 | Sydney x1.0 | main (keep parked K) | 8.7 | 29.3 | 31 % | 2.1 | 1.5 | 0.93 |
 | | take-out reset to prior | 9.0 | 31.5 | 36 % | 2.3 | 1.1 | 0.96 |
 | | spring dry-side fast | 6.3 | 30.7 | 32 % | 1.7 | 0.5 | 1.04 |
+| | **spring both-fast, outdoor** | 7.0 | 29.5 | 29 % | 2.0 | 1.1 | 0.98 |
 | Sydney x2.0 | main (keep parked K) | 28.9 | 37.5 | 19 % | 2.7 | 2.7 | 0.83 |
 | | take-out reset to prior | 25.1 | 41.2 | 23 % | 2.0 | 1.9 | 0.87 |
 | | spring dry-side fast | 24.9 | 40.3 | 20 % | 1.9 | 1.7 | 0.95 |
+| | **spring both-fast, outdoor** | 25.9 | 39.5 | 19 % | 2.0 | 1.9 | 0.90 |
 
 **Answer.** Reset nothing.
 
 - Keep D116's parked outdoor K.
 - A bump or a reset adds 2-4 prompts and a higher still-wet share. It helps only when the plant has grown, and then
-  less than the dry-side rule does.
-- With spring dry-side fast the re-learning after take-out is about as fast as the evidence allows: the first drier
-  answer moves K. Stress falls 1.9-3.6 d at both sites, for 1.4-2.8 more prompts.
+  less than either spring rule does.
+- With spring both-fast the re-learning after take-out is about as fast as the evidence allows: the first surprising
+  answer moves K, either way. Stress falls 0.7-3.0 d at both sites (Belgrade 7.3 to 6.6 and 24.5 to 22.1; Sydney 8.7
+  to 7.0 and 28.9 to 25.9), for 0.1-2.0 more prompts, with a still-wet share 0-2 points below main's.
+- Spring dry-side fast falls 1.9-4.0 d (Sydney x2.0: 28.9 to 24.9) for 1.4-2.8 more prompts, at the costs given in Q2.
 
 ### Edges
 
 - **Southern spring.** Sydney runs September-December. The spring-day rule follows signed latitude, so day length is
   rising from the June solstice. Sydney's gains are of the same size as Belgrade's in every table.
-- **Added in spring against carried over.** The dry-side rule helps both. Added plants gain slightly more (Belgrade
-  x2.0: 24.4 to 21.0 d against 27.6 to 24.9 d), because their K is unsure from the start.
-- **Indoor plants with no move.** The dry-side rule is outdoor only, and indoor rows are identical to main's.
-  - Both-fast indoors moved nothing useful (results.md).
+- **Added in spring against carried over.** Spring both-fast helps both. Added plants gain slightly more (Belgrade
+  x2.0: 24.4 to 22.2 d against 27.6 to 25.6 d), because their K is unsure from the start.
+- **Indoor plants with no move.** The recommended rule is outdoor only, and its indoor rows are identical to main's.
+  - Both-fast for all plants moved indoor stress by -0.2 to +0.3 d (results.md), nothing useful.
   - Indoors, main under-predicts late-spring use at x1.0 (late ratio 0.84-0.90), before any plant-side growth. That
     is a weather-side or calibration gap, listed under open.
 
 ## 5. Recommendation: the slice to build next
 
-**Spring increases act at once, outdoors.**
+**Spring surprises act at once, outdoors, in either direction.**
 
-Rule, in `Engine.checkIn`: for a plant whose place is outdoor, on a spring day, pass `drySideFast = true` to
-`Learning.update`. Otherwise use the care data's `droughtAsymmetry` as now. A spring day is one where all of these
-hold:
+Rule, in `Engine.checkIn`: for a plant whose place is outdoor, on a spring day, pass
+`drySideFast = Learning.band(moisture).start > depletion` to `Learning.update`, so the answer's own direction is the
+fast one: a drier-than-predicted answer raises K at once, and a wetter one lowers it at once. Otherwise use the care
+data's `droughtAsymmetry` as now. No answer that main applies at once is delayed. A spring day is one where all of
+these hold:
 
 - `Solar.dayLengthHours(lat, doy) >= SPRING_DAY_LENGTH_H`;
 - the day length is greater than the previous day's;
 - the mean of the 7 most recent days' (tMax + tMin) / 2 is at least `SPRING_MEAN_C`.
 
-A drier-than-predicted answer then moves K at once. A wetter one still waits for a second answer.
-
 Constants for `Coefficients.kt`:
 
 | Constant | Value | Label | Range | Source |
 |---|---|---|---|---|
-| `SPRING_DAY_LENGTH_H` | 12.0 | PRIOR | 11.5-12.5 (not swept) | the equinox, where day length passes 12 h going up (FAO-56 eq. 34, `Solar.kt`); this note |
-| `SPRING_MEAN_C` | 8.0 | PRIOR | 5-10 | the 5 °C and 10 °C versions of the spring both-fast variant gave identical rows (results.md); this note |
+| `SPRING_DAY_LENGTH_H` | 12.0 | PRIOR | 11.5-12.5 | the equinox, where day length passes 12 h going up (FAO-56 eq. 34, `Solar.kt`); swept here: 11.5 h cuts up to 0.8 d more stress for up to 1.3 more prompts, 12.5 h gives back 0.1-0.5 d |
+| `SPRING_MEAN_C` | 8.0 | PRIOR | 5-10 | swept here: 5 and 8 °C within 0.2 d of each other, 10 °C up to 0.4 d worse at Belgrade, identical at Sydney |
 | `SPRING_WINDOW_DAYS` | 7 | PRIOR | 5-10 | reuse `WINTER_MODE_WINDOW_DAYS` (D116) |
 
-What it buys and costs, in this experiment's numbers, per plant per spring:
+What it buys and costs, in this experiment's numbers, per plant per spring, outdoors:
 
-- It buys 1.5-3.5 fewer stress days and 0.2-0.9 d less dry-out error at Belgrade and Sydney, for carried, added and
-  taken-out plants.
-- It costs 1-2.5 more prompts, no rise in still-wet share, and no winter cost.
+- It buys 1.0-2.8 fewer stress days and 0.1-0.8 d less dry-out error at Belgrade and Sydney, for carried and added
+  plants, and 0.7-3.0 fewer stress days for plants taken out after a winter inside.
+- It costs -0.4 to +2.0 prompts, a still-wet share 0-2 points below main's, no winter cost, and a late ratio of up to
+  1.08 when nothing grows.
 - It does not touch indoor plants.
+- Against spring dry-side fast it gives up 0.5-1.2 d of stress relief, for fewer prompts, less overshoot and no new
+  delay on "too wet" answers.
 
 Done means for that slice:
 
 - `simReport` moves only outdoor spring cells and does not raise outdoor summer still-wet.
 - A unit test shows a spring "Bone dry" moving K on the first answer for a NONE plant, where main waits.
-- A test shows a "Too wet" still waiting.
+- A unit test shows a spring "Too wet" still moving K on the first answer for an ALWAYS plant, where main waits, and
+  one for a NONE plant, as main does.
+- A unit test shows an indoor plant unchanged.
 
 Not recommended:
 
+- Spring dry-side fast: it adds a wait to "too wet" answers for NONE and cool-day IN_HEAT plants, the less
+  conservative side for overwatering, for 0.5-1.2 d more stress relief.
 - More process noise (Q2): noisier prompts.
 - A generic seasonal factor (Q1): it harms plants that do not grow. Keep it as seasonality option C for deciduous
   plants once `dormancy` reaches `CareProfile`.
@@ -438,9 +497,9 @@ Not recommended:
 - A wet-pot use rate (Q4).
 - A take-out reset (Q5).
 
-A follow-up the same slice can measure: the rule all year outdoors gains about twice as much in spring, but costs
-about 2.4 winter prompts, gives 1.20 overshoot for plants that do not grow, and overrides the care data's drought
-asymmetry. Build it only if the full-year sim report shows summer still-wet does not rise.
+A follow-up the same slice can measure: both-fast all year outdoors gains more in spring (Belgrade carried x1.0: 9.7
+to 7.0 d), costs 0.2 winter prompts and a 1.12-1.13 overshoot for plants that do not grow, and drops the care data's
+drought asymmetry all year. Build it only if the full-year sim report shows summer still-wet does not rise.
 
 ## 6. Owner questions
 
