@@ -129,9 +129,9 @@ internal fun rememberBringInExplainer(cardShown: Boolean): Boolean {
 }
 
 /**
- * Where each plant of [plantIds] that is still outside went, one plant at a time: a tap on a saved spot or a new one
- * stores it, then the next plant is asked; with none left it goes back. Asked every time, because the spot can differ
- * from the last time. [onChange] opens a spot's editor.
+ * Where each plant of [plantIds] that is still outside went, one plant at a time: a saved spot or a new one, and the
+ * light the plant gets there, which is stored as the plant's own (D136); then the next plant is asked; with none left
+ * it goes back. Asked every time, because the spot can differ from the last time. [onChange] opens a spot's editor.
  */
 @Composable
 fun BringInScreen(plantIds: List<Long>, onBack: () -> Unit, onChange: (Long) -> Unit) {
@@ -154,23 +154,24 @@ fun BringInScreen(plantIds: List<Long>, onBack: () -> Unit, onChange: (Long) -> 
     Page(stringResource(R.string.bring_in_where_named, current?.plant?.name ?: ""), onBack = onBack) {
         val s = current ?: return@Page
         val all = places ?: return@Page
-        fun put(placeId: suspend () -> Long) {
+        fun put(light: LightClass, placeId: suspend () -> Long) {
             if (s.plant.id in stored) return
             stored += s.plant.id
-            g.scope.launch { g.scheduler.broughtIn(s.plant.id, placeId()); g.scheduler.reschedule(); g.changed() }
+            g.scope.launch {
+                g.garden.plant(s.plant.id)?.let { g.garden.savePlant(it.copy(lightClass = light.name)) }
+                g.scheduler.broughtIn(s.plant.id, placeId()); g.scheduler.reschedule(); g.changed()
+            }
         }
         BringInChooser(
             spots = all.filter { !it.outdoor }.sortedByDescending { it.id == last },
             newSpotName = newSpotName(c, all.map { it.name }),
-            onSpot = { p -> put { p.id } },
+            ownLight = s.plant.lightClass?.let { n -> LightClass.entries.find { it.name == n } },
+            onSpot = { p, light -> put(light) { p.id } },
             onChange = { onChange(it.id) },
             onNewSpot = { name, warmth, light ->
-                put {
+                put(light) {
                     g.garden.savePlace(
-                        PlaceEntity(
-                            name = name, outdoor = false, latitude = s.place.latitude, longitude = s.place.longitude,
-                            lightClass = light.name, warmth = warmth.name,
-                        ),
+                        PlaceEntity(name = name, outdoor = false, latitude = s.place.latitude, longitude = s.place.longitude, warmth = warmth.name),
                     )
                 }
             },
@@ -185,25 +186,43 @@ internal fun newSpotName(c: Context, taken: Collection<String>): String =
     generateSequence(1) { it + 1 }.map { if (it == 1) c.getString(R.string.new_spot_name) else c.getString(R.string.new_spot_name_n, it) }.first { it !in taken }
 
 /**
- * The saved indoor [spots], each one tap with its warmth and light in words and "Change" beside it, and "New spot",
- * which shows warmth and light by taps, Warm and Medium to start; the name is optional and defaults to [newSpotName]. With no spot yet only
- * "New spot" shows.
+ * The saved indoor [spots], each with its warmth in words and "Change" beside it, and "New spot", which shows warmth
+ * and the plant's light by taps, Warm to start; the name is optional and defaults to [newSpotName]. With no spot yet
+ * only "New spot" shows. A tap on a saved spot asks the plant's light there before it is stored. The light starts at
+ * the plant's own [ownLight] from an earlier stay, else the light the spot stored before light became the plant's,
+ * else Medium, so one more tap keeps the plan as it was (D136).
  */
 @Composable
 internal fun BringInChooser(
     spots: List<PlaceEntity>,
     newSpotName: String,
-    onSpot: (PlaceEntity) -> Unit,
+    ownLight: LightClass?,
+    onSpot: (PlaceEntity, LightClass) -> Unit,
     onChange: (PlaceEntity) -> Unit,
     onNewSpot: (String, Warmth, LightClass) -> Unit,
     key: Long = 0,
     startAdding: Boolean = false,
+    startSpot: Long? = null,
 ) {
     val colors = Overgrown.colors
+    var picked by rememberSaveable(key) { mutableStateOf(startSpot) }
+    fun startLight(p: PlaceEntity?) = ownLight ?: p?.lightClass?.let { n -> LightClass.entries.find { it.name == n } } ?: LightClass.MEDIUM
+    var light by rememberSaveable(key) { mutableStateOf(startLight(spots.find { it.id == startSpot })) }
+    val spot = spots.find { it.id == picked }
+    if (spot != null) {
+        // The light step, on the page as New spot is: the plant's light at the spot just picked.
+        Column(verticalArrangement = Arrangement.spacedBy(Spacing.cardGap)) {
+            Text(spot.name, style = Type.cardTitle, color = colors.ink)
+            LightChoice(light.name) { light = LightClass.valueOf(it) }
+            PrimaryButton(stringResource(R.string.spot_put_here), onClick = { onSpot(spot, light) }, Modifier.fillMaxWidth())
+            SecondaryButton(stringResource(R.string.spot_other), onClick = { picked = null }, Modifier.fillMaxWidth())
+        }
+        return
+    }
     for (p in spots) {
         Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.card)).background(colors.surface)
-                .clickable(role = Role.Button) { onSpot(p) }.padding(start = Spacing.cardPadding, top = Spacing.grid * 2, bottom = Spacing.grid * 2),
+                .clickable(role = Role.Button) { light = startLight(p); picked = p.id }.padding(start = Spacing.cardPadding, top = Spacing.grid * 2, bottom = Spacing.grid * 2),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(Spacing.grid)) {
@@ -217,10 +236,9 @@ internal fun BringInChooser(
     }
     var adding by rememberSaveable(key) { mutableStateOf(startAdding) }
     var warmth by rememberSaveable(key) { mutableStateOf(Warmth.WARM) }
-    var light by rememberSaveable(key) { mutableStateOf(LightClass.MEDIUM) }
     var name by rememberSaveable(key) { mutableStateOf("") }
     if (!adding) {
-        SecondaryButton(stringResource(R.string.spot_new), onClick = { adding = true })
+        SecondaryButton(stringResource(R.string.spot_new), onClick = { light = startLight(null); adding = true })
         return
     }
     // On the page, not in a card: the wizard's tiles are the card colour and would not show on one.
@@ -234,19 +252,13 @@ internal fun BringInChooser(
             placeholder = { Text(newSpotName) },
             modifier = Modifier.fillMaxWidth(),
         )
-        // Warm and medium are what the engine assumes for an indoor place, so one tap stores the spot and the plant in it.
+        // Warm is what the engine assumes for an indoor place, so with the light preselected one tap stores the spot and the plant in it.
         PrimaryButton(stringResource(R.string.spot_put_here), onClick = { onNewSpot(name.trim().ifEmpty { newSpotName }, warmth, light) }, Modifier.fillMaxWidth())
     }
 }
 
-/**
- * A spot's warmth and light in words, named as in the pickers: "Cool spot · Medium light". A spot with no light set reads as
- * the light used for it.
- */
-internal fun spotWords(c: Context, p: PlaceEntity): String {
-    val light = p.lightClass?.let { n -> LightClass.entries.find { it.name == n } } ?: LightClass.MEDIUM
-    return c.getString(R.string.spot_words, c.getString(warmthName(Warmth.of(p.warmth))), c.getString(lightLabel(light)))
-}
+/** A spot's warmth in words, named as in the picker: "Cool spot". Its light is not shown: light is each plant's (D136). */
+internal fun spotWords(c: Context, p: PlaceEntity): String = c.getString(warmthName(Warmth.of(p.warmth)))
 
 /** On Today once the cold has passed: "Take Boris back out to Balcony", with "Taken out" (D110). */
 @Composable

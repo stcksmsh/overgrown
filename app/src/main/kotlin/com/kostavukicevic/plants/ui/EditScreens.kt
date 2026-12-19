@@ -55,7 +55,6 @@ fun EditPlaceScreen(placeId: Long?, onDone: () -> Unit) {
     var outdoor by remember { mutableStateOf(true) }
     var dryAir by remember { mutableStateOf(false) }
     var warmth by remember { mutableStateOf(Warmth.WARM) }
-    var light by remember { mutableStateOf(LightClass.MEDIUM) }
     var showErrors by remember { mutableStateOf(false) }
     val plants by g.garden.plants.collectAsState(emptyList())
     // Outdoor plants have no light of their own, and an indoor place's plants would silently get Medium; moving them
@@ -66,7 +65,6 @@ fun EditPlaceScreen(placeId: Long?, onDone: () -> Unit) {
         val p = placeId?.let { g.garden.place(it) } ?: return@LaunchedEffect
         loaded = p; name = p.name; lat = p.latitude.toString(); lon = p.longitude.toString(); rain = p.rainExposure; wind = p.windExposure
         outdoor = p.outdoor; dryAir = p.dryAir; warmth = Warmth.of(p.warmth)
-        light = LightClass.entries.find { it.name == p.lightClass } ?: LightClass.MEDIUM
     }
 
     Page(stringResource(R.string.edit_place_title), onBack = onDone) {
@@ -99,7 +97,6 @@ fun EditPlaceScreen(placeId: Long?, onDone: () -> Unit) {
             WindChoice(wind) { wind = it }
         } else {
             WarmthChoice(warmth) { warmth = it }
-            LightChoice(light.name) { light = LightClass.valueOf(it) }
             SwitchRow(stringResource(R.string.field_dry_air), dryAir) { dryAir = it }
         }
 
@@ -114,7 +111,8 @@ fun EditPlaceScreen(placeId: Long?, onDone: () -> Unit) {
                     name = name.trim(), outdoor = outdoor, latitude = la, longitude = lo, rainExposure = rain, windExposure = wind,
                     dryAir = if (outdoor) loaded?.dryAir ?: false else dryAir,
                     warmth = if (outdoor) loaded?.warmth ?: Warmth.WARM.name else warmth.name,
-                    lightClass = if (outdoor) loaded?.lightClass else light.name,
+                    // Light is each plant's own (D136); a light stored before stays, unseen, for plants brought in then.
+                    lightClass = loaded?.lightClass,
                 )
             scope.launch {
                 // The save outlives the screen; only going back waits on it here.
