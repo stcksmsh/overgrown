@@ -163,6 +163,7 @@ fun BringInScreen(plantIds: List<Long>, onBack: () -> Unit, onChange: (Long) -> 
             }
         }
         BringInChooser(
+            plantName = s.plant.name,
             spots = all.filter { !it.outdoor }.sortedByDescending { it.id == last },
             newSpotName = newSpotName(c, all.map { it.name }),
             ownLight = s.plant.lightClass?.let { n -> LightClass.entries.find { it.name == n } },
@@ -194,6 +195,7 @@ internal fun newSpotName(c: Context, taken: Collection<String>): String =
  */
 @Composable
 internal fun BringInChooser(
+    plantName: String,
     spots: List<PlaceEntity>,
     newSpotName: String,
     ownLight: LightClass?,
@@ -213,7 +215,7 @@ internal fun BringInChooser(
         // The light step, on the page as New spot is: the plant's light at the spot just picked.
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.cardGap)) {
             Text(spot.name, style = Type.cardTitle, color = colors.ink)
-            LightChoice(light.name) { light = LightClass.valueOf(it) }
+            LightChoice(light.name, stringResource(R.string.bring_in_light, plantName)) { light = LightClass.valueOf(it) }
             PrimaryButton(stringResource(R.string.spot_put_here), onClick = { onSpot(spot, light) }, Modifier.fillMaxWidth())
             SecondaryButton(stringResource(R.string.spot_other), onClick = { picked = null }, Modifier.fillMaxWidth())
         }

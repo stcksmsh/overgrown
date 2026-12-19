@@ -1112,8 +1112,8 @@ internal fun <T> TileChoice(label: String, options: List<Triple<T, String, Strin
 }
 
 @Composable
-internal fun LightChoice(value: String, onSelect: (String) -> Unit) = TileChoice(
-    stringResource(R.string.wizard_light),
+internal fun LightChoice(value: String, label: String = stringResource(R.string.wizard_light), onSelect: (String) -> Unit) = TileChoice(
+    label,
     lightOrder.map { Triple(it.name, stringResource(lightLabel(it)), stringResource(lightHint(it))) },
     value, onSelect,
 )

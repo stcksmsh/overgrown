@@ -149,6 +149,9 @@ class BringInTest {
         compose.setContent { OvergrownTheme { App(null, openAlert = Screen.BringIn(listOf(id))) } }
         waitForChooser("Boris")
         compose.onNodeWithText("Hall").performClick()
+        // Asked as the plant's light, not the spot's.
+        compose.onNodeWithText(s(R.string.bring_in_light, "Boris")).assertExists()
+        compose.onNodeWithText(s(R.string.wizard_light)).assertDoesNotExist()
         compose.onNode(hasText(s(R.string.wizard_light_low)) and isSelected()).assertExists()
         compose.onNodeWithText(s(R.string.wizard_light_high)).performScrollTo().performClick()
         compose.onNodeWithText(s(R.string.spot_put_here)).performScrollTo().performClick()

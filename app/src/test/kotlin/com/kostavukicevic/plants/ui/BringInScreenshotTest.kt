@@ -76,7 +76,7 @@ class BringInScreenshotTest(private val dark: Boolean, private val fontScale: Fl
     @Test
     fun chooserWithTwoSavedSpots() = capture("bring_in_chooser") {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.grid * 2)) {
-            BringInChooser(listOf(hall, kitchen), "Indoors", ownLight = null, onSpot = { _, _ -> }, onChange = {}, onNewSpot = { _, _, _ -> })
+            BringInChooser("Boris", listOf(hall, kitchen), "Indoors", ownLight = null, onSpot = { _, _ -> }, onChange = {}, onNewSpot = { _, _, _ -> })
         }
     }
 
@@ -84,14 +84,14 @@ class BringInScreenshotTest(private val dark: Boolean, private val fontScale: Fl
     @Test
     fun lightStep() = capture("bring_in_light_step") {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.grid * 2)) {
-            BringInChooser(listOf(hall, kitchen), "Indoors", ownLight = null, onSpot = { _, _ -> }, onChange = {}, onNewSpot = { _, _, _ -> }, startSpot = hall.id)
+            BringInChooser("Boris", listOf(hall, kitchen), "Indoors", ownLight = null, onSpot = { _, _ -> }, onChange = {}, onNewSpot = { _, _, _ -> }, startSpot = hall.id)
         }
     }
 
     @Test
     fun newSpot() = capture("bring_in_new_spot") {
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.grid * 2)) {
-            BringInChooser(emptyList(), "Indoors", ownLight = null, onSpot = { _, _ -> }, onChange = {}, onNewSpot = { _, _, _ -> }, startAdding = true)
+            BringInChooser("Boris", emptyList(), "Indoors", ownLight = null, onSpot = { _, _ -> }, onChange = {}, onNewSpot = { _, _, _ -> }, startAdding = true)
         }
     }
 

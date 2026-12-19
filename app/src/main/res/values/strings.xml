@@ -159,6 +159,8 @@
     <string name="spot_name_optional">Name (optional)</string>
     <!-- Stores the new spot and that the plant is in it. -->
     <string name="spot_put_here">Brought in here</string>
+    <!-- The light asked for a saved spot just picked; the answer is the plant's own light. %1$s is the plant's name, e.g. "How much light does Boris get here?". -->
+    <string name="bring_in_light">How much light does %1$s get here?</string>
     <!-- Under the light asked for a saved spot just picked: back to the list of spots. -->
     <string name="spot_other">Another spot</string>
     <!-- The default name of a first new indoor spot. -->
