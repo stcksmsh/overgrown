@@ -967,6 +967,23 @@ class NotificationsTest {
         assertEquals(listOf("prompt-$fern-$fri", "reminder-$orchid-$fri"), jobsOn(plants, listOf(fri)))
     }
 
+    @Test
+    fun aTripLeavingInFiveDaysStillPostsTodaysPrompt() {
+        allow()
+        val real = runBlocking { g.garden.today() }
+        val toFriday = ((DayOfWeek.FRIDAY.isoDayNumber - real.dayOfWeek.isoDayNumber) % 7 + 7) % 7 + if (real.dayOfWeek == DayOfWeek.FRIDAY) 7 else 0
+        val fern = plant(g, "Fern", place(g, "Hall"))
+        passDays(toFriday + 1)
+        val today = runBlocking { g.garden.today() }
+        assertTrue(runBlocking { g.garden.status(fern) }!!.today.isPrompt())
+        runBlocking {
+            g.settings.setReminderTime(hoursAgo(1))
+            g.garden.setAway(AwayPeriod(today.plus(DatePeriod(days = 5)), today.plus(DatePeriod(days = 8))))
+            g.scheduler.runPrompt(fern)
+        }
+        assertTrue(g.scheduler.promptPosted(fern, today))
+    }
+
     // ---- Before you go -----------------------------------------------------------------
 
     private fun before(): Notification? = nm.getNotification(Notifier.BEFORE_TAG, 0)

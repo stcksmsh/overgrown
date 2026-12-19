@@ -219,7 +219,7 @@ internal fun helpWhy(severity: AlertType): Int = when (severity) {
     AlertType.WATERLOGGING -> R.string.help_why_wet
 }
 
-private val TENDER_STEPS = listOf(R.string.help_step_bring_in, R.string.help_step_cover, R.string.help_step_uncover, R.string.help_step_indoor_spot)
+private val TENDER_STEPS = listOf(R.string.help_step_bring_in, R.string.help_step_cover, R.string.help_step_indoor_spot)
 
 private val ROOT_STEPS = listOf(
     R.string.help_step_wall,

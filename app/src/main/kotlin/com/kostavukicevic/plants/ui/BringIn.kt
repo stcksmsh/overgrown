@@ -247,7 +247,7 @@ internal fun BringInChooser(
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.cardGap)) {
         Text(stringResource(R.string.spot_new), style = Type.cardTitle, color = colors.ink)
         WarmthChoice(warmth) { warmth = it }
-        LightChoice(light.name) { light = LightClass.valueOf(it) }
+        LightChoice(light.name, stringResource(R.string.bring_in_light, plantName)) { light = LightClass.valueOf(it) }
         OutlinedTextField(
             name, { name = it },
             label = { Text(stringResource(R.string.spot_name_optional)) },

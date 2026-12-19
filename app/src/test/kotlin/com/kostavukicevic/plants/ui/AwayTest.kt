@@ -5,6 +5,8 @@ import androidx.activity.ComponentActivity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -179,6 +181,22 @@ class AwayTest {
         tap(hasText(s(R.string.away_cancel)))
         waitStored(null)
         waitGone(s(R.string.away_upcoming, "Sunday", "Sun 6 Dec"))
+    }
+
+    @Test
+    fun laterStaysSelectedForTheChosenDayAndASecondTapFoldsTheDaysAway() {
+        garden("10:00")
+        openSheet()
+        val later = hasText(s(R.string.away_leaving_later))
+        tap(later)
+        waitFor("Sun 6 Dec")
+        tap(hasText("Sun") and radio)
+        compose.onNode(later).assertIsSelected()
+        tap(later)
+        // The leave days fold away; the chosen leave day is still the one, so Later stays selected.
+        compose.waitUntil(10_000) { compose.onAllNodes(radio).fetchSemanticsNodes().size == 3 }
+        compose.onNode(later).assertIsSelected()
+        compose.onNode(hasText(s(R.string.away_leaving_today))).assertIsNotSelected()
     }
 
     @Test
