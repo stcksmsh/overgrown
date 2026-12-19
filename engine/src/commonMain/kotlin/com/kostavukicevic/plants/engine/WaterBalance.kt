@@ -2,6 +2,7 @@
 package com.kostavukicevic.plants.engine
 
 import com.kostavukicevic.plants.engine.Coefficients as C
+import kotlinx.datetime.LocalDate
 import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.max
@@ -106,6 +107,23 @@ object WaterBalance {
     fun indoorLightTerm(lux: Double, photoperiodHours: Double): Double =
         max(C.INDOOR_LIGHT_TERM_FLOOR, (dailyLightIntegral(lux, photoperiodHours) / referenceDli).pow(C.INDOOR_LIGHT_EXPONENT))
 
+    /**
+     * The hours of light at the set level that give [date]'s daily light integral indoors (D141): the day length on the
+     * day the light was set, times the window curve's ratio between [date] and that day, held within
+     * [Coefficients.WINDOW_LIGHT_RATIO_MAX]. On the day the light was set the ratio is exactly 1, so the light term is
+     * the day-length one and nothing jumps when the light is set or changed. A place with no set day, and any day before
+     * the set day, keeps [date]'s day length, so a replay up to the set day is what it was before. A light set in polar night, where the day length is zero, takes the day length at
+     * [Coefficients.WINDOW_LATITUDE_LIMIT_DEG] instead, so it is not dark all year.
+     */
+    fun indoorLightHours(place: Place.Indoor, date: LocalDate): Double {
+        val lat = place.latitudeDeg
+        val set = place.lightSetOn?.takeIf { it <= date } ?: return Solar.dayLengthHours(lat, date.dayOfYear)
+        val ratio = Solar.windowLight(lat, date.dayOfYear, place.windowFacing) / Solar.windowLight(lat, set.dayOfYear, place.windowFacing)
+        val setHours = Solar.dayLengthHours(lat, set.dayOfYear).takeIf { it > 0 }
+            ?: Solar.dayLengthHours(lat.coerceIn(-C.WINDOW_LATITUDE_LIMIT_DEG, C.WINDOW_LATITUDE_LIMIT_DEG), set.dayOfYear)
+        return setHours * ratio.coerceIn(1 / C.WINDOW_LIGHT_RATIO_MAX, C.WINDOW_LIGHT_RATIO_MAX)
+    }
+
     private fun bounded(x: Double) = x.coerceIn(1 - C.INDOOR_TERM_BOUND, 1 + C.INDOOR_TERM_BOUND)
 
     /** Saturation vapour pressure, kPa (FAO-56 eq. 11). */
@@ -128,7 +146,7 @@ object WaterBalance {
 
     /**
      * Indoor use, ml/day: reference use x canopy ratio x light x temperature x humidity x material x K.
-     * No season factor: day length and temperature already carry the season.
+     * No season factor: the light's seasonal curve ([indoorLightHours]) and temperature already carry the season.
      */
     fun indoorUseMl(place: Place.Indoor, canopyAreaM2: Double, material: PotMaterial, k: Double, photoperiodHours: Double): Double {
         val lux = place.lux ?: typicalLux(place.lightClass)
@@ -142,10 +160,7 @@ object WaterBalance {
         val canopy = canopyAreaM2(plant.canopyWidthCm)
         val base = when (val place = plant.place) {
             is Place.Outdoor -> outdoorUseMl(et0Mm(day, place.latitudeDeg), canopy, plant.pot.material, k)
-            is Place.Indoor -> indoorUseMl(
-                place, canopy, plant.pot.material, k,
-                Solar.dayLengthHours(place.latitudeDeg, day.date.dayOfYear),
-            )
+            is Place.Indoor -> indoorUseMl(place, canopy, plant.pot.material, k, indoorLightHours(place, day.date))
         }
         return base * plant.profile.waterUseFactor * dryingUseShare(plant)
     }

@@ -19,6 +19,7 @@ SITES = {
     "belgrade": (44.82, 20.46),   # continental, the owner's balcony
     "seville": (37.39, -5.98),    # hot, dry summer
     "edinburgh": (55.95, -3.19),  # cool, wet, windy
+    "sydney": (-33.87, 151.21),   # southern hemisphere, so north windows get the sun (D141)
 }
 START, END = "2015-01-01", "2024-12-31"
 DAILY = [

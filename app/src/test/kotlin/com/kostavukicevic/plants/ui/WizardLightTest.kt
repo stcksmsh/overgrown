@@ -4,6 +4,8 @@ package com.kostavukicevic.plants.ui
 import android.hardware.Sensor
 import android.hardware.SensorManager
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -11,6 +13,7 @@ import androidx.compose.ui.test.performTextInput
 import com.kostavukicevic.plants.R
 import com.kostavukicevic.plants.data.PlaceEntity
 import com.kostavukicevic.plants.data.PlantEntity
+import com.kostavukicevic.plants.engine.WindowFacing
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
@@ -20,6 +23,8 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.shadows.SensorEventBuilder
 import org.robolectric.shadows.ShadowSensor
+import kotlin.math.cos
+import kotlin.math.sin
 
 /** Light belongs to the plant (D87): measuring and choosing it in the wizard. */
 @RunWith(RobolectricTestRunner::class)
@@ -165,5 +170,98 @@ class WizardLightTest : WizardTestSupport() {
         assertEquals("HIGH", p.lightClass)
         assertNull(p.lux)
         assertNull(places().single().lightClass)
+    }
+    /** D141: the window's direction is asked with the light, Not sure to start, and saved with the plant. */
+    @Test
+    fun theWindowStartsNotSureAndSouthIsSavedAndShownAgain() {
+        val id = litPlant(litRoom, "HIGH")
+        editToExposure(id)
+        compose.onNodeWithText(s(R.string.window_facing)).performScrollTo().assertExists()
+        compose.onNode(hasText(s(R.string.window_not_sure)) and isSelected()).assertExists()
+        tap(R.string.window_south)
+        saveAndWait()
+        assertEquals("SOUTH", plants().single().windowFacing)
+    }
+
+    @Test
+    fun aSavedWindowIsShownWhenEditingAndNotSureClearsIt() {
+        val id = litPlant(litRoom, "HIGH")
+        runBlocking { g.garden.savePlant(g.garden.plant(id)!!.copy(windowFacing = "SOUTH")) }
+        editToExposure(id)
+        compose.onNode(hasText(s(R.string.window_south)) and isSelected()).performScrollTo().assertExists()
+        tap(R.string.window_not_sure)
+        saveAndWait()
+        assertNull(plants().single().windowFacing)
+    }
+
+    @Test
+    fun withoutARotationSensorThereIsNoCompass() {
+        val id = litPlant(litRoom, "HIGH")
+        editToExposure(id)
+        compose.onNodeWithText(s(R.string.window_facing)).performScrollTo().assertExists()
+        compose.onNodeWithText(s(R.string.compass_use)).assertDoesNotExist()
+    }
+
+    /** Lays the phone flat with its top at [headingDeg] clockwise from north, taps "Use compass" and saves. */
+    private fun compassAt(headingDeg: Double, expected: Int): String? {
+        val sensor = ShadowSensor.newInstance(Sensor.TYPE_ROTATION_VECTOR)
+        val manager = shadowOf(compose.activity.getSystemService(SensorManager::class.java))
+        manager.addSensor(sensor)
+        val id = litPlant(litRoom, "HIGH")
+        editToExposure(id)
+        val use = compose.onNodeWithText(s(R.string.compass_use)).performScrollTo()
+        compose.mainClock.autoAdvance = false
+        use.performClick()
+        compose.mainClock.advanceTimeBy(300)
+        // A turn by -heading about the screen's normal points the phone's top at heading, clockwise from north.
+        val half = Math.toRadians(-headingDeg) / 2
+        val flat = floatArrayOf(0f, 0f, sin(half).toFloat(), cos(half).toFloat())
+        val reading = SensorEventBuilder.newBuilder().setSensor(sensor).setValues(flat).build()
+        compose.runOnUiThread { manager.sendSensorEventToListeners(reading) }
+        compose.mainClock.advanceTimeBy(1_500)
+        compose.mainClock.autoAdvance = true
+        compose.onNode(hasText(s(expected)) and isSelected()).assertExists()
+        compose.onNodeWithText(s(R.string.compass_result, s(expected))).assertExists()
+        saveAndWait()
+        return plants().single().windowFacing
+    }
+
+    @Test
+    fun theCompassAtAHeadingOf170PicksSouth() = assertEquals("SOUTH", compassAt(170.0, R.string.window_south))
+
+    /** East and West are mirror images, so a heading of 80 also checks the compass is not turned the wrong way. */
+    @Test
+    fun theCompassAtAHeadingOf80PicksEast() = assertEquals("EAST", compassAt(80.0, R.string.window_east))
+
+    /** D141: a light check counts as the light set that day, even when it suggests the class already chosen. */
+    @Test
+    fun aLightCheckSetsTheLightOnThatDay() {
+        val sensor = addLightSensor()
+        val id = litPlant(litRoom, "HIGH")
+        runBlocking { g.garden.savePlant(g.garden.plant(id)!!.copy(lightSetOn = "2020-01-01")) }
+        assertEquals("2020-01-01", plants().single().lightSetOn)
+        editToExposure(id)
+        val check = compose.onNodeWithText(s(R.string.light_check)).performScrollTo()
+        compose.mainClock.autoAdvance = false
+        check.performClick()
+        compose.mainClock.advanceTimeBy(500)
+        val reading = SensorEventBuilder.newBuilder().setSensor(sensor).setValues(floatArrayOf(6_000f)).build()
+        compose.runOnUiThread { shadowOf(compose.activity.getSystemService(SensorManager::class.java)).sendSensorEventToListeners(reading) }
+        compose.mainClock.advanceTimeBy(3_500)
+        compose.mainClock.autoAdvance = true
+        compose.onNodeWithText(s(R.string.wizard_light_high)).assertIsSelected()
+        saveAndWait()
+        assertEquals(g.garden.today().toString(), plants().single().lightSetOn)
+    }
+
+    @Test
+    fun aHeadingGoesToTheNearestOfTheFour() {
+        assertEquals(WindowFacing.SOUTH, facingOf(170.0))
+        assertEquals(WindowFacing.NORTH, facingOf(-30.0))
+        assertEquals(WindowFacing.NORTH, facingOf(359.0))
+        assertEquals(WindowFacing.WEST, facingOf(250.0))
+        // Exactly between two: the next one clockwise.
+        assertEquals(WindowFacing.EAST, facingOf(45.0))
+        assertEquals(WindowFacing.NORTH, facingOf(315.0))
     }
 }

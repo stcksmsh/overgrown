@@ -155,11 +155,12 @@ fun BringInScreen(plantIds: List<Long>, onBack: () -> Unit, onChange: (Long) -> 
     Page(stringResource(R.string.bring_in_where_named, current?.plant?.name ?: ""), onBack = onBack) {
         val s = current ?: return@Page
         val all = places ?: return@Page
-        fun put(light: LightClass, placeId: suspend () -> Long) {
+        fun put(light: LightClass, facing: String?, placeId: suspend () -> Long) {
             if (s.plant.id in stored) return
             stored += s.plant.id
             g.scope.launch {
-                g.garden.plant(s.plant.id)?.let { g.garden.savePlant(it.copy(lightClass = light.name)) }
+                // Answered again at this spot, so the light counts as set today even when it is the same as before (D141).
+                g.garden.plant(s.plant.id)?.let { g.garden.savePlant(it.copy(lightClass = light.name, windowFacing = facing), confirmedLight = true) }
                 g.scheduler.broughtIn(s.plant.id, placeId()); g.scheduler.reschedule(); g.changed()
             }
         }
@@ -168,10 +169,11 @@ fun BringInScreen(plantIds: List<Long>, onBack: () -> Unit, onChange: (Long) -> 
             spots = all.filter { !it.outdoor }.sortedByDescending { it.id == last },
             newSpotName = newSpotName(c, all.map { it.name }),
             ownLight = s.plant.lightClass?.let { n -> LightClass.entries.find { it.name == n } },
-            onSpot = { p, light -> put(light) { p.id } },
+            ownFacing = s.plant.windowFacing,
+            onSpot = { p, light, facing -> put(light, facing) { p.id } },
             onChange = { onChange(it.id) },
-            onNewSpot = { name, warmth, light ->
-                put(light) {
+            onNewSpot = { name, warmth, light, facing ->
+                put(light, facing) {
                     g.garden.savePlace(
                         PlaceEntity(name = name, outdoor = false, latitude = s.place.latitude, longitude = s.place.longitude, warmth = warmth.name),
                     )
@@ -192,7 +194,8 @@ internal fun newSpotName(c: Context, taken: Collection<String>): String =
  * and the plant's light by taps, Warm to start; the name is optional and defaults to [newSpotName]. With no spot yet
  * only "New spot" shows. A tap on a saved spot asks the plant's light there before it is stored. The light starts at
  * the plant's own [ownLight] from an earlier stay, else the light the spot stored before light became the plant's,
- * else Medium, so one more tap keeps the plan as it was (D136).
+ * else Medium, so one more tap keeps the plan as it was (D136). The window's direction, asked with the light, starts at
+ * the plant's own [ownFacing] from an earlier stay, else Not sure (D141).
  */
 @Composable
 internal fun BringInChooser(
@@ -200,9 +203,10 @@ internal fun BringInChooser(
     spots: List<PlaceEntity>,
     newSpotName: String,
     ownLight: LightClass?,
-    onSpot: (PlaceEntity, LightClass) -> Unit,
+    onSpot: (PlaceEntity, LightClass, String?) -> Unit,
     onChange: (PlaceEntity) -> Unit,
-    onNewSpot: (String, Warmth, LightClass) -> Unit,
+    onNewSpot: (String, Warmth, LightClass, String?) -> Unit,
+    ownFacing: String? = null,
     key: Long = 0,
     startAdding: Boolean = false,
     startSpot: Long? = null,
@@ -211,13 +215,15 @@ internal fun BringInChooser(
     var picked by rememberSaveable(key) { mutableStateOf(startSpot) }
     fun startLight(p: PlaceEntity?) = ownLight ?: p?.lightClass?.let { n -> LightClass.entries.find { it.name == n } } ?: LightClass.MEDIUM
     var light by rememberSaveable(key) { mutableStateOf(startLight(spots.find { it.id == startSpot })) }
+    var facing by rememberSaveable(key) { mutableStateOf(ownFacing) }
     val spot = spots.find { it.id == picked }
     if (spot != null) {
         // The light step, on the page as New spot is: the plant's light at the spot just picked.
         Column(verticalArrangement = Arrangement.spacedBy(Spacing.cardGap)) {
             Text(spot.name, style = Type.cardTitle, color = colors.ink)
             LightChoice(light.name, stringResource(R.string.bring_in_light, plantName)) { light = LightClass.valueOf(it) }
-            PrimaryButton(stringResource(R.string.spot_put_here), onClick = { onSpot(spot, light) }, Modifier.fillMaxWidth())
+            WindowFacingChoice(facing) { facing = it }
+            PrimaryButton(stringResource(R.string.spot_put_here), onClick = { onSpot(spot, light, facing) }, Modifier.fillMaxWidth())
             SecondaryButton(stringResource(R.string.spot_other), onClick = { picked = null }, Modifier.fillMaxWidth())
         }
         return
@@ -249,6 +255,7 @@ internal fun BringInChooser(
         Text(stringResource(R.string.spot_new), style = Type.cardTitle, color = colors.ink)
         WarmthChoice(warmth) { warmth = it }
         LightChoice(light.name, stringResource(R.string.bring_in_light, plantName)) { light = LightClass.valueOf(it) }
+        WindowFacingChoice(facing) { facing = it }
         OutlinedTextField(
             name, { name = it },
             label = { Text(stringResource(R.string.spot_name_optional)) },
@@ -256,7 +263,7 @@ internal fun BringInChooser(
             modifier = Modifier.fillMaxWidth(),
         )
         // Warm is what the engine assumes for an indoor place, so with the light preselected one tap stores the spot and the plant in it.
-        PrimaryButton(stringResource(R.string.spot_put_here), onClick = { onNewSpot(name.trim().ifEmpty { newSpotName }, warmth, light) }, Modifier.fillMaxWidth())
+        PrimaryButton(stringResource(R.string.spot_put_here), onClick = { onNewSpot(name.trim().ifEmpty { newSpotName }, warmth, light, facing) }, Modifier.fillMaxWidth())
     }
 }
 
