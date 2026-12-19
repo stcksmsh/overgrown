@@ -76,7 +76,7 @@ data class TruthPlant(
 
     companion object {
         fun draw(plant: Plant, rng: Random): TruthPlant {
-            val terracotta = plant.pot.material == PotMaterial.UNGLAZED_TERRACOTTA
+            val terracotta = plant.pot.material == PotMaterial.UNGLAZED_TERRACOTTA || plant.pot.material == PotMaterial.POROUS
             val place = plant.place
             val capture = when ((place as? Place.Outdoor)?.rainExposure) {
                 RainExposure.OPEN -> rng.uniform(0.6, 1.0)
