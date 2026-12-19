@@ -85,7 +85,8 @@ class SurfaceEvaporationTest {
         assertEquals(0.0, Engine.apply(plant, dry, Event.Watered(dec1, ranOutOfBottom = true)).surface, 1e-12)
         val partly = Engine.apply(plant, dry, Event.Watered(dec1, ranOutOfBottom = false))
         assertEquals(0.0, partly.surfaceDepletion, 1e-12)
-        assertEquals(Coefficients.PARTIAL_WATERING_DEPLETION, partly.surface, 1e-12)
+        assertEquals(partly.depletion, partly.surface, 1e-12)
+        assertTrue(partly.depletion > 0.0)
     }
 
     /** A check-in adds no water: the top keeps its state, read no wetter than the pot. */

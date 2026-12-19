@@ -7,7 +7,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
- * D112 and D117: only indoor plants left to dry get the drying shares, half the bucket and a lower share of
+ * D112, D117 and D142: only indoor plants left to dry get the drying shares, a smaller bucket and a lower share of
  * use; every other plant keeps the pot-only bucket and use.
  */
 class DryingShareTest {
@@ -47,8 +47,19 @@ class DryingShareTest {
     }
 
     @Test
-    fun indoorPlantsLeftToDryGetHalfTheBucketAndTheirUseShare() {
-        listOf(WaterStrategy.DRY_OUT_FULLY, WaterStrategy.DRY_TOP_PART)
-            .forEach { assertShare(0.5, Coefficients.INDOOR_DRYING_USE_SHARE, plant(it, indoorPlace)) }
+    fun indoorPlantsLeftToDryTheirTopGetHalfTheBucketAndTheirUseShare() {
+        assertShare(0.5, Coefficients.INDOOR_DRYING_USE_SHARE, plant(WaterStrategy.DRY_TOP_PART, indoorPlace))
+    }
+
+    /** D142: a mix dried fully re-wets less from one watering, so the bucket share is lower; the use share is the same. */
+    @Test
+    fun indoorPlantsLeftToDryFullyGetALowerBucketShare() {
+        assertShare(0.44, Coefficients.INDOOR_DRYING_USE_SHARE, plant(WaterStrategy.DRY_OUT_FULLY, indoorPlace))
+    }
+
+    /** D142 does not lower the D127 use ceiling of a plant left to dry fully. */
+    @Test
+    fun plantsLeftToDryShareOneUseCeiling() {
+        assertEquals(WaterBalance.kMax(plant(WaterStrategy.DRY_TOP_PART, indoorPlace)), WaterBalance.kMax(plant(WaterStrategy.DRY_OUT_FULLY, indoorPlace)), 1e-12)
     }
 }

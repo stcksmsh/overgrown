@@ -7,6 +7,7 @@ import com.kostavukicevic.plants.engine.PotMaterial
 import com.kostavukicevic.plants.engine.RainExposure
 import com.kostavukicevic.plants.engine.Solar
 import com.kostavukicevic.plants.engine.WaterBalance
+import com.kostavukicevic.plants.engine.WaterStrategy
 import kotlinx.datetime.LocalDate
 import kotlin.math.PI
 import kotlin.math.cos
@@ -110,9 +111,9 @@ data class TruthPlant(
                 lightExponent = rng.uniform(0.75, 0.95),
                 indoorUseMultiplier = exp(rng.gaussian() * 0.4),
                 // Drawn after the draws older than it and only where it applies, so the other plants keep their
-                // draws. Wider than and centred above the engine's INDOOR_DRYING_SHARE, so the engine is not graded
-                // against itself.
-                rewettingShare = if (dries) rng.uniform(0.4, 1.0) else 1.0,
+                // draws. Wider than and centred above the engine's drying shares, so the engine is not graded
+                // against itself. A plant left to dry fully reaches down to 0.3, below the field pot that kept 0.35 (D142).
+                rewettingShare = if (dries) rng.uniform(if (plant.profile.waterStrategy == WaterStrategy.DRY_OUT_FULLY) 0.3 else 0.4, 1.0) else 1.0,
                 // Sim assumption, not a FACT (D113, recentred in D117). Indoor pots left to dry used about a third of
                 // what the 73 ml study level predicts: field pots P (31 g/day wet against 96 predicted) and S (4.5
                 // against 14), D107. Since D117 the truth's 31 g/day for P is uptake plus surface evaporation (about

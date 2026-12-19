@@ -27,21 +27,29 @@ object WaterBalance {
     /** The saturated reservoir of the pot alone, before what a watering restores for this plant. */
     fun capacityMl(pot: Pot): Double = pot.substrateVolumeL * 1000 * availableWaterFraction(pot)
 
-    /** Share of the reservoir for this plant: [Coefficients.INDOOR_DRYING_SHARE] or 1. */
+    /**
+     * Share of the reservoir a drained watering restores for this plant indoors: [Coefficients.INDOOR_DRY_OUT_FULLY_SHARE]
+     * for a plant left to dry fully, [Coefficients.INDOOR_DRYING_SHARE] for one left to dry its top part, else 1 (D142).
+     */
     fun dryingShare(plant: Plant): Double {
-        val drying = plant.profile.waterStrategy == WaterStrategy.DRY_OUT_FULLY || plant.profile.waterStrategy == WaterStrategy.DRY_TOP_PART
-        return if (plant.place is Place.Indoor && drying) C.INDOOR_DRYING_SHARE else 1.0
+        if (plant.place !is Place.Indoor) return 1.0
+        return when (plant.profile.waterStrategy) {
+            WaterStrategy.DRY_OUT_FULLY -> C.INDOOR_DRY_OUT_FULLY_SHARE
+            WaterStrategy.DRY_TOP_PART -> C.INDOOR_DRYING_SHARE
+            else -> 1.0
+        }
     }
 
     /** Share of the reference use for this plant: [Coefficients.INDOOR_DRYING_USE_SHARE] where [dryingShare] applies, else 1. */
     fun dryingUseShare(plant: Plant): Double = if (dryingShare(plant) < 1.0) C.INDOOR_DRYING_USE_SHARE else 1.0
 
     /**
-     * Upper clamp on this plant's learned K: [Coefficients.K_MAX] scaled by [dryingShare] / [dryingUseShare] (D127),
-     * so learned use can reach K_MAX x [dryingShare] of the reference (1.5x indoors when left to dry), as before D117.
-     * Plants whose use share is 1 keep [Coefficients.K_MAX].
+     * Upper clamp on this plant's learned K: [Coefficients.K_MAX] scaled by [Coefficients.INDOOR_DRYING_SHARE] /
+     * [dryingUseShare] (D127), so learned use can reach K_MAX x [Coefficients.INDOOR_DRYING_SHARE] of the reference
+     * (1.5x indoors when left to dry), as before D117. The smaller bucket of a plant left to dry fully (D142) does not
+     * lower its use ceiling. Plants whose use share is 1 keep [Coefficients.K_MAX].
      */
-    fun kMax(plant: Plant): Double = C.K_MAX * dryingShare(plant) / dryingUseShare(plant)
+    fun kMax(plant: Plant): Double = if (dryingUseShare(plant) < 1.0) C.K_MAX * C.INDOOR_DRYING_SHARE / dryingUseShare(plant) else C.K_MAX
 
     /** The bucket the engine draws on for this plant, ml. */
     fun capacityMl(plant: Plant): Double = capacityMl(plant.pot) * dryingShare(plant)
