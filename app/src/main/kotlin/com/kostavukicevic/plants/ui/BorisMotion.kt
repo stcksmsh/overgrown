@@ -40,7 +40,7 @@ internal data class BorisPivots(val eyeY: Float, val potTop: Float, val potCx: F
 internal fun borisPivots(@DrawableRes id: Int): BorisPivots? = when (id) {
     R.drawable.boris_front -> BorisPivots(eyeY = 317f, potTop = 541f, potCx = 366f)
     R.drawable.boris_question -> BorisPivots(eyeY = 306f, potTop = 529f, potCx = 310f)
-    R.drawable.boris_explaining -> BorisPivots(eyeY = 324f, potTop = 541f, potCx = 366f)
+    R.drawable.boris_explaining -> BorisPivots(eyeY = 321f, potTop = 541f, potCx = 366f)
     else -> null
 }
 

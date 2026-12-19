@@ -2,6 +2,7 @@
 package com.kostavukicevic.plants.ui
 
 import android.graphics.Bitmap
+import android.graphics.Color
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
@@ -14,6 +15,7 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
 import com.kostavukicevic.plants.LocalBoris
 import com.kostavukicevic.plants.R
@@ -141,6 +143,21 @@ class BorisMotionTest {
     fun atRestTheMovingExplainingPoseIsPixelForPixelTheStill() {
         val (moving, still) = sideBySide(R.drawable.boris_explaining, 0f, 1f)
         assertTrue(moving.sameAs(still))
+    }
+
+    @Test
+    fun theExplainingFaceHasLevelEyesAndTheRightBrowRaised() {
+        compose.setContent { OvergrownTheme { BorisPose(R.drawable.boris_explaining, Modifier.size(240.dp)) } }
+        val bitmap = compose.onRoot().captureToImage().asAndroidBitmap()
+        // The art is 720 units drawn at 240 px, so a unit is a third of a pixel.
+        fun dark(x: Int, y: Int): Boolean {
+            val c = bitmap.getPixel(x / 3, y / 3)
+            return Color.red(c) < 70 && Color.green(c) < 70 && Color.blue(c) < 70
+        }
+        assertTrue("left eye", dark(301, 322))
+        assertTrue("right eye level with the left", dark(412, 320))
+        assertFalse("no right eye on the old low line", dark(412, 348))
+        assertTrue("right brow raised", dark(410, 266))
     }
 
     @Test

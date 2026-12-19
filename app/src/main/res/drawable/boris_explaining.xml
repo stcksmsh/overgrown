@@ -27,17 +27,17 @@
     </group>
     <group android:name="sway_eyes">
         <group android:name="blink">
-            <path android:pathData="M279.3 326 A15.7 15.7 0 1 0 310.7 326 A15.7 15.7 0 1 0 279.3 326 Z"
+            <path android:pathData="M284 322 A17 17 0 1 0 318 322 A17 17 0 1 0 284 322 Z"
                 android:fillColor="#1A1E1C" />
-            <path android:pathData="M267.5 307 L323 301"
+            <path android:pathData="M275 294 Q297 287 320 291"
                 android:strokeColor="#1A1E1C"
-                android:strokeWidth="7"
+                android:strokeWidth="6"
                 android:strokeLineCap="round" />
-            <path android:pathData="M390.3 335.5 A15.7 15.7 0 1 0 421.7 335.5 A15.7 15.7 0 1 0 390.3 335.5 Z"
+            <path android:pathData="M395 320 A17 17 0 1 0 429 320 A17 17 0 1 0 395 320 Z"
                 android:fillColor="#1A1E1C" />
-            <path android:pathData="M379.5 300.5 L430 303.5"
+            <path android:pathData="M386 277 Q410 260 433 273"
                 android:strokeColor="#1A1E1C"
-                android:strokeWidth="7"
+                android:strokeWidth="6.5"
                 android:strokeLineCap="round" />
         </group>
     </group>
