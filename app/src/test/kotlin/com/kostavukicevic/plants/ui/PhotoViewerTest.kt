@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.kostavukicevic.plants.ui
 
+import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasAnyAncestor
@@ -26,6 +30,7 @@ import com.kostavukicevic.plants.R
 import com.kostavukicevic.plants.Texts
 import com.kostavukicevic.plants.data.EventEntity
 import com.kostavukicevic.plants.data.GardenDb
+import com.kostavukicevic.plants.data.PhotoEntity
 import com.kostavukicevic.plants.data.PlaceEntity
 import com.kostavukicevic.plants.data.PlantEntity
 import com.kostavukicevic.plants.engine.WaterStrategy
@@ -34,6 +39,7 @@ import com.kostavukicevic.plants.ui.theme.OvergrownTheme
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
@@ -43,6 +49,10 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.io.File
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Photos have their own card on the plant screen, apart from the history, and open full screen: newest first, swiped
@@ -225,6 +235,85 @@ class PhotoViewerTest {
         waitFor(hasText(s(R.string.photo_unreadable)) and inViewer)
         compose.onNodeWithTag(PHOTO_VIEWER_TAG).performTouchInput { swipeLeft() }
         waitFor(shownDate(middle))
+    }
+
+    /** Holds the viewer's screen-size decode until released, so a test sees the page while it is still decoding. */
+    private val release = CountDownLatch(1)
+    private val heldDone = AtomicInteger()
+    private val held: (File, Int) -> Bitmap? = { f, side ->
+        release.await(15, TimeUnit.SECONDS)
+        thumbnail(f, side).also { heldDone.incrementAndGet() }
+    }
+
+    @After
+    fun releaseDecodes() = release.countDown()
+
+    private fun onePhoto(): List<PhotoEntity> = runBlocking {
+        g.garden.addPhoto(plantId, testPhoto(), newest)
+        g.garden.photos(plantId).first()
+    }
+
+    private val viewerImage = hasTestTag(VIEWER_IMAGE_TAG)
+    private val spinner = hasTestTag(VIEWER_LOADING_TAG)
+
+    private fun nodes(m: SemanticsMatcher) = compose.onAllNodes(m, useUnmergedTree = true).fetchSemanticsNodes().size
+
+    @Test
+    fun theViewerDrawsWhatTheCardDecodedBeforeTheSharpPhotoIsReady() {
+        val photos = onePhoto()
+        var open by mutableStateOf(false)
+        compose.setContent {
+            OvergrownTheme {
+                if (open) {
+                    PhotoViewer(photos, photos.first().id, null, g.garden::photoFile, onUse = {}, onDelete = {}, onClose = {}, decode = held)
+                } else {
+                    PlantScreen(plantId, onBack = {}, onEdit = {})
+                }
+            }
+        }
+        waitFor(cardImage(newest))
+        open = true
+        compose.waitForIdle()
+        // The full decode is still held, so the image on the page is the card's.
+        assertEquals(0, heldDone.get())
+        assertEquals(1, nodes(viewerImage and inViewer))
+        assertEquals(0, nodes(spinner))
+        release.countDown()
+        compose.waitUntil(15_000) { heldDone.get() == 1 }
+        compose.waitForIdle()
+        assertEquals(1, nodes(viewerImage and inViewer))
+    }
+
+    @Test
+    fun aSlowLoadShowsTheSpinnerOnlyAfterTheDelayAndUntilThePhotoArrives() {
+        val photos = onePhoto()
+        compose.mainClock.autoAdvance = false
+        compose.setContent {
+            OvergrownTheme { PhotoViewer(photos, photos.first().id, null, g.garden::photoFile, onUse = {}, onDelete = {}, onClose = {}, decode = held) }
+        }
+        compose.mainClock.advanceTimeBy(VIEWER_SPINNER_DELAY_MS - 50)
+        // Nothing decoded this photo before, so there is no preview, and it is too soon for a spinner.
+        assertEquals(0, nodes(viewerImage))
+        assertEquals(0, nodes(spinner))
+        compose.mainClock.advanceTimeBy(100)
+        assertEquals(1, nodes(spinner))
+        release.countDown()
+        compose.mainClock.autoAdvance = true
+        waitFor(viewerImage)
+        assertEquals(0, nodes(spinner))
+    }
+
+    @Test
+    fun aMissingFileShowsThePlaceholderAndNoSpinner() {
+        val gone = PhotoEntity(id = 1, plantId = plantId, date = newest.toString(), file = "gone.jpg")
+        compose.setContent {
+            OvergrownTheme { PhotoViewer(listOf(gone), gone.id, null, g.garden::photoFile, onUse = {}, onDelete = {}, onClose = {}) }
+        }
+        waitFor(hasText(s(R.string.photo_missing)) and inViewer)
+        compose.mainClock.advanceTimeBy(VIEWER_SPINNER_DELAY_MS * 3)
+        compose.waitForIdle()
+        assertEquals(0, nodes(spinner))
+        assertEquals(0, nodes(viewerImage))
     }
 
     @Test

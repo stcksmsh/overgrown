@@ -2,6 +2,7 @@
 package com.kostavukicevic.plants.ui
 
 import android.content.res.Resources
+import android.graphics.Bitmap
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -17,12 +18,16 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -42,11 +47,17 @@ import com.kostavukicevic.plants.data.PhotoEntity
 import com.kostavukicevic.plants.ui.theme.Spacing
 import com.kostavukicevic.plants.ui.theme.Type
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
 import java.io.File
 
 internal const val PHOTO_VIEWER_TAG = "photo_viewer"
+internal const val VIEWER_IMAGE_TAG = "photo_viewer_image"
+internal const val VIEWER_LOADING_TAG = "photo_viewer_loading"
+
+/** How long a page may stay empty before it shows it is loading: a decode faster than this shows no spinner at all. */
+internal const val VIEWER_SPINNER_DELAY_MS = 150L
 
 /**
  * The long side, in px, a photo is decoded at for the full-screen viewer: the screen's longer side, so a photo turned
@@ -57,7 +68,8 @@ internal fun viewerLongSidePx(res: Resources): Int = maxOf(res.displayMetrics.wi
 /**
  * The plant's photos full screen on black, newest first, one per page, swiped left and right. Opens at [startId];
  * [onUse] is offered for a photo that shows and is not already the plant's [pictureId]. Closes by itself once no
- * photo is left. [insets] keeps the controls clear of the system bars while the photo fills the screen.
+ * photo is left. [insets] keeps the controls clear of the system bars while the photo fills the screen. [decode] makes the
+ * screen-size bitmap, off the main thread.
  */
 @Composable
 internal fun PhotoViewer(
@@ -69,6 +81,7 @@ internal fun PhotoViewer(
     onDelete: (PhotoEntity) -> Unit,
     onClose: () -> Unit,
     insets: PaddingValues = PaddingValues(),
+    decode: (File, Int) -> Bitmap? = ::thumbnail,
 ) {
     BackHandler(enabled = LocalScreenIsTop.current, onBack = onClose)
     LaunchedEffect(photos.isEmpty()) { if (photos.isEmpty()) onClose() }
@@ -78,7 +91,7 @@ internal fun PhotoViewer(
     Box(Modifier.fillMaxSize().background(Color.Black).testTag(PHOTO_VIEWER_TAG)) {
         // One neighbour each side is composed, and so decoded, ahead of a swipe; pages further away are let go.
         HorizontalPager(pager, Modifier.fillMaxSize(), beyondViewportPageCount = 1, key = { photos[it].id }) { page ->
-            ViewerPage(photos[page], file, longSidePx)
+            ViewerPage(photos[page], file, longSidePx, decode)
         }
         // A deleted page shifts the list under the pager, which may be left past the end.
         val shown = photos[pager.currentPage.coerceAtMost(photos.lastIndex)]
@@ -104,34 +117,49 @@ internal fun PhotoViewer(
 }
 
 @Composable
-private fun ViewerPage(photo: PhotoEntity, file: (PhotoEntity) -> File, longSidePx: Int) {
+private fun ViewerPage(photo: PhotoEntity, file: (PhotoEntity) -> File, longSidePx: Int, decode: (File, Int) -> Bitmap?) {
     val description = stringResource(R.string.photo_description, Texts.date(LocalContext.current, LocalDate.parse(photo.date)))
-    val decoded by produceState<Decoded?>(null, photo.file, longSidePx) {
+    val f = remember(photo.file) { file(photo) }
+    // What the card or the round picture already decoded shows in the first frame, fitted the same way, so the page is
+    // never black while the sharp one decodes; it is the whole photo at a smaller size, so the swap does not move it.
+    val preview = remember(f) { photoCache.largest(f)?.asImageBitmap() }
+    val decoded by produceState<Decoded?>(null, f, longSidePx) {
         value = withContext(Dispatchers.IO) {
-            val f = file(photo)
             val bitmap = try {
-                thumbnail(f, longSidePx)?.asImageBitmap()
+                decode(f, longSidePx)?.asImageBitmap()
             } catch (_: OutOfMemoryError) {
                 null
             }
             Decoded(bitmap, present = f.isFile)
         }
     }
-    // The date is read for the decoded photo and for the placeholder alike; a page still decoding has no description.
+    var slow by remember(f) { mutableStateOf(false) }
+    LaunchedEffect(f) {
+        delay(VIEWER_SPINNER_DELAY_MS)
+        slow = true
+    }
     val d = decoded
-    Box(Modifier.fillMaxSize().then(if (d != null) Modifier.semantics { contentDescription = description } else Modifier), contentAlignment = Alignment.Center) {
-        if (d == null) return@Box
-        if (d.bitmap != null) {
-            Image(d.bitmap, contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Fit)
-        } else {
+    val bitmap = d?.bitmap ?: preview
+    // The date is read for the photo and for the placeholder alike; a page still loading has no description.
+    val described = bitmap != null || d != null
+    val semantics = if (described) Modifier.semantics { contentDescription = description } else Modifier
+    Box(Modifier.fillMaxSize().then(semantics), contentAlignment = Alignment.Center) {
+        when {
+            bitmap != null -> Image(
+                bitmap,
+                contentDescription = null,
+                modifier = Modifier.fillMaxSize().testTag(VIEWER_IMAGE_TAG),
+                contentScale = ContentScale.Fit,
+            )
             // A backup restore brings the rows back but not the files, which are left out of backups.
-            Text(
+            d != null -> Text(
                 stringResource(if (d.present) R.string.photo_unreadable else R.string.photo_missing),
                 Modifier.padding(Spacing.screen),
                 style = Type.secondary,
                 color = Color.White,
                 textAlign = TextAlign.Center,
             )
+            slow -> CircularProgressIndicator(Modifier.testTag(VIEWER_LOADING_TAG), color = Color.White)
         }
     }
 }

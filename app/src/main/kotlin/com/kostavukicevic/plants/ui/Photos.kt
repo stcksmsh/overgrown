@@ -7,6 +7,7 @@ import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.media.ExifInterface
 import android.net.Uri
+import android.util.LruCache
 import androidx.core.content.FileProvider
 import kotlinx.datetime.LocalDate
 import java.io.ByteArrayInputStream
@@ -63,8 +64,35 @@ fun forStorage(bytes: ByteArray): ByteArray {
     return ByteArrayOutputStream().also { upright.compress(Bitmap.CompressFormat.JPEG, 90, it) }.toByteArray()
 }
 
+/**
+ * Decoded photos kept in memory by file and long side, so the card, the round picture and the viewer each decode a
+ * photo once while it is in use, and the viewer can draw one already decoded in its first frame. Bounded in bytes.
+ * A stored photo's file is named once and never rewritten, so an entry cannot go stale; one for a deleted photo ages out.
+ * Cached bitmaps are shared and so are never recycled.
+ */
+internal class PhotoCache(maxBytes: Int, private val decode: (File, Int) -> Bitmap?) {
+    private val entries = object : LruCache<Pair<String, Int>, Bitmap>(maxBytes) {
+        override fun sizeOf(key: Pair<String, Int>, value: Bitmap) = value.allocationByteCount
+    }
+
+    /** The photo decoded at [longSidePx], from memory when it is there; null if the file is gone or unreadable. */
+    fun get(file: File, longSidePx: Int): Bitmap? {
+        val key = file.path to longSidePx
+        return entries.get(key) ?: decode(file, longSidePx)?.also { entries.put(key, it) }
+    }
+
+    /** The largest decode of [file] in memory, at any long side, without decoding; null if there is none. */
+    fun largest(file: File): Bitmap? =
+        entries.snapshot().filterKeys { it.first == file.path }.values.maxByOrNull { it.width.toLong() * it.height }
+}
+
+/** An eighth of the heap, the usual share for an image cache, so photos never crowd out the rest of the app. */
+internal val photoCache = PhotoCache((Runtime.getRuntime().maxMemory() / 8).coerceAtMost(Int.MAX_VALUE.toLong()).toInt(), ::decodeThumbnail)
+
 /** A small upright bitmap of the stored photo, its long side at most [longSidePx]; null if the file is gone or unreadable. */
-fun thumbnail(file: File, longSidePx: Int): Bitmap? {
+fun thumbnail(file: File, longSidePx: Int): Bitmap? = photoCache.get(file, longSidePx)
+
+private fun decodeThumbnail(file: File, longSidePx: Int): Bitmap? {
     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
     BitmapFactory.decodeFile(file.path, bounds)
     if (bounds.outWidth <= 0) return null
