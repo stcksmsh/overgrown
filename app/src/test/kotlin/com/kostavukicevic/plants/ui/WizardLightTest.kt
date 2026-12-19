@@ -202,8 +202,11 @@ class WizardLightTest : WizardTestSupport() {
         compose.onNodeWithText(s(R.string.compass_use)).assertDoesNotExist()
     }
 
-    /** Lays the phone flat with its top at [headingDeg] clockwise from north, taps "Use compass" and saves. */
-    private fun compassAt(headingDeg: Double, expected: Int): String? {
+    /**
+     * Holds the phone with its back (upright) or its top (flat) towards [headingDeg] clockwise from north, taps
+     * "Use compass" and saves.
+     */
+    private fun compassAt(headingDeg: Double, upright: Boolean, expected: Int): String? {
         val sensor = ShadowSensor.newInstance(Sensor.TYPE_ROTATION_VECTOR)
         val manager = shadowOf(compose.activity.getSystemService(SensorManager::class.java))
         manager.addSensor(sensor)
@@ -214,9 +217,13 @@ class WizardLightTest : WizardTestSupport() {
         use.performClick()
         compose.mainClock.advanceTimeBy(300)
         // A turn by -heading about the screen's normal points the phone's top at heading, clockwise from north.
+        // Flat with the top north, tilted top-up by 90 degrees about the phone's x axis when upright (the back then faces
+        // north), then turned by -heading about the vertical: the quaternion product yaw x tilt.
         val half = Math.toRadians(-headingDeg) / 2
-        val flat = floatArrayOf(0f, 0f, sin(half).toFloat(), cos(half).toFloat())
-        val reading = SensorEventBuilder.newBuilder().setSensor(sensor).setValues(flat).build()
+        val tilt = if (upright) Math.PI / 4 else 0.0
+        val (sz, cz, s, c) = listOf(sin(half), cos(half), sin(tilt), cos(tilt))
+        val vector = floatArrayOf((cz * s).toFloat(), (sz * s).toFloat(), (c * sz).toFloat(), (cz * c).toFloat())
+        val reading = SensorEventBuilder.newBuilder().setSensor(sensor).setValues(vector).build()
         compose.runOnUiThread { manager.sendSensorEventToListeners(reading) }
         compose.mainClock.advanceTimeBy(1_500)
         compose.mainClock.autoAdvance = true
@@ -227,11 +234,15 @@ class WizardLightTest : WizardTestSupport() {
     }
 
     @Test
-    fun theCompassAtAHeadingOf170PicksSouth() = assertEquals("SOUTH", compassAt(170.0, R.string.window_south))
+    fun theCompassUprightWithItsBackAt170PicksSouth() = assertEquals("SOUTH", compassAt(170.0, upright = true, R.string.window_south))
 
     /** East and West are mirror images, so a heading of 80 also checks the compass is not turned the wrong way. */
     @Test
-    fun theCompassAtAHeadingOf80PicksEast() = assertEquals("EAST", compassAt(80.0, R.string.window_east))
+    fun theCompassUprightWithItsBackAt80PicksEast() = assertEquals("EAST", compassAt(80.0, upright = true, R.string.window_east))
+
+    /** Held flat, the remapped heading is meaningless, so the top's heading is used. */
+    @Test
+    fun theCompassFlatWithItsTopAt170PicksSouth() = assertEquals("SOUTH", compassAt(170.0, upright = false, R.string.window_south))
 
     /** D141: a light check counts as the light set that day, even when it suggests the class already chosen. */
     @Test

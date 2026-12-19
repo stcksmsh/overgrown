@@ -257,7 +257,7 @@
     <string name="window_west">West</string>
     <string name="window_not_sure">Not sure</string>
     <string name="compass_use">Use compass</string>
-    <string name="compass_how">Lay the phone flat with its top pointing out of the window.</string>
+    <string name="compass_how">Point the back of your phone out of the window, as if taking a photo of the view.</string>
     <string name="compass_reading">Reading…</string>
     <string name="compass_result">Facing %1$s. Selected above; change it if it looks wrong.</string>
     <string name="compass_none">No reading; try again.</string>

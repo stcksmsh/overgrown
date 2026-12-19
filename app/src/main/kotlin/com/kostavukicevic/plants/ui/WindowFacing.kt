@@ -8,6 +8,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.res.stringResource
 import com.kostavukicevic.plants.R
 import com.kostavukicevic.plants.engine.WindowFacing
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 /**
@@ -43,8 +44,9 @@ internal fun facingOf(headingDeg: Double): WindowFacing {
 }
 
 /**
- * Suggests the window's direction from the rotation-vector sensor, held flat with its top pointing out of the window.
- * Needs no permission. Shows nothing on a device without the sensor. The heading is magnetic; a few degrees of
+ * Suggests the window's direction from the rotation-vector sensor, the phone held up with its back pointing out of the
+ * window like a photo of the view (owner's choice, D141). Held within 60 degrees of upright, the heading is where the
+ * back faces; held nearer flat, where the top points. Needs no permission. Shows nothing on a device without the sensor. The heading is magnetic; a few degrees of
  * declination do not change which of the four is nearest except right at the boundary.
  */
 @Composable
@@ -56,9 +58,18 @@ private fun CompassCheck(selected: String?, onFacing: (WindowFacing) -> Unit) = 
     interpret = { readings ->
         val matrix = FloatArray(9)
         SensorManager.getRotationMatrixFromVector(matrix, readings.last())
-        facingOf(Math.toDegrees(SensorManager.getOrientation(matrix, FloatArray(3))[0].toDouble()))
+        // matrix[8] is the up component of the screen's normal: 0 upright, 1 flat, sin 60 degrees at the cut-off.
+        val upright = abs(matrix[8]) < UPRIGHT_LIMIT
+        val heading = if (upright) {
+            // Remapped so the back of the phone stands for the top: its azimuth is where the back faces.
+            FloatArray(9).also { SensorManager.remapCoordinateSystem(matrix, SensorManager.AXIS_X, SensorManager.AXIS_Z, it) }
+        } else matrix
+        facingOf(Math.toDegrees(SensorManager.getOrientation(heading, FloatArray(3))[0].toDouble()))
     },
     onResult = onFacing,
 )
 
 private const val COMPASS_MS = 1_000L
+
+/** sin(60 degrees): beyond 60 degrees from upright the phone counts as flat. */
+private const val UPRIGHT_LIMIT = 0.866f
