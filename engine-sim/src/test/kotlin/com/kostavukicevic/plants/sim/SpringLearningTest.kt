@@ -42,8 +42,8 @@ class SpringLearningTest {
 
     private val start = SpringState(EngineState(depletion = 0.3, recent = may, kContext = KContext.OUTDOOR))
 
-    private fun afterBoneDry(config: SpringConfig): Double =
-        SpringModel(config).apply(shrub, start, Event.CheckIn(may.last().date, Moisture.BONE_DRY)).engine.belief.k
+    private fun afterBoneDry(config: SpringConfig, plant: Plant = shrub): Double =
+        SpringModel(config).apply(plant, start, Event.CheckIn(may.last().date, Moisture.BONE_DRY)).engine.belief.k
 
     @Test
     fun bothFastMovesKOnTheFirstDrierAnswerInSpring() {
@@ -73,7 +73,9 @@ class SpringLearningTest {
         assertTrue(afterBoneDry(config) > k0 * 1.1)
         assertTrue(afterTooWet(config) < k0 / 1.1)
         val indoor = shrub.copy(place = Place.Indoor(belgrade.lat, LightClass.HIGH))
-        assertEquals(afterTooWet(MAIN, indoor), afterTooWet(config, indoor), 1e-9, "an indoor plant keeps main's rule")
+        val mainIndoor = afterBoneDry(MAIN, indoor)
+        assertTrue(afterBoneDry(SpringConfig("both-fast, all plants", springBothFast = true), indoor) > mainIndoor * 1.1)
+        assertEquals(mainIndoor, afterBoneDry(config, indoor), 1e-9, "an indoor plant keeps main's rule and waits")
     }
 
     @Test

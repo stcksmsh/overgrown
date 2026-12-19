@@ -273,11 +273,16 @@ The constants sweep on the recommended rule (spring both-fast, outdoor), stress 
   - Spring both-fast, outdoor cuts stress by 1.0-2.8 d per spring (about 5-13 %) and dry-out error by 0.1-0.8 d,
     for -0.4 to +1.8 prompts. Its still-wet share is never above main's (0-2 points lower). When nothing grows
     (x1.0) its overshoot is a late ratio of 1.05-1.08 at Belgrade, with the signed error still positive (0.7-0.9 d).
-  - Spring dry-side fast cuts 0.5-1.2 d more stress, but costs 0.4-1.4 more prompts than both-fast, a still-wet share
-    0-2 points above both-fast's (up to 1 point above main's, in three rows), more overshoot (1.09 against 1.05, and
-    1.15 against 1.08 at Belgrade x1.0), and the delayed "too wet" answer above.
-- Both-fast ties or wins on every measure but raw stress, and does not slow the overwatering side, so it is the
-  rule to build: **spring both-fast, outdoor**.
+  - Spring dry-side fast cuts 0.5-1.2 d more stress. Its dry-out error is also lower than both-fast's in 5 of the 7
+    rows of the table above and equal in one (Belgrade carried x1.0 and added x1.0: 1.9 against 2.1 d; Sydney added
+    x2.0: 1.5 against 1.7 d), and its signed error is closer to 0 in most rows (Belgrade carried x1.0: 0.7 against
+    0.9 d). It costs 0.4-1.4 more prompts than both-fast, a still-wet share 0-2 points above both-fast's (up to 1
+    point above main's, in three rows), more overshoot (1.09 against 1.05, and 1.15 against 1.08 at Belgrade x1.0),
+    and the delayed "too wet" answer above.
+- So both-fast gives up 0.5-1.2 d of stress relief and 0.1-0.2 d of dry-out error against dry-side fast, and wins
+  on prompts, still-wet share and overshoot. The deciding reason is the "too wet" answer: dry-side fast delays it
+  for NONE and cool-day IN_HEAT plants, where main applies it at once, and both-fast delays nothing main applies at
+  once. The rule to build is **spring both-fast, outdoor**.
 - Indoors, both-fast for all plants is mixed (stress -0.2 to +0.3 d against main, still-wet 0-2 points lower), so
   the rule stays outdoor only and indoor plants keep main's rule.
 - **Both-fast all year** gains more (Belgrade carried x1.0: 9.7 to 7.0 d), but costs 0.2 winter prompts, a 1.12-1.13
@@ -338,11 +343,16 @@ signed error from -6.2 to -4.7 d, but adds 1.3 stress days.
 - No K before the first watering does remove the early overshoot (late ratio 1.10 to 1.00). It costs stress (+0.7
   d), prompts (+2.3) and, for carried plants, 5.5 winter prompts. The early K error it removes is what keeps an added
   plant safe in spring.
-- The outlier mixture helps only slightly, and only at Belgrade outdoors: with 10 % random answers stress goes from
-  10.7 to 10.3 d (x1.0) and 28.7 to 27.8 d (x2.0), and for wet-biased answers 29.8 to 29.3 d (x1.0). It is worse with
-  honest answers (9.7 to 10.5 d), with an unknown start (8.1 to 10.0 d), and at Sydney with random answers (10.7 to
-  11.5 d). Main's existing surprise rule already widens the variance on a surprising answer, and spring both-fast
-  helps more in every one of those rows.
+- The outlier mixture helps slightly with random and wet-biased answers:
+  - Outdoors at Belgrade: 10 % random answers 10.7 to 10.3 d (x1.0) and 28.7 to 27.8 d (x2.0); wet-biased 29.8 to
+    29.3 d (x1.0). Spring both-fast helps more in each of those rows.
+  - Indoors, where spring both-fast equals main: wet-biased answers 23.0 to 21.8 d and 39.1 to 37.3 d at Belgrade,
+    23.0 to 21.0 d and 42.1 to 41.9 d at Sydney; random answers 9.8 to 9.6 d at Belgrade x1.0, and 10.0 to 9.4 d and
+    25.0 to 24.1 d at Sydney (Belgrade x2.0 is 21.8 to 22.0 d, slightly worse).
+  - It is worse with honest answers outdoors (Belgrade 9.7 to 10.5 d), at Sydney outdoors with random answers (10.7
+    to 11.5 d), and with an unknown start everywhere (outdoors Belgrade 8.1 to 10.0 d; indoors 8.3 to 10.7 d and 17.9
+    to 20.8 d at Belgrade, 8.5 to 11.0 d and 19.3 to 22.2 d at Sydney). It adds 0.8-1.9 winter prompts indoors.
+  - So it is not worth building as a general rule; its indoor wet-biased gain is noted under owner questions.
 - A wet-biased person is the real failure: stress triples (9.7 to 29.8 d; 27.6 to 54.5 d at x2.0), and no weighting
   rule fixes it. The answers are consistent, just shifted, so nothing in them looks like an outlier. Both learning
   rules soften it a little (Belgrade x1.0: 29.8 to 27.9 d with both-fast).
@@ -475,8 +485,8 @@ What it buys and costs, in this experiment's numbers, per plant per spring, outd
 - It costs -0.4 to +2.0 prompts, a still-wet share 0-2 points below main's, no winter cost, and a late ratio of up to
   1.08 when nothing grows.
 - It does not touch indoor plants.
-- Against spring dry-side fast it gives up 0.5-1.2 d of stress relief, for fewer prompts, less overshoot and no new
-  delay on "too wet" answers.
+- Against spring dry-side fast it gives up 0.5-1.2 d of stress relief and 0.1-0.2 d of dry-out error, for fewer
+  prompts, a lower still-wet share, less overshoot and no new delay on "too wet" answers.
 
 Done means for that slice:
 
@@ -489,7 +499,7 @@ Done means for that slice:
 Not recommended:
 
 - Spring dry-side fast: it adds a wait to "too wet" answers for NONE and cool-day IN_HEAT plants, the less
-  conservative side for overwatering, for 0.5-1.2 d more stress relief.
+  conservative side for overwatering, for 0.5-1.2 d more stress relief and 0.1-0.2 d less dry-out error.
 - More process noise (Q2): noisier prompts.
 - A generic seasonal factor (Q1): it harms plants that do not grow. Keep it as seasonality option C for deciduous
   plants once `dormancy` reaches `CareProfile`.
@@ -509,7 +519,10 @@ drought asymmetry all year. Build it only if the full-year sim report shows summ
    - (b) offer a one-time calibration (answer once on a known-dry pot or after a weighing);
    - (c) leave it?
 
-   This is a product decision; the engine slice above does not depend on it.
+   This is a product decision; the engine slice above does not depend on it. An engine-side candidate for the indoor
+   case: a mixture-style down-weighting of surprising answers (Q3, "mixture 0.1") cut indoor wet-biased stress by
+   0.2-2.0 d (Belgrade x2.0: 39.1 to 37.3 d; Sydney x1.0: 23.0 to 21.0 d), but costs 2.4-2.9 d with an unknown start
+   indoors, so it would need its own slice to make it pay.
 
 ## 7. Open
 
