@@ -56,7 +56,7 @@ object WaterBalance {
     fun materialFactor(material: PotMaterial): Double = when (material) {
         PotMaterial.PLASTIC -> C.MATERIAL_FACTOR_PLASTIC
         PotMaterial.GLAZED_CERAMIC -> C.MATERIAL_FACTOR_GLAZED
-        PotMaterial.UNGLAZED_TERRACOTTA -> C.MATERIAL_FACTOR_TERRACOTTA
+        PotMaterial.UNGLAZED_TERRACOTTA, PotMaterial.POROUS -> C.MATERIAL_FACTOR_TERRACOTTA
     }
 
     fun dryFraction(profile: CareProfile): Double = profile.dryFraction ?: when (profile.waterStrategy) {

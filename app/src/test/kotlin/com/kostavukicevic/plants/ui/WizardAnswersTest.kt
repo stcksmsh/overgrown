@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.kostavukicevic.plants.ui
 
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -164,7 +165,7 @@ class WizardAnswersTest : WizardTestSupport() {
     }
 
     @Test
-    fun porousStoresTheTerracottaMaterialAndOtherStoresNoArchetype() {
+    fun porousStoresItsOwnMaterialAndOtherStoresNoArchetype() {
         // A look picked and then swapped for Other leaves no archetype: the general rules a name-only plant gets.
         indoorToStep4(R.string.look_fern, R.string.look_other)
         press(R.string.wizard_next_pot)
@@ -177,6 +178,19 @@ class WizardAnswersTest : WizardTestSupport() {
         val p = plants().single()
         assertNull(p.archetypeId)
         assertNull(p.speciesSlug)
-        assertEquals("UNGLAZED_TERRACOTTA", p.potMaterial)
+        assertEquals("POROUS", p.potMaterial)
+    }
+
+    @Test
+    fun aPorousPotReopensAsPorousNotTerracotta() {
+        val kitchen = runBlocking { g.garden.savePlace(PlaceEntity(name = "Kitchen", outdoor = false, latitude = 44.8, longitude = 20.5)) }
+        val id = runBlocking {
+            g.garden.savePlant(PlantEntity(name = "Old", placeId = kitchen, canopyWidthCm = 20.0, potVolumeL = 2.0, acquiredOn = "2026-01-01", potMaterial = "POROUS"))
+        }
+        startEditing(id, "Old")
+        press(R.string.wizard_next_where)
+        press(R.string.wizard_next_pot)
+        compose.onNodeWithText(s(R.string.material_porous)).performScrollTo().assertIsSelected()
+        compose.onNodeWithText(s(R.string.material_terracotta)).performScrollTo().assertIsNotSelected()
     }
 }

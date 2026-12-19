@@ -22,7 +22,7 @@ enum class LightClass { LOW, MEDIUM, HIGH, DIRECT }
 enum class FrostClass { TENDER, FROST_FREE, LIGHT_FROST, HARDY, VERY_HARDY }
 enum class RainExposure { OPEN, PARTIAL, COVERED }
 enum class WindExposure { SHELTERED, NORMAL, EXPOSED }
-enum class PotMaterial { PLASTIC, GLAZED_CERAMIC, UNGLAZED_TERRACOTTA }
+enum class PotMaterial { PLASTIC, GLAZED_CERAMIC, UNGLAZED_TERRACOTTA, POROUS }
 enum class PotShape { SHALLOW, STANDARD, TALL }
 
 data class Pot(
