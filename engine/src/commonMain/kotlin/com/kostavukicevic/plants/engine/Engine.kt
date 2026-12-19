@@ -2,8 +2,10 @@
 package com.kostavukicevic.plants.engine
 
 import com.kostavukicevic.plants.engine.Coefficients as C
+import kotlinx.datetime.DateTimeUnit
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.daysUntil
+import kotlinx.datetime.minus
 import kotlin.math.exp
 import kotlin.math.max
 import kotlin.math.roundToInt
@@ -145,11 +147,32 @@ object Engine : WateringModel<EngineState> {
 
     private fun inHeat(state: EngineState) = state.recent.lastOrNull()?.let { it.tMaxC >= C.HEAT_ALERT_MAX_C } ?: false
 
+    /**
+     * A spring day for learning (D143): the day length on [date] at least [Coefficients.SPRING_DAY_LENGTH_H] and longer than the day before,
+     * and the mean of [recent]'s mean temperatures at least [Coefficients.SPRING_MEAN_C], over at least [Coefficients.SPRING_MIN_WEATHER_DAYS]
+     * days. Signed latitude, so it is September to December in the southern hemisphere. The day-length rule ends spring
+     * at the summer solstice, when the days stop getting longer, however cool it still is. The latitude is held within
+     * [Coefficients.WINDOW_LATITUDE_LIMIT_DEG] (D141): beyond the polar circle the day length sticks at 24 h weeks
+     * before the solstice and would end spring there.
+     */
+    fun isSpringDay(latitudeDeg: Double, date: LocalDate, recent: List<WeatherDay>): Boolean {
+        if (recent.size < C.SPRING_MIN_WEATHER_DAYS) return false
+        val lat = latitudeDeg.coerceIn(-C.WINDOW_LATITUDE_LIMIT_DEG, C.WINDOW_LATITUDE_LIMIT_DEG)
+        val length = Solar.dayLengthHours(lat, date.dayOfYear)
+        val rising = length > Solar.dayLengthHours(lat, date.minus(1, DateTimeUnit.DAY).dayOfYear)
+        return length >= C.SPRING_DAY_LENGTH_H && rising && recent.sumOf { it.tMeanC } / recent.size >= C.SPRING_MEAN_C
+    }
+
     private fun checkIn(plant: Plant, state: EngineState, moisture: Moisture, date: LocalDate): EngineState {
-        val drySideFast = when (plant.profile.droughtAsymmetry) {
-            DroughtAsymmetry.NONE -> false
-            DroughtAsymmetry.ALWAYS -> true
-            DroughtAsymmetry.IN_HEAT -> inHeat(state)
+        val drySideFast = if (plant.place is Place.Outdoor && isSpringDay(plant.place.latitudeDeg, date, state.recent)) {
+            // Spring use outruns the K learned in winter, so an answer moves K at once in its own direction (D143).
+            Learning.band(moisture).start > state.depletion
+        } else {
+            when (plant.profile.droughtAsymmetry) {
+                DroughtAsymmetry.NONE -> false
+                DroughtAsymmetry.ALWAYS -> true
+                DroughtAsymmetry.IN_HEAT -> inHeat(state)
+            }
         }
         val fast = moisture == Moisture.TOO_WET && !plant.pot.drainageHoles
         val update = Learning.update(state.belief, state.depletion, moisture, drySideFast, fast, WaterBalance.kMax(plant))

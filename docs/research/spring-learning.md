@@ -1,6 +1,7 @@
 # Learning that keeps up through spring
 
-Research and a recommendation; the engine, data and app are unchanged. This builds on
+Research and a recommendation; the engine, data and app were unchanged by it. Section 5's rule is built in D143
+(`Engine.isSpringDay`, `Engine.checkIn`); the simulator's own spring-day test here stays as measured. This builds on
 [seasonality.md](seasonality.md) (#200), whose options A-D it refers to, and tests them in the simulator against a
 plant whose own water use grows through spring.
 

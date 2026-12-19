@@ -37,7 +37,7 @@ import com.kostavukicevic.plants.engine.Coefficients as C
  * reports, and the truth options it switches on (SpringGrowth, WetLoss) are off in every report.
  */
 
-/** What a variant changes against main's engine; the defaults are main. */
+/** What a variant changes against main's engine before D143; the defaults are that engine. */
 data class SpringConfig(
     val label: String,
     /** Process variance of log K a day, all year. */
@@ -117,7 +117,11 @@ fun isSpringDay(
     return length >= dayLengthH && rising && warm
 }
 
-/** Main's engine with one [SpringConfig] applied around it. With the default config it is main's engine exactly. */
+/**
+ * Main's engine with one [SpringConfig] applied around it. With the default config it is the engine before D143: main's
+ * engine exactly indoors, and outdoors without D143's spring rule, which the research's own [isSpringDay] and
+ * [SpringConfig.springBothFastOutdoor] model.
+ */
 class SpringModel(val config: SpringConfig) : WateringModel<SpringState> {
     override val name = config.label
 

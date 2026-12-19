@@ -158,7 +158,7 @@ The water balance is unreliable in cold, low-demand periods, so for outdoor ever
 - Start: mean 0 (K = 1), standard deviation 0.5. Clamp K to 0.3 to 3. PRIOR.
 - Use a scalar Kalman-style update. A check-in maps to a depletion band: too wet below 0.3; ok 0.3 to 0.7; dry 0.7 to 0.95; bone dry above 0.95. If the model's predicted depletion already lies inside the reported band, do not update. Otherwise update `logK` toward the nearest band edge, with observation noise 0.4 to 0.5 log units.
 - Add small daily process noise. Increase variance after a repot, a move, a long gap in weather data, or a surprising answer.
-- **Asymmetry:** act on "too wet" immediately; require two consistent answers before increasing water. Reverse this for archetypes where drought kills faster (ferns; conifers in a heat wave).
+- **Asymmetry:** act on "too wet" immediately; require two consistent answers before increasing water. Reverse this for archetypes where drought kills faster (ferns; conifers in a heat wave). Outdoors on a spring day (day length at least 12 h and rising, 7-day mean temperature at least 8 °C, both PRIOR) an answer acts at once in either direction, since spring use outruns the K learned in winter; indoor plants keep the rule above (D143, [research](research/spring-learning.md)).
 - **A "watered" tap with no moisture answer never changes K.** It is evidence of habit, not of dryness.
 - **Uncertainty drives the prompt type:** when variance is high or the crossing day is uncertain, say "check the soil"; when confident, say "water now" with the dose. As variance falls, ask less often.
 
