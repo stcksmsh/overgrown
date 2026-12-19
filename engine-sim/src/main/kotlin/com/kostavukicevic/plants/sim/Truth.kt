@@ -9,6 +9,7 @@ import com.kostavukicevic.plants.engine.Solar
 import com.kostavukicevic.plants.engine.WaterBalance
 import com.kostavukicevic.plants.engine.WaterStrategy
 import kotlinx.datetime.LocalDate
+import kotlinx.datetime.daysUntil
 import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.exp
@@ -79,6 +80,10 @@ data class TruthPlant(
     val lightSetOn: LocalDate? = null,
     /** The site's mean Rs/Ra, so [trueLux] stands for a day of typical weather, not the set day's own clouds. */
     val siteClearness: Double = 1.0,
+    /** Spring-learning experiments only: uptake grows through spring. Null, as in every report, leaves uptake as drawn. */
+    val growth: SpringGrowth? = null,
+    /** Spring-learning experiments only: a wet pot loses water faster. Null, as in every report, adds nothing. */
+    val wetLoss: WetLoss? = null,
 ) {
     val capacityMl: Double get() = plant.pot.substrateVolumeL * 1000 * availableWaterFraction * rewettingShare
 
@@ -140,6 +145,29 @@ data class TruthPlant(
             )
         }
     }
+}
+
+/**
+ * Uptake rising through spring (docs/research/spring-learning.md): x1 before [onset], rising linearly to x[factor] over
+ * [rampDays], then held. Stands for leaf-out and new leaves; the weather side is already in the truth's ET0 and light.
+ */
+data class SpringGrowth(val onset: LocalDate, val rampDays: Int, val factor: Double) {
+    fun multiplier(date: LocalDate): Double {
+        val days = onset.daysUntil(date)
+        return when {
+            days <= 0 -> 1.0
+            days >= rampDays -> factor
+            else -> 1 + (factor - 1) * days / rampDays
+        }
+    }
+}
+
+/**
+ * Extra loss from a freshly watered pot, inside the bucket (docs/research/spring-learning.md, question 4): [ratePerDay]
+ * of the bucket a day at full, falling linearly to nothing at depletion [below]. Spread evenly over the day's hours.
+ */
+data class WetLoss(val ratePerDay: Double, val below: Double) {
+    fun hourlyShare(depletion: Double): Double = if (depletion >= below) 0.0 else ratePerDay / 24 * (1 - depletion / below)
 }
 
 fun Random.uniform(lo: Double, hi: Double) = lo + nextDouble() * (hi - lo)
@@ -232,7 +260,7 @@ object Truth {
                 73.0 * (canopy / 0.07) * max(0.1, (dli / ref).pow(tp.lightExponent)) *
                     tp.materialFactor * tp.indoorUseMultiplier * tp.indoorDryUseShare * (if (place.dryAir) 1.15 else 1.0)
             }
-        }
+        }.let { demand -> tp.growth?.let { demand * it.multiplier(obs.date) } ?: demand }
 
         val rainMl = if (plant.place is Place.Outdoor) {
             max(0.0, obs.precipitationMm - 1.0) * WaterBalance.potTopAreaM2(plant.pot) * 1000 * tp.rainCapture
@@ -248,8 +276,9 @@ object Truth {
             val uptake = dailyDemand * weights[h] * stress(d) * tp.plant.profile.waterUseFactor
             val kr = if (s <= tp.surfaceRewShare) 1.0 else (1 - s) / (1 - tp.surfaceRewShare)
             val evaporation = kotlin.math.min(surfaceRateMl(tp, obs, kr) * weights[h], (1 - s) * layer)
-            used += uptake + evaporation
-            d = (d + (uptake + evaporation) / tp.capacityMl).coerceIn(0.0, 1.0)
+            val wet = tp.wetLoss?.let { it.hourlyShare(d) * tp.capacityMl } ?: 0.0
+            used += uptake + evaporation + wet
+            d = (d + (uptake + evaporation + wet) / tp.capacityMl).coerceIn(0.0, 1.0)
             s = if (layer > 0) (s + evaporation / layer).coerceIn(0.0, 1.0) else 1.0
             maxD = max(maxD, d)
             if (h == rainAt && rainMl > 0) {
