@@ -340,6 +340,43 @@ class GardenTest {
     }
 
     @Test
+    fun aTripSavedForALaterLeaveDayPausesNothingBeforeIt() = runTest {
+        val g = garden("away-later")
+        g.seed()
+        val trip = AwayPeriod(today.plus(DatePeriod(days = 5)), today.plus(DatePeriod(days = 12)))
+        g.setAway(trip)
+        assertEquals(trip, g.away())
+        assertFalse(trip.pauses(today))
+        assertFalse(trip.pauses(today.plus(DatePeriod(days = 4))))
+        assertTrue(trip.pauses(today.plus(DatePeriod(days = 5))))
+        assertTrue(trip.pauses(today.plus(DatePeriod(days = 11))))
+        assertFalse(trip.pauses(today.plus(DatePeriod(days = 12))))
+    }
+
+    @Test
+    fun aTripPastTheForecastPlansWateringToTheReturnOnTypicalWeather() = runTest {
+        val g = garden("away-long")
+        val room = g.savePlace(PlaceEntity(name = "Hall", outdoor = false, latitude = 44.8, longitude = 20.5))
+        // A big pot for a small plant, watered yesterday: its next watering is past the ten days of the forecast.
+        val id = g.savePlant(
+            PlantEntity(name = "Pachira", placeId = room, canopyWidthCm = 20.0, potVolumeL = 8.0, acquiredOn = today.toString()),
+        )
+        g.watered(id, ranOutOfBottom = true)
+        clock = Instant.parse("2026-11-24T08:00:00Z")
+        val now = today.plus(DatePeriod(days = 1))
+        assertNull(g.status(id)!!.nextPrompt)
+        val due = assertNotNull(g.status(id, days = 43)!!.nextPrompt).first
+        assertTrue(due > now.plus(DatePeriod(days = Planner.FORECAST_DAYS - 1)), "due $due")
+        g.setAway(AwayPeriod(now, due.plus(DatePeriod(days = 1))))
+        val plan = g.beforeYouGo(g.statuses(), emptyList())!!
+        assertEquals(listOf(id), plan.water.map { it.status.plant.id })
+        assertNotNull(plan.forecastEnd)
+        // Back on the day it is due: it waits for the return.
+        g.setAway(AwayPeriod(now, due))
+        assertEquals(listOf(id), g.beforeYouGo(g.statuses(), emptyList())!!.fine.map { it.id })
+    }
+
+    @Test
     fun importForgetsTicksAndColdStays() = runTest {
         val g = garden("import-ids")
         val plantId = g.seed()

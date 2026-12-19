@@ -6,9 +6,20 @@
     <string name="away_back_on">Back on…</string>
     <string name="away_leaving_today">Leaving today</string>
     <string name="away_leaving_tomorrow">Leaving tomorrow</string>
+    <!-- Reveals leave days after tomorrow, up to two weeks from today. -->
+    <string name="away_leaving_later">Later…</string>
+    <!-- Reveals return days from two to four weeks after leaving. -->
+    <string name="away_longer">Longer…</string>
+    <!-- Above the return days past the forecast, on the sheet and on Before you go. %1$s is the forecast's last day, e.g. "Sun 6 Dec". -->
+    <string name="away_typical">The forecast ends %1$s. Later days are planned on typical weather.</string>
+    <!-- Read by TalkBack after a return day past the forecast. -->
+    <string name="away_typical_day">Typical weather</string>
     <string name="away_paused">Watering reminders pause while you are away.</string>
     <string name="away_until">Away until %1$s</string>
     <string name="away_im_back">I\'m back</string>
+    <!-- A trip saved for a later day, before it starts. %1$s is the leave day, %2$s the return day. -->
+    <string name="away_upcoming">Away from %1$s until %2$s</string>
+    <string name="away_cancel">Cancel trip</string>
     <!-- Before you go: the card on Today from saving a trip to the end of its leave day, and its notification. -->
     <string name="before_title">Before you go</string>
     <string name="before_water">Water %1$s before you go, about %2$d\u00A0ml</string>
@@ -26,7 +37,6 @@
     <string name="before_held">%1$s. %2$s. Check it when you\'re back</string>
     <string name="before_held_ok">Got it</string>
     <string name="before_fine">Fine until you\'re back: %1$s</string>
-    <string name="before_forecast_end">%1$s (forecast covers up to %2$s)</string>
     <string name="before_ready">Ready to go</string>
     <string name="before_notify">Before you go: %1$s</string>
     <plurals name="before_notify_water">

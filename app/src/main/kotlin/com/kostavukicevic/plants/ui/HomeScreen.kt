@@ -279,12 +279,17 @@ internal fun HomeScreen(
         val ids = statuses?.filter { it.place.outdoor }?.map { it.place.id }?.distinct()
         value = ids?.mapNotNull { g.garden.lastFetchOnce(it) }?.maxOrNull()?.let { it to g.garden.providers(ids) }
     }
-    // Ended on the morning of its return day: read again on each change, and once more when that day starts, for a
-    // screen left open over midnight. Null until read and while home.
-    val away by produceState<AwayPeriod?>(null, tick) {
-        val trip = g.garden.away().also { value = it } ?: return@produceState
-        delay(g.garden.timeUntil(trip.back))
-        value = g.garden.away()
+    // The trip and the day it was read on, so one saved for later turns from upcoming to away. Ended on the morning
+    // of its return day: read again on each change, and when its leave and return days start, for a screen left open
+    // over midnight. Null until read and while home.
+    val away by produceState<Pair<AwayPeriod, LocalDate>?>(null, tick) {
+        while (true) {
+            val trip = g.garden.away()
+            val on = g.garden.today()
+            value = trip?.let { it to on }
+            if (trip == null) break
+            delay(g.garden.timeUntil(if (trip.leave > on) trip.leave else trip.back))
+        }
     }
     // Read again on each change, and once more when the day after leaving starts, for a screen left open over midnight.
     val before by produceState<BeforeYouGo?>(null, tick, statuses, events) {
@@ -341,7 +346,8 @@ internal fun HomeScreen(
             notices = {
                 welcome?.takeUnless { closed }?.let { w -> WelcomeBackCard(w, onPlant = onPlant, onClose = { closed = true; g.homecoming.close(w.trip) }) }
                 // The reschedule in act moves or restores the prompts and reminders of the days away.
-                away?.let { a -> AwayBanner(a.back, today, onBack = { act { g.homecoming.imBack() } }) }
+                // Ending one before it starts keeps no trip to welcome back from (Homecoming.trip).
+                away?.let { (a, on) -> AwayBanner(a, on, onEnd = { act { g.homecoming.imBack() } }) }
                 before?.let { plan ->
                     BeforeYouGoCard(
                         plan,

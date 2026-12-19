@@ -48,6 +48,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.daysUntil
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
@@ -360,12 +361,13 @@ class Garden(
         })
     }
 
-    suspend fun status(plantId: Long): PlantStatus? {
+    /** [plantId]'s status, planned [days] ahead; past the forecast outdoors, on typical weather. */
+    suspend fun status(plantId: Long, days: Int = Planner.FORECAST_DAYS): PlantStatus? {
         val plant = dao.plant(plantId) ?: return null
         val place = dao.place(plant.placeId) ?: return null
         val events = dao.events(plantId)
         val places = if (events.any { it.type == "BROUGHT_IN" }) dao.allPlaces() else emptyList()
-        return Planner.status(plant, place, events, dao.weather(place.id), dao.climatology(place.id), careDb(), today(), places)
+        return Planner.status(plant, place, events, dao.weather(place.id), dao.climatology(place.id), careDb(), today(), places, days)
     }
 
     suspend fun statuses(): List<PlantStatus> = dao.allPlants().mapNotNull { status(it.id) }
@@ -459,10 +461,17 @@ class Garden(
     /** "I'm back": the trip ends now. */
     suspend fun endAway() = settings.clearAway()
 
-    /** "Before you go" for the stored trip, from [statuses] and the [visible] alert events; null when there is none to show. */
+    /**
+     * "Before you go" for the stored trip, from [statuses] and the [visible] alert events; null when there is none to
+     * show. For a trip back after the forecast, each plant's next watering is planned up to the return, on typical
+     * weather past the forecast.
+     */
     suspend fun beforeYouGo(statuses: List<PlantStatus>, visible: List<AlertEvent>): BeforeYouGo? {
         val trip = away() ?: return null
-        return beforeYouGo(statuses, visible, trip, today(), settings.awayTicks.first())
+        val today = today()
+        val days = today.daysUntil(trip.back)
+        val planned = if (days <= Planner.FORECAST_DAYS) statuses else statuses.map { s -> s.copy(nextPrompt = status(s.plant.id, days)?.nextPrompt) }
+        return beforeYouGo(planned, visible, trip, today, settings.awayTicks.first())
     }
 
     /**
