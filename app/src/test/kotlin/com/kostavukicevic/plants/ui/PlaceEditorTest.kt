@@ -147,6 +147,23 @@ class PlaceEditorTest {
     }
 
     @Test
+    fun aNewIndoorPlaceAsksNoLightAndStoresNone() {
+        compose.setContent { OvergrownTheme { EditPlaceScreen(null, onDone = { done = true }) } }
+        val field = { label: Int -> compose.onNode(hasSetTextAction() and hasText(s(label))) }
+        field(R.string.field_name).performTextInput("Hall")
+        compose.onNodeWithText(s(R.string.place_indoor)).performClick()
+        compose.onNodeWithText(s(R.string.warmth_warm)).performScrollTo().assertExists()
+        assertNoLight()
+        field(R.string.field_latitude).performScrollTo().performTextInput("44.8")
+        field(R.string.field_longitude).performScrollTo().performTextInput("20.5")
+        compose.onNodeWithText(s(R.string.save)).performScrollTo().performClick()
+        compose.waitUntil(5_000) { done }
+        val p = runBlocking { g.garden.places.first() }.single()
+        assertFalse(p.outdoor)
+        assertNull(p.lightClass)
+    }
+
+    @Test
     fun anIndoorSpotKeepsTheWarmthPickedAndAnOutdoorPlaceHasNone() {
         val (indoor, outdoor) = runBlocking {
             g.garden.savePlace(PlaceEntity(name = "Shelf", outdoor = false, latitude = 44.8, longitude = 20.5)) to
