@@ -18,6 +18,7 @@ import androidx.compose.runtime.mutableStateOf
 import com.kostavukicevic.plants.data.Warmth
 import com.kostavukicevic.plants.engine.LightClass
 import com.kostavukicevic.plants.engine.Place
+import com.kostavukicevic.plants.engine.WindowFacing
 import org.junit.Assert.assertTrue
 import com.kostavukicevic.plants.App
 import com.kostavukicevic.plants.Graph
@@ -46,6 +47,7 @@ import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.util.TimeZone
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 
 /** Bringing an outdoor plant in for the cold through the spot chooser (D115), and taking it back out from Today. */
@@ -160,6 +162,27 @@ class BringInTest {
         assertEquals(LightClass.HIGH, (runBlocking { g.garden.status(id) }!!.engine.place as Place.Indoor).lightClass)
         // The spot's own light is left as it was.
         assertEquals(LightClass.LOW.name, place(g, "Hall").lightClass)
+    }
+
+    /** D141: the window is asked with the light, Not sure to start; bringing it in counts as the light set that day. */
+    @Test
+    fun theWindowIsAskedWithTheLightAndTheLightCountsAsSetThatDay() {
+        val (g, id, _) = boris("Hall")
+        val added = runBlocking { g.garden.plant(id) }!!.lightSetOn
+        at = PLANT_TEST_NOW.plus(2.days)
+        compose.setContent { OvergrownTheme { App(null, openAlert = Screen.BringIn(listOf(id))) } }
+        waitForChooser("Boris")
+        compose.onNodeWithText("Hall").performClick()
+        compose.onNode(hasText(s(R.string.window_not_sure)) and isSelected()).performScrollTo().assertExists()
+        compose.onNodeWithText(s(R.string.window_south)).performScrollTo().performClick()
+        compose.onNodeWithText(s(R.string.spot_put_here)).performScrollTo().performClick()
+        compose.waitUntilRead { g.garden.status(id)?.inside?.name == "Hall" }
+        val plant = runBlocking { g.garden.plant(id) }!!
+        assertEquals("SOUTH", plant.windowFacing)
+        assertEquals(g.garden.today().toString(), plant.lightSetOn)
+        assertTrue(plant.lightSetOn != added)
+        val place = runBlocking { g.garden.status(id) }!!.engine.place as Place.Indoor
+        assertEquals(WindowFacing.SOUTH, place.windowFacing)
     }
 
     @Test

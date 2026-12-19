@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.kostavukicevic.plants.ui
 
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -113,7 +115,9 @@ class WizardAnswersTest : WizardTestSupport() {
         indoorToStep4()
         potToStep4()
         compose.onNodeWithText(s(R.string.wizard_light_medium)).assertExists()
-        compose.onNodeWithText("Not sure").assertDoesNotExist()
+        // The one "Not sure" on the step is the window question's (D141); the light question has none.
+        compose.onAllNodesWithText("Not sure").assertCountEquals(1)
+        assertEquals("Not sure", s(R.string.window_not_sure))
     }
 
     @Test

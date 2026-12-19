@@ -175,6 +175,62 @@ class GardenTest {
     }
 
     @Test
+    fun exportAndImportKeepTheWindowAndTheDayTheLightWasSet() = runTest {
+        val a = garden("window-a")
+        val placeId = a.savePlace(indoor().copy(id = 0))
+        val plantId = a.savePlant(fern.copy(id = 0, placeId = placeId, windowFacing = "SOUTH"))
+        clock = Instant.parse("2027-02-01T08:00:00Z")
+        val b = garden("window-b")
+        b.importJson(a.exportJson("x"))
+        val plant = b.plant(plantId)!!
+        assertEquals("SOUTH", plant.windowFacing)
+        assertEquals(today.toString(), plant.lightSetOn)
+    }
+
+    @Test
+    fun anExportBeforeVersionFiveSetsEveryLightOnTheImportDay() = runTest {
+        // Like the database migration (D141): on the import day each plant's light is the day-length one it had before.
+        val old = """{"format":"overgrown-export","version":4,"appVersion":"x","exportedAt":"x",
+            "places":[{"id":1,"name":"Room","outdoor":false,"latitude":44.8,"longitude":20.5}],
+            "plants":[{"id":1,"name":"Fern","placeId":1,"canopyWidthCm":30.0,"potVolumeL":10.0,"acquiredOn":"2026-01-01","lightClass":"HIGH"}],
+            "events":[],"weather":[],"calibration":[]}"""
+        val g = garden("v4-import")
+        g.importJson(old)
+        val plant = g.plant(1)!!
+        assertEquals(today.toString(), plant.lightSetOn)
+        assertNull(plant.windowFacing)
+    }
+
+    @Test
+    fun anImportRefusesABadWindowDirection() = runTest {
+        val bad = """{"format":"overgrown-export","version":5,"appVersion":"x","exportedAt":"x",
+            "places":[{"id":1,"name":"Room","outdoor":false,"latitude":44.8,"longitude":20.5}],
+            "plants":[{"id":1,"name":"Fern","placeId":1,"canopyWidthCm":30.0,"potVolumeL":10.0,"acquiredOn":"2026-11-01","windowFacing":"UP"}],
+            "events":[],"weather":[],"calibration":[]}"""
+        assertIs<IllegalArgumentException>(runCatching { garden("bad-window").importJson(bad) }.exceptionOrNull())
+        assertIs<IllegalArgumentException>(runCatching { garden("bad-set-day").importJson(bad.replace("\"windowFacing\":\"UP\"", "\"lightSetOn\":\"soon\"")) }.exceptionOrNull())
+    }
+
+    @Test
+    fun theLightCountsAsSetWhenItIsGivenChangedOrConfirmed() = runTest {
+        val g = garden("light-set")
+        val placeId = g.savePlace(indoor().copy(id = 0))
+        val id = g.savePlant(fern.copy(id = 0, placeId = placeId))
+        assertEquals(today.toString(), g.plant(id)!!.lightSetOn)
+        clock = Instant.parse("2027-01-10T08:00:00Z")
+        g.savePlant(g.plant(id)!!.copy(name = "Fern 2"))
+        assertEquals(today.toString(), g.plant(id)!!.lightSetOn, "an edit that leaves the light keeps its day")
+        g.savePlant(g.plant(id)!!.copy(windowFacing = "NORTH"))
+        assertEquals("2027-01-10", g.plant(id)!!.lightSetOn)
+        clock = Instant.parse("2027-03-05T08:00:00Z")
+        g.savePlant(g.plant(id)!!.copy(lightClass = "HIGH"))
+        assertEquals("2027-03-05", g.plant(id)!!.lightSetOn)
+        clock = Instant.parse("2027-04-01T08:00:00Z")
+        g.savePlant(g.plant(id)!!, confirmedLight = true)
+        assertEquals("2027-04-01", g.plant(id)!!.lightSetOn)
+    }
+
+    @Test
     fun aVersionTwoExportGivesEachPlantItsPlacesLight() = runTest {
         // Before export version 3 the light was on the place and plants had no light fields.
         val old = """{"format":"overgrown-export","version":2,"appVersion":"x","exportedAt":"x",

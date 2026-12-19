@@ -296,6 +296,10 @@ internal class WizardState(acquiredOn: String) {
 
     /** Set once the light question has been on screen; until then the default must not trigger the "needs more light" warning. */
     var lightSeen by mutableStateOf(false)
+    /** The way the window faces, a WindowFacing name; null is Not sure, which starts selected (D141). */
+    var facing by mutableStateOf<String?>(null)
+    /** Set when the light check gave a class, which counts as the light confirmed today even if it is unchanged (D141). */
+    var lightChecked by mutableStateOf(false)
 
     /** A new indoor place's answers, which the place editor asks too. */
     var warmth by mutableStateOf(Warmth.WARM.name)
@@ -307,7 +311,7 @@ internal class WizardState(acquiredOn: String) {
     /** Every answer, so a change to any of them can be noticed. */
     val answers get() = listOf(
         name, speciesSlug, archetype, look, outdoor, placeId, newPlace, placeName, cityQuery, cityPicked, lat, lon,
-        potWidth, potHeight, shape, material, drainage, nursery, canopy, volumeOverride, acquiredOn, rain, wind, light, warmth, dryAir,
+        potWidth, potHeight, shape, material, drainage, nursery, canopy, volumeOverride, acquiredOn, rain, wind, light, warmth, dryAir, facing,
     )
 
     /** The plant goes to a place this wizard creates: chosen, or no place of the kind exists yet. */
@@ -432,6 +436,7 @@ internal class WizardState(acquiredOn: String) {
                     s.outdoor, s.placeId, s.newPlace, s.placeName, s.cityQuery, s.cityPicked, s.lat, s.lon, s.placeAdvanced,
                     s.potWidth, s.storedPotWidth, s.potHeight, s.shape, s.material, s.drainage, s.nursery, s.canopy, s.volumeOverride, s.potAdvanced, s.acquiredOn,
                     s.rain, s.wind, s.light, s.warmth, s.dryAir, s.savedPlantId, s.heightBeforeClear, s.lightSeen,
+                    s.facing, s.lightChecked,
                 )
             },
             restore = { saved ->
@@ -450,6 +455,7 @@ internal class WizardState(acquiredOn: String) {
                     rain = str(); wind = str(); light = str(); warmth = str(); dryAir = bool(); savedPlantId = v.next() as Long?
                     heightBeforeClear = v.next() as Double?
                     lightSeen = bool()
+                    facing = strOrNull(); lightChecked = bool()
                     // The field is not focused after a restore, so a cleared height counts as left.
                     leaveHeight()
                 }
@@ -492,6 +498,7 @@ fun AddPlantWizard(plantId: Long?, onDone: () -> Unit, careDb: CareDb? = remembe
         // Other has no archetype, so a plant saved with only a name cannot be told from one picked as Other: neither reopens with a look selected.
         if (p.speciesSlug == null) st.look = Look.entries.firstOrNull { it.archetype != null && it.archetype == p.archetypeId }
         if (place != null) { st.outdoor = place.outdoor; st.pickPlace(place, p.lightClass) }
+        st.facing = p.windowFacing
         st.material = p.potMaterial; st.drainage = p.drainageHoles; st.nursery = p.inNurseryPot
         st.canopy = plain(p.canopyWidthCm); st.acquiredOn = p.acquiredOn
         val (w, h, litres) = storedPot(p)
@@ -636,7 +643,10 @@ private suspend fun savePlantAndPlace(g: Graph, st: WizardState, plantId: Long?,
             lightClass = if (outdoor) base.lightClass else st.light,
             // A stored lux wins over the class in WaterBalance, so a changed class clears it (D28).
             lux = if (!outdoor && st.light == base.lightClass) base.lux else null,
+            // Outdoors, like the light, the window asked when it was last brought in.
+            windowFacing = if (outdoor) base.windowFacing else st.facing,
         ),
+        confirmedLight = !outdoor && st.lightChecked,
     )
     return creating && outdoor
 }
@@ -1073,7 +1083,8 @@ private fun ExposureStep(st: WizardState, places: List<PlaceEntity>, plants: Lis
     } else {
         LaunchedEffect(Unit) { st.lightSeen = true }
         LightChoice(st.light) { st.light = it }
-        LightCheck(st.light) { st.light = it.name }
+        LightCheck(st.light) { st.light = it.name; st.lightChecked = true }
+        WindowFacingChoice(st.facing) { st.facing = it }
         // A place made in this wizard has the dry-air answer given on the place step.
         val dryAir = if (st.creating(places)) st.dryAir else places.firstOrNull { it.id == st.placeId }?.dryAir == true
         PlantNeeds(

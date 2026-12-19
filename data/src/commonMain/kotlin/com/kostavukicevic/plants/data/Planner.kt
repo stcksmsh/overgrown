@@ -27,6 +27,7 @@ import com.kostavukicevic.plants.engine.WaterStrategy
 import com.kostavukicevic.plants.engine.WeatherDay
 import com.kostavukicevic.plants.engine.WeatherQuality
 import com.kostavukicevic.plants.engine.WindExposure
+import com.kostavukicevic.plants.engine.WindowFacing
 import com.kostavukicevic.plants.weather.Climatology
 import com.kostavukicevic.plants.weather.DailyWeather
 import com.kostavukicevic.plants.weather.Series
@@ -102,7 +103,10 @@ object Planner {
     fun enginePlace(p: PlaceEntity, plant: PlantEntity): Place = if (p.outdoor) {
         Place.Outdoor(p.latitude, RainExposure.valueOf(p.rainExposure), WindExposure.valueOf(p.windExposure))
     } else {
-        Place.Indoor(p.latitude, plant.lightClass?.let(LightClass::valueOf) ?: LightClass.MEDIUM, plant.lux, p.dryAir, Warmth.of(p.warmth).roomTempC)
+        Place.Indoor(
+            p.latitude, plant.lightClass?.let(LightClass::valueOf) ?: LightClass.MEDIUM, plant.lux, p.dryAir, Warmth.of(p.warmth).roomTempC,
+            plant.windowFacing?.let(WindowFacing::valueOf), plant.lightSetOn?.let(LocalDate::parse),
+        )
     }
 
     /** Species data for the plant's context, else its archetype's defaults, else engine defaults. */
@@ -213,12 +217,13 @@ object Planner {
     /**
      * An outdoor plant brought into [inside] for a while: the same plant and care, drying as an indoor plant there.
      * The light is the plant's own [light], asked when it is brought in (D136). A plant brought in before it had one
-     * keeps the light its spot stored then, else the engine's indoor default. The warmth is the place's.
+     * keeps the light its spot stored then, else the engine's indoor default. The warmth is the place's; the window and
+     * the day the light was set are the plant's, asked with the light (D141).
      */
-    fun insidePlant(outdoor: Plant, light: String?, inside: PlaceEntity): Plant = outdoor.copy(
+    fun insidePlant(outdoor: Plant, plant: PlantEntity, inside: PlaceEntity): Plant = outdoor.copy(
         place = Place.Indoor(
-            inside.latitude, (light ?: inside.lightClass)?.let(LightClass::valueOf) ?: LightClass.MEDIUM, null, inside.dryAir,
-            Warmth.of(inside.warmth).roomTempC,
+            inside.latitude, (plant.lightClass ?: inside.lightClass)?.let(LightClass::valueOf) ?: LightClass.MEDIUM, null, inside.dryAir,
+            Warmth.of(inside.warmth).roomTempC, plant.windowFacing?.let(WindowFacing::valueOf), plant.lightSetOn?.let(LocalDate::parse),
         ),
     )
 
@@ -261,7 +266,7 @@ object Planner {
         // day, and "Taken out" on the day it came in leaves that day outside.
         val indoorPlaces = if (place.outdoor) places.filter { !it.outdoor }.associateBy { it.id } else emptyMap()
         var inside: PlaceEntity? = null
-        fun current() = inside?.let { insidePlant(enginePlant, plant.lightClass, it) } ?: enginePlant
+        fun current() = inside?.let { insidePlant(enginePlant, plant, it) } ?: enginePlant
         var state = Engine.initial(enginePlant)
         val answersInside = HashSet<Long>()
         val answersOutside = HashSet<Long>()

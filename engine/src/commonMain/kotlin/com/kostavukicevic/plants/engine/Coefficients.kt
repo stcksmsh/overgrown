@@ -143,6 +143,41 @@ object Coefficients {
     /** PRIOR: a plant in near darkness still transpires a little. */
     const val INDOOR_LIGHT_TERM_FLOOR = 0.15
 
+    // ---- Indoor light over the year (D141, docs/research/seasonal-light.md) -------------------
+
+    /**
+     * PRIOR, range 0.69-1.55: weight of a north or south window's extraterrestrial beam against Ra in the seasonal light
+     * curve (model G-NS). The one fitted number of the model, fitted in-sample to PVGIS SARAH3 2005-2023 north and south
+     * windows at Belgrade, Edinburgh and Seville, the same six points then scored; the choice to give the beam to north
+     * and south windows only was also made in-sample. The range is the leave-one-site-out fits. It absorbs the isotropic
+     * sky's 0.5 and the sites' cloud pattern: a calibration, not a physical beam share.
+     */
+    const val WINDOW_SUN_WEIGHT = 1.08
+
+    /**
+     * FACT, a definition (PVGIS convention, docs/research/seasonal-light.md section 6): a window's azimuth, degrees from
+     * south, west positive. East and west windows take no beam term, so they need none.
+     */
+    const val WINDOW_AZIMUTH_NORTH_DEG = 180.0
+    const val WINDOW_AZIMUTH_SOUTH_DEG = 0.0
+
+    /**
+     * FACT, derived from FAO-56's declination (amplitude 0.409 rad, 23.4 degrees, so the polar circle is at 66.6): the
+     * window curve is evaluated at a latitude held within +-66.0 degrees, the last whole-tenth latitude where the sun
+     * rises every day (lowest daily Ra 0.06 MJ m-2, docs/research/seasonal-light.md 4.5), so the curve is never zero.
+     * North of it the 66.0 curve is used.
+     */
+    const val WINDOW_LATITUDE_LIMIT_DEG = 66.0
+
+    /**
+     * PRIOR: the window curve's ratio between any day and the day the light was set is held within 1/14.2 to 14.2. Near
+     * the limit latitude the model's own ratio reaches about 1300 (north window at 66.0; Ra alone 700), which would turn
+     * a December reading into a June light term about 300 times too high. 14.2 is the largest swing measured in the
+     * research data, Edinburgh's north window, 14.19 June over December (PVGIS); the model's curves stay below it up to
+     * Edinburgh's latitude (13.6 at 55.95), so it changes nothing where the model was checked and caps it beyond.
+     */
+    const val WINDOW_LIGHT_RATIO_MAX = 14.2
+
     /** FACT as prior art: lux to photosynthetic photon flux for sunlight, umol m-2 s-1 per lux. Range 0.013-0.020. */
     const val LUX_TO_PPFD_SUNLIGHT = 0.0185
 
