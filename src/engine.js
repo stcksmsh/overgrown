@@ -120,7 +120,7 @@ const lerp = (a, b, t) => a + (b - a) * t;
 // Pivots from BorisMotion.borisPivots on main: eye line, pot top and pot centre in the 720 viewport.
 const PIVOTS = {
   front: [317, 541, 366], question: [306, 529, 310], explaining: [321, 541, 366], fine: [312, 541, 366],
-  thirsty: [316, 541, 366], too_wet: [314, 541, 366], just_watered: [312, 541, 366], cold: [310, 541, 366],
+  thirsty: [318, 541, 366], too_wet: [314, 541, 366], just_watered: [312, 541, 366], cold: [310, 541, 366],
   hot: [310, 541, 366], windy: [312, 541, 366], asleep: [316, 541, 366], brought_in: [312, 541, 366], all_done: [318, 541, 366],
 };
 let pose = null, swayGroups = [], blinkGroup = null;
