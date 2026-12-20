@@ -255,3 +255,40 @@ internal fun sharedNames(matches: List<CareMatch>, query: String): List<Pair<Str
             group.first().let { it.names[it.keys.indexOf(name)] } to group
         }
 }
+
+// ---- Plants the care model cannot predict (docs/DECISIONS.md D153) --------------------------------
+
+/**
+ * A plant whose watering does not follow the soil-in-a-pot model, found by name. [names] are whole names, [words] the
+ * one word that tells the plant apart ("bamboo"), so typing it still gets the line. It lives here, not in the data
+ * repo, whose name rows need an archetype.
+ */
+internal enum class Unsupported(val names: List<String>, val words: List<String>) {
+    AirPlant(listOf("air plant", "tillandsia"), emptyList()),
+    LuckyBamboo(listOf("lucky bamboo", "dracaena sanderiana", "dracaena braunii", "ribbon dracaena"), listOf("bamboo")),
+    Flytrap(listOf("venus flytrap", "dionaea muscipula", "Венерина мухоловка"), listOf("flytrap", "dionaea")),
+}
+
+/** Typed names shorter than this match an unsupported name only whole, so "air" alone says nothing. */
+private const val UNSUPPORTED_PREFIX_FROM = 4
+
+/**
+ * The unsupported plants [query] names, by the same folding, plural endings and letter slips as [searchCare]. A name
+ * matches when it is the typed name, starts with it (once it is [UNSUPPORTED_PREFIX_FROM] letters long, and only a whole
+ * word or a typed phrase, so "dracaena" alone is not lucky bamboo) or is a
+ * slip or two away from it ("venus fly trap").
+ */
+internal fun unsupportedFor(query: String): List<Unsupported> {
+    val typed = query.trim()
+    if (typed.length < MIN_QUERY) return emptyList()
+    val forms = queryForms(typed)
+    if (forms.first().length < MIN_QUERY) return emptyList()
+    return Unsupported.entries.filter { u ->
+        (u.names + u.words).map(::fold).any { key ->
+            forms.any { q ->
+                key == q || (q.length >= UNSUPPORTED_PREFIX_FROM && key.startsWith(q) && (' ' in q || ' ' !in key)) ||
+                    (allowedEdits(q.length).let { max -> max > 0 && editDistance(q, key, max) <= max })
+            }
+        }
+    }
+}

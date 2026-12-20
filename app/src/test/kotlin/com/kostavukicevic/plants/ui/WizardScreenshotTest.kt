@@ -189,6 +189,16 @@ class WizardScreenshotTest(private val dark: Boolean, private val fontScale: Flo
         capture("step1_no_match")
     }
 
+    /** A plant the care model cannot predict: the not-supported line under the name (D153). */
+    @Test
+    fun step1NotSupported() {
+        start()
+        type(R.string.wizard_name, "lucky bamboo")
+        unfocus()
+        compose.onNodeWithText(s(R.string.wizard_name)).performScrollTo()
+        capture("step1_not_supported")
+    }
+
     @Test
     fun steps2To4() {
         start()

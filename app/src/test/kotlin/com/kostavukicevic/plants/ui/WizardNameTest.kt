@@ -41,6 +41,16 @@ class WizardNameTest : WizardTestSupport() {
 
     // Archetype search matches the archetype's own name, not its description, so "tomato" finds nothing.
     @Test
+    fun anUnsupportedPlantGetsItsLineAndNoNoMatchLine() {
+        compose.setContent { OvergrownTheme { AddPlantWizard(null, onDone = { done = true }, careDb = g.careDb) } }
+        field(R.string.wizard_name).performTextInput("venus fly trap")
+        compose.onNodeWithText(s(R.string.wizard_unsupported_flytrap)).assertExists()
+        compose.onNodeWithText(s(R.string.wizard_no_match)).assertDoesNotExist()
+        // The wizard goes on: a look can still be picked.
+        compose.onNodeWithText(s(R.string.look_other)).assertExists()
+    }
+
+    @Test
     fun theShippedOutdoorFruitingVegetableArchetypeIsFoundByItsName() {
         compose.setContent { OvergrownTheme { AddPlantWizard(null, onDone = { done = true }, careDb = g.careDb) } }
         field(R.string.wizard_name).performTextInput("fruiting")
