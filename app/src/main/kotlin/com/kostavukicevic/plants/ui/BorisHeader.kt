@@ -194,7 +194,8 @@ internal fun WeekSheetContent(items: List<WeekItem>, events: List<AlertEvent>, t
                 WeekHeading(if (d == today) stringResource(R.string.today_title) else Texts.day(c, d, today))
                 // A text row has no 48 dp touch height like a plant row, so it needs its own air under the heading.
                 Column(Modifier.padding(top = Spacing.grid), verticalArrangement = Arrangement.spacedBy(Spacing.grid * 2)) {
-                    for (e in eventsByDay[d].orEmpty()) Text(weekEventLine(c, e, today), style = Type.body, color = ink)
+                    // The same 48 dp row as a plant's, so a text alert has the same air under the heading.
+                    for (e in eventsByDay[d].orEmpty()) Text(weekEventLine(c, e, today), Modifier.fillMaxWidth().heightIn(min = Spacing.minTouchTarget).wrapContentHeight(), style = Type.body, color = ink)
                     for (item in items.filter { it.date == d }) {
                         Text(
                             stringResource(weekLine(item.action), item.plant.name),
