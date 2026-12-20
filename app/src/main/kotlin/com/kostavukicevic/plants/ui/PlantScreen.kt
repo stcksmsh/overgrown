@@ -231,7 +231,7 @@ fun PlantScreen(
                     Texts.reason(c, s)?.let { Text(it, style = Type.secondary, color = colors.ink) }
                     for (r in s.reminders) Text(Texts.reminder(c, r), style = Type.secondary, color = colors.ink)
                     if (s.coldGlass) Text(voicedResource(R.string.cold_glass), style = Type.secondary, color = colors.ink)
-                    for (a in s.alerts) Text(Texts.alert(c, a), style = Type.secondary, color = colors.errorText)
+                    for (line in alertLines(c, s.alerts)) Text(line, style = Type.secondary, color = colors.errorText)
                     s.snoozedUntil?.let { Text(stringResource(R.string.snoozed_until, Texts.date(c, it)), style = Type.secondary, color = colors.ink) }
                     Text(
                         s.nextPrompt?.let { (d, a) -> stringResource(R.string.next_prompt, Texts.action(c, a), Texts.date(c, d)) }

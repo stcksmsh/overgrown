@@ -1403,3 +1403,10 @@ Closes the minors left by the reviews of #228 and #236.
 1. **Hop (D149).** `lastAsked` in `HomeContent` is keyed by today's date, so an answer from yesterday cannot hop today. The hop check no longer clears it when the due list changes to another non-empty list, so an answer whose status updates in two steps still hops once, after the step that leaves nothing due. An answer that leaves something due still does not hop. `BorisWireTest` covers both.
 2. **Unsupported names (D153).** Any name whose first word is the genus Tillandsia or Dionaea matches ("Tillandsia ionantha", "Dionaea muscipula 'B52'"). Dracaena has no genus entry, as most Dracaena are supported. `NameMatchTest` covers it.
 3. **PlantPictureTest.** The delete test advances the snackbar clock only once the Undo is showing and waits on the stored picture, not on a fixed time.
+
+## D155. Plant screen polish: care line, cold lines, answer buttons
+
+From the V1 polish audit of the plant screen against PRECEPTS and DESIGN.
+
+1. **Care line (P3, DESIGN 7).** "No care data: general defaults…" was on DESIGN 7's "Never" list and `profile "…"` was jargon. It now reads "Care rules for: Monstera" for a species or a profile, with no quotes, and "Using general care rules. Pick a plant type for better advice." for neither. `PlantPolishTest` covers all three and fails if any string says "No care data" or `profile "`.
+2. **Cold lines (P6, D124).** The status card showed one line per cold night, each repeating the whole sentence with a date the day strip did not use. Each cold kind is now one line under its D124 name, with its nights in the strip's weekday words and runs: "Frost Fri and Mon. Move the pot against a wall or insulate it." One night has no "and"; two read "A and B"; three or more take the strip's comma list ("Fri-Sat, Mon, Wed"). Kinds that share a name (frost for a tender plant and the milder root freeze) keep a line each, as their advice differs. Heat, rain, wind and waterlogging alerts are unchanged.

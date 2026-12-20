@@ -69,6 +69,7 @@ import com.kostavukicevic.plants.R
 import com.kostavukicevic.plants.Texts
 import com.kostavukicevic.plants.data.EventEntity
 import com.kostavukicevic.plants.data.OutlookDay
+import com.kostavukicevic.plants.engine.Alert
 import com.kostavukicevic.plants.engine.AlertType
 import com.kostavukicevic.plants.data.PlaceEntity
 import com.kostavukicevic.plants.data.PlantEntity
@@ -266,6 +267,36 @@ internal fun stripFrost(res: android.content.res.Resources, d: OutlookDay): Stri
     if (d.strong) res.getString(Texts.coldName(AlertType.ROOT_FREEZE_STRONG), "").trim().removeSuffix(".").trim().lowercase()
     else res.getString(R.string.plant_strip_frost)
 
+/** Runs of consecutive days in the strip's words: "Fri-Sun", "Tue". */
+private fun dayRunNames(res: Resources, dates: List<LocalDate>): List<String> = Texts.dayRuns(dates).map { (first, last) ->
+    if (first == last) dayName(res, first) else res.getString(R.string.today_day_range, dayName(res, first), dayName(res, last))
+}
+
+/** What each cold kind asks for, after its name. */
+private val COLD_ADVICE = mapOf(
+    AlertType.COLD to R.string.plant_cold_advice_cold,
+    AlertType.FROST to R.string.plant_cold_advice_frost,
+    AlertType.ROOT_FREEZE_CAUTION to R.string.plant_cold_advice_root_caution,
+    AlertType.ROOT_FREEZE_STRONG to R.string.plant_cold_advice_root_strong,
+)
+
+/**
+ * The plant screen's alert lines. Each cold kind is one line naming all its nights as the day strip does, under the
+ * kind's one name (D124): "Frost Fri and Mon. Move the pot against a wall or insulate it." Other alerts keep a line each.
+ */
+internal fun alertLines(c: Context, alerts: List<Alert>): List<String> {
+    val res = c.resources
+    val shown = mutableSetOf<AlertType>()
+    return alerts.mapNotNull { a ->
+        val advice = COLD_ADVICE[a.type] ?: return@mapNotNull Texts.alert(c, a)
+        if (!shown.add(a.type)) return@mapNotNull null
+        val runs = dayRunNames(res, alerts.filter { it.type == a.type }.map { it.date })
+        // Two read "Fri and Mon"; more take the strip's list, "Fri, Mon, Wed".
+        val days = if (runs.size == 2) res.getString(R.string.event_names_last, runs[0], runs[1]) else runs.reduce { acc, run -> res.getString(R.string.today_day_list, acc, run) }
+        res.getString(R.string.two_sentences, res.getString(Texts.coldName(a.type), days), res.getString(advice))
+    }
+}
+
 /** Ten days of predicted water left with frost, rain and heat marks; the next day with something to do is ink and bold. */
 @Composable
 fun DayStrip(days: List<OutlookDay>, next: LocalDate?) {
@@ -293,9 +324,7 @@ fun DayStrip(days: List<OutlookDay>, next: LocalDate?) {
                 Text(stringResource(R.string.plant_next_days), style = Type.label, color = colors.ink, modifier = Modifier.weight(1f))
                 if (frost.isNotEmpty()) {
                     // Runs of consecutive days, as in the alert texts: "Fri-Sun, Tue"; a gap day never sits inside a range.
-                    val runs = Texts.dayRuns(frost.map { it.date }).map { (first, last) ->
-                        if (first == last) dayName(res, first) else res.getString(R.string.today_day_range, dayName(res, first), dayName(res, last))
-                    }.reduce { acc, run -> res.getString(R.string.today_day_list, acc, run) }
+                    val runs = dayRunNames(res, frost.map { it.date }).reduce { acc, run -> res.getString(R.string.today_day_list, acc, run) }
                     Text(
                         stringResource(R.string.plant_frost_days, runs),
                         style = Type.label,
