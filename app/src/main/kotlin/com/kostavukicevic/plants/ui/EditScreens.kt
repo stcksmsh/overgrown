@@ -6,11 +6,10 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import androidx.annotation.StringRes
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -27,30 +26,37 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.dp
 import com.kostavukicevic.plants.R
 import com.kostavukicevic.plants.data.PlaceEntity
-import com.kostavukicevic.plants.data.PlantEntity
 import com.kostavukicevic.plants.data.Warmth
 import com.kostavukicevic.plants.engine.LightClass
 import com.kostavukicevic.plants.engine.WaterBalance
-import com.kostavukicevic.plants.weather.PlaceMatch
+import com.kostavukicevic.plants.ui.theme.Overgrown
+import com.kostavukicevic.plants.ui.theme.Spacing
+import com.kostavukicevic.plants.ui.theme.Type
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+
+/** The editor's place name and location, kept as typed; the city search and "Use my location" fill them. */
+private class EditedLocation : PlaceLocation {
+    override var placeName by mutableStateOf("")
+    override var cityQuery by mutableStateOf("")
+    override var cityPicked by mutableStateOf<String?>(null)
+    override var lat by mutableStateOf("")
+    override var lon by mutableStateOf("")
+    override var placeAdvanced by mutableStateOf(false)
+}
 
 @Composable
 fun EditPlaceScreen(placeId: Long?, onDone: () -> Unit) {
     val g = rememberGraph()
+    val c = Overgrown.colors
+    val context = LocalContext.current
+    val far = stringResource(R.string.wizard_city_far)
+    val pair = stringResource(R.string.wizard_city_country)
     val scope = rememberCoroutineScope()
     var loaded by remember { mutableStateOf<PlaceEntity?>(null) }
-    var name by remember { mutableStateOf("") }
-    var query by remember { mutableStateOf("") }
-    var matches by remember { mutableStateOf<List<PlaceMatch>>(emptyList()) }
-    var searchError by remember { mutableStateOf<String?>(null) }
-    var searched by remember { mutableStateOf(false) }
-    var lat by remember { mutableStateOf("") }
-    var lon by remember { mutableStateOf("") }
+    val loc = remember { EditedLocation() }
     var rain by remember { mutableStateOf("PARTIAL") }
     var wind by remember { mutableStateOf("NORMAL") }
     var outdoor by remember { mutableStateOf(true) }
@@ -64,34 +70,17 @@ fun EditPlaceScreen(placeId: Long?, onDone: () -> Unit) {
 
     LaunchedEffect(placeId) {
         val p = placeId?.let { g.garden.place(it) } ?: return@LaunchedEffect
-        loaded = p; name = p.name; lat = p.latitude.toString(); lon = p.longitude.toString(); rain = p.rainExposure; wind = p.windExposure
+        loaded = p; loc.placeName = p.name; loc.lat = p.latitude.toString(); loc.lon = p.longitude.toString(); rain = p.rainExposure; wind = p.windExposure
         outdoor = p.outdoor; dryAir = p.dryAir; warmth = Warmth.of(p.warmth)
+        // No city is stored with a place, so "Near" names the nearest one; the coordinates stay exactly as stored.
+        loc.cityPicked = nearestCity(loadCities(context), p.latitude, p.longitude)?.let { cityLabel(it, far, pair) }
     }
 
     Page(stringResource(R.string.edit_place_title), onBack = onDone) {
-        OutlinedTextField(name, { name = it }, label = { Text(stringResource(R.string.field_name)) }, isError = showErrors && name.isBlank(), modifier = Modifier.fillMaxWidth())
-        Choice(stringResource(R.string.field_place_kind), listOf(true to stringResource(R.string.place_outdoor), false to stringResource(R.string.place_indoor)), outdoor) { outdoor = it }
+        OutlinedTextField(loc.placeName, { loc.placeName = it }, label = { Text(stringResource(R.string.field_name)) }, isError = showErrors && loc.placeName.isBlank(), modifier = Modifier.fillMaxWidth())
+        Choice(stringResource(R.string.field_place_kind), listOf(false to stringResource(R.string.place_indoor), true to stringResource(R.string.place_outdoor)), outdoor) { outdoor = it }
         if (blocked) Text(stringResource(R.string.place_indoor_blocked), color = MaterialTheme.colorScheme.error)
-        OutlinedTextField(query, { query = it }, label = { Text(stringResource(R.string.field_city)) }, modifier = Modifier.fillMaxWidth())
-        TextButton(onClick = {
-            scope.launch {
-                g.openMeteo.searchPlaces(query)
-                    .onSuccess { matches = it; searchError = null; searched = true }
-                    .onFailure { searchError = it.message ?: it.toString(); matches = emptyList() }
-            }
-        }) { Text(stringResource(R.string.city_search)) }
-        searchError?.let { Text(stringResource(R.string.city_error, it), color = MaterialTheme.colorScheme.error) }
-        if (searched && matches.isEmpty() && searchError == null) Text(stringResource(R.string.city_none))
-        for (m in matches) {
-            Text(stringResource(R.string.list_pair, m.name, m.region), Modifier.fillMaxWidth().clickable {
-                lat = m.latitude.toString(); lon = m.longitude.toString(); if (name.isBlank()) name = m.name; matches = emptyList()
-            }.padding(vertical = 6.dp))
-        }
-        OutlinedTextField(lat, { lat = it }, label = { Text(stringResource(R.string.field_latitude)) },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(lon, { lon = it }, label = { Text(stringResource(R.string.field_longitude)) },
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth())
-        Text(stringResource(if (outdoor) R.string.location_privacy else R.string.location_indoor), style = MaterialTheme.typography.bodySmall)
+        LocationFields(loc, outdoor, showErrors)
 
         if (outdoor) {
             RainChoice(rain) { rain = it }
@@ -101,30 +90,34 @@ fun EditPlaceScreen(placeId: Long?, onDone: () -> Unit) {
             SwitchRow(stringResource(R.string.field_dry_air), dryAir) { dryAir = it }
         }
 
-        val la = lat.replace(',', '.').toDoubleOrNull()?.takeIf { it in -90.0..90.0 }
-        val lo = lon.replace(',', '.').toDoubleOrNull()?.takeIf { it in -180.0..180.0 }
-        if (showErrors && (la == null || lo == null)) Text(stringResource(R.string.invalid_coordinates), color = MaterialTheme.colorScheme.error)
-        Button(onClick = {
-            if (blocked) return@Button
-            if (name.isBlank() || la == null || lo == null) { showErrors = true; return@Button }
-            val entity = (loaded ?: PlaceEntity(name = "", outdoor = outdoor, latitude = la, longitude = lo))
-                .copy(
-                    name = name.trim(), outdoor = outdoor, latitude = la, longitude = lo, rainExposure = rain, windExposure = wind,
-                    dryAir = if (outdoor) loaded?.dryAir ?: false else dryAir,
-                    warmth = if (outdoor) loaded?.warmth ?: Warmth.WARM.name else warmth.name,
-                    // Light is each plant's own (D136); a light stored before stays, unseen, for plants brought in then.
-                    lightClass = loaded?.lightClass,
-                )
-            scope.launch {
-                // The save outlives the screen; only going back waits on it here.
-                g.outlive {
-                    g.garden.savePlace(entity)
-                    if (outdoor) g.garden.refreshWeather(foreground = true)
-                    g.scheduler.reschedule(); g.changed()
+        val la = loc.latitude()
+        val lo = loc.longitude()
+        Button(
+            onClick = {
+                if (blocked) return@Button
+                if (loc.placeName.isBlank() || la == null || lo == null) { showErrors = true; return@Button }
+                val entity = (loaded ?: PlaceEntity(name = "", outdoor = outdoor, latitude = la, longitude = lo))
+                    .copy(
+                        name = loc.placeName.trim(), outdoor = outdoor, latitude = la, longitude = lo, rainExposure = rain, windExposure = wind,
+                        dryAir = if (outdoor) loaded?.dryAir ?: false else dryAir,
+                        warmth = if (outdoor) loaded?.warmth ?: Warmth.WARM.name else warmth.name,
+                        // Light is each plant's own (D136); a light stored before stays, unseen, for plants brought in then.
+                        lightClass = loaded?.lightClass,
+                    )
+                scope.launch {
+                    // The save outlives the screen; only going back waits on it here.
+                    g.outlive {
+                        g.garden.savePlace(entity)
+                        if (outdoor) g.garden.refreshWeather(foreground = true)
+                        g.scheduler.reschedule(); g.changed()
+                    }
+                    onDone()
                 }
-                onDone()
-            }
-        }) { Text(stringResource(R.string.save)) }
+            },
+            // The wizard's bottom button: full width, ink.
+            colors = ButtonDefaults.buttonColors(containerColor = c.ink, contentColor = c.onInk),
+            modifier = Modifier.fillMaxWidth().heightIn(min = Spacing.buttonHeight),
+        ) { Text(stringResource(R.string.save), style = Type.label) }
     }
 }
 

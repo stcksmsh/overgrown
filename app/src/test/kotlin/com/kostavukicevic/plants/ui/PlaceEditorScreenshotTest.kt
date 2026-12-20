@@ -8,6 +8,7 @@ import com.dropbox.differ.SimpleImageComparator
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureScreenRoboImage
+import com.kostavukicevic.plants.R
 import com.kostavukicevic.plants.data.PlaceEntity
 import com.kostavukicevic.plants.ui.theme.OvergrownTheme
 import kotlinx.coroutines.runBlocking
@@ -37,6 +38,9 @@ class PlaceEditorScreenshotTest(private val fontScale: Float) {
         val id = runBlocking { g.garden.savePlace(PlaceEntity(name = "Living room", outdoor = false, latitude = 44.8, longitude = 20.5)) }
         compose.setContent { FontScaled(fontScale) { OvergrownTheme { EditPlaceScreen(id, onDone = {}) } } }
         compose.waitUntil(5_000) { compose.onAllNodes(hasText("Living room")).fetchSemanticsNodes().isNotEmpty() }
+        // The nearest city is read from a file after the place loads.
+        val near = compose.activity.getString(R.string.wizard_city_picked, "Belgrade, Serbia")
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText(near)).fetchSemanticsNodes().isNotEmpty() }
         captureScreenRoboImage(
             "src/test/snapshots/place_editor_indoor_light_${fontScale}x_full.png",
             roborazziOptions = RoborazziOptions(

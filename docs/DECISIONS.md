@@ -1432,3 +1432,12 @@ From the V1 polish audit of the Today and home goldens (P4, I2, DESIGN 7).
 4. **Week sheet.** A weather event is one line with its plants and its days with an en dash, "Frost Wed–Thu: Boris", instead of the event and a separate "For Boris." line.
 5. **Why text.** The uncertain-soil detail names Overgrown instead of "it", which also stood for the plant.
 6. **Not here.** "Nothing to water." for the plant screen's `action_none` and the lower-case action after "Next:" are plant-screen strings and wait for a slice after the plant polish.
+
+## D158. Place editor matches the wizard
+
+From the V1 polish audit of `place_editor_indoor_light_2.0x_full` against DESIGN 6 and P1.
+
+1. **One location block.** The wizard's city search, "Use my location" and the coordinates under Advanced are `LocationFields`, used by the wizard's new place and by the place editor. Both hold their answers through `PlaceLocation`. Like the wizard, the editor offers "Use my location" outdoors only, and a denied permission says so and leaves the fields as they were.
+2. **An existing place.** No city is stored with a place, so the editor names the nearest city from the offline list ("Near Belgrade, Serbia") and keeps Advanced closed. The coordinates are kept exactly as stored until a search, a fix or Advanced changes them.
+3. **Order and Save.** Indoors comes before Outdoors, as in the wizard. Save is the wizard's bottom button: full width, ink. A new place still starts on Outdoors.
+4. **Delete in the places list.** Each row's Delete is a text action in the error colour (brick, a lighter brick in dark), not a filled brick button, since deleting asks nothing of the person (P1) and the Undo snackbar already covers a slip (I10). It is set in `ListRow` in Common.kt, which only the places list uses. The photo viewer's Delete is unchanged.
