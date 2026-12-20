@@ -509,6 +509,38 @@ function showRules(ids) {
   for (const li of ruleEls) li.classList.toggle("on", ids.includes(li.dataset.rule));
 }
 
+function dateHtml(i, t) {
+  const d = days[i];
+  const weather = `${Math.round(d.tmax)}°, ${d.rain >= 0.1 ? (d.rain < 2 ? "a little rain" : `rain ${Math.round(d.rain)} mm`) : "dry"}`;
+  const sure = sureAt(i, t);
+  return `<b>${fmtLong.format(dateOf(i))}</b><span>${weather}</span><span class="eng-mode ${sure ? "sure" : "asking"}">${sure ? "Sure" : "Asking"}</span><span class="eng-window">${rangeWords(i, t)}</span><span class="eng-app">${appWords(i, t)}</span>`;
+}
+
+// Reserve the height of the tallest date line plus caption at the current width, so changing text never moves the page.
+const readEl = captionEl.parentElement;
+function reserveRead() {
+  const probe = readEl.cloneNode(true);
+  probe.removeAttribute("id");
+  probe.style.cssText = `position:absolute;visibility:hidden;pointer-events:none;min-height:0;width:${readEl.clientWidth}px`;
+  probe.querySelectorAll("[id]").forEach((n) => n.removeAttribute("id"));
+  const [pd, pc] = probe.children;
+  readEl.after(probe);
+  let max = 0;
+  const seen = new Set();
+  for (let i = 0; i <= LAST; i++) {
+    for (const t of [0, 0.3, 0.6, 0.99]) {
+      const html = dateHtml(i, t), text = moment(i, t).text;
+      if (seen.has(html + text)) continue;
+      seen.add(html + text);
+      pd.innerHTML = html;
+      pc.textContent = text;
+      max = Math.max(max, probe.offsetHeight);
+    }
+  }
+  probe.remove();
+  readEl.style.minHeight = `${max}px`;
+}
+
 let shownCaption = "";
 let captionSince = 0;
 function render(pos, now = 0) {
@@ -517,9 +549,7 @@ function render(pos, now = 0) {
   const d = days[i];
   drawScene(i, t);
   drawChart(i, t);
-  const weather = `${Math.round(d.tmax)}°, ${d.rain >= 0.1 ? (d.rain < 2 ? "a little rain" : `rain ${Math.round(d.rain)} mm`) : "dry"}`;
-  const sure = sureAt(i, t);
-  dateEl.innerHTML = `<b>${fmtLong.format(dateOf(i))}</b><span>${weather}</span><span class="eng-mode ${sure ? "sure" : "asking"}">${sure ? "Sure" : "Asking"}</span><span class="eng-window">${rangeWords(i, t)}</span><span class="eng-app">${appWords(i, t)}</span>`;
+  dateEl.innerHTML = dateHtml(i, t);
   // Keep a quiet-day caption up long enough to read; a question or a watering replaces it at once.
   const mo = moment(i, t);
   if (mo.text !== shownCaption && (isEvent(d) || i === 0 || !playing || now - captionSince > 2600)) {
@@ -576,7 +606,12 @@ scrub.addEventListener("input", () => {
   pos = Number(scrub.value) + (d.answer ? ASK_AT + 0.05 : d.doseMl ? waterAt(d) : 0.5);
   render(pos);
 });
-window.addEventListener("resize", () => render(pos));
+window.addEventListener("resize", () => {
+  reserveRead();
+  render(pos);
+});
+reserveRead();
+document.fonts?.ready.then(reserveRead);
 dark.addEventListener("change", () => {
   applyPalette();
   render(pos);
@@ -584,6 +619,8 @@ dark.addEventListener("change", () => {
 // For screenshots and links: #engine?day=<n>&t=<0..1> shows that moment, paused.
 const q = new URLSearchParams(location.hash.split("?")[1] || "");
 
+// Watch the scene (fixed aspect), not the figure: the figure's height changes with the text, the scene's does not.
+// Any visible pixel plays it; it pauses only once the scene is fully off screen. A pause by the user is never undone here.
 new IntersectionObserver((entries) => {
   for (const e of entries) {
     borisVisible = e.isIntersecting;
@@ -597,7 +634,7 @@ new IntersectionObserver((entries) => {
       autoPaused = true;
     }
   }
-}, { threshold: 0.35 }).observe(root);
+}, { threshold: 0 }).observe(scene);
 
 if (q.has("day")) {
   pos = Number(q.get("day")) + Number(q.get("t") ?? 0.5);
