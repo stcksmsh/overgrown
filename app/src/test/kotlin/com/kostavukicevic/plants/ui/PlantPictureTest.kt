@@ -316,8 +316,11 @@ class PlantPictureTest {
         compose.onNode(hasText(s(R.string.delete)) and hasAnyAncestor(isDialog())).performClick()
         // The last photo gone, the viewer closes; the delete commits once its Undo has passed.
         waitGone(hasTestTag(PHOTO_VIEWER_TAG))
-        compose.mainClock.advanceTimeBy(SNACKBAR_GONE)
+        // The snackbar's clock starts when it shows, so advance only once it is there, and wait on the stored state.
+        waitFor(hasText(s(R.string.undo)))
         waitForGlyph()
+        compose.mainClock.advanceTimeBy(SNACKBAR_GONE)
+        compose.waitUntil(15_000) { pictureId() == null }
         assertNull(pictureId())
     }
 

@@ -138,4 +138,47 @@ class BorisWireTest {
         val (before, mid) = answerThenShow(dryFern.copy(today = Action.None))
         assertTrue("no hop: $before -> $mid", before - mid > HOP_HEIGHT.value * compose.activity.resources.displayMetrics.density / 2)
     }
+
+    /** Answers the Check, then shows each of [steps] in turn as the list on that day; returns the mark's top before, after the steps and half a hop later. */
+    private fun answerThenSteps(vararg steps: Pair<LocalDate, PlantStatus?>): Triple<Float, Float, Float> {
+        Settings.Global.putFloat(compose.activity.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+        compose.mainClock.autoAdvance = false
+        val list = mutableStateOf(listOf(dryFern))
+        val day = mutableStateOf(TODAY)
+        compose.setContent {
+            CompositionLocalProvider(LocalBoris provides true, LocalBorisMotion provides true) {
+                OvergrownTheme {
+                    HomeContent(list.value, day.value, emptyList(), onPlant = {}, onAdd = {}, onWatered = { _, _ -> }, onAnswer = { _, _ -> }, weather = {})
+                }
+            }
+        }
+        compose.mainClock.advanceTimeBy(32)
+        fun top() = mark().fetchSemanticsNode().positionInRoot.y
+        val before = top()
+        compose.onNodeWithText(compose.activity.getString(Texts.todaySoilAnswers(dryFern).first().first)).performClick()
+        for ((d, s) in steps) {
+            day.value = d
+            list.value = listOfNotNull(s, fern)
+            compose.mainClock.advanceTimeBy(32)
+        }
+        val settled = top()
+        compose.mainClock.advanceTimeBy((HOP_MS / 2).toLong())
+        return Triple(before, settled, top())
+    }
+
+    @Test
+    fun anAnswerFromYesterdayDoesNotMakeBorisHopToday() {
+        // Nothing is due on the new day without an answer on it, so the earlier answer must not count.
+        // The header turns compact, so compare with the position after the change, not before it.
+        val (_, settled, mid) = answerThenSteps(TODAY.plus(DatePeriod(days = 1)) to null)
+        assertEquals(settled, mid, 3f * compose.activity.resources.displayMetrics.density)
+    }
+
+    @Test
+    fun aTwoStepStatusUpdateAfterTheLastAnswerStillHops() {
+        val water = dryFern.copy(today = Action.WaterNow(680, PromptReason.DRY_BY_MODEL))
+        // The header turns compact as well, so compare with the position just after the change.
+        val (_, settled, mid) = answerThenSteps(TODAY to water, TODAY to dryFern.copy(today = Action.None))
+        assertTrue("no hop: $settled -> $mid", settled - mid > HOP_HEIGHT.value * compose.activity.resources.displayMetrics.density / 2)
+    }
 }

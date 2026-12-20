@@ -167,6 +167,14 @@ class NameMatchTest {
     }
 
     @Test
+    fun aSpeciesOrCultivarOfAnUnsupportedGenusIsFoundButOtherDracaenaAreNot() {
+        assertEquals(listOf(Unsupported.AirPlant), unsupportedFor("Tillandsia ionantha"))
+        assertEquals(listOf(Unsupported.AirPlant), unsupportedFor("Tillandsia xerographica"))
+        assertEquals(listOf(Unsupported.Flytrap), unsupportedFor("Dionaea muscipula 'B52'"))
+        assertEquals(emptyList<Unsupported>(), unsupportedFor("Dracaena marginata"))
+    }
+
+    @Test
     fun anUnsupportedNameDoesNotFireOnOtherPlantsOrOnShortOrGenericQueries() {
         for (q in listOf("", "a", "ai", "air", "plant", "monstera", "dracaena", "zebrawort", "fern")) assertEquals(q, emptyList<Unsupported>(), unsupportedFor(q))
     }

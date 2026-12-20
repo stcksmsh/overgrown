@@ -263,10 +263,10 @@ internal fun sharedNames(matches: List<CareMatch>, query: String): List<Pair<Str
  * one word that tells the plant apart ("bamboo"), so typing it still gets the line. It lives here, not in the data
  * repo, whose name rows need an archetype.
  */
-internal enum class Unsupported(val names: List<String>, val words: List<String>) {
-    AirPlant(listOf("air plant", "tillandsia"), emptyList()),
+internal enum class Unsupported(val names: List<String>, val words: List<String>, val genus: String? = null) {
+    AirPlant(listOf("air plant", "tillandsia"), emptyList(), genus = "tillandsia"),
     LuckyBamboo(listOf("lucky bamboo", "dracaena sanderiana", "dracaena braunii", "ribbon dracaena"), listOf("bamboo")),
-    Flytrap(listOf("venus flytrap", "dionaea muscipula", "Венерина мухоловка"), listOf("flytrap", "dionaea")),
+    Flytrap(listOf("venus flytrap", "dionaea muscipula", "Венерина мухоловка"), listOf("flytrap", "dionaea"), genus = "dionaea"),
 }
 
 /** Typed names shorter than this match an unsupported name only whole, so "air" alone says nothing. */
@@ -284,7 +284,9 @@ internal fun unsupportedFor(query: String): List<Unsupported> {
     val forms = queryForms(typed)
     if (forms.first().length < MIN_QUERY) return emptyList()
     return Unsupported.entries.filter { u ->
-        (u.names + u.words).map(::fold).any { key ->
+        // Any species or cultivar of the genus, named by its first word. Dracaena has no genus here: most are supported.
+        (u.genus != null && forms.any { it.substringBefore(' ') == u.genus }) ||
+            (u.names + u.words).map(::fold).any { key ->
             forms.any { q ->
                 key == q || (q.length >= UNSUPPORTED_PREFIX_FROM && key.startsWith(q) && (' ' in q || ' ' !in key)) ||
                     (allowedEdits(q.length).let { max -> max > 0 && editDistance(q, key, max) <= max })
