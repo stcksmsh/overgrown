@@ -43,7 +43,7 @@ internal fun borisPivots(@DrawableRes id: Int): BorisPivots? = when (id) {
     R.drawable.boris_explaining -> BorisPivots(eyeY = 321f, potTop = 541f, potCx = 366f)
     // The state poses drawn from the sheet keep the front pose's pot, so they share its pot pivots.
     R.drawable.boris_fine -> BorisPivots(eyeY = 312f, potTop = 541f, potCx = 366f)
-    R.drawable.boris_thirsty -> BorisPivots(eyeY = 316f, potTop = 541f, potCx = 366f)
+    R.drawable.boris_thirsty -> BorisPivots(eyeY = 318f, potTop = 541f, potCx = 366f)
     R.drawable.boris_too_wet -> BorisPivots(eyeY = 314f, potTop = 541f, potCx = 366f)
     R.drawable.boris_just_watered -> BorisPivots(eyeY = 312f, potTop = 541f, potCx = 366f)
     R.drawable.boris_cold -> BorisPivots(eyeY = 310f, potTop = 541f, potCx = 366f)

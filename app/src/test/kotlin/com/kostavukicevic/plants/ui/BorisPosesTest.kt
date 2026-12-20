@@ -30,7 +30,7 @@ import org.robolectric.annotation.GraphicsMode
 /** Every Boris pose, in sheet order, with whether its eyes are open (and so blink). */
 internal val BORIS_POSES = listOf(
     Triple("fine", R.drawable.boris_fine, true),
-    Triple("thirsty", R.drawable.boris_thirsty, false),
+    Triple("thirsty", R.drawable.boris_thirsty, true),
     Triple("too_wet", R.drawable.boris_too_wet, true),
     Triple("just_watered", R.drawable.boris_just_watered, true),
     Triple("cold", R.drawable.boris_cold, false),
