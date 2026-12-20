@@ -253,8 +253,41 @@ internal fun materialLabel(choice: String) = when (choice) {
 
 // ---- State --------------------------------------------------------------------------------
 
+/** A new place's name and location: the wizard's answers, and the place editor's. */
+internal interface PlaceLocation {
+    var placeName: String
+    var cityQuery: String
+    /** What "Near" shows: the city searched for, or the nearest one to a fix. */
+    var cityPicked: String?
+    var lat: String
+    var lon: String
+    /** Whether the coordinate fields are shown (DESIGN 6). */
+    var placeAdvanced: Boolean
+
+    /**
+     * A location fix: rounded before it is kept, labelled by the nearest city; a typed place name stays. [far] is
+     * R.string.wizard_city_far, [pair] R.string.wizard_city_country and [coordinates] R.string.wizard_coordinates.
+     * The coordinates keep ASCII digits and a dot: they are the values the coordinate fields read back.
+     */
+    fun useLocation(
+        latitude: Double, longitude: Double, cities: List<City>, far: String,
+        pair: String = CITY_COUNTRY, coordinates: String = CITY_COUNTRY,
+    ) {
+        val la = roundCoordinate(latitude)
+        val lo = roundCoordinate(longitude)
+        lat = plain(la); lon = plain(lo)
+        val near = nearestCity(cities, la, lo)
+        cityPicked = near?.let { cityLabel(it, far, pair) } ?: String.format(Locale.ROOT, coordinates, lat, lon)
+        // A far city is not a fitting name, so the person names the place then.
+        if (placeName.isBlank() && near != null && near.km <= NEAR_KM) placeName = near.city.name
+    }
+
+    fun latitude() = lat.replace(',', '.').toDoubleOrNull()?.takeIf { it in -90.0..90.0 }
+    fun longitude() = lon.replace(',', '.').toDoubleOrNull()?.takeIf { it in -180.0..180.0 }
+}
+
 /** Every answer of the wizard. Saved with the instance state, so rotation and process death keep the step and answers. */
-internal class WizardState(acquiredOn: String) {
+internal class WizardState(acquiredOn: String) : PlaceLocation {
     var step by mutableStateOf(1)
     var loaded by mutableStateOf(false)
     var showErrors by mutableStateOf(false)
@@ -270,12 +303,12 @@ internal class WizardState(acquiredOn: String) {
     var outdoor by mutableStateOf<Boolean?>(null)
     var placeId by mutableStateOf<Long?>(null)
     var newPlace by mutableStateOf(false)
-    var placeName by mutableStateOf("")
-    var cityQuery by mutableStateOf("")
-    var cityPicked by mutableStateOf<String?>(null)
-    var lat by mutableStateOf("")
-    var lon by mutableStateOf("")
-    var placeAdvanced by mutableStateOf(false)
+    override var placeName by mutableStateOf("")
+    override var cityQuery by mutableStateOf("")
+    override var cityPicked by mutableStateOf<String?>(null)
+    override var lat by mutableStateOf("")
+    override var lon by mutableStateOf("")
+    override var placeAdvanced by mutableStateOf(false)
 
     var potWidth by mutableStateOf("")
     /** The width as loaded for an edit. Left as it is, it is accepted even above [MAX_WIDTH_CM], so an older large pot still saves. */
@@ -365,24 +398,6 @@ internal class WizardState(acquiredOn: String) {
         newPlace = true; placeId = null; rain = DEFAULT_RAIN; wind = DEFAULT_WIND; light = DEFAULT_LIGHT
     }
 
-    /**
-     * A location fix: rounded before it is kept, labelled by the nearest city; a typed place name stays. [far] is
-     * R.string.wizard_city_far, [pair] R.string.wizard_city_country and [coordinates] R.string.wizard_coordinates.
-     * The coordinates keep ASCII digits and a dot: they are the values the coordinate fields read back.
-     */
-    fun useLocation(
-        latitude: Double, longitude: Double, cities: List<City>, far: String,
-        pair: String = CITY_COUNTRY, coordinates: String = CITY_COUNTRY,
-    ) {
-        val la = roundCoordinate(latitude)
-        val lo = roundCoordinate(longitude)
-        lat = plain(la); lon = plain(lo)
-        val near = nearestCity(cities, la, lo)
-        cityPicked = near?.let { cityLabel(it, far, pair) } ?: String.format(Locale.ROOT, coordinates, lat, lon)
-        // A far city is not a fitting name, so the person names the place then.
-        if (placeName.isBlank() && near != null && near.km <= NEAR_KM) placeName = near.city.name
-    }
-
     fun potWidthValue(): Double? = if (potWidth == storedPotWidth) positive(potWidth) else width(potWidth)
 
     /** The typed height, or null when it is blank or out of range. */
@@ -415,9 +430,6 @@ internal class WizardState(acquiredOn: String) {
     }
 
     fun volumeL(): Double? = if (volumeOverride.isBlank()) computedVolumeL() else positive(volumeOverride)
-
-    fun latitude() = lat.replace(',', '.').toDoubleOrNull()?.takeIf { it in -90.0..90.0 }
-    fun longitude() = lon.replace(',', '.').toDoubleOrNull()?.takeIf { it in -180.0..180.0 }
 
     fun valid(s: Int, places: List<PlaceEntity>): Boolean = when (s) {
         1 -> name.isNotBlank()
@@ -818,7 +830,6 @@ private fun PlantStep(st: WizardState, db: CareDb?) {
 @Composable
 private fun WhereStep(st: WizardState, places: List<PlaceEntity>, plants: List<PlantEntity>, plantId: Long?, careDb: CareDb?) {
     val g = rememberGraph()
-    val scope = rememberCoroutineScope()
     val c = Overgrown.colors
     Title(stringResource(R.string.wizard_where_title))
     TileGrid(listOf(false, true), columns = 2, minHeight = 96.dp) { out, m ->
@@ -852,9 +863,6 @@ private fun WhereStep(st: WizardState, places: List<PlaceEntity>, plants: List<P
     }
     if (!st.creating(places)) return
 
-    var matches by remember { mutableStateOf<List<PlaceMatch>>(emptyList()) }
-    var searched by remember { mutableStateOf(false) }
-    var failed by remember { mutableStateOf(false) }
     OutlinedTextField(
         st.placeName, { st.placeName = it },
         label = { Text(stringResource(if (outdoor) R.string.wizard_place_name else R.string.wizard_spot_name)) },
@@ -862,8 +870,28 @@ private fun WhereStep(st: WizardState, places: List<PlaceEntity>, plants: List<P
         singleLine = true,
         modifier = Modifier.fillMaxWidth(),
     )
+    LocationFields(st, outdoor, st.showErrors)
+    // Same questions and defaults as the place editor: a place made here is not left on Warm with moist air unasked.
+    if (!outdoor) {
+        WarmthChoice(Warmth.of(st.warmth)) { st.warmth = it.name }
+        SwitchRow(stringResource(R.string.field_dry_air), st.dryAir) { st.dryAir = it }
+    }
+}
+
+/**
+ * A new place's location, in the wizard and the place editor: a city search, "Use my location" outdoors, and the
+ * coordinates only under Advanced (DESIGN 6). [loc.placeName] is filled from a picked city when still blank.
+ */
+@Composable
+internal fun LocationFields(loc: PlaceLocation, outdoor: Boolean, showErrors: Boolean) {
+    val g = rememberGraph()
+    val scope = rememberCoroutineScope()
+    val c = Overgrown.colors
+    var matches by remember { mutableStateOf<List<PlaceMatch>>(emptyList()) }
+    var searched by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
     OutlinedTextField(
-        st.cityQuery, { st.cityQuery = it },
+        loc.cityQuery, { loc.cityQuery = it },
         label = { Text(stringResource(R.string.field_city)) },
         singleLine = true,
         modifier = Modifier.fillMaxWidth(),
@@ -871,16 +899,16 @@ private fun WhereStep(st: WizardState, places: List<PlaceEntity>, plants: List<P
     OutlinedButton(
         onClick = {
             scope.launch {
-                g.openMeteo.searchPlaces(st.cityQuery)
+                g.openMeteo.searchPlaces(loc.cityQuery)
                     .onSuccess { matches = it; failed = false; searched = true }
                     .onFailure { failed = true; matches = emptyList() }
             }
         },
-        enabled = st.cityQuery.isNotBlank(),
+        enabled = loc.cityQuery.isNotBlank(),
         modifier = Modifier.heightIn(min = Spacing.minTouchTarget),
         // Ink on a disabled button reads as enabled (I1).
-    ) { Text(stringResource(R.string.city_search), style = Type.label, color = if (st.cityQuery.isNotBlank()) c.ink else c.muted) }
-    if (outdoor) UseMyLocation(st)
+    ) { Text(stringResource(R.string.city_search), style = Type.label, color = if (loc.cityQuery.isNotBlank()) c.ink else c.muted) }
+    if (outdoor) UseMyLocation(loc)
     if (failed) ErrorText(stringResource(R.string.wizard_city_offline))
     if (searched && !failed && matches.isEmpty()) Text(stringResource(R.string.city_none), style = Type.secondary, color = c.ink)
     val res = LocalResources.current
@@ -890,31 +918,26 @@ private fun WhereStep(st: WizardState, places: List<PlaceEntity>, plants: List<P
             label,
             Modifier.fillMaxWidth().heightIn(min = Spacing.minTouchTarget).clip(RoundedCornerShape(Radius.button))
                 .background(c.surface).clickable(role = Role.Button) {
-                    st.lat = m.latitude.toString(); st.lon = m.longitude.toString(); st.cityPicked = label
-                    if (st.placeName.isBlank()) st.placeName = m.name
+                    loc.lat = m.latitude.toString(); loc.lon = m.longitude.toString(); loc.cityPicked = label
+                    if (loc.placeName.isBlank()) loc.placeName = m.name
                     matches = emptyList(); searched = false
                 }.padding(horizontal = Spacing.cardPadding, vertical = Spacing.grid * 3),
             style = Type.body, color = c.ink,
         )
     }
-    st.cityPicked?.let { Text(stringResource(R.string.wizard_city_picked, it), style = Type.label, color = c.ink) }
-    if (st.showErrors && (st.latitude() == null || st.longitude() == null)) ErrorText(stringResource(R.string.invalid_coordinates))
-    AdvancedToggle(st.placeAdvanced) { st.placeAdvanced = it }
-    if (st.placeAdvanced) {
-        DecimalField(stringResource(R.string.field_latitude), st.lat, st.showErrors && st.latitude() == null) { st.lat = it; st.cityPicked = null }
-        DecimalField(stringResource(R.string.field_longitude), st.lon, st.showErrors && st.longitude() == null) { st.lon = it; st.cityPicked = null }
+    loc.cityPicked?.let { Text(stringResource(R.string.wizard_city_picked, it), style = Type.label, color = c.ink) }
+    if (showErrors && (loc.latitude() == null || loc.longitude() == null)) ErrorText(stringResource(R.string.invalid_coordinates))
+    AdvancedToggle(loc.placeAdvanced) { loc.placeAdvanced = it }
+    if (loc.placeAdvanced) {
+        DecimalField(stringResource(R.string.field_latitude), loc.lat, showErrors && loc.latitude() == null) { loc.lat = it; loc.cityPicked = null }
+        DecimalField(stringResource(R.string.field_longitude), loc.lon, showErrors && loc.longitude() == null) { loc.lon = it; loc.cityPicked = null }
     }
     Text(stringResource(if (outdoor) R.string.location_privacy else R.string.location_indoor), style = Type.secondary, color = c.muted)
-    // Same questions and defaults as the place editor: a place made here is not left on Warm with moist air unasked.
-    if (!outdoor) {
-        WarmthChoice(Warmth.of(st.warmth)) { st.warmth = it.name }
-        SwitchRow(stringResource(R.string.field_dry_air), st.dryAir) { st.dryAir = it }
-    }
 }
 
 /** Asks for approximate location only on tap, takes one fix and fills the coordinates and city; any failure leaves the fields as they were. */
 @Composable
-private fun UseMyLocation(st: WizardState) {
+private fun UseMyLocation(st: PlaceLocation) {
     val c = Overgrown.colors
     val context = LocalContext.current
     val far = stringResource(R.string.wizard_city_far)
