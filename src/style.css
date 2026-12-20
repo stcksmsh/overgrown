@@ -213,15 +213,21 @@ code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
 .eng-caption { margin: 0; font-size: 18px; font-weight: 600; line-height: 1.35; max-width: 62ch; }
 .eng-chart { display: block; width: 100%; height: auto; }
 .eng-chart .c-bg { fill: var(--ground); }
-.eng-chart .c-window { fill: var(--sky); opacity: 0.9; }
-.eng-chart .c-likely { stroke: #5B8FC4; stroke-width: 2; }
+.eng-chart .c-window { fill: var(--sky); opacity: 0.35; }
+.eng-chart .c-range { fill: var(--sky); stroke: #5B8FC4; stroke-width: 1.5; }
+.eng-chart .c-likely { stroke: var(--ink); stroke-width: 2; }
+.eng-chart .c-fan { fill: #5B8FC4; opacity: 0.18; }
+.eng-chart .c-proj { fill: none; stroke: #3C7F45; stroke-width: 1.5; stroke-dasharray: 3 3; }
+.eng-chart .c-asking { fill: var(--marigold); }
+.eng-chart .c-sure { fill: #7FB07F; }
+.eng-chart .c-inrange { fill: var(--sky); }
 .eng-chart .c-dry { stroke: var(--ink); stroke-width: 1.5; stroke-dasharray: 5 4; }
 .eng-chart .c-label { fill: var(--muted); font-size: 12px; font-family: inherit; paint-order: stroke; stroke: var(--ground); stroke-width: 4px; stroke-linejoin: round; }
 .eng-chart .c-tick { stroke: var(--outline); }
 .eng-chart .c-guess { fill: none; stroke: #3C7F45; stroke-width: 2.5; stroke-linejoin: round; }
 .eng-chart .c-real { fill: none; stroke: #5B8FC4; stroke-width: 1.5; stroke-dasharray: 4 3; }
-.eng-chart .c-ask { fill: var(--marigold); }
-.eng-chart .c-water { fill: #5B8FC4; }
+.eng-chart .c-ask { fill: var(--marigold); stroke: #1A1E1C; stroke-width: 1; }
+.eng-chart .c-water { fill: #2F6FB0; }
 .eng-chart .c-now { stroke: var(--ink); stroke-width: 1.5; }
 .eng-controls { display: flex; gap: 14px; align-items: center; }
 .eng-controls .btn { min-width: 120px; }
@@ -230,10 +236,22 @@ code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
 .eng-legend { font-size: 14px; gap: 8px 16px; }
 .k-guess { background: #3C7F45; }
 .k-real { background: #5B8FC4; }
-.k-window { background: var(--sky); }
+.k-window { background: var(--sky); opacity: 0.7; }
+.k-inrange { background: var(--sky); }
+.k-asking { background: var(--marigold); }
+.k-sure { background: #7FB07F; }
+.eng-app { color: var(--ink); }
+.eng-mode { display: none; padding: 1px 9px; border-radius: 99px; font-weight: 700; color: #1A1E1C; }
+.eng-mode.asking { background: var(--marigold); }
+.eng-mode.sure { background: #9FCB9F; }
+.eng-rules-box h3 { font-size: 17px; margin: 4px 0 8px; }
+.eng-rules { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: 1fr 1fr; gap: 6px 14px; font-size: 14px; line-height: 1.35; }
+.eng-rules li { padding: 7px 10px; border-radius: 10px; border: 2px solid transparent; background: var(--ground); transition: background 0.2s, border-color 0.2s; }
+.eng-rules li.on { border-color: var(--marigold); background: var(--surface); box-shadow: 0 0 0 1px var(--marigold); }
+.eng-rules .src { display: inline-block; font-size: 12px; color: var(--muted); }
 .eng-legend .k-dry { height: 0; border-radius: 0; border-top: 2px dashed var(--ink); vertical-align: 4px; }
 .k-ask { background: var(--marigold); border-radius: 50% !important; }
-.k-water { background: #5B8FC4; border-radius: 50% 50% 50% 0 !important; transform: rotate(-45deg); }
+.k-water { background: #2F6FB0; border-radius: 50% 50% 50% 0 !important; transform: rotate(-45deg); }
 @media (prefers-color-scheme: dark) {
   .eng-chart .c-real, .eng-bar.real i, .k-real { stroke: #8DB8E2; }
   .eng-bar.real i, .k-real { background: #8DB8E2; }
@@ -248,5 +266,11 @@ code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
   .eng-bar i { top: 0; height: auto; width: calc(var(--v, 1) * 100%); }
   .eng-dry { top: 0; bottom: 0; left: calc(var(--dry) * 100%); border-top: 0; border-left: 2px dashed var(--ink); }
   .eng-caption { font-size: 16px; }
-  .eng-read { min-height: 120px; }
+  .eng-read { min-height: 150px; }
+  .eng-rules { grid-template-columns: 1fr; }
+  #s-badge { display: none; }
+  .eng-mode { display: inline-block; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .eng-rules li { transition: none; }
 }
