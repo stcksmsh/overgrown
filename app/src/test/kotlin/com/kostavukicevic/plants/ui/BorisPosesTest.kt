@@ -35,7 +35,7 @@ internal val BORIS_POSES = listOf(
     Triple("just_watered", R.drawable.boris_just_watered, true),
     Triple("cold", R.drawable.boris_cold, false),
     Triple("hot", R.drawable.boris_hot, false),
-    Triple("windy", R.drawable.boris_windy, false),
+    Triple("windy", R.drawable.boris_windy, true),
     Triple("asleep", R.drawable.boris_asleep, false),
     Triple("brought_in", R.drawable.boris_brought_in, true),
     Triple("question", R.drawable.boris_question, true),
