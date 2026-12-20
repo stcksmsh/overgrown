@@ -47,17 +47,16 @@ class TextsTest {
         assertEquals("Nothing to do", Texts.action(app, Action.None))
     }
 
-    /** A hint that is a full sentence ends with a full stop; a short phrase does not (D159). All eight are phrases. */
+    /** Every hint ends with a full stop, as the wizard's other hints do (D159). */
     @Test
-    fun warmthAndShapeHintsArePhrasesWithoutAFullStop() {
+    fun warmthAndShapeHintsEndWithAFullStop() {
         val ids = listOf(
             R.string.warmth_warm_hint, R.string.warmth_cool_spot_hint, R.string.warmth_cold_room_hint, R.string.warmth_very_cold_hint,
             R.string.warmth_by_heater_hint, R.string.shape_shallow_hint, R.string.shape_standard_hint, R.string.shape_tall_hint,
         )
         for (id in ids) {
             val hint = app.getString(id)
-            assertTrue("$hint ends with a full stop", !hint.endsWith("."))
-            assertTrue("$hint is a sentence", Regex("\\b(is|are|has|have|put|keep)\\b").find(hint) == null)
+            assertTrue("$hint has no full stop", hint.endsWith("."))
         }
     }
 
