@@ -201,7 +201,8 @@ private fun matches(rows: List<Row>, typed: String, score: (String) -> Int?): Li
  * inside a word ("rose" in "Petroselinum"). Only when
  * nothing matches that way are names allowed to differ from the typed name by a letter or two ([allowedEdits]), the
  * closest first.
- * At most [MAX_MATCHES], except that every plant sharing a name with a shown one is shown too ([sharedNames]).
+ * At most [MAX_MATCHES], except that every plant sharing a matched name with a shown one is shown too, so a
+ * [sharedNames] group is never cut.
  */
 internal fun searchCare(db: CareDb?, query: String): List<CareMatch> {
     val typed = query.trim()
@@ -215,8 +216,16 @@ internal fun searchCare(db: CareDb?, query: String): List<CareMatch> {
         if (max > 0) hits = matches(all, typed) { key -> forms.minOf { q -> typoDistance(q, key, max) }.takeIf { it <= max } }
     }
     val found = hits.map { it.second }
+    // Every hit sharing a matched name with a shown one shows too, and so on from those, so the cap never cuts a
+    // shared-name group however [sharedNames] later groups the shown list (D162).
     val shown = found.take(MAX_MATCHES).toMutableSet()
-    for ((_, group) in sharedNames(found, typed)) if (group.any { it in shown }) shown += group
+    val keys = shown.flatMapTo(HashSet()) { it.keys }
+    while (true) {
+        val more = found.filter { it !in shown && it.keys.any(keys::contains) }
+        if (more.isEmpty()) break
+        shown += more
+        more.flatMapTo(keys) { it.keys }
+    }
     return found.filter { it in shown }
 }
 
