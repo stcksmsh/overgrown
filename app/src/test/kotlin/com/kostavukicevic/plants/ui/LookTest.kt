@@ -40,7 +40,7 @@ class LookTest {
     fun theIndoorGroupHasTheHouseplantLooksAndTheOutdoorGroupTheRest() {
         assertEquals(listOf(Look.Succulent, Look.Leafy, Look.Fern, Look.Orchid, Look.Herb, Look.Other), Look.entries.filter { it.indoor })
         assertEquals(
-            listOf(Look.Flowers, Look.Geranium, Look.Vegetable, Look.Herb, Look.WoodyHerb, Look.Shrub, Look.Citrus, Look.Conifer, Look.Other),
+            listOf(Look.Flowers, Look.Geranium, Look.Vegetable, Look.Herb, Look.WoodyHerb, Look.Shrub, Look.Perennial, Look.Citrus, Look.Conifer, Look.Other),
             Look.entries.filter { it.outdoor },
         )
         assertTrue(Look.entries.all { it.indoor || it.outdoor })
