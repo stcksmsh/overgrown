@@ -97,6 +97,9 @@
     </plurals>
     <string name="snoozed_until">Snoozed: watering prompts return on %1$s</string>
     <string name="next_prompt">Next: %1$s on %2$s</string>
+    <!-- The action after "Next:", lower case in the middle of a sentence; Texts.action opens a sentence. -->
+    <string name="next_water">water</string>
+    <string name="next_check_soil">check the soil</string>
     <string name="next_prompt_none">No prompt expected in the next 10 days.</string>
 
     <!-- Alerts -->
@@ -224,9 +227,9 @@
     <string name="shape_shallow">Shallow</string>
     <string name="shape_standard">Standard</string>
     <string name="shape_tall">Tall</string>
-    <string name="shape_shallow_hint">Wider than tall</string>
-    <string name="shape_standard_hint">About as tall as wide</string>
-    <string name="shape_tall_hint">Taller than wide</string>
+    <string name="shape_shallow_hint">Wider than tall.</string>
+    <string name="shape_standard_hint">About as tall as wide.</string>
+    <string name="shape_tall_hint">Taller than wide.</string>
     <string name="field_pot_material">Pot material</string>
     <string name="material_plastic">Plastic</string>
     <string name="material_glazed">Glazed ceramic</string>
@@ -244,7 +247,6 @@
     <string name="field_city">City</string>
     <string name="city_search">Search</string>
     <string name="city_none">No match. Check the spelling or enter coordinates.</string>
-    <string name="city_error">Search failed: %1$s</string>
     <string name="field_latitude">Latitude</string>
     <string name="field_longitude">Longitude</string>
     <string name="location_privacy">Only a rounded location (about 1 km) is sent to the weather provider.</string>
@@ -252,7 +254,7 @@
     <string name="wind_sheltered">Sheltered</string>
     <string name="wind_normal">Normal</string>
     <string name="wind_exposed">Exposed</string>
-    <string name="location_indoor">Indoors the location only sets the day length; no weather is fetched for this place.</string>
+    <string name="location_indoor">Indoors the location only sets the day length; no weather is fetched for this spot.</string>
     <string name="field_light">Light</string>
     <string name="light_check">Check the light</string>
     <string name="light_check_how">During daytime, hold the phone where the plant\'s leaves are, screen facing the window.</string>
@@ -273,15 +275,15 @@
     <string name="field_dry_air">Dry air (heating on)</string>
     <string name="field_warmth">How warm is this spot?</string>
     <string name="warmth_warm">Warm</string>
-    <string name="warmth_warm_hint">A normal heated room</string>
+    <string name="warmth_warm_hint">A normal heated room.</string>
     <string name="warmth_cool_spot">Cool spot</string>
-    <string name="warmth_cool_spot_hint">By a window or behind a curtain</string>
+    <string name="warmth_cool_spot_hint">By a window or behind a curtain.</string>
     <string name="warmth_cold_room">Cold room</string>
-    <string name="warmth_cold_room_hint">A room with no heating</string>
+    <string name="warmth_cold_room_hint">A room with no heating.</string>
     <string name="warmth_very_cold">Very cold</string>
-    <string name="warmth_very_cold_hint">A stairwell or an unheated hall, around 10 °C</string>
+    <string name="warmth_very_cold_hint">A stairwell or an unheated hall, around 10 °C.</string>
     <string name="warmth_by_heater">By a heater</string>
-    <string name="warmth_by_heater_hint">Next to a radiator or heater</string>
+    <string name="warmth_by_heater_hint">Next to a radiator or heater.</string>
     <string name="invalid_coordinates">Pick a city or enter valid coordinates.</string>
 
     <!-- Settings and about -->

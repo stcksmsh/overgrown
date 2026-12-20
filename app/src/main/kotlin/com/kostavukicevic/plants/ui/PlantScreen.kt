@@ -227,8 +227,8 @@ fun PlantScreen(
                 )
 
                 SurfaceCard {
-                    // "Nothing to do" next to a frost warning reads as "no need to protect it"; only watering is meant.
-                    val action = if (s.today == Action.None && outlook.any { it.frost }) stringResource(R.string.today_nothing_to_water) else Texts.action(c, s.today)
+                    // "Nothing to do" would read as "no need to protect it" beside a frost warning; only watering is meant.
+                    val action = if (s.today == Action.None) stringResource(R.string.today_nothing_to_water) else Texts.action(c, s.today)
                     Text(action, style = Type.body.copy(fontWeight = FontWeight.SemiBold), color = colors.ink)
                     Texts.reason(c, s)?.let { Text(it, style = Type.secondary, color = colors.ink) }
                     for (r in s.reminders) Text(Texts.reminder(c, r), style = Type.secondary, color = colors.ink)
@@ -236,7 +236,7 @@ fun PlantScreen(
                     for (line in alertLines(c, s.alerts)) Text(line, style = Type.secondary, color = colors.errorText)
                     s.snoozedUntil?.let { Text(stringResource(R.string.snoozed_until, Texts.date(c, it)), style = Type.secondary, color = colors.ink) }
                     Text(
-                        s.nextPrompt?.let { (d, a) -> stringResource(R.string.next_prompt, Texts.action(c, a), Texts.date(c, d)) }
+                        s.nextPrompt?.let { (d, a) -> Texts.nextAction(c, a)?.let { stringResource(R.string.next_prompt, it, Texts.date(c, d)) } }
                             ?: stringResource(R.string.next_prompt_none),
                         style = Type.secondary,
                         color = colors.muted,
