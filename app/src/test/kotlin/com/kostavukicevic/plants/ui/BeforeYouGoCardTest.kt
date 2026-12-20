@@ -33,7 +33,6 @@ import com.kostavukicevic.plants.ui.theme.OvergrownTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.future.future
 import kotlinx.datetime.DatePeriod
@@ -74,16 +73,16 @@ class BeforeYouGoCardTest {
     private fun garden(at: Instant = PLANT_TEST_NOW) {
         now = at
         fixedClockGraph({ now }).let { (graph, d) -> g = graph; db = d }
-        runBlocking { g.settings.clearAway() }
+        read { g.settings.clearAway() }
     }
 
     /** Boris, a potted conifer on the balcony, with nights of -8 °C ending on days 2 to 4 from today. */
     private fun coldBoris(): Long {
-        val placeId = runBlocking { g.garden.savePlace(BALCONY.copy(id = 0)) }
+        val placeId = read { g.garden.savePlace(BALCONY.copy(id = 0)) }
         val days = (0..9).map { n ->
             WeatherDayEntity(placeId, day(n).toString(), if (n in 2..4) -8.0 else 5.0, 12.0, 0.0, provider = "OPEN_METEO", fetchedAtEpochMs = now.toEpochMilliseconds())
         }
-        return runBlocking {
+        return read {
             db.dao().upsertWeather(days)
             g.garden.savePlant(PlantEntity(name = "Boris", placeId = placeId, archetypeId = "hardy-potted-conifer", canopyWidthCm = 20.0, potVolumeL = 0.5, acquiredOn = "2026-01-01"))
         }
@@ -242,11 +241,11 @@ class BeforeYouGoCardTest {
     fun aPlantHeldForFrostGetsItsOwnLineAndIsNotReadyUntilTicked() {
         garden()
         // Boris found bone dry on the balcony with frost from tonight: held today, due again while away.
-        val placeId = runBlocking { g.garden.savePlace(BALCONY.copy(id = 0)) }
+        val placeId = read { g.garden.savePlace(BALCONY.copy(id = 0)) }
         val days = (0..9).map { n ->
             WeatherDayEntity(placeId, day(n).toString(), if (n >= 1) -2.0 else 5.0, 8.0, 0.0, provider = "OPEN_METEO", fetchedAtEpochMs = now.toEpochMilliseconds())
         }
-        runBlocking {
+        read {
             db.dao().upsertWeather(days)
             val boris = g.garden.savePlant(PlantEntity(name = "Boris", placeId = placeId, archetypeId = "hardy-potted-conifer", canopyWidthCm = 30.0, potVolumeL = 2.0, acquiredOn = "2026-01-01"))
             g.garden.checkIn(boris, "BONE_DRY")
@@ -281,7 +280,7 @@ class BeforeYouGoCardTest {
         // Its only line done, the card is ready; ticked in a second line it would read done and offer to undo.
         waitFor(s(R.string.before_ready))
 
-        // Saved through read: a bare runBlocking here would block the main looper that Today is composed on.
+        // Saved through read: a blocking save here would block the main looper that Today is composed on.
         read { g.garden.savePlant(PlantEntity(name = "Fern", placeId = place(g, "Hall"), canopyWidthCm = 27.0, potVolumeL = 2.0, acquiredOn = "2026-01-01")) }
         g.changed()
         waitFor(protect)
