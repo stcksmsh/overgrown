@@ -84,6 +84,27 @@ class ContrastTest {
         assertEquals(1, failures(listOf(faint.copy(min = TEXT, marker = SELECTED_MARK))).size)
     }
 
+    /** Dark error text, as the places list's Delete, reads brick and not a pale pink near the ink (D160). */
+    @Test
+    fun darkErrorTextIsBrickAndReadable() {
+        val brick = StateBlock.Brick.fill
+        val dark = DarkColors.errorText
+        assertEquals(hue(brick), hue(dark), 2.0)
+        assertTrue("saturation %.2f".format(saturation(dark)), saturation(dark) >= 0.5)
+        assertTrue(ratio(dark, DarkColors.surface) >= TEXT)
+        assertTrue(ratio(dark, DarkColors.ground) >= TEXT)
+    }
+
+    /** HSV hue in degrees, for a colour whose red channel is the largest, as brick's is. */
+    private fun hue(c: Color): Double {
+        val max = maxOf(c.red, c.green, c.blue)
+        val min = minOf(c.red, c.green, c.blue)
+        assertEquals(max, c.red)
+        return 60.0 * (c.green - c.blue) / (max - min)
+    }
+
+    private fun saturation(c: Color): Double = (maxOf(c.red, c.green, c.blue) - minOf(c.red, c.green, c.blue)).toDouble() / maxOf(c.red, c.green, c.blue)
+
     private companion object {
         /** WCAG 1.4.3 normal text. Every style is held to it, including the large ones. */
         const val TEXT = 4.5

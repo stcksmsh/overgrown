@@ -208,13 +208,10 @@ fun NameBlock(
             .padding(start = Spacing.grid * 2, end = Spacing.grid * 2, top = Spacing.grid, bottom = Spacing.cardPaddingLarge),
         verticalArrangement = Arrangement.spacedBy(Spacing.grid * 2),
     ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            TextButton(onClick = onBack, modifier = Modifier.heightIn(min = Spacing.minTouchTarget)) {
-                Text(stringResource(R.string.back), style = Type.label, color = block.text)
-            }
-            TextButton(onClick = onEdit, modifier = Modifier.heightIn(min = Spacing.minTouchTarget)) {
-                Text(stringResource(R.string.edit), style = Type.label, color = block.text)
-            }
+        // Back and Edit on the name's edges.
+        Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.grid * 3), horizontalArrangement = Arrangement.SpaceBetween) {
+            TextAction(stringResource(R.string.back), onBack, color = block.text)
+            TextAction(stringResource(R.string.edit), onEdit, flush = Flush.End, color = block.text)
         }
         BoxWithConstraints(Modifier.padding(horizontal = Spacing.grid * 3)) {
             val autoSize = WholeWords(Type.display.fontSize)

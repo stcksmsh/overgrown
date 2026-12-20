@@ -678,7 +678,7 @@ private fun MissingPlant(onDone: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(Spacing.grid * 4),
     ) {
         Text(stringResource(R.string.wizard_plant_missing), style = Type.body, color = c.ink)
-        Button(onClick = onDone, modifier = Modifier.heightIn(min = Spacing.minTouchTarget)) {
+        Button(onClick = onDone, modifier = Modifier.heightIn(min = Spacing.minTouchTarget), shape = RoundedCornerShape(Radius.button)) {
             Text(stringResource(R.string.back), style = Type.label)
         }
     }
@@ -690,13 +690,11 @@ private fun WizardTop(step: Int, onBack: () -> Unit) {
     val description = stringResource(R.string.wizard_progress_description, step, STEPS)
     Row(
         Modifier.fillMaxWidth().background(c.ground).statusBarsPadding()
-            .padding(top = Spacing.grid * 2, start = Spacing.grid * 2, end = Spacing.screen),
+            .padding(top = Spacing.grid * 2, start = Spacing.screen, end = Spacing.screen),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 2),
     ) {
-        TextButton(onClick = onBack, modifier = Modifier.heightIn(min = Spacing.minTouchTarget)) {
-            Text(stringResource(R.string.back), style = Type.label, color = c.ink)
-        }
+        TextAction(stringResource(R.string.back), onBack, color = c.ink)
         Row(
             Modifier.weight(1f).clearAndSetSemantics { contentDescription = description },
             horizontalArrangement = Arrangement.spacedBy(Spacing.grid + 2.dp),
@@ -725,7 +723,7 @@ private fun WizardBottom(step: Int, editing: Boolean, outdoor: Boolean, enabled:
             else -> null
         }
         if (editing && next != null) {
-            OutlinedButton(onClick = onSave, enabled = enabled, modifier = Modifier.heightIn(min = Spacing.buttonHeight)) {
+            OutlinedButton(onClick = onSave, enabled = enabled, modifier = Modifier.heightIn(min = Spacing.buttonHeight), shape = RoundedCornerShape(Radius.button)) {
                 Text(stringResource(R.string.save), style = Type.label, color = c.ink)
             }
         }
@@ -734,6 +732,7 @@ private fun WizardBottom(step: Int, editing: Boolean, outdoor: Boolean, enabled:
             Button(
                 onClick = if (next == null) onSave else onNext,
                 enabled = enabled,
+                shape = RoundedCornerShape(Radius.button),
                 colors = primary,
                 modifier = Modifier.weight(1f).heightIn(min = Spacing.buttonHeight),
             ) { Text(stringResource(next ?: R.string.save), style = Type.label) }
@@ -761,16 +760,13 @@ private fun PlantStep(st: WizardState, db: CareDb?) {
         // The picked result stands as the choice, so editing the name above does not search again.
         Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.card)).background(StateBlock.Moss.fill)
-                .padding(start = Spacing.cardPadding, top = Spacing.grid * 2, bottom = Spacing.grid * 2, end = Spacing.grid),
+                .padding(start = Spacing.cardPadding, top = Spacing.grid * 2, bottom = Spacing.grid * 2, end = Spacing.cardPadding),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Glyph(glyphFor(st.archetype), StateBlock.Moss.text, null, size = 32.dp)
             Text(picked, Modifier.weight(1f).padding(horizontal = Spacing.grid * 3), style = Type.label, color = StateBlock.Moss.text)
             val change = stringResource(R.string.wizard_change_named, picked)
-            TextButton(
-                onClick = st::clearSpecies,
-                modifier = Modifier.heightIn(min = Spacing.minTouchTarget).semantics { contentDescription = change },
-            ) { Text(stringResource(R.string.wizard_change), style = Type.label, color = StateBlock.Moss.text) }
+            TextAction(stringResource(R.string.wizard_change), st::clearSpecies, Modifier.semantics { contentDescription = change }, flush = Flush.End, color = StateBlock.Moss.text)
         }
     } else if (st.name.trim().length >= 2) {
         val matches = remember(db, st.name) { searchCare(db, st.name) }
@@ -906,6 +902,7 @@ internal fun LocationFields(loc: PlaceLocation, outdoor: Boolean, showErrors: Bo
         },
         enabled = loc.cityQuery.isNotBlank(),
         modifier = Modifier.heightIn(min = Spacing.minTouchTarget),
+        shape = RoundedCornerShape(Radius.button),
         // Ink on a disabled button reads as enabled (I1).
     ) { Text(stringResource(R.string.city_search), style = Type.label, color = if (loc.cityQuery.isNotBlank()) c.ink else c.muted) }
     if (outdoor) UseMyLocation(loc)
@@ -965,6 +962,7 @@ private fun UseMyLocation(st: PlaceLocation) {
         onClick = { if (hasCoarseLocation(context)) locate() else ask.launch(Manifest.permission.ACCESS_COARSE_LOCATION) },
         enabled = !locating,
         modifier = Modifier.heightIn(min = Spacing.minTouchTarget),
+        shape = RoundedCornerShape(Radius.button),
     ) { Text(stringResource(if (locating) R.string.wizard_location_finding else R.string.wizard_use_location), style = Type.label, color = c.ink) }
     problem?.let { ErrorText(stringResource(it)) }
 }
@@ -1018,6 +1016,7 @@ private fun PotStep(st: WizardState) {
     OutlinedButton(
         onClick = { picking = true },
         modifier = Modifier.fillMaxWidth().heightIn(min = Spacing.minTouchTarget).semantics { contentDescription = dateLabel },
+        shape = RoundedCornerShape(Radius.button),
     ) { Text(shown, style = Type.label, color = c.ink) }
     if (picking) {
         val todayMs = LocalDate.now().toEpochDay() * DAY_MS
@@ -1346,7 +1345,8 @@ private fun DecimalField(
 private fun AdvancedToggle(open: Boolean, onChange: (Boolean) -> Unit) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = Spacing.minTouchTarget).clip(RoundedCornerShape(Radius.button))
-            .toggleable(open, role = Role.Switch, onValueChange = onChange).padding(horizontal = Spacing.grid),
+            // No start inset: "Advanced" starts on the text column, as every text action does (D160).
+            .toggleable(open, role = Role.Switch, onValueChange = onChange).padding(end = Spacing.grid),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(stringResource(R.string.wizard_advanced), Modifier.weight(1f), style = Type.label, color = Overgrown.colors.ink)

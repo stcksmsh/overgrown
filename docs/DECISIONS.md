@@ -1452,3 +1452,15 @@ From the V1 polish audit; text only, nothing stored changes.
 4. **Spot.** The indoor location note says "this spot", as the wizard and the place editor do (D156, D158).
 5. **Unused string.** `city_error` is removed; #240 left it unused.
 6. **Translations.** `app/src/main/res` has only `values/`; there are no other locales to keep in step. No changed string has a `_boris` twin.
+
+## D160. Polish: one button shape, one text action
+
+From the V1 polish audit. Shape, alignment and colour only; no text, behaviour or stored value changes.
+
+1. **One radius.** Every filled `Button` and `OutlinedButton` in the app passes `RoundedCornerShape(Radius.button)` (12 dp); Material's default pill is gone. `ButtonsTest` scans `ui/` and fails on a call without it. The wizard's and the place editor's disabled Search (D156, D158) only gains the shape and keeps its disabled look.
+2. **One text action.** Every in-page text button is `TextAction` (`ui/Common.kt`): the label in `Type.label`, underlined like the weather credit so it reads as an action and stays quiet (P1), with a 48 dp touch target. `Flush.Start` drops the button's start inset so the label starts on the text column, `Flush.End` drops the end inset so it ends on it, `Flush.None` keeps both, for an action that follows another. A wrapped label at 2.0x stays on the column. Top-bar Back and the last top-bar action pad past the bar's 4 dp slot inset so they sit on the 20 dp page column; list rows use the card padding on both sides, so Edit and Delete end on the card's column. Tests assert both edges.
+3. **Not converted.** Dialog confirm and dismiss rows stay Material dialog `TextButton`s, the platform convention for dialogs. "Advanced" is a toggle row whose +/− already says it opens; it only loses its start inset. Add photo, a secondary button before, becomes a text action because it sits alone under the Photos heading.
+4. **Why? spacing.** When "Why?" is the last line of a Today card (the soil card), the card's bottom padding is 12 dp less, taking up the touch target's slack under the label, so the space below matches the other cards.
+5. **Dark Delete.** Dark `errorText` is now a lighter brick, `#E46C48` (same hue; brick itself fails on dark, D32), not the pale `#F3D9CF` tint, so Delete and every dark error line read as the brick warning colour. It is about 5:1 on the dark surface and 6:1 on the dark ground; `ContrastTest` holds the hue, saturation and both contrasts. This supersedes D32's dark error value.
+6. **ListPage menu.** `ListPage`'s `menu` is nullable so a page without one puts its add action flush on the column.
+7. **Known imperfection.** At large font, when a list row moves Edit and Delete under the title, Edit keeps its 12 dp start inset.

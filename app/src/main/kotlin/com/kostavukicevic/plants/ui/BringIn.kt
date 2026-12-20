@@ -108,9 +108,7 @@ internal fun BringInCard(b: BringIn, today: LocalDate, explain: Boolean, onBroug
         // Wraps: two buttons do not always fit one line at large text sizes.
         FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 2), verticalArrangement = Arrangement.spacedBy(Spacing.grid * 2)) {
             OnBlockButton(stringResource(R.string.notif_action_brought_in), onBroughtIn)
-            TextButton(onClick = onDetails, modifier = Modifier.heightIn(min = Spacing.minTouchTarget)) {
-                Text(stringResource(R.string.bring_in_details), style = Type.label, color = block.text)
-            }
+            TextAction(stringResource(R.string.bring_in_details), onDetails, flush = Flush.None, color = block.text)
         }
         // On its own row, so its word starts at the first button's edge at any font size.
         WhyButton(stringResource(R.string.why_bring_in_spoken, b.plant.name), block.text, flushStart = true) { BringInWhy(b, today) }
@@ -238,9 +236,7 @@ internal fun BringInChooser(
                 Text(p.name, style = Type.label, color = colors.ink)
                 Text(spotWords(LocalContext.current, p), style = Type.secondary, color = colors.muted)
             }
-            TextButton(onClick = { onChange(p) }, modifier = Modifier.heightIn(min = Spacing.minTouchTarget)) {
-                Text(stringResource(R.string.spot_change), style = Type.label, color = colors.ink)
-            }
+            TextAction(stringResource(R.string.spot_change), { onChange(p) }, flush = Flush.End, color = colors.ink)
         }
     }
     var adding by rememberSaveable(key) { mutableStateOf(startAdding) }

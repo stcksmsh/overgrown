@@ -90,9 +90,7 @@ internal fun AwayBanner(trip: AwayPeriod, today: LocalDate, onEnd: () -> Unit) {
             stringResource(R.string.away_until, returnDay(names, trip.back, today))
         }
         Text(text, Modifier.weight(1f), style = Type.label, color = Overgrown.colors.ink)
-        TextButton(onClick = onEnd, modifier = Modifier.heightIn(min = Spacing.minTouchTarget)) {
-            Text(stringResource(if (upcoming) R.string.away_cancel else R.string.away_im_back), style = Type.label, color = Overgrown.colors.ink)
-        }
+        TextAction(stringResource(if (upcoming) R.string.away_cancel else R.string.away_im_back), onEnd, flush = Flush.End, color = Overgrown.colors.ink)
     }
 }
 
@@ -123,9 +121,7 @@ internal fun WaitingLine(waiting: List<PlantStatus>) {
 @Composable
 internal fun GoingAway(today: LocalDate, defaultLeave: LocalDate, onSave: (AwayPeriod) -> Unit) {
     var open by remember { mutableStateOf(false) }
-    TextButton(onClick = { open = true }, modifier = Modifier.heightIn(min = Spacing.minTouchTarget), contentPadding = PaddingValues(0.dp)) {
-        Text(stringResource(R.string.away_going), style = Type.secondary, color = Overgrown.colors.muted)
-    }
+    TextAction(stringResource(R.string.away_going), { open = true }, color = Overgrown.colors.muted, style = Type.secondary)
     if (!open) return
     val sheet = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
     ModalBottomSheet(onDismissRequest = { open = false }, sheetState = sheet, containerColor = Overgrown.colors.ground) {
