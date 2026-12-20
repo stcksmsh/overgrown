@@ -15,6 +15,10 @@
     <string name="wizard_name">Name, if you know it</string>
     <string name="wizard_name_needed">Enter a name.</string>
     <string name="wizard_no_match">No match. The name is kept; pick what it looks like below.</string>
+    <!-- Shown under the name field for plants the care model cannot predict; the wizard still goes on. -->
+    <string name="wizard_unsupported_air_plant">Air plants grow without soil, so Overgrown can\'t predict their watering yet.</string>
+    <string name="wizard_unsupported_lucky_bamboo">Lucky bamboo stands in water, so Overgrown can\'t predict its watering yet. If yours grows in soil, pick Leafy tropical instead.</string>
+    <string name="wizard_unsupported_flytrap">Venus flytraps sit in a constantly wet bog pot, so Overgrown can\'t predict their watering yet.</string>
     <string name="wizard_change">Change</string>
     <string name="wizard_change_named">Change %1$s</string>
     <string name="wizard_look_title">Not sure? Pick what it looks like.</string>

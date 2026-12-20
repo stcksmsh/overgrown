@@ -155,4 +155,26 @@ class NameMatchTest {
         assertTrue(sameName(groups.single().first, "muskatla testna"))
         assertEquals(2, groups.single().second.size)
     }
+
+    @Test
+    fun anUnsupportedPlantIsFoundByCommonOrScientificNameWhateverTheCasePluralOrSlip() {
+        val air = listOf(Unsupported.AirPlant)
+        for (q in listOf("air plant", "Air Plants", "Tillandsia", "tilandsia")) assertEquals(q, air, unsupportedFor(q))
+        val bamboo = listOf(Unsupported.LuckyBamboo)
+        for (q in listOf("lucky bamboo", "Dracaena sanderiana", "dracaena braunii", "bamboo")) assertEquals(q, bamboo, unsupportedFor(q))
+        val trap = listOf(Unsupported.Flytrap)
+        for (q in listOf("Venus flytrap", "venus fly trap", "venus flytraps", "Dionaea muscipula", "Венерина мухоловка")) assertEquals(q, trap, unsupportedFor(q))
+    }
+
+    @Test
+    fun anUnsupportedNameDoesNotFireOnOtherPlantsOrOnShortOrGenericQueries() {
+        for (q in listOf("", "a", "ai", "air", "plant", "monstera", "dracaena", "zebrawort", "fern")) assertEquals(q, emptyList<Unsupported>(), unsupportedFor(q))
+    }
+
+    @Test
+    fun anOverlappingQueryStillFindsTheSupportedRowsToo() {
+        val withBamboo = db.copy(names = db.names + ("testus-bambusa" to row("Testus bambusa", "en" to "Garden bamboo")))
+        assertEquals(listOf("Garden bamboo"), searchCare(withBamboo, "bamboo").map { it.label })
+        assertEquals(listOf(Unsupported.LuckyBamboo), unsupportedFor("bamboo"))
+    }
 }

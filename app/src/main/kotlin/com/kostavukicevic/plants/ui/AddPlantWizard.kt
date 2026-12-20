@@ -760,9 +760,12 @@ private fun PlantStep(st: WizardState, db: CareDb?) {
         }
     } else if (st.name.trim().length >= 2) {
         val matches = remember(db, st.name) { searchCare(db, st.name) }
-        if (matches.isEmpty()) {
+        val unsupported = remember(st.name) { unsupportedFor(st.name) }
+        if (matches.isEmpty() && unsupported.isEmpty()) {
             Text(stringResource(R.string.wizard_no_match), style = Type.secondary, color = c.muted)
         }
+        // Said beside any real hits, never instead of them; the wizard goes on as for any name.
+        for (u in unsupported) Text(stringResource(unsupportedLine(u)), style = Type.secondary, color = c.ink)
         val shared = remember(matches) { sharedNames(matches, st.name) }
         for ((sharedName, group) in shared) {
             // The typed spelling when it is the whole name, so the line repeats what the person wrote.
@@ -1350,4 +1353,10 @@ internal fun Check(color: Color) {
         val path = Path().apply { moveTo(s * 0.18f, s * 0.52f); lineTo(s * 0.42f, s * 0.76f); lineTo(s * 0.84f, s * 0.28f) }
         drawPath(path, color, style = Stroke(width = s * 0.14f, cap = StrokeCap.Round))
     }
+}
+
+private fun unsupportedLine(u: Unsupported): Int = when (u) {
+    Unsupported.AirPlant -> R.string.wizard_unsupported_air_plant
+    Unsupported.LuckyBamboo -> R.string.wizard_unsupported_lucky_bamboo
+    Unsupported.Flytrap -> R.string.wizard_unsupported_flytrap
 }
