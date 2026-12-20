@@ -28,7 +28,10 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
@@ -39,6 +42,7 @@ import com.kostavukicevic.plants.R
 import com.kostavukicevic.plants.Texts
 import com.kostavukicevic.plants.data.AwayPeriod
 import com.kostavukicevic.plants.data.Planner
+import com.kostavukicevic.plants.data.PlantStatus
 import com.kostavukicevic.plants.ui.theme.Overgrown
 import com.kostavukicevic.plants.ui.theme.Radius
 import com.kostavukicevic.plants.ui.theme.Spacing
@@ -90,6 +94,25 @@ internal fun AwayBanner(trip: AwayPeriod, today: LocalDate, onEnd: () -> Unit) {
             Text(stringResource(if (upcoming) R.string.away_cancel else R.string.away_im_back), style = Type.label, color = Overgrown.colors.ink)
         }
     }
+}
+
+internal const val AWAY_WAITING_TAG = "away-waiting"
+
+/**
+ * Today's due plants while a trip pauses the day (D147), in one quiet sentence in place of their cards: no answers, as
+ * nobody is home to feel the soil. The cards come back on the return day or after "I'm back". On the ground, no card,
+ * like Boris's quiet row; each plant keeps its tile, which opens it.
+ */
+@Composable
+internal fun WaitingLine(waiting: List<PlantStatus>) {
+    if (waiting.isEmpty()) return
+    val names = Texts.plantNames(LocalContext.current, waiting.map { it.plant.name })
+    Text(
+        pluralStringResource(R.plurals.away_due, waiting.size, names),
+        Modifier.fillMaxWidth().testTag(AWAY_WAITING_TAG),
+        style = Type.secondary,
+        color = Overgrown.colors.muted,
+    )
 }
 
 /**

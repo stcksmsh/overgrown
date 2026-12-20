@@ -164,9 +164,11 @@ object Texts {
         else c.getString(if (enDash) R.string.today_day_range_title else R.string.today_day_range, day(c, e.start, today), day(c, e.end, today))
 
     /** Every plant in the event in one phrase: "Boris", "Boris and Fern", "Boris, Fern and Ivy". */
-    fun eventPlants(c: Context, e: AlertEvent): String {
-        val names = e.plants.map { it.name }
-        if (names.size == 1) return names.single()
+    fun eventPlants(c: Context, e: AlertEvent): String = plantNames(c, e.plants.map { it.name })
+
+    /** Plant names in a sentence: "Fern", "Fern and Aloe", "Fern, Pachira and Aloe"; "" for none. */
+    fun plantNames(c: Context, names: List<String>): String {
+        if (names.size < 2) return names.firstOrNull() ?: ""
         return c.getString(R.string.event_names_last, names.dropLast(1).reduce { acc, n -> c.getString(R.string.today_day_list, acc, n) }, names.last())
     }
 
@@ -358,7 +360,7 @@ object Texts {
             Moisture.OK -> R.string.answer_damp_most_of_the_way
             Moisture.DRY -> R.string.answer_damp_deep_or_pot_heavy
             Moisture.BONE_DRY -> R.string.answer_dry_deep_pot_light
-            Moisture.DRY_OR_BONE_DRY -> R.string.answer_dry_deep_down
+            Moisture.DRY_OR_BONE_DRY -> R.string.answer_dry_most_or_all
         }
         WaterStrategy.DRY_TOP_PART -> when (m) {
             Moisture.TOO_WET -> R.string.answer_top_still_damp

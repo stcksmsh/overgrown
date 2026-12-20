@@ -4,21 +4,26 @@ package com.kostavukicevic.plants.ui
 import android.Manifest
 import android.app.Application
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.test.core.app.ApplicationProvider
 import com.dropbox.differ.SimpleImageComparator
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.kostavukicevic.plants.Graph
 import com.kostavukicevic.plants.R
-import androidx.test.core.app.ApplicationProvider
 import com.kostavukicevic.plants.data.AwayPeriod
+import com.kostavukicevic.plants.data.PlantEntity
 import com.kostavukicevic.plants.notify.Notifier
 import com.kostavukicevic.plants.ui.theme.OvergrownTheme
+import java.util.TimeZone
+import kotlin.time.Instant
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
 import org.junit.After
@@ -31,12 +36,11 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.util.TimeZone
-import kotlin.time.Instant
 
 /**
  * Golden images of "Going away" (D95), light at 1.0x: Today with the entry, the sheet open, and the banner while away;
- * and the sheet with every return day (D137) at 1.0x and 2.0x.
+ * the sheet with every return day (D137) at 1.0x and 2.0x; Today with two plants due while away (D147), light and
+ * dark at 1.0x and 2.0x, and with them due the day before a trip.
  * Thursday 26 November 2026 at 17:00, so the sheet leaves tomorrow.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -76,8 +80,10 @@ class AwayScreenshotTest {
 
     private fun s(id: Int) = compose.activity.getString(id)
 
+    private var dark = false
+
     private fun show() = compose.setContent {
-        OvergrownTheme(dark = false) { HomeScreen(onPlant = {}, onAdd = {}, onPlaces = {}, onSettings = {}) }
+        OvergrownTheme(dark = dark) { HomeScreen(onPlant = {}, onAdd = {}, onPlaces = {}, onSettings = {}) }
     }
 
     private fun waitFor(text: String) = compose.waitUntil(10_000) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
@@ -90,7 +96,7 @@ class AwayScreenshotTest {
     @OptIn(ExperimentalRoborazziApi::class)
     private fun capture(name: String, scale: String = "1.0") {
         compose.waitForIdle()
-        captureScreenRoboImage("src/test/snapshots/away_${name}_light_${scale}x.png", roborazziOptions = exact)
+        captureScreenRoboImage("src/test/snapshots/away_${name}_${if (dark) "dark" else "light"}_${scale}x.png", roborazziOptions = exact)
     }
 
     /** The sheet with every return day: "Longer…" tapped. */
@@ -138,5 +144,57 @@ class AwayScreenshotTest {
         show()
         waitFor(compose.activity.getString(R.string.away_until, "Monday"))
         capture("banner")
+    }
+
+    /** Two evenly moist plants acquired a week ago, so each asks for a soil check today, as in CheckInTest. */
+    private fun twoDue() = runBlocking {
+        val acquired = LocalDate.fromEpochDays(g.garden.today().toEpochDays() - 7).toString()
+        val landing = place(g, "Landing")
+        for (name in listOf("Asparagus fern", "Boston fern")) {
+            g.garden.savePlant(PlantEntity(name = name, placeId = landing, archetypeId = "indoor-moisture-loving", canopyWidthCm = 27.0, potVolumeL = 2.0, acquiredOn = acquired))
+        }
+    }
+
+    /**
+     * Away since yesterday with [twoDue] and the two resting plants due too: the quiet line in place of their cards, and
+     * their tiles saying they wait. Since yesterday, as on the leave day "Before you go" lists them and the line leaves
+     * them out.
+     */
+    private fun dueWhileAway(scale: String) {
+        twoDue()
+        runBlocking { g.garden.setAway(AwayPeriod(LocalDate(2026, 11, 25), LocalDate(2026, 11, 30))) }
+        show()
+        compose.waitUntil(10_000) { compose.onAllNodes(hasTestTag(AWAY_WAITING_TAG)).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag(AWAY_WAITING_TAG).performScrollTo()
+        capture("due", scale)
+    }
+
+    @Test
+    fun dueWhileAwayLight() = dueWhileAway("1.0")
+
+    @Test
+    fun dueWhileAwayDark() {
+        dark = true
+        dueWhileAway("1.0")
+    }
+
+    @Test
+    @Config(qualifiers = "w400dp-h800dp-xhdpi", fontScale = 2.0f)
+    fun dueWhileAwayAtLargeText() = dueWhileAway("2.0")
+
+    @Test
+    @Config(qualifiers = "w400dp-h800dp-xhdpi", fontScale = 2.0f)
+    fun dueWhileAwayDarkAtLargeText() {
+        dark = true
+        dueWhileAway("2.0")
+    }
+
+    @Test
+    fun dueTheDayBeforeATrip() {
+        twoDue()
+        runBlocking { g.garden.setAway(AwayPeriod(LocalDate(2026, 11, 27), LocalDate(2026, 11, 30))) }
+        show()
+        waitFor(s(R.string.today_soil_question))
+        capture("tomorrow")
     }
 }

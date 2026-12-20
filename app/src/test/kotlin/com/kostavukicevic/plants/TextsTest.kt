@@ -30,6 +30,14 @@ class TextsTest {
     )
 
     @Test
+    fun aListInASentenceEndsWithAnd() {
+        assertEquals("", Texts.plantNames(app, emptyList()))
+        assertEquals("Fern", Texts.plantNames(app, listOf("Fern")))
+        assertEquals("Fern and Aloe", Texts.plantNames(app, listOf("Fern", "Aloe")))
+        assertEquals("Fern, Pachira and Aloe", Texts.plantNames(app, listOf("Fern", "Pachira", "Aloe")))
+    }
+
+    @Test
     fun englishDateNamesMatchKotlinxDatetime() {
         val n = Texts.dateNames(app)
         assertEquals(DayOfWeekNames.ENGLISH_ABBREVIATED.names, n.weekdaysShort)

@@ -73,12 +73,15 @@ internal data class WeekItem(val date: LocalDate, val plant: PlantEntity, val ac
 
 /**
  * Each plant's next prompt within [WEEK_DAYS] days from [today], in day order: today's "Do now" action, else the
- * first day the engine expects to prompt. Only the first is known, so a plant is listed once.
+ * first day the engine expects to prompt. Only the first is known, so a plant is listed once. The [waiting] plants,
+ * due while a trip pauses today (D147), are listed on [back], the return day, also past the week, so the week never
+ * looks empty while a plant waits.
  */
-internal fun weekItems(list: List<PlantStatus>, today: LocalDate): List<WeekItem> {
+internal fun weekItems(list: List<PlantStatus>, today: LocalDate, waiting: Set<Long> = emptySet(), back: LocalDate = today): List<WeekItem> {
     val last = weekEnd(today)
     return list.mapNotNull { s ->
         when {
+            s.plant.id in waiting -> WeekItem(back, s.plant, s.today)
             s.today.isDoNow -> WeekItem(today, s.plant, s.today)
             else -> s.nextPrompt?.takeIf { (d, _) -> d > today && d <= last }?.let { (d, a) -> WeekItem(d, s.plant, a) }
         }
@@ -94,7 +97,7 @@ internal fun weekEvents(events: List<AlertEvent>, today: LocalDate): List<AlertE
 /**
  * At the top of home: a quiet row with the mark and one line on the week, in the chosen voice. A tap opens the
  * "This week" sheet. No card, no fill: it sits on the ground like the page title. [onPlant] opens a plant from the
- * sheet. [mark] is the Boris front pose (v3 art, replaced by v4 under the same file name) in the Boris voice and
+ * sheet; [waiting] and [back] as in [weekItems]. [mark] is the Boris front pose (v3 art, replaced by v4 under the same file name) in the Boris voice and
  * [AppMark] in the plain voice, at [HEADER_MARK] and [APP_MARK].
  */
 @OptIn(ExperimentalMaterial3Api::class)
@@ -104,11 +107,13 @@ internal fun BorisHeader(
     events: List<AlertEvent>,
     today: LocalDate,
     onPlant: (Long) -> Unit,
+    waiting: Set<Long> = emptySet(),
+    back: LocalDate = today,
     mark: @Composable () -> Unit = { if (LocalBoris.current) BorisMotionPose(R.drawable.boris_front, Modifier.fillMaxSize().testTag(BORIS_MARK_TAG)) else AppMark() },
 ) {
     val c = LocalContext.current
     var open by rememberSaveable { mutableStateOf(false) }
-    val items = weekItems(list, today)
+    val items = weekItems(list, today, waiting, back)
     val dueToday = items.count { it.date == today }
     val line = when {
         dueToday > 0 -> voicedPlural(R.plurals.week_summary_today, dueToday, dueToday)

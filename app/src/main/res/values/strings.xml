@@ -54,6 +54,15 @@
     <string name="level_dry">Dry</string>
     <string name="tile_fine">Fine.</string>
     <string name="tile_fine_check">Fine. Check %1$s.</string>
+    <!-- A due plant's tile while a trip pauses today (D147). -->
+    <string name="tile_waits">Waits until you\'re back.</string>
+    <!-- A due plant's tile while a trip pauses today and Before you go asks for it (D147). -->
+    <string name="tile_before_you_go">Check before you go.</string>
+    <!-- Today while a trip pauses the day (D147): the due plants (%1$s, joined by event_names_last), in place of their cards. -->
+    <plurals name="away_due">
+        <item quantity="one">%1$s is due. It waits until you\'re back.</item>
+        <item quantity="other">%1$s are due. They wait until you\'re back.</item>
+    </plurals>
     <string name="forecast_fetched">Forecast fetched %1$s</string>
     <string name="forecast_never">No forecast yet. Connect to the internet and open the app.</string>
     <!-- Add-plant search, above results that matched by the same name (%2$s) but are different plants (%1$d of them, always 2 or more). -->

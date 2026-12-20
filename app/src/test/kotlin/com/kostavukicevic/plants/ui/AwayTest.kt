@@ -16,6 +16,7 @@ import com.kostavukicevic.plants.Graph
 import com.kostavukicevic.plants.R
 import com.kostavukicevic.plants.Texts
 import com.kostavukicevic.plants.data.AwayPeriod
+import com.kostavukicevic.plants.data.PlantEntity
 import com.kostavukicevic.plants.ui.theme.OvergrownTheme
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -25,6 +26,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
@@ -138,6 +140,75 @@ class AwayTest {
         now = Instant.parse("2026-11-30T00:00:01Z")
         waitGone(s(R.string.away_until, "Monday"))
         compose.onNodeWithText(s(R.string.away_im_back)).assertDoesNotExist()
+    }
+
+    /**
+     * Tuesday 24 November 2026 at 10:00 UTC with one plant: an asparagus fern, kept evenly moist, acquired a week before, so the engine is
+     * unsure and asks for a soil check today, as in CheckInTest.
+     */
+    private fun dueFern() {
+        g = fixedClockGraph({ Instant.parse("2026-11-24T10:00:00Z") }).first
+        runBlocking {
+            g.settings.clearAway()
+            val acquired = LocalDate.fromEpochDays(g.garden.today().toEpochDays() - 7)
+            g.garden.savePlant(
+                PlantEntity(name = "Asparagus fern", placeId = place(g, "Hall"), archetypeId = "indoor-moisture-loving", canopyWidthCm = 27.0, potVolumeL = 2.0, acquiredOn = acquired.toString()),
+            )
+        }
+    }
+
+    private val due get() = compose.activity.resources.getQuantityString(R.plurals.away_due, 1, "Asparagus fern")
+
+    private fun answers() = compose.onAllNodes(hasText(s(R.string.answer_sticks_to_finger))).fetchSemanticsNodes()
+
+    @Test
+    fun whileATripPausesTodayADuePlantIsAQuietLineWithNoAnswers() {
+        dueFern()
+        runBlocking { g.settings.setAway(AwayPeriod(LocalDate(2026, 11, 23), LocalDate(2026, 11, 30))) }
+        showToday()
+        waitFor(due)
+        compose.onNodeWithText(s(R.string.today_soil_question)).assertDoesNotExist()
+        assertTrue("an answer button while away", answers().isEmpty())
+        // The plant keeps its tile, which says it waits, and the header does not count it as today's.
+        compose.onNodeWithText(s(R.string.tile_waits)).assertExists()
+        compose.onNodeWithText(compose.activity.resources.getQuantityString(R.plurals.week_summary_today, 1, 1)).assertDoesNotExist()
+    }
+
+    @Test
+    fun onTheLeaveDayALineDoesNotRepeatWhatBeforeYouGoAsks() {
+        dueFern()
+        runBlocking { g.settings.setAway(AwayPeriod(LocalDate(2026, 11, 24), LocalDate(2026, 11, 30))) }
+        showToday()
+        waitFor(s(R.string.before_title))
+        // Before you go asks for the fern, so neither the line nor its tile says it waits.
+        compose.onNodeWithText(s(R.string.tile_waits)).assertDoesNotExist()
+        compose.onNodeWithText(due).assertDoesNotExist()
+        // Its tile points at that card, and never calls a due plant fine, in either voice.
+        compose.onNodeWithText(s(R.string.tile_before_you_go)).assertExists()
+        compose.onNodeWithText(s(R.string.tile_fine), substring = true).assertDoesNotExist()
+        compose.onNodeWithText(s(R.string.tile_fine_boris), substring = true).assertDoesNotExist()
+    }
+
+    @Test
+    fun aTripStartingTomorrowLeavesTodaysCard() {
+        dueFern()
+        runBlocking { g.settings.setAway(AwayPeriod(LocalDate(2026, 11, 25), LocalDate(2026, 11, 30))) }
+        showToday()
+        waitFor(s(R.string.today_soil_question))
+        assertTrue("no answer buttons the day before a trip", answers().isNotEmpty())
+        compose.onNodeWithText(due).assertDoesNotExist()
+    }
+
+    @Test
+    fun imBackBringsTheCardBackAtOnce() {
+        dueFern()
+        runBlocking { g.settings.setAway(AwayPeriod(LocalDate(2026, 11, 23), LocalDate(2026, 11, 30))) }
+        showToday()
+        waitFor(due)
+        compose.onNodeWithText(s(R.string.away_im_back)).performScrollTo().performClick()
+        waitFor(s(R.string.today_soil_question))
+        assertTrue("no answer buttons after I'm back", answers().isNotEmpty())
+        compose.onNodeWithText(due).assertDoesNotExist()
     }
 
     private val radio = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)
