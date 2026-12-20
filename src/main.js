@@ -1,4 +1,5 @@
 import "./style.css";
+import "./engine.js";
 
 // Colours from the app's design spec (docs/DESIGN.md on main).
 const INK = "#1B1B1B";

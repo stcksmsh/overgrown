@@ -111,8 +111,36 @@
         <p class="note">A sketch of the idea with made-up weather, not the app’s engine. The real one uses the forecast’s evapotranspiration, the sun’s angle for indoor plants, pot height and shape, wind and rain exposure, and updates its belief about each plant from every answer with an interval likelihood rather than a fixed step.</p>
       </section>
 
+      <section class="wrap" id="season" aria-labelledby="season-h">
+        <h2 id="season-h"><span class="num">03</span>One plant, one summer</h2>
+        <p>Here is the real engine at work on a simulated plant through May to August 2023, on that summer’s Belgrade weather. At first it can only guess how fast the plant drinks, so it asks you about the soil. Each answer narrows its guess of when the pot will be dry, until it can just tell you when to water.</p>
+
+        <figure class="engine" id="engine">
+          <div class="eng-stage">
+            <svg class="eng-scene" id="eng-scene" viewBox="0 0 640 340" role="img" aria-labelledby="eng-caption"></svg>
+            <div class="eng-gauges" aria-hidden="true">
+              <div class="eng-gauge"><span class="eng-bar"><i id="eng-guess"></i><b class="eng-dry"></b></span><span>App’s guess</span></div>
+              <div class="eng-gauge"><span class="eng-bar real"><i id="eng-real"></i><b class="eng-dry"></b></span><span>Really in the pot</span></div>
+            </div>
+          </div>
+          <div class="eng-read">
+            <p class="eng-date" id="eng-date"></p>
+            <p class="eng-caption" id="eng-caption" aria-live="polite"></p>
+          </div>
+          <svg class="eng-chart" id="eng-chart" viewBox="0 0 640 170" role="img" aria-label="Water left in the pot over the summer: the app’s guess and the real amount, with each question and watering marked, and the range of days the app expects the pot to be dry."></svg>
+          <div class="eng-controls">
+            <button type="button" class="btn primary" id="eng-play">Play</button>
+            <label class="eng-scrub"><span class="sr">Day</span><input type="range" id="eng-day" min="0" max="119" value="0" /></label>
+          </div>
+          <div class="legend eng-legend">
+            <span><i class="k-guess"></i>App’s guess</span><span><i class="k-real"></i>Really in the pot</span><span><i class="k-window"></i>When it expects the pot to be dry</span><span><i class="k-ask"></i>Asked</span><span><i class="k-water"></i>Watered</span>
+          </div>
+        </figure>
+        <p class="note">Every number comes from the app’s engine running in the project’s simulator: the weather is the real record (Open-Meteo, CC BY 4.0), the plant and the person answering are simulated, and the person’s answers are noisy, as real ones are. Only the plant’s growth is drawn for show; the engine does not model growth yet.</p>
+      </section>
+
       <section class="wrap" aria-labelledby="weather-h">
-        <h2 id="weather-h"><span class="num">03</span>Weather, read for each pot</h2>
+        <h2 id="weather-h"><span class="num">04</span>Weather, read for each pot</h2>
         <div class="cols2">
           <div>
             <p>Forecasts come from Open-Meteo and MET Norway, fetched for the place, not the plant. Each plant then reads them through its own situation: a balcony under another balcony gets no rain, a pot against a south wall dries faster, a pot on the ground freezes before the plant does.</p>
@@ -123,14 +151,14 @@
       </section>
 
       <section class="wrap" aria-labelledby="sim-h">
-        <h2 id="sim-h"><span class="num">04</span>Tested on ten years of real weather</h2>
+        <h2 id="sim-h"><span class="num">05</span>Tested on ten years of real weather</h2>
         <p>Before any interface, the engine was run against simulated plants that behave in more ways than the engine models (hourly demand from the sun’s angle and air dryness, a random thirst, pot-wall loss, wind, rain at random hours) and a simulated person whose soil answers are noisy and biased. Weather is 2015–2024 daily history for each city. The baseline uses the same inputs and learning, but a fixed summer interval.</p>
         <div class="chart" id="chart" role="img" aria-label="Days per plant per year with soil drier than the plant can take: engine versus baseline"></div>
         <p class="note">Days per plant per year the soil got drier than the plant can take. From <a href="https://github.com/stcksmsh/overgrown/blob/main/docs/reports/sim-report.md">docs/reports/sim-report.md</a>. This shows robustness, not real-world accuracy: that needs kitchen-scale measurements, which come next.</p>
       </section>
 
       <section class="wrap" aria-labelledby="priv-h">
-        <h2 id="priv-h"><span class="num">05</span>Your plants stay on your phone</h2>
+        <h2 id="priv-h"><span class="num">06</span>Your plants stay on your phone</h2>
         <ul class="facts">
           <li><b>No account.</b> Nothing to sign up for.</li>
           <li><b>No server.</b> Nothing you enter is sent to the developer.</li>
@@ -141,7 +169,7 @@
       </section>
 
       <section class="wrap" aria-labelledby="src-h">
-        <h2 id="src-h"><span class="num">06</span>Source</h2>
+        <h2 id="src-h"><span class="num">07</span>Source</h2>
         <div class="cols2">
           <div>
             <p>Kotlin and Jetpack Compose. The engine is plain Kotlin Multiplatform with no Android code, so it can be tested on its own and run anywhere.</p>
