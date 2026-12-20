@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.kostavukicevic.plants.ui
 
+import android.content.Context
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -32,6 +33,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -43,9 +45,11 @@ import com.kostavukicevic.plants.LocalBoris
 import com.kostavukicevic.plants.R
 import com.kostavukicevic.plants.Texts
 import com.kostavukicevic.plants.data.AlertEvent
+import com.kostavukicevic.plants.data.AlertKind
 import com.kostavukicevic.plants.data.PlantEntity
 import com.kostavukicevic.plants.data.PlantStatus
 import com.kostavukicevic.plants.engine.Action
+import com.kostavukicevic.plants.engine.AlertType
 import com.kostavukicevic.plants.ui.theme.Overgrown
 import com.kostavukicevic.plants.ui.theme.Spacing
 import com.kostavukicevic.plants.ui.theme.StateBlock
@@ -120,17 +124,22 @@ internal fun BorisHeader(
         items.isNotEmpty() -> voicedResource(R.string.week_summary_next, Texts.day(c, items.first().date, today))
         else -> voicedResource(R.string.week_summary_none)
     }
-    Row(
-        // Clickable before wrapContentHeight, so the whole row of at least 48 dp is the tap target.
-        Modifier.fillMaxWidth().heightIn(min = Spacing.minTouchTarget)
-            .clickable(onClickLabel = stringResource(R.string.week_open), role = Role.Button) { open = true }
-            .wrapContentHeight(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 3),
-    ) {
-        Box(Modifier.size(if (LocalBoris.current) HEADER_MARK else APP_MARK)) { mark() }
-        // No line limit: at a large font the line wraps and the row grows, so it is never cut.
-        Text(line, Modifier.weight(1f), style = Type.body, color = Overgrown.colors.ink)
+    // Clickable before wrapContentHeight, so the whole row of at least 48 dp is the tap target.
+    val tap = Modifier.fillMaxWidth().heightIn(min = Spacing.minTouchTarget)
+        .clickable(onClickLabel = stringResource(R.string.week_open), role = Role.Button) { open = true }
+        .wrapContentHeight()
+    // As over the top card: beside Boris at a large font the line is a word or two wide, so it goes under him.
+    if (LocalBoris.current && LocalDensity.current.fontScale >= STACK_FONT_SCALE) {
+        Column(tap, verticalArrangement = Arrangement.spacedBy(Spacing.grid * 2)) {
+            Box(Modifier.size(HEADER_MARK)) { mark() }
+            Text(line, style = Type.body, color = Overgrown.colors.ink)
+        }
+    } else {
+        Row(tap, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 3)) {
+            Box(Modifier.size(if (LocalBoris.current) HEADER_MARK else APP_MARK)) { mark() }
+            // No line limit: at a large font the line wraps and the row grows, so it is never cut.
+            Text(line, Modifier.weight(1f), style = Type.body, color = Overgrown.colors.ink)
+        }
     }
     if (!open) return
     val sheet = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
@@ -185,10 +194,7 @@ internal fun WeekSheetContent(items: List<WeekItem>, events: List<AlertEvent>, t
                 WeekHeading(if (d == today) stringResource(R.string.today_title) else Texts.day(c, d, today))
                 // A text row has no 48 dp touch height like a plant row, so it needs its own air under the heading.
                 Column(Modifier.padding(top = Spacing.grid), verticalArrangement = Arrangement.spacedBy(Spacing.grid * 2)) {
-                    for (e in eventsByDay[d].orEmpty()) {
-                        Text(Texts.eventWhat(c, e, today), style = Type.body, color = ink)
-                        Text(stringResource(R.string.help_plants, Texts.eventPlants(c, e)), style = Type.secondary, color = ink)
-                    }
+                    for (e in eventsByDay[d].orEmpty()) Text(weekEventLine(c, e, today), style = Type.body, color = ink)
                     for (item in items.filter { it.date == d }) {
                         Text(
                             stringResource(weekLine(item.action), item.plant.name),
@@ -204,6 +210,26 @@ internal fun WeekSheetContent(items: List<WeekItem>, events: List<AlertEvent>, t
             }
         }
         if (days.isNotEmpty()) Text(stringResource(R.string.week_forecast_note), style = Type.secondary, color = Overgrown.colors.muted)
+    }
+}
+
+/** A weather event in the sheet, on one line with its plants: "Frost Wed–Thu: Boris and Fern". */
+internal fun weekEventLine(c: Context, e: AlertEvent, today: LocalDate): String {
+    val plants = Texts.eventPlants(c, e)
+    fun line(id: Int) = c.getString(id, Texts.eventDays(c, e, today, enDash = true), plants)
+    return when (e.kind) {
+        AlertKind.COLD -> line(
+            when (e.severity) {
+                AlertType.COLD -> R.string.week_event_cold_nights
+                AlertType.ROOT_FREEZE_STRONG -> R.string.week_event_cold_strong
+                else -> R.string.week_event_cold
+            },
+        )
+        AlertKind.HEAT -> line(R.string.week_event_heat)
+        AlertKind.HEAVY_RAIN -> line(R.string.week_event_heavy_rain)
+        AlertKind.WIND -> line(R.string.week_event_wind)
+        // Its wet days are past, so it has no days to name.
+        AlertKind.WATERLOGGING -> c.getString(R.string.week_event_waterlogging, plants)
     }
 }
 

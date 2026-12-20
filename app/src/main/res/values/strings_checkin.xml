@@ -3,7 +3,7 @@
 <!-- The soil check on Today and in its notification: a hint and answers that fit the plant's water strategy. -->
 <resources>
     <!-- Translators: one line under "How does the soil feel?": how to check, in plain words. -->
-    <string name="soil_hint_finger">Push a finger 2–3 cm into the soil.</string>
+    <string name="soil_hint_finger">Push a finger 2–3\u00A0cm into the soil.</string>
     <string name="soil_hint_deep">Push a finger in as deep as it goes, or a wooden stick such as a chopstick. Then lift the pot.</string>
     <string name="soil_hint_surface">Touch the surface, then push a finger 2–3\u00A0cm in.</string>
     <string name="soil_hint_mix">Push a finger into the potting mix.</string>
