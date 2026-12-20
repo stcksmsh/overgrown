@@ -1464,3 +1464,13 @@ From the V1 polish audit. Shape, alignment and colour only; no text, behaviour o
 5. **Dark Delete.** Dark `errorText` is now a lighter brick, `#E46C48` (same hue; brick itself fails on dark, D32), not the pale `#F3D9CF` tint, so Delete and every dark error line read as the brick warning colour. It is about 5:1 on the dark surface and 6:1 on the dark ground; `ContrastTest` holds the hue, saturation and both contrasts. This supersedes D32's dark error value.
 6. **ListPage menu.** `ListPage`'s `menu` is nullable so a page without one puts its add action flush on the column.
 7. **Known imperfection.** At large font, when a list row moves Edit and Delete under the title, Edit keeps its 12 dp start inset.
+
+## D161. Polish: minors left from earlier reviews
+
+Layout and string joining only; no stored value changes.
+
+1. **Bring-in "Why?".** Already `TextAction` with `Flush.Start` (D160); a `ButtonsTest` case now asserts its start edge equals the card title's at 2.0x, so the alignment cannot regress.
+2. **Week sheet text alerts.** An alert line is the same 48 dp row as a plant line (`heightIn(min = minTouchTarget)`, centred), so both have the same air under the day heading at 2.0x.
+3. **Wizard "Not sure?" label.** The label-to-chips gap is 12 dp (`Spacing.grid * 3`); 8 dp still read as tight when the label wraps to two lines at 2.0x.
+4. **Place names.** `PlacesScreen` and `LocaleFormatTest.listsJoinThroughListPair` already go through `Texts.joined` (#193/#195); no on-screen `joinToString(", ")` is left, so nothing changed there.
+5. **Weighing times.** `Texts.dateTime` joins the clock time with no-break spaces, so "8:00 AM" is one word and its colon never starts a line; 24-hour times have no space and cannot wrap. `LocaleFormatTest` asserts no breaking space in the time for both clocks.

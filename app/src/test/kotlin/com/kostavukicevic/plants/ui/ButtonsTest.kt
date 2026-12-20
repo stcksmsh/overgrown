@@ -2,6 +2,7 @@
 package com.kostavukicevic.plants.ui
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -14,8 +15,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.dp
+import com.kostavukicevic.plants.engine.AlertType
 import com.kostavukicevic.plants.ui.theme.OvergrownTheme
 import com.kostavukicevic.plants.ui.theme.Spacing
 import org.junit.Assert.assertEquals
@@ -98,6 +101,20 @@ class ButtonsTest {
         val label = compose.onNodeWithText("Reminders not arriving at all today?", useUnmergedTree = true)
         same(bounds("Column text").left.value, label.getBoundsInRoot().left.value)
         assertTrue(label.getBoundsInRoot().bottom - label.getBoundsInRoot().top > 30.dp)
+    }
+
+    /** Bring-in's "Why?" is on its own row under the buttons; at 2.0x it still starts on the card's text column. */
+    @Test
+    fun theBringInWhyStartsOnTheCardColumnAtLargeText() {
+        val caution = sample(AlertType.ROOT_FREEZE_CAUTION, 7)
+        val nights = nightsOf(AlertType.ROOT_FREEZE_CAUTION, -3.0, -3.4, -4.1, -4.6, -5.2, -4.4, -3.6)
+        val boris = BringIn(caution.plants.single(), BALCONY, caution, nights.minBy { it.value!! })
+        compose.setContent {
+            FontScaled(2f) {
+                OvergrownTheme { Box(Modifier.width(400.dp)) { BringInCard(boris, TODAY, explain = false, onBroughtIn = {}, onDetails = {}) } }
+            }
+        }
+        same(bounds("Bring Boris in from ${BALCONY.name}").left.value, compose.onNodeWithContentDescription("Why bring in Boris", useUnmergedTree = true).getBoundsInRoot().left.value)
     }
 
     @Test

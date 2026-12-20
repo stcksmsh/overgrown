@@ -298,7 +298,8 @@ object Texts {
     /** Local date and time, e.g. "23 Nov 10:04", or "23 Nov 10:04 AM" when the phone is set to 12-hour time. */
     fun dateTime(c: Context, at: Instant): String {
         val t = at.toLocalDateTime(TimeZone.currentSystemDefault())
-        val time = DateFormat.getTimeFormat(c).format(Date(at.toEpochMilliseconds()))
+        // No-break spaces, so "8:00 AM" and its colon in a weighing line never split across lines.
+        val time = DateFormat.getTimeFormat(c).format(Date(at.toEpochMilliseconds())).replace(' ', '\u00A0')
         return c.getString(R.string.date_time, date(c, t.date), time)
     }
 

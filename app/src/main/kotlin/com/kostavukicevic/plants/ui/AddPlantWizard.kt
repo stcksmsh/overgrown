@@ -811,7 +811,7 @@ private fun PlantStep(st: WizardState, db: CareDb?) {
         listOf(false to stringResource(R.string.wizard_looks_indoor), true to stringResource(R.string.wizard_looks_outdoor)),
         outdoorLooks,
         // The label wraps to two lines at large text and sat tight on the chips.
-        labelGap = Spacing.grid * 2,
+        labelGap = Spacing.grid * 3,
     ) { st.pickLookGroup(it) }
     TileGrid(Look.entries.filter { if (outdoorLooks) it.outdoor else it.indoor }, columns = 2, minHeight = 122.dp) { l, m ->
         Tile(stringResource(l.label), st.look == l, { st.pickLook(l) }, m) { color -> l.glyph?.let { Glyph(it, color, null, size = 40.dp) } }

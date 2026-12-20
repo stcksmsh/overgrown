@@ -50,7 +50,16 @@ class LocaleFormatTest {
     @Test @Config(qualifiers = "en")
     fun timeIs12HourWhenThePhoneIs() {
         val line = dateTimeIn("12")
-        assertTrue(line, Regex("23 Nov 3:05[ \u00A0\u202F]PM").matches(line))
+        assertTrue(line, Regex("23 Nov 3:05[\u00A0\u202F]PM").matches(line))
+    }
+
+    /** A weighing line is "time: mass"; the time, with its AM or PM, is one unbreakable word, so the colon never starts a line. */
+    @Test @Config(qualifiers = "en")
+    fun theTimeOfADateTimeNeverBreaks() {
+        for (clock in listOf("12", "24")) {
+            val time = dateTimeIn(clock).removePrefix("23 Nov ")
+            assertTrue("$clock: $time", ' ' !in time)
+        }
     }
 
     @Test @Config(qualifiers = "de")
