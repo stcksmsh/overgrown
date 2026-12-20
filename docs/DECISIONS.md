@@ -1441,3 +1441,14 @@ From the V1 polish audit of `place_editor_indoor_light_2.0x_full` against DESIGN
 2. **An existing place.** No city is stored with a place, so the editor names the nearest city from the offline list ("Near Belgrade, Serbia") and keeps Advanced closed. The coordinates are kept exactly as stored until a search, a fix or Advanced changes them.
 3. **Order and Save.** Indoors comes before Outdoors, as in the wizard. Save is the wizard's bottom button: full width, ink. A new place still starts on Outdoors.
 4. **Delete in the places list.** Each row's Delete is a text action in the error colour (brick, a lighter brick in dark), not a filled brick button, since deleting asks nothing of the person (P1) and the Undo snackbar already covers a slip (I10). It is set in `ListRow` in Common.kt, which only the places list uses. The photo viewer's Delete is unchanged.
+
+## D159. Polish: small wording fixes
+
+From the V1 polish audit; text only, nothing stored changes.
+
+1. **Next prompt.** "Next: water on Fri", not "Next: Water on Fri". The plant screen takes the action from `Texts.nextAction`, which reads its own lower-case strings (`next_water`, `next_check_soil`) so it works in any locale without lower-casing a translation; `Texts.action` keeps its capitals for the Today card, notifications and the rest. The dose is left out after "Next:" since it is a day away. An action that is not a prompt (nothing, a hold) gives no next line text, so "Next: nothing to water on Fri" cannot appear; the "No prompt expected" line shows instead.
+2. **Nothing to water.** The plant screen reads "Nothing to water." whenever nothing is due, not only beside a frost warning, because the screen is about watering. `action_none` ("Nothing to do") stays for the other `Action.None` caller, the notification text, which has no watering context to lean on; Today shows no card for it.
+3. **Hint rule.** A hint that is a full sentence ends with a full stop; a short noun or prepositional phrase does not. The five warmth and three shape hints are all phrases ("Wider than tall", "By a window or behind a curtain"), so none gets a stop and none changes; a test holds the rule. Sentence hints elsewhere (the calibration hint) keep theirs.
+4. **Spot.** The indoor location note says "this spot", as the wizard and the place editor do (D156, D158).
+5. **Unused string.** `city_error` is removed; #240 left it unused.
+6. **Translations.** `app/src/main/res` has only `values/`; there are no other locales to keep in step. No changed string has a `_boris` twin.

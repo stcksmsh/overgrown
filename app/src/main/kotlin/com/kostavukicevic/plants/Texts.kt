@@ -315,6 +315,13 @@ object Texts {
         Action.None -> c.getString(R.string.action_none)
     }
 
+    /** The action in the middle of "Next: ... on Fri"; null for an action that is not a prompt. */
+    fun nextAction(c: Context, a: Action): String? = when (a) {
+        is Action.WaterNow -> c.getString(R.string.next_water)
+        is Action.CheckSoil -> c.getString(R.string.next_check_soil)
+        else -> null
+    }
+
     /** A soil check's how-to line, if any, and its answers, each a label and the engine's band it records. */
     class SoilQuestion(val hint: Int?, val answers: List<Pair<Int, Moisture>>)
 

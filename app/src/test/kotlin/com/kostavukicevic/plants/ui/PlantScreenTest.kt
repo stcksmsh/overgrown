@@ -195,6 +195,18 @@ class PlantScreenTest {
     }
 
     @Test
+    fun withNothingDueThePlantScreenSaysNothingToWaterAndNextIsLowerCase() {
+        log("2026-11-24", "WATERED")
+        start()
+        waitFor(s(R.string.today_nothing_to_water))
+        compose.onNodeWithText("Nothing to do").assertDoesNotExist()
+        val next = compose.onAllNodes(hasText("Next: ", substring = true)).fetchSemanticsNodes()
+            .map { it.config[SemanticsProperties.Text].joinToString("") }
+        assertEquals("one next line: $next", 1, next.size)
+        assertTrue(next.toString(), Regex("Next: (water|check the soil) on \\d{1,2} \\w{3}").matches(next.single()))
+    }
+
+    @Test
     fun eachAnswerButtonStoresItsAnswer() {
         start()
         waitFor(s(R.string.plant_history_empty))
