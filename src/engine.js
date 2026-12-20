@@ -117,11 +117,11 @@ const ease = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : x * x * (3 - 2 * x));
 const lerp = (a, b, t) => a + (b - a) * t;
 
 // ---- Boris: one pose at a time, swaying and blinking as in the app (BorisMotion.kt) ----
-// Pivots from BorisMotion.borisPivots on claude/boris-poses: eye line, pot top and pot centre in the 720 viewport.
+// Pivots from BorisMotion.borisPivots on main: eye line, pot top and pot centre in the 720 viewport.
 const PIVOTS = {
   front: [317, 541, 366], question: [306, 529, 310], explaining: [321, 541, 366], fine: [312, 541, 366],
-  thirsty: [309, 541, 366], too_wet: [314, 541, 366], just_watered: [312, 541, 366], cold: [310, 541, 366],
-  hot: [310, 541, 366], windy: [310, 541, 366], asleep: [316, 541, 366], brought_in: [312, 541, 366], all_done: [318, 541, 366],
+  thirsty: [316, 541, 366], too_wet: [314, 541, 366], just_watered: [312, 541, 366], cold: [310, 541, 366],
+  hot: [310, 541, 366], windy: [312, 541, 366], asleep: [316, 541, 366], brought_in: [312, 541, 366], all_done: [318, 541, 366],
 };
 let pose = null, swayGroups = [], blinkGroup = null;
 function setPose(name) {
