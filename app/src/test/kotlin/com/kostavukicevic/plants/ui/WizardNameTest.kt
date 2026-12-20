@@ -104,8 +104,8 @@ class WizardNameTest : WizardTestSupport() {
             assertEquals(slug, searchCare(db, query).first().slug)
         }
         for ((slug, s) in db.species) {
-            // Only monstera's human toxicity is reviewed so far; every other category stays unknown, never safe.
-            val humans = if (slug == "monstera-deliciosa") ToxicityLevel.TOXIC else ToxicityLevel.UNKNOWN
+            // Only monstera, peace lily and oleander have reviewed human toxicity; every other category stays unknown, never safe.
+            val humans = if (slug in setOf("monstera-deliciosa", "spathiphyllum", "nerium-oleander")) ToxicityLevel.TOXIC else ToxicityLevel.UNKNOWN
             assertEquals(listOf(ToxicityLevel.UNKNOWN, ToxicityLevel.UNKNOWN, ToxicityLevel.UNKNOWN, humans), listOf(s.toxicity.forCats, s.toxicity.forDogs, s.toxicity.forHorses, s.toxicity.forHumans))
         }
     }

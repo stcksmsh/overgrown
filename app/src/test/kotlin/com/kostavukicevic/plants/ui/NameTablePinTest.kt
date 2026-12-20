@@ -15,7 +15,7 @@ class NameTablePinTest {
     private val db = CareDb.parse(File("build/generated/caredb/caredb.json").readText())
 
     @Test
-    fun exactlyTheTwoHundredEightySixReviewedNameRowsShip() {
+    fun exactlyTheTwoHundredEightySevenReviewedNameRowsShip() {
         assertEquals(
             setOf(
                 "abelmoschus-esculentus",
@@ -95,6 +95,7 @@ class NameTablePinTest {
                 "cucumis-sativus",
                 "cucurbita-pepo",
                 "cuphea",
+                "cyclamen-persicum",
                 "dahlia",
                 "dasiphora-fruticosa",
                 "dendrobium",
@@ -316,9 +317,11 @@ class NameTablePinTest {
     }
 
     @Test
-    fun searchingTheShippedAssetForPeaceLilyFindsTheSpathiphyllumNameRow() {
+    fun searchingTheShippedAssetForPeaceLilyFindsTheSpathiphyllumSpecies() {
         val hits = searchCare(db, "peace lily")
-        assertTrue(hits.any { it.slug == null && it.archetype == "indoor-moisture-loving" && it.label == "peace lily" && it.detail == "Spathiphyllum" })
+        assertTrue(hits.any { it.slug == "spathiphyllum" && it.archetype == "indoor-moisture-loving" && it.label == "peace lily" && it.detail == "Spathiphyllum" })
+        // The name row for the same taxon is left out: the species row has the care data.
+        assertTrue(hits.none { it.slug == null && it.detail == "Spathiphyllum" })
     }
 
     @Test

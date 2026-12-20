@@ -1368,3 +1368,11 @@ D114 deferred a cold-glass warning (leaves touching a cold window). The plant sc
 5. **Voice.** The Boris twin `cold_glass_boris` keeps the plain sentence whole and first and adds "Glass is no blanket.", no care fact of its own (D52).
 6. **Warmth temperatures.** The PR #161 minor (Warmth temperatures as PRIOR constants in Coefficients.kt, read by `Warmth`) was already on main (`ROOM_TEMP_*_C`, D114, D135); nothing moved.
 7. **Golden.** `PlantScreenshotTest.coldGlass` records a pothos (indoor-tropical-foliage, minimum 10 °C) on a cool sill at 44.8 N in November, light and dark at 1.0x, 1.3x and 2.0x (`plant_cold_glass_*.png`). Existing plant goldens use Warm spots and do not change.
+
+## D151. Pin overgrown-data 869d7ba: ten more reviewed species
+
+The pin moves from a671f8b to 869d7ba (fast-forward, data PRs up to #36). The care asset now ships ten more species: peace lily (spathiphyllum), aloe (aloe-vera), kalanchoe (kalanchoe-blossfeldiana), dieffenbachia, ZZ plant (zamioculcas-zamiifolia), poinsettia (euphorbia-pulcherrima), cyclamen (cyclamen-persicum), olive (olea-europaea), plus oleander (nerium-oleander) and hydrangea, which the range also reviewed.
+
+1. **Toxicity** shows only what the data marks reviewed: peace lily and oleander read toxic to humans (owner-reviewed), every other new species and category reads unknown. `SpeciesPin4Test` asserts peace lily toxic and aloe unknown, and that searches for each new common name find its species.
+2. **Cold fields.** Cyclamen maps to indoor-moisture-loving and poinsettia to indoor-tropical-foliage (15.6 C minimum of its own), olive and oleander to outdoor-tender-evergreen (frost-free, 10 C); none maps a frost-tender plant to a hardy archetype. Hydrangea is outdoor-hardy-flowering-shrub, a hardy plant.
+3. **Tests.** `CareDataPinTest` lists the twenty-five reviewed species. `NameTablePinTest` counts 287 name rows (cyclamen added) and expects peace lily to find the species, not the name row; `WizardNameTest` expects human toxicity toxic for peace lily and oleander as well as monstera. No fixture-plant input or golden changed; `docs/reports/archetype-test.md` is regenerated.
