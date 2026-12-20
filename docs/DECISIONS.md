@@ -1404,6 +1404,14 @@ Closes the minors left by the reviews of #228 and #236.
 2. **Unsupported names (D153).** Any name whose first word is the genus Tillandsia or Dionaea matches ("Tillandsia ionantha", "Dionaea muscipula 'B52'"). Dracaena has no genus entry, as most Dracaena are supported. `NameMatchTest` covers it.
 3. **PlantPictureTest.** The delete test advances the snackbar clock only once the Undo is showing and waits on the stored picture, not on a fixed time.
 
+## D155. Plant screen polish: care line, cold lines, answer buttons
+
+From the V1 polish audit of the plant screen against PRECEPTS and DESIGN.
+
+1. **Care line (P3, DESIGN 7).** "No care data: general defaults…" was on DESIGN 7's "Never" list and `profile "…"` was jargon. It now reads "Care rules for: Monstera" for a species or a profile, with no quotes, and "Using general care rules. Pick a plant type for better advice." for neither. `PlantPolishTest` covers all three and fails if any string says "No care data" or `profile "`.
+2. **Cold lines (P6, D124).** The status card showed one line per cold night, each repeating the whole sentence with a date the day strip did not use. Each cold kind is now one line under its D124 name, with its nights in the strip's weekday words and runs: "Frost Fri and Mon. Move the pot against a wall or insulate it." One night has no "and"; two read "A and B"; three or more take the strip's comma list ("Fri-Sat, Mon, Wed"). Kinds that share a name (frost for a tender plant and the milder root freeze) keep a line each, as their advice differs. Heat, rain, wind and waterlogging alerts are unchanged.
+3. **Answer buttons (DESIGN 4, I2).** The plant screen's four soil answers were a two-column grid with ragged heights and left-aligned wrapped labels. They now use Today's soil-card layout, `AnswerRows` (made internal in TodayCards.kt): side by side only when every label fits on one line, otherwise stacked at full width, all one height, lines centred. Watered and Snooze stay in their own row below, both as tall as the taller with centred labels. `PlantPolishTest` checks both.
+
 ## D156. Add-plant wizard polish: spots, whole degrees, labels
 
 From the V1 polish audit of the wizard goldens against P3, I1, I2 and DESIGN 7.

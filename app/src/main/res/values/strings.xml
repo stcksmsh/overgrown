@@ -128,9 +128,9 @@
         <item quantity="one">%1$d photo</item>
         <item quantity="other">%1$d photos</item>
     </plurals>
-    <string name="plant_care_source_species">Care data: %1$s</string>
-    <string name="plant_care_source_archetype">Care data: profile \"%1$s\"</string>
-    <string name="plant_care_source_generic">No care data: general defaults until a species or profile is chosen.</string>
+    <string name="plant_care_source_species">Care rules for: %1$s</string>
+    <string name="plant_care_source_archetype">Care rules for: %1$s</string>
+    <string name="plant_care_source_generic">Using general care rules. Pick a plant type for better advice.</string>
     <string name="plant_report_wrong_data">Report wrong data</string>
     <string name="history_watered">%1$s: watered</string>
     <string name="history_watered_ran_out">%1$s: watered, ran out of the bottom</string>

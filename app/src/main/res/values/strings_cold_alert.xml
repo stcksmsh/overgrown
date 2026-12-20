@@ -20,4 +20,9 @@
     <!-- One alert on the plant screen: its date, then what to do. -->
     <string name="alert_cold">%1$s: colder than this plant takes. Bring it indoors.</string>
     <string name="alert_frost">%1$s: frost, and this plant is frost-tender. Bring it indoors.</string>
+    <!-- What to do, after a cold kind's name and nights on the plant screen: "Frost Fri and Mon." then this. -->
+    <string name="plant_cold_advice_cold">Colder than this plant takes. Bring it indoors.</string>
+    <string name="plant_cold_advice_frost">This plant is frost-tender. Bring it indoors.</string>
+    <string name="plant_cold_advice_root_caution">Move the pot against a wall or insulate it.</string>
+    <string name="plant_cold_advice_root_strong">Move the pot somewhere sheltered or wrap it well.</string>
 </resources>
