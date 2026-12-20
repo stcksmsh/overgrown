@@ -108,6 +108,12 @@ object Solar {
         24 / PI * sunsetHourAngle(latitudeDeg, dayOfYear)
 
     /**
+     * Whether nights are longer than days at this latitude, equinox to equinox: the cold half of the year by the sun,
+     * not the month, so June is in it south of the equator. Never on the equator itself.
+     */
+    fun longNights(latitudeDeg: Double, dayOfYear: Int): Boolean = latitudeDeg * declination(dayOfYear) < 0
+
+    /**
      * Sunrise and sunset on [date] at a place, or null where the sun stays up or down all day. The sun's centre at
      * -0.833 degrees, the usual allowance for refraction and the sun's radius (NOAA solar calculator), with the
      * FAO-56 declination. Solar noon is 12:00 local time moved by the place's longitude against [zone]'s UTC offset

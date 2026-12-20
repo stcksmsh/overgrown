@@ -79,4 +79,6 @@
         <item quantity="one">%1$d day. No rain, no check. Humour me.</item>
         <item quantity="other">%1$d days. No rain, no check. Humour me.</item>
     </plurals>
+    <!-- Translators: twin of cold_glass, a care line on the plant screen. Keep the plain instruction first and whole; one dry line after it. -->
+    <string name="cold_glass_boris">Keep its leaves off the cold glass, and move it back from the window on cold nights. Glass is no blanket.</string>
 </resources>
