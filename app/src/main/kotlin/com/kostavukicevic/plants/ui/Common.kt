@@ -296,7 +296,12 @@ private fun ListRow(item: ListItem) {
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 TextButton(onClick = item.onEdit, modifier = Modifier.semantics { contentDescription = editLabel }) { Text(stringResource(R.string.edit)) }
-                DeleteButton(item.onDelete, Modifier.semantics { contentDescription = deleteLabel })
+                // Text, not a filled button: deleting asks nothing of the person, and Undo covers a slip (P1, I10).
+                TextButton(
+                    onClick = item.onDelete,
+                    modifier = Modifier.semantics { contentDescription = deleteLabel },
+                    colors = ButtonDefaults.textButtonColors(contentColor = Overgrown.colors.errorText),
+                ) { Text(stringResource(R.string.delete)) }
             }
         }
     }
