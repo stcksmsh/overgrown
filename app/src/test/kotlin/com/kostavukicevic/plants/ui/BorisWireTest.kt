@@ -4,6 +4,7 @@ package com.kostavukicevic.plants.ui
 import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -12,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import com.kostavukicevic.plants.LocalBoris
 import com.kostavukicevic.plants.R
+import com.kostavukicevic.plants.Texts
 import com.kostavukicevic.plants.data.AlertEvent
 import com.kostavukicevic.plants.data.AlertKind
 import com.kostavukicevic.plants.data.PlantStatus
@@ -100,5 +102,40 @@ class BorisWireTest {
         val (before, mid, after) = hopTops(motion = false)
         assertEquals(before, mid, 0f)
         assertEquals(before, after, 0f)
+    }
+
+    private val dryFern = fixture("Fern", Action.CheckSoil(PromptReason.DRY_BY_MODEL), next = LocalDate(2026, 11, 28))
+
+    /** Answers the Check on a paused clock, then shows [after] as the list; returns the mark's top before and mid-hop. */
+    private fun answerThenShow(after: PlantStatus): Pair<Float, Float> {
+        Settings.Global.putFloat(compose.activity.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+        compose.mainClock.autoAdvance = false
+        val list = mutableStateOf(listOf(dryFern))
+        compose.setContent {
+            CompositionLocalProvider(LocalBoris provides true, LocalBorisMotion provides true) {
+                OvergrownTheme {
+                    HomeContent(list.value, TODAY, emptyList(), onPlant = {}, onAdd = {}, onWatered = { _, _ -> }, onAnswer = { _, _ -> }, weather = {})
+                }
+            }
+        }
+        compose.mainClock.advanceTimeBy(32)
+        fun top() = mark().fetchSemanticsNode().positionInRoot.y
+        val before = top()
+        compose.onNodeWithText(compose.activity.getString(Texts.todaySoilAnswers(dryFern).first().first)).performClick()
+        list.value = listOf(after)
+        compose.mainClock.advanceTimeBy((HOP_MS / 2).toLong())
+        return before to top()
+    }
+
+    @Test
+    fun aSoilAnswerThatLeavesAWaterAskDueDoesNotHop() {
+        val (before, mid) = answerThenShow(dryFern.copy(today = Action.WaterNow(680, PromptReason.DRY_BY_MODEL)))
+        assertEquals(before, mid, 3f * compose.activity.resources.displayMetrics.density)
+    }
+
+    @Test
+    fun aSoilAnswerThatClearsTheLastAskHops() {
+        val (before, mid) = answerThenShow(dryFern.copy(today = Action.None))
+        assertTrue("no hop: $before -> $mid", before - mid > HOP_HEIGHT.value * compose.activity.resources.displayMetrics.density / 2)
     }
 }

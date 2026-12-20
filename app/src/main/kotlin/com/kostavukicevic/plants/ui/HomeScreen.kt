@@ -21,6 +21,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -170,18 +171,29 @@ internal fun HomeContent(
     fun hopNow() {
         if (moves) scope.launch { hop(lift, scale) }
     }
+    // The last due plant when a soil answer was given; the hop waits for what is due after it, as the answer may turn a Check into a Water ask.
+    var lastAsked by remember { mutableStateOf<List<PlantStatus>?>(null) }
+    // Before shownPose's effect, so the lift is running when it looks and the new pose waits for the hop.
+    LaunchedEffect(due) {
+        val before = lastAsked
+        if (before != null && before != due) {
+            lastAsked = null
+            if (due.isEmpty() && moves) hop(lift, scale)
+        }
+    }
     val pose = if (boris) shownPose(borisPose(events.map { it.kind }, paused, due.size, answers), moves) { lift.isRunning } else 0
 
     @Composable
     fun Mark() = BorisDayMark(pose, moves, scale) { lift.value }
 
     fun watered(s: PlantStatus, ran: Boolean) {
+        lastAsked = null
         hopNow()
         onWatered(s, ran)
     }
 
     fun answered(s: PlantStatus, m: Moisture) {
-        if (due.size == 1) hopNow()
+        lastAsked = if (due.size == 1) due else null
         onAnswer(s, m)
     }
 

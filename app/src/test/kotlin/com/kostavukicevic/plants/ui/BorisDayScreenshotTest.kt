@@ -33,7 +33,7 @@ import org.robolectric.annotation.GraphicsMode
 /**
  * Golden images of Today's top with Boris in each pose of the day (D149), light and dark at 1.0x. A state that asks
  * something (an alert, a plant due) draws the big header; the others draw the compact one, as the app does. On the
- * dark theme Boris sits on his light disc. Any changed pixel fails.
+ * dark theme Boris sits on a moss-tint card. Any changed pixel fails.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)

@@ -49,6 +49,9 @@ import org.robolectric.RobolectricTestRunner
 import kotlin.time.Instant
 
 /** "Before you go" on the real Today screen, from saving a trip to the end of its leave day. */
+// Today's produceState chain (statuses, events, before) runs on Dispatchers.IO and can be slow on a loaded machine.
+private const val WAIT_MS = 30_000L
+
 @RunWith(RobolectricTestRunner::class)
 class BeforeYouGoCardTest {
 
@@ -95,7 +98,7 @@ class BeforeYouGoCardTest {
     /** Reads [block] off the main thread while the rule keeps the main looper running, so a shown screen cannot deadlock it. */
     private fun <T> read(block: suspend () -> T): T {
         val f = CoroutineScope(Dispatchers.IO).future { block() }
-        compose.waitUntil(10_000) { f.isDone }
+        compose.waitUntil(WAIT_MS) { f.isDone }
         return f.get()
     }
 
@@ -105,8 +108,8 @@ class BeforeYouGoCardTest {
         OvergrownTheme { if (shown) HomeScreen(onPlant = {}, onAdd = {}, onPlaces = {}, onSettings = {}) else Text("Elsewhere") }
     }
 
-    private fun waitFor(text: String) = compose.waitUntil(10_000) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
-    private fun waitGone(text: String) = compose.waitUntil(10_000) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isEmpty() }
+    private fun waitFor(text: String) = compose.waitUntil(WAIT_MS) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
+    private fun waitGone(text: String) = compose.waitUntil(WAIT_MS) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isEmpty() }
 
     /** Whether the line reading [text] says it is done. */
     private fun ticked(text: String) =
@@ -216,14 +219,14 @@ class BeforeYouGoCardTest {
         showToday()
         waitFor(protect)
         compose.onNodeWithContentDescription(s(R.string.before_protect_label, "Boris")).performScrollTo().performClick()
-        compose.waitUntil(10_000) { ticked(protect) }
+        compose.waitUntil(WAIT_MS) { ticked(protect) }
         assertTrue(!ticked(water))
 
         shown = false
         waitFor("Elsewhere")
         shown = true
         waitFor(protect)
-        compose.waitUntil(10_000) { ticked(protect) }
+        compose.waitUntil(WAIT_MS) { ticked(protect) }
         assertTrue(!ticked(water))
 
         waterFern()
@@ -259,7 +262,7 @@ class BeforeYouGoCardTest {
         waitFor(held)
 
         waterFern()
-        compose.waitUntil(10_000) { waterTicked("Fern") }
+        compose.waitUntil(WAIT_MS) { waterTicked("Fern") }
         assertTrue(compose.onAllNodes(hasText(s(R.string.before_ready))).fetchSemanticsNodes().isEmpty())
 
         compose.onNodeWithContentDescription(s(R.string.before_protect_label, "Boris")).performScrollTo().performClick()
@@ -282,9 +285,9 @@ class BeforeYouGoCardTest {
         read { g.garden.savePlant(PlantEntity(name = "Fern", placeId = place(g, "Hall"), canopyWidthCm = 27.0, potVolumeL = 2.0, acquiredOn = "2026-01-01")) }
         g.changed()
         waitFor(protect)
-        compose.waitUntil(10_000) { ticked(protect) }
+        compose.waitUntil(WAIT_MS) { ticked(protect) }
         compose.onNode(hasText(protect) and clickLabel(s(R.string.before_untick))).performScrollTo().performClick()
-        compose.waitUntil(10_000) { !ticked(protect) }
+        compose.waitUntil(WAIT_MS) { !ticked(protect) }
         compose.onNodeWithContentDescription(s(R.string.before_protect_label, "Boris")).assertExists()
         assertTrue(plan()!!.protectLeft == 1)
     }
@@ -302,17 +305,17 @@ class BeforeYouGoCardTest {
         waterFern()
         compose.waitUntilRead { waterings(fern) == 1 }
         assertEquals(false, logged(fern, "WATERED").single().ranOutOfBottom)
-        compose.waitUntil(10_000) { waterTicked("Fern") }
+        compose.waitUntil(WAIT_MS) { waterTicked("Fern") }
         compose.waitUntilRead { readPlan()!!.ticks.isNotEmpty() }
         assertTrue(waterTicked("Fern"))
         compose.onNodeWithText(s(R.string.before_fine, "Fern")).assertDoesNotExist()
 
         untickWater("Fern")
         compose.waitUntilRead { waterings(fern) == 0 }
-        compose.waitUntil(10_000) { !waterTicked("Fern") }
+        compose.waitUntil(WAIT_MS) { !waterTicked("Fern") }
         compose.waitUntilRead { readPlan()!!.ticks.isEmpty() }
         // Back to do, after the reload that follows the delete.
-        compose.waitUntil(10_000) { compose.onAllNodes(hasContentDescription(s(R.string.before_watered_label, "Fern"))).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(WAIT_MS) { compose.onAllNodes(hasContentDescription(s(R.string.before_watered_label, "Fern"))).fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test
@@ -346,15 +349,15 @@ class BeforeYouGoCardTest {
         compose.waitUntilRead { readLogged(fern, "CHECK_IN").size == 1 }
         assertEquals(moist.name, logged(fern, "CHECK_IN").single().moisture)
         assertEquals(0, logged(fern, "WATERED").size)
-        compose.waitUntil(10_000) { waterTicked("Fern") }
+        compose.waitUntil(WAIT_MS) { waterTicked("Fern") }
         compose.waitUntilRead { readPlan()!!.checked == setOf(w.tick) }
 
         untickWater("Fern")
         compose.waitUntilRead { readLogged(fern, "CHECK_IN").isEmpty() }
-        compose.waitUntil(10_000) { !waterTicked("Fern") }
+        compose.waitUntil(WAIT_MS) { !waterTicked("Fern") }
         compose.waitUntilRead { readPlan()!!.ticks.isEmpty() }
         // Back to do, after the reload that follows the delete.
-        compose.waitUntil(10_000) { compose.onAllNodes(hasContentDescription(s(R.string.before_moist_label, "Fern"))).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(WAIT_MS) { compose.onAllNodes(hasContentDescription(s(R.string.before_moist_label, "Fern"))).fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test
