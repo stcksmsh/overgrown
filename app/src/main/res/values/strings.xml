@@ -119,6 +119,8 @@
     <string name="plant_fed">Fed</string>
     <string name="reminder_feed">Time to feed.</string>
     <string name="reminder_repot">Time to repot.</string>
+    <!-- A care line on the plant screen for a tender plant in a cool spot by a window, in the cold half of the year (D150). -->
+    <string name="cold_glass">Keep its leaves off the cold glass, and keep it back from the window.</string>
     <string name="plant_history">History</string>
     <string name="plant_photos">Photos</string>
     <string name="photos_open">Open the photos</string>

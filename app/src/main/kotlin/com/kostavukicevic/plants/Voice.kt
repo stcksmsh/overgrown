@@ -42,6 +42,7 @@ object Voice {
         R.string.week_summary_none to R.string.week_summary_none_boris,
         R.string.why_soil_uncertain to R.string.why_soil_uncertain_boris,
         R.string.why_soil_winter to R.string.why_soil_winter_boris,
+        R.string.cold_glass to R.string.cold_glass_boris,
     )
     internal val plurals = mapOf(
         R.plurals.forecast_stale to R.plurals.forecast_stale_boris,

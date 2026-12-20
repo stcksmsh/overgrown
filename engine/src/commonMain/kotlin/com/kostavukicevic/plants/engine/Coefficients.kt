@@ -235,6 +235,13 @@ object Coefficients {
     const val ROOM_TEMP_VERY_COLD_C = 10.0 // PRIOR (owner decision D135): a stairwell or an unheated hall, about 10 °C.
     const val ROOM_TEMP_BY_HEATER_C = 25.0
 
+    /**
+     * PRIOR (D150): a plant whose care minimum is at or above this is tender, and in a cool spot in the long-night half
+     * of the year gets the cold-glass line. Iowa State Extension: "Temperatures below 50°F ... may harm some plants";
+     * 50 °F is 10 °C, also the care data's tender threshold (harmed below about 10 °C).
+     */
+    const val TENDER_MIN_TEMP_C = 10.0
+
     /** PRIOR: dry heated air in the heating season. Within the +/-20 % bound. */
     const val INDOOR_DRY_AIR_FACTOR = 1.15
 

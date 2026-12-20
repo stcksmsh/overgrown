@@ -22,6 +22,7 @@ import com.kostavukicevic.plants.engine.Pot
 import com.kostavukicevic.plants.engine.PotMaterial
 import com.kostavukicevic.plants.engine.PotShape
 import com.kostavukicevic.plants.engine.RainExposure
+import com.kostavukicevic.plants.engine.Solar
 import com.kostavukicevic.plants.engine.WaterBalance
 import com.kostavukicevic.plants.engine.WaterStrategy
 import com.kostavukicevic.plants.engine.WeatherDay
@@ -67,6 +68,8 @@ data class PlantStatus(
     val inside: PlaceEntity? = null,
     /** The soil answers (by event id) given in the context the plant is in today, inside or at its own place: the ones its K learned from (D116). */
     val answersHere: Set<Long> = emptySet(),
+    /** Show the cold-glass line: a tender plant in a cool indoor spot in the long-night half of the year (D150). */
+    val coldGlass: Boolean = false,
 )
 
 enum class CareSource { SPECIES, ARCHETYPE, GENERIC }
@@ -325,8 +328,18 @@ object Planner {
             lastWatered = events.filter { it.type == "WATERED" }.maxOfOrNull { LocalDate.parse(it.date) },
             inside = inside,
             answersHere = if (inside != null) answersInside else answersOutside,
+            coldGlass = coldGlass(inside ?: place, profile.minTempC, today),
         )
     }
+
+    /**
+     * A tender plant (care minimum at or above [Coefficients.TENDER_MIN_TEMP_C]) in the indoor spot it is in today,
+     * picked as a cool spot by a window, while nights are longer than days there (D150). An unknown minimum shows nothing.
+     */
+    fun coldGlass(spot: PlaceEntity, minTempC: Double?, today: LocalDate): Boolean =
+        !spot.outdoor && Warmth.of(spot.warmth) == Warmth.COOL_SPOT &&
+            minTempC != null && minTempC >= Coefficients.TENDER_MIN_TEMP_C &&
+            Solar.longNights(spot.latitude, today.dayOfYear)
 }
 
 fun Action.isPrompt() = this is Action.WaterNow || this is Action.CheckSoil || this == Action.RepotOrWaterDaily

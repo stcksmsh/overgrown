@@ -20,6 +20,7 @@ import com.kostavukicevic.plants.data.EventEntity
 import com.kostavukicevic.plants.data.GardenDb
 import com.kostavukicevic.plants.data.PlaceEntity
 import com.kostavukicevic.plants.data.PlantEntity
+import com.kostavukicevic.plants.data.Warmth
 import com.kostavukicevic.plants.data.WeatherDayEntity
 import com.kostavukicevic.plants.engine.Coefficients
 import com.kostavukicevic.plants.ui.theme.OvergrownTheme
@@ -41,8 +42,8 @@ import kotlin.time.Duration.Companion.hours
 
 /**
  * Golden images of the plant screen, light and dark, at 1.0x, 1.3x and 2.0x: an outdoor plant with frost ahead and two
- * weeks of history, a plant the app knows well, a plant with nothing logged, the edit-entry dialog, and the
- * toxicity lines for unknown, no known and toxic fixture species. The window is tall enough to show the whole page.
+ * weeks of history, a plant the app knows well, a plant with nothing logged, a tender plant on a cool sill in winter,
+ * the edit-entry dialog, and the toxicity lines for unknown, no known and toxic fixture species. The window is tall enough to show the whole page.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -177,6 +178,19 @@ class PlantScreenshotTest(private val dark: Boolean, private val fontScale: Floa
         waitFor(s(R.string.plant_history_empty))
         waitForStrip()
         capture("empty")
+    }
+
+    /** A tender pothos on a cool window sill in November: the cold-glass line under the status (D150). */
+    @Test
+    fun coldGlass() {
+        val id = runBlocking {
+            val sill = g.garden.savePlace(PlaceEntity(name = "Sill", outdoor = false, latitude = 44.8, longitude = 20.5, warmth = Warmth.COOL_SPOT.name))
+            g.garden.savePlant(PlantEntity(name = "Pothos", placeId = sill, archetypeId = "indoor-tropical-foliage", canopyWidthCm = 30.0, potVolumeL = 3.0, acquiredOn = "2026-11-20"))
+        }
+        start(id)
+        waitFor(s(R.string.cold_glass))
+        waitForStrip()
+        capture("cold_glass")
     }
 
     /**
