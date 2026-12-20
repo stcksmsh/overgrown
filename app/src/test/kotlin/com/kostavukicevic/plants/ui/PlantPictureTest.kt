@@ -2,6 +2,7 @@
 package com.kostavukicevic.plants.ui
 
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -85,6 +86,12 @@ class PlantPictureTest {
 
     @Before
     fun setUp() {
+        // The plant picture decodes on Dispatchers.IO. If that is the JVM's first BitmapFactory.decodeFile, native
+        // graphics cannot find java.nio classes on that thread and aborts the JVM (D163), so decode one here first.
+        File.createTempFile("warm-up", ".png").also { it.writeBytes(testPhoto()) }.let {
+            BitmapFactory.decodeFile(it.path)?.recycle()
+            it.delete()
+        }
         g = fixedClockGraph().first
         plantId = runBlocking {
             val placeId = g.garden.savePlace(PlaceEntity(name = "Hall", outdoor = false, latitude = 44.8, longitude = 20.5))
