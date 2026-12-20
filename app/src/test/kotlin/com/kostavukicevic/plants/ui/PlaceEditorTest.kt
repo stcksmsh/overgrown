@@ -1,17 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.kostavukicevic.plants.ui
 
+import android.Manifest
 import android.hardware.Sensor
 import android.hardware.SensorManager
+import android.location.Location
+import android.location.LocationManager
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -85,6 +90,7 @@ class PlaceEditorTest {
         }
         compose.setContent { OvergrownTheme { EditPlaceScreen(id, onDone = { done = true }) } }
         compose.waitUntil(5_000) { compose.onAllNodes(hasText("Living room")).fetchSemanticsNodes().isNotEmpty() }
+        waitForNear("Belgrade, Serbia")
 
         compose.onNodeWithText(s(R.string.light_check)).assertDoesNotExist()
         assertNoLight()
@@ -118,6 +124,7 @@ class PlaceEditorTest {
         compose.setContent { OvergrownTheme { EditPlaceScreen(null, onDone = { done = true }) } }
         val field = { label: Int -> compose.onNode(hasSetTextAction() and hasText(s(label))) }
         field(R.string.field_name).performTextInput("Terrace")
+        advanced()
         field(R.string.field_latitude).performScrollTo().performTextInput("44.8")
         field(R.string.field_longitude).performScrollTo().performTextInput("20.5")
         compose.onNodeWithText(s(R.string.save)).performScrollTo().performClick()
@@ -125,6 +132,76 @@ class PlaceEditorTest {
         val p = runBlocking { g.garden.places.first() }.single()
         assertTrue(p.outdoor)
         assertEquals("PARTIAL", p.rainExposure)
+    }
+
+    private fun advanced() = compose.onNodeWithText(s(R.string.wizard_advanced)).performScrollTo().performClick()
+
+    private fun waitForNear(city: String) {
+        val near = compose.activity.getString(R.string.wizard_city_picked, city)
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(near).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    private fun typed(label: Int) =
+        compose.onNode(hasSetTextAction() and hasText(s(label))).fetchSemanticsNode().config[SemanticsProperties.EditableText].text
+
+    @Test
+    fun theCoordinatesShowOnlyUnderAdvancedAndAnEditedPlaceKeepsItsOwn() {
+        val id = runBlocking { g.garden.savePlace(PlaceEntity(name = "Shelf", outdoor = false, latitude = 44.81234, longitude = 20.46789)) }
+        compose.setContent { OvergrownTheme { EditPlaceScreen(id, onDone = { done = true }) } }
+        // No city is stored with a place: the nearest one names where it is.
+        waitForNear("Belgrade, Serbia")
+        compose.onNodeWithText(s(R.string.field_latitude)).assertDoesNotExist()
+        compose.onNodeWithText(s(R.string.field_longitude)).assertDoesNotExist()
+        // Indoors, as in the wizard, there is no "Use my location".
+        compose.onNodeWithText(s(R.string.wizard_use_location)).assertDoesNotExist()
+
+        advanced()
+        assertEquals("44.81234", typed(R.string.field_latitude))
+        assertEquals("20.46789", typed(R.string.field_longitude))
+        compose.onNodeWithText(s(R.string.save)).performScrollTo().performClick()
+        compose.waitUntil(5_000) { done }
+        val p = runBlocking { g.garden.place(id) }!!
+        assertEquals(44.81234, p.latitude, 0.0)
+        assertEquals(20.46789, p.longitude, 0.0)
+    }
+
+    @Test
+    fun aCityFromTheSearchFillsTheNameAndCoordinates() {
+        val body = """{"results":[{"name":"Novi Sad","country":"Serbia","latitude":45.25167,"longitude":19.83694}]}"""
+        val om = OpenMeteo(HttpTransport { _, _ -> HttpResponse(200, emptyMap(), body) }, InMemoryResponseStore(), { Clock.System.now() })
+        Graph::class.java.getDeclaredField("openMeteo").apply { isAccessible = true }.set(g, om)
+        compose.setContent { OvergrownTheme { EditPlaceScreen(null, onDone = { done = true }) } }
+        compose.onNodeWithText(s(R.string.place_indoor)).performClick()
+        compose.onNode(hasSetTextAction() and hasText(s(R.string.field_city))).performScrollTo().performTextInput("Novi Sad")
+        compose.onNodeWithText(s(R.string.city_search)).performScrollTo().performClick()
+        val label = compose.activity.getString(R.string.list_pair, "Novi Sad", "Serbia")
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(label).performScrollTo().performClick()
+        waitForNear(label)
+
+        compose.onNodeWithText(s(R.string.save)).performScrollTo().performClick()
+        compose.waitUntil(5_000) { done }
+        val p = runBlocking { g.garden.places.first() }.single()
+        assertEquals("Novi Sad", p.name)
+        assertEquals(45.25167, p.latitude, 0.0)
+        assertEquals(19.83694, p.longitude, 0.0)
+    }
+
+    @Test
+    fun useMyLocationFillsAnOutdoorPlaceAsInTheWizard() {
+        val app = compose.activity.application
+        shadowOf(app).grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION)
+        val lm = app.getSystemService(LocationManager::class.java)
+        val providers = listOf(LocationManager.FUSED_PROVIDER, LocationManager.NETWORK_PROVIDER)
+        providers.forEach { shadowOf(lm).setProviderEnabled(it, true) }
+        providers.forEach { p -> shadowOf(lm).setLastKnownLocation(p, Location(p).apply { latitude = 44.81234; longitude = 20.46789 }) }
+        compose.setContent { OvergrownTheme { EditPlaceScreen(null, onDone = { done = true }) } }
+        compose.onNodeWithText(s(R.string.wizard_use_location)).performScrollTo().performClick()
+        waitForNear("Belgrade, Serbia")
+        assertEquals("Belgrade", typed(R.string.field_name))
+        advanced()
+        assertEquals("44.81", typed(R.string.field_latitude))
+        assertEquals("20.47", typed(R.string.field_longitude))
     }
 
     /** Neither the light question nor any of its answers is on the editor. */
@@ -154,6 +231,7 @@ class PlaceEditorTest {
         compose.onNodeWithText(s(R.string.place_indoor)).performClick()
         compose.onNodeWithText(s(R.string.warmth_warm)).performScrollTo().assertExists()
         assertNoLight()
+        advanced()
         field(R.string.field_latitude).performScrollTo().performTextInput("44.8")
         field(R.string.field_longitude).performScrollTo().performTextInput("20.5")
         compose.onNodeWithText(s(R.string.save)).performScrollTo().performClick()

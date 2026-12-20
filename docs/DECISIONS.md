@@ -1413,3 +1413,11 @@ From the V1 polish audit of the wizard goldens against P3, I1, I2 and DESIGN 7.
 3. **Disabled Search and the check mark.** The city Search button's text is muted while it is disabled, so it does not read as enabled (I1). A label-only tile reserves the check mark's inset, size and one grid step, so the mark does not touch the label at 2.0x.
 4. **No match.** "No match. The name is kept." The look question below it gives the instruction, so it is said once.
 5. **Labels.** "Which place/spot?", "Shape" and "When did you get it?" use the semibold label style every other question uses. The plant width field reads "Plant width, cm", which fits on one line at 2.0x.
+
+## D158. Place editor matches the wizard
+
+From the V1 polish audit of `place_editor_indoor_light_2.0x_full` against DESIGN 6 and P1.
+
+1. **One location block.** The wizard's city search, "Use my location" and the coordinates under Advanced are `LocationFields`, used by the wizard's new place and by the place editor. Both hold their answers through `PlaceLocation`. Like the wizard, the editor offers "Use my location" outdoors only, and a denied permission says so and leaves the fields as they were.
+2. **An existing place.** No city is stored with a place, so the editor names the nearest city from the offline list ("Near Belgrade, Serbia") and keeps Advanced closed. The coordinates are kept exactly as stored until a search, a fix or Advanced changes them.
+3. **Order and Save.** Indoors comes before Outdoors, as in the wizard. Save is the wizard's bottom button: full width, ink. A new place still starts on Outdoors.
