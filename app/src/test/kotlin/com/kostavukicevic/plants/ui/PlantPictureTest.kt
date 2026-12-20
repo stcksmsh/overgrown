@@ -320,7 +320,7 @@ class PlantPictureTest {
         waitFor(hasText(s(R.string.undo)))
         waitForGlyph()
         compose.mainClock.advanceTimeBy(SNACKBAR_GONE)
-        compose.waitUntil(15_000) { pictureId() == null }
+        compose.waitUntilRead(15_000) { g.garden.plant(plantId)?.pictureId == null }
         assertNull(pictureId())
     }
 
