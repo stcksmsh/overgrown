@@ -172,13 +172,15 @@ internal fun HomeContent(
         if (moves) scope.launch { hop(lift, scale) }
     }
     // The last due plant when a soil answer was given; the hop waits for what is due after it, as the answer may turn a Check into a Water ask.
-    var lastAsked by remember { mutableStateOf<List<PlantStatus>?>(null) }
+    // Per day, so an answer from yesterday cannot hop today.
+    var lastAsked by remember(today) { mutableStateOf<List<PlantStatus>?>(null) }
     // Before shownPose's effect, so the lift is running when it looks and the new pose waits for the hop.
     LaunchedEffect(due) {
-        val before = lastAsked
-        if (before != null && before != due) {
+        // Kept through a changed but non-empty due: an answer can update the status in two steps, and the hop is
+        // for the step that leaves nothing due.
+        if (lastAsked != null && due.isEmpty()) {
             lastAsked = null
-            if (due.isEmpty() && moves) hop(lift, scale)
+            if (moves) hop(lift, scale)
         }
     }
     val pose = if (boris) shownPose(borisPose(events.map { it.kind }, paused, due.size, answers), moves) { lift.isRunning } else 0

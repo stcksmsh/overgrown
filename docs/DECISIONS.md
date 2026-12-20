@@ -1395,3 +1395,11 @@ D114 item 5. Three plants do not follow the soil-in-a-pot model the engine predi
 3. **Beside real hits.** The line shows under the name field in addition to any supported hits ("bamboo" shows both) and replaces only the "No match" line. Nothing blocks the wizard; "Other / not sure" and every look stay.
 4. **Copy.** "Air plants grow without soil, so Overgrown can't predict their watering yet." / "Lucky bamboo stands in water, so Overgrown can't predict its watering yet. If yours grows in soil, pick Leafy tropical instead." / "Venus flytraps sit in a constantly wet bog pot, so Overgrown can't predict their watering yet." The lucky bamboo line names the look by its real label.
 5. **Tests.** `NameMatchTest` (names, no firing on generic or short queries, overlap with a supported row), `WizardNameTest` (line shown, no "No match", looks still there), and new goldens `wizard_step1_not_supported_*` (light/dark, 1.0x/1.3x/2.0x).
+
+## D154. Hop and unsupported-name minors
+
+Closes the minors left by the reviews of #228 and #236.
+
+1. **Hop (D149).** `lastAsked` in `HomeContent` is keyed by today's date, so an answer from yesterday cannot hop today. The hop check no longer clears it when the due list changes to another non-empty list, so an answer whose status updates in two steps still hops once, after the step that leaves nothing due. An answer that leaves something due still does not hop. `BorisWireTest` covers both.
+2. **Unsupported names (D153).** Any name whose first word is the genus Tillandsia or Dionaea matches ("Tillandsia ionantha", "Dionaea muscipula 'B52'"). Dracaena has no genus entry, as most Dracaena are supported. `NameMatchTest` covers it.
+3. **PlantPictureTest.** The delete test advances the snackbar clock only once the Undo is showing and waits on the stored picture, not on a fixed time.
