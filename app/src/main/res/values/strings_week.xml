@@ -25,6 +25,15 @@
     <string name="week_line_water">%1$s: water</string>
     <string name="week_line_soil">%1$s: check the soil</string>
     <string name="week_line_repot">%1$s: too big for its pot</string>
+    <!-- One weather event in the sheet: what, its days ("Wed–Thu") and its plants ("Boris and Fern"). -->
+    <string name="week_event_cold">Frost %1$s: %2$s</string>
+    <string name="week_event_cold_nights">Cold nights %1$s: %2$s</string>
+    <string name="week_event_cold_strong">Severe frost %1$s: %2$s</string>
+    <string name="week_event_heat">Heat %1$s: %2$s</string>
+    <string name="week_event_heavy_rain">Heavy rain %1$s: %2$s</string>
+    <string name="week_event_wind">Wind %1$s: %2$s</string>
+    <!-- Waterlogging has no days of its own: the wet days are past. -->
+    <string name="week_event_waterlogging">Roots may be waterlogged: %1$s</string>
     <!-- TalkBack: what tapping a plant's line does. -->
     <string name="week_open_plant">Open plant</string>
     <string name="week_forecast_note">Days after today follow the forecast and your answers, so they can move.</string>
@@ -36,7 +45,7 @@
 
     <!-- Why a soil check: Engine.recommend's reasons. First line, voiced; then what the app does, plain. -->
     <string name="why_soil_uncertain">Overgrown isn\'t sure about this plant yet.</string>
-    <string name="why_soil_uncertain_detail">It is still learning how fast this pot dries. If the plant uses water faster than it thinks, the soil could be dry now, so it asks before it gives a dose. Your answer corrects how fast it thinks this pot dries.</string>
+    <string name="why_soil_uncertain_detail">Overgrown is still learning how fast this pot dries. If the plant uses water faster than Overgrown thinks, the soil could be dry now, so Overgrown asks before it gives a dose. Your answer corrects how fast Overgrown thinks this pot dries.</string>
     <string name="why_soil_winter">Outdoors in winter, a check comes before any watering.</string>
     <string name="why_soil_winter_detail">While it stays cold outdoors, Overgrown never asks you to water straight away. When the pot could be dry by now, it asks for a check first, and your answer decides whether it asks you to water.</string>
     <plurals name="why_soil_floor">
@@ -53,4 +62,10 @@
     <string name="home_ask_water">This one needs you today.</string>
     <!-- Line over the home screen's top card when a plant's soil needs a check. The card itself says what to check. -->
     <string name="home_ask_check">This one needs a look today.</string>
+    <!-- Line over the home screen's top card when a weather alert is the most urgent: what the weather does, then how
+         many plants every alert names, "Frost Wed. 2 plants to protect." The card itself says what to do. -->
+    <plurals name="home_ask_alert">
+        <item quantity="one">%1$s %2$d plant to protect.</item>
+        <item quantity="other">%1$s %2$d plants to protect.</item>
+    </plurals>
 </resources>

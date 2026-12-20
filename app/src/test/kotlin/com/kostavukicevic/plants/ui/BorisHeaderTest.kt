@@ -157,7 +157,9 @@ class BorisHeaderTest {
         compose.onNodeWithText(s(R.string.week_title)).assertExists()
         compose.onNodeWithText(s(R.string.week_line_water, "Pothos")).assertExists()
         compose.onNodeWithText(s(R.string.week_line_soil, "Fern")).assertExists()
-        compose.onNodeWithText(Texts.eventWhat(compose.activity, frost, TODAY)).assertExists()
+        // One line per event, with its plants: not the event and then a separate "For Fern." fragment.
+        compose.onNodeWithText("Frost Fri–Sat: Fern").assertExists()
+        compose.onNodeWithText(s(R.string.help_plants, "Fern")).assertDoesNotExist()
         compose.onNodeWithText(s(R.string.week_forecast_note)).assertExists()
 
         compose.onNodeWithText(s(R.string.week_line_soil, "Fern")).performClick()

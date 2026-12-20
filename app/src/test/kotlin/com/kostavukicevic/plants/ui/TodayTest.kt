@@ -53,6 +53,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -180,6 +181,10 @@ class TodayTest {
         showWaterCard(stored("Pothos"))
         compose.onNodeWithText(s(R.string.today_level, s(R.string.level_getting_dry), 20)).assertExists()
         compose.onNodeWithText(s(R.string.today_water_dose, 450)).assertExists()
+        // No-break spaces keep a number with its unit and the dot with its neighbours at any font scale; the percent
+        // is written as on the plant screen, "20%".
+        compose.onNodeWithText("Getting dry\u00A0·\u00A020%").assertExists()
+        compose.onNodeWithText("Water about 450\u00A0ml").assertExists()
         compose.onNodeWithContentDescription(q(R.plurals.pot_gauge_description, 20, 20)).assertExists()
     }
 
@@ -331,11 +336,31 @@ class TodayTest {
         val frost = (25..27).map { Alert(AlertType.ROOT_FREEZE_STRONG, LocalDate(2026, 11, it)) }
         val list = listOf(fixture("Boris", alerts = frost, next = LocalDate(2026, 11, 28)))
         show(list)
-        // An alert is an ask, so Boris is big and says the alert's advice; the compact week line never carries it.
-        val top = homeAsks(list, alertEvents(list, TODAY)).first() as HomeAsk.Alert
-        compose.onNodeWithText(Texts.eventAdvice(compose.activity, top.event)).assertExists()
+        // An alert is an ask, so Boris is big and sums it up; the card under him says what to do, said once.
+        val events = alertEvents(list, TODAY)
+        val top = homeAsks(list, events).first() as HomeAsk.Alert
+        compose.onNodeWithText(alertSummary(compose.activity, events, TODAY, boris = false)).assertExists()
+        compose.onAllNodes(hasText(Texts.eventAdvice(compose.activity, top.event), substring = true)).assertCountEquals(1)
         val text = allText()
         for (never in NEVER) assertTrue("\"$never\" on Today: $text", text.none { it.contains(never, ignoreCase = true) })
+    }
+
+    @Test
+    fun theAlertLineSumsUpTheAlertsInBothVoices() {
+        val c = compose.activity
+        val boris = fixture("Boris", alerts = listOf(Alert(AlertType.ROOT_FREEZE_STRONG, LocalDate(2026, 11, 25))))
+        val fern = fixture("Fern", alerts = listOf(Alert(AlertType.WIND, LocalDate(2026, 11, 26))))
+        val one = alertEvents(listOf(boris), TODAY)
+        val two = alertEvents(listOf(boris, fern), TODAY)
+        for (voice in listOf(false, true)) {
+            val line = alertSummary(c, one, TODAY, voice)
+            assertNotEquals(Texts.eventCard(c, one.single(), TODAY), line)
+            assertFalse(line, line.contains(Texts.eventAdvice(c, one.single())))
+            assertTrue(line, line.startsWith("Severe frost Wed. 1 plant to protect."))
+            // Several alerts: the first, most urgent one, and every plant they name.
+            assertTrue(alertSummary(c, two, TODAY, voice).startsWith("Severe frost Wed. 2 plants to protect."))
+        }
+        assertEquals("Severe frost Wed. 1 plant to protect. Just the one.", alertSummary(c, one, TODAY, boris = true))
     }
 
     @Test
