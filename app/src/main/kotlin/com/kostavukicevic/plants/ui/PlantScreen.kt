@@ -305,7 +305,7 @@ fun PlantScreen(
                         Text(stringResource(R.string.plant_photos), Modifier.semantics { heading() }, style = Type.cardTitle, color = colors.ink)
                         // Photos are not in the history: the newest stands for them all and opens the viewer.
                         shownPhotos.firstOrNull()?.let { newest -> NewestPhoto(newest, shownPhotos.size, onOpen = { viewing = newest.id }) }
-                        SecondaryButton(stringResource(R.string.photo_add), onClick = { askPhotoSource = true })
+                        TextAction(stringResource(R.string.photo_add), { askPhotoSource = true }, color = colors.ink)
                         photoMessage?.let { Text(it, style = Type.secondary, color = colors.errorText) }
                     }
                 }
@@ -422,7 +422,7 @@ fun PlantScreen(
             text = {
                 Column {
                     Text(stringResource(R.string.photo_add_private), style = MaterialTheme.typography.bodySmall)
-                    TextButton(onClick = {
+                    TextAction(stringResource(R.string.photo_camera), {
                         askPhotoSource = false
                         val (file, target) = cameraTarget(c)
                         cameraFile = file.path
@@ -432,11 +432,11 @@ fun PlantScreen(
                             cameraFile = null
                             photoMessage = res.getString(R.string.photo_no_camera)
                         }
-                    }) { Text(stringResource(R.string.photo_camera)) }
-                    TextButton(onClick = {
+                    })
+                    TextAction(stringResource(R.string.photo_gallery), {
                         askPhotoSource = false
                         gallery.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
-                    }) { Text(stringResource(R.string.photo_gallery)) }
+                    })
                 }
             },
             confirmButton = {},
@@ -545,7 +545,7 @@ private fun CareInfo(s: PlantStatus, careDb: CareDb?, onReport: () -> Unit) {
         CareSource.ARCHETYPE -> Toxicity()
         CareSource.GENERIC -> null
     }?.let { ToxicityInfo(it) }
-    if (s.careSource != CareSource.GENERIC) TextButton(onClick = onReport) { Text(stringResource(R.string.plant_report_wrong_data)) }
+    if (s.careSource != CareSource.GENERIC) TextAction(stringResource(R.string.plant_report_wrong_data), onReport)
 }
 
 /** Each category's toxicity, then the disclaimer every toxicity display carries. Never says "safe". */
@@ -587,13 +587,13 @@ internal fun Calibration(plantId: Long, onHelp: () -> Unit, undo: UndoDelete) {
     var editing by remember { mutableStateOf<Long?>(null) }
     Text(stringResource(R.string.calibration_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
     Text(stringResource(R.string.calibration_hint), style = MaterialTheme.typography.bodySmall)
-    TextButton(onClick = onHelp, Modifier.heightIn(min = Spacing.minTouchTarget)) { Text(stringResource(R.string.weigh_link)) }
+    TextAction(stringResource(R.string.weigh_link), onHelp)
     OutlinedTextField(grams, { grams = it; error = false }, label = { Text(stringResource(R.string.calibration_grams)) }, isError = error, modifier = Modifier.fillMaxWidth())
     OutlinedTextField(note, { note = it }, label = { Text(stringResource(R.string.calibration_note)) }, modifier = Modifier.fillMaxWidth())
     Button(onClick = {
         val v = weighingGrams(grams)
         if (v == null) error = true else g.scope.launch { g.garden.logMass(plantId, v, note.trim()); grams = ""; note = "" }
-    }) { Text(stringResource(R.string.calibration_log)) }
+    }, shape = RoundedCornerShape(Radius.button)) { Text(stringResource(R.string.calibration_log)) }
     if (error) Text(stringResource(R.string.calibration_invalid), color = MaterialTheme.colorScheme.error)
     // A delete waiting out its Undo is already gone from the list, and the changes between the others follow.
     val shown = entries.filter { "weighing:${it.id}" !in undo.hidden }
@@ -654,8 +654,8 @@ internal fun WeighingEditor(e: CalibrationEntity, onSave: (Double, String) -> Un
     )
     OutlinedTextField(note, { note = it }, label = { Text(stringResource(R.string.calibration_note)) }, modifier = Modifier.fillMaxWidth())
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 2)) {
-        Button(onClick = { if (v != null) onSave(v, note.trim()) }, enabled = v != null) { Text(stringResource(R.string.save)) }
-        TextButton(onClick = onCancel, Modifier.heightIn(min = Spacing.minTouchTarget)) { Text(stringResource(R.string.cancel)) }
+        Button(onClick = { if (v != null) onSave(v, note.trim()) }, enabled = v != null, shape = RoundedCornerShape(Radius.button)) { Text(stringResource(R.string.save)) }
+        TextAction(stringResource(R.string.cancel), onCancel, flush = Flush.None)
     }
 }
 

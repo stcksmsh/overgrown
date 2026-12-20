@@ -6,6 +6,7 @@ import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
 import androidx.annotation.StringRes
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.Button
@@ -32,6 +33,7 @@ import com.kostavukicevic.plants.data.Warmth
 import com.kostavukicevic.plants.engine.LightClass
 import com.kostavukicevic.plants.engine.WaterBalance
 import com.kostavukicevic.plants.ui.theme.Overgrown
+import com.kostavukicevic.plants.ui.theme.Radius
 import com.kostavukicevic.plants.ui.theme.Spacing
 import com.kostavukicevic.plants.ui.theme.Type
 import kotlinx.coroutines.delay
@@ -115,6 +117,7 @@ fun EditPlaceScreen(placeId: Long?, onDone: () -> Unit) {
                 }
             },
             // The wizard's bottom button: full width, ink.
+            shape = RoundedCornerShape(Radius.button),
             colors = ButtonDefaults.buttonColors(containerColor = c.ink, contentColor = c.onInk),
             modifier = Modifier.fillMaxWidth().heightIn(min = Spacing.buttonHeight),
         ) { Text(stringResource(R.string.save), style = Type.label) }
@@ -210,9 +213,7 @@ internal fun <T> SensorCheck(
     }
 
     Text(stringResource(text.how), style = MaterialTheme.typography.bodySmall)
-    TextButton(onClick = { run++ }, enabled = !checking) {
-        Text(stringResource(if (checking) text.reading else text.button))
-    }
+    TextAction(stringResource(if (checking) text.reading else text.button), { run++ }, enabled = !checking)
     result?.let { Text(stringResource(text.result, stringResource(label(it)))) }
     if (noReading) Text(stringResource(text.none), color = MaterialTheme.colorScheme.error)
 }

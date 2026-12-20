@@ -37,6 +37,8 @@ private val GroundDark = Color(0xFF121512)
 private val MossGreen = Color(0xFF31703F)
 private val BrickRed = Color(0xFFB8401C)
 private val BrickTint = Color(0xFFF3D9CF)
+// Brick's hue, lightened to 4.5:1 on the dark surface, so dark error text still reads brick (D160).
+private val BrickOnDark = Color(0xFFE46C48)
 
 /** The colour roles that differ between light and dark. */
 @Immutable
@@ -72,7 +74,7 @@ val DarkColors = OvergrownColors(
     muted = Color(0xFFB4BAB2),
     outline = Color(0xFF3A403A),
     gaugeFill = Color(0xFF7FC08F),
-    errorText = BrickTint,
+    errorText = BrickOnDark,
 )
 
 /** State blocks, the same in both themes. Each carries its own text colour. */

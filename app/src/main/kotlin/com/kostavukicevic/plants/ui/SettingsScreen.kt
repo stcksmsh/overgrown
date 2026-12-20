@@ -117,12 +117,10 @@ fun SettingsScreen(onBack: () -> Unit, onRemindersHelp: () -> Unit) {
             Text(stringResource(R.string.settings_reminder_time), Modifier.weight(1f))
             val shown = time?.let { "${it.hour.toString().padStart(2, '0')}:${it.minute.toString().padStart(2, '0')}" } ?: ""
             val change = stringResource(R.string.settings_reminder_time_change, shown)
-            TextButton(onClick = { pickTime = true }, enabled = time != null, modifier = Modifier.semantics { contentDescription = change }) {
-                Text(shown, style = Type.label)
-            }
+            TextAction(shown, { pickTime = true }, Modifier.semantics { contentDescription = change }, flush = Flush.End, enabled = time != null)
         }
         Text(stringResource(R.string.settings_reminder_time_hint), style = MaterialTheme.typography.bodySmall)
-        TextButton(onClick = onRemindersHelp) { Text(stringResource(R.string.notifications_help)) }
+        TextAction(stringResource(R.string.notifications_help), onRemindersHelp)
 
         HorizontalDivider()
         Choice(
@@ -143,8 +141,8 @@ fun SettingsScreen(onBack: () -> Unit, onRemindersHelp: () -> Unit) {
 
         HorizontalDivider()
         SectionTitle(stringResource(R.string.settings_data))
-        TextButton(onClick = { exportZip.launch("overgrown-export.zip") }) { Text(stringResource(R.string.export_json)) }
-        TextButton(onClick = { confirmImport = true }) { Text(stringResource(R.string.import_json)) }
+        TextAction(stringResource(R.string.export_json), { exportZip.launch("overgrown-export.zip") })
+        TextAction(stringResource(R.string.import_json), { confirmImport = true })
         message?.let { Text(it) }
 
         HorizontalDivider()
@@ -153,7 +151,7 @@ fun SettingsScreen(onBack: () -> Unit, onRemindersHelp: () -> Unit) {
             // Weighing calibrates the model offline and is never an input to it, so it is a developer tool.
             SwitchRow(stringResource(R.string.settings_weighing), weighing) { on -> g.scope.launch { g.settings.setWeighing(on) } }
             Text(stringResource(R.string.settings_weighing_hint), style = MaterialTheme.typography.bodySmall)
-            TextButton(onClick = { exportCsv.launch("overgrown-calibration.csv") }) { Text(stringResource(R.string.export_calibration)) }
+            TextAction(stringResource(R.string.export_calibration), { exportCsv.launch("overgrown-calibration.csv") })
         }
 
         HorizontalDivider()
@@ -163,17 +161,17 @@ fun SettingsScreen(onBack: () -> Unit, onRemindersHelp: () -> Unit) {
         Text(stringResource(R.string.about_built))
         Text(stringResource(R.string.about_licence))
         Text(stringResource(R.string.about_weather, OpenMeteo.CREDIT, OpenMeteo.LICENCE))
-        TextButton(onClick = { openLink(c, OpenMeteo.CREDIT_URL) }) { Text(OpenMeteo.CREDIT_URL) }
+        TextAction(OpenMeteo.CREDIT_URL, { openLink(c, OpenMeteo.CREDIT_URL) })
         Text(stringResource(R.string.about_weather, MetNorway.CREDIT, MetNorway.LICENCE))
-        TextButton(onClick = { openLink(c, MetNorway.LICENCE_URL) }) { Text(MetNorway.LICENCE_URL) }
+        TextAction(MetNorway.LICENCE_URL, { openLink(c, MetNorway.LICENCE_URL) })
         Text(stringResource(R.string.about_data))
         Text(stringResource(R.string.about_privacy))
-        TextButton(onClick = { openLink(c, PRIVACY_URL) }) { Text(stringResource(R.string.about_privacy_link)) }
+        TextAction(stringResource(R.string.about_privacy_link), { openLink(c, PRIVACY_URL) })
         Text(stringResource(R.string.about_care_notice), style = MaterialTheme.typography.bodySmall)
         Text(stringResource(R.string.about_care_no_guarantee), style = MaterialTheme.typography.bodySmall)
-        TextButton(onClick = { openLink(c, SOURCE_URL) }) { Text(stringResource(R.string.about_source)) }
+        TextAction(stringResource(R.string.about_source), { openLink(c, SOURCE_URL) })
         Text(stringResource(R.string.about_font))
-        TextButton(onClick = { fontLicence = true }) { Text(stringResource(R.string.about_font_licence)) }
+        TextAction(stringResource(R.string.about_font_licence), { fontLicence = true })
     }
 
     if (confirmImport) {

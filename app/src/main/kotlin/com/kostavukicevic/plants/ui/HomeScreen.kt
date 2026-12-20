@@ -304,7 +304,7 @@ internal fun HomePage(onAdd: () -> Unit, onPlaces: () -> Unit, onSettings: () ->
         title = stringResource(R.string.today_title),
         large = true,
         actions = {
-            TextButton(onClick = onAdd) { Text(stringResource(R.string.add_plant)) }
+            TextAction(stringResource(R.string.add_plant), onAdd, flush = Flush.None)
             TopMenu(onPlaces, onSettings)
         },
         content = content,
@@ -502,10 +502,8 @@ internal fun WeatherStatus(fetched: Pair<Long, List<String>>?, now: Instant, ref
             }
             fetched.second.forEach { WeatherCredit(it) }
         }
-        TextButton(enabled = !refreshing, onClick = onRefresh, modifier = Modifier.heightIn(min = Spacing.minTouchTarget), contentPadding = PaddingValues(0.dp)) {
-            // Material's disabled alpha, so a Refresh that cannot be tapped looks it.
-            Text(stringResource(R.string.refresh), style = Type.secondary, color = if (refreshing) muted.copy(alpha = 0.38f) else muted)
-        }
+        // Faded while refreshing, so a Refresh that cannot be tapped looks it.
+        TextAction(stringResource(R.string.refresh), onRefresh, enabled = !refreshing, color = muted, style = Type.secondary)
     }
 }
 

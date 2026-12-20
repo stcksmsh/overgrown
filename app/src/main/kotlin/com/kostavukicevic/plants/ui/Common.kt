@@ -2,6 +2,13 @@
 package com.kostavukicevic.plants.ui
 
 import android.util.Log
+import androidx.compose.foundation.layout.calculateEndPadding
+import androidx.compose.foundation.layout.calculateStartPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.animation.AnimatedVisibilityScope
 import androidx.compose.animation.ExperimentalSharedTransitionApi
 import androidx.compose.animation.SharedTransitionScope
@@ -143,7 +150,8 @@ fun Page(
                     val style = if (large) Type.display else Type.cardTitle
                     Text(title, Modifier.semantics { heading() }, style = style, autoSize = WholeWords(style.fontSize))
                 },
-                navigationIcon = { if (onBack != null) TextButton(onClick = onBack) { Text(stringResource(R.string.back)) } },
+                // Back's label starts on the page's text column, the bar's own inset included.
+                navigationIcon = { if (onBack != null) TextAction(stringResource(R.string.back), onBack, Modifier.padding(start = Spacing.screen - BAR_INSET)) },
                 actions = { actions() },
                 // The bar is the screen's own ground, not a band of another colour.
                 colors = TopAppBarDefaults.topAppBarColors(containerColor = ground, scrolledContainerColor = ground),
@@ -177,6 +185,58 @@ internal fun DeleteButton(onClick: () -> Unit, modifier: Modifier = Modifier, la
     colors = ButtonDefaults.buttonColors(containerColor = StateBlock.Brick.fill, contentColor = StateBlock.Brick.text),
     contentPadding = PaddingValues(horizontal = Spacing.grid * 3, vertical = Spacing.grid * 2),
 ) { Text(label, style = Type.label) }
+
+/** The edge of its column a [TextAction]'s label sits on; [None] keeps the button's inset on both sides, as beside another button. */
+internal enum class Flush { Start, End, None }
+
+/** The TopAppBar's own inset at each end, inside which its navigation and action slots sit. */
+private val BAR_INSET = 4.dp
+
+/**
+ * Every text button outside a dialog's action row (D160): underlined like the weather credit, so it reads as
+ * something to tap and not as a heading. [flush] drops the button's inset on that side, so the label lines up with
+ * the text column, every line of it when it wraps; the touch target keeps 48 dp and reaches past the label on the
+ * other side. [color] is the label's, faded when disabled; unspecified, it is the button's content colour.
+ */
+@Composable
+internal fun TextAction(
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    flush: Flush = Flush.Start,
+    enabled: Boolean = true,
+    color: Color = Color.Unspecified,
+    style: TextStyle = Type.label,
+    labelModifier: Modifier = Modifier,
+) {
+    val direction = LocalLayoutDirection.current
+    val pad = ButtonDefaults.TextButtonContentPadding
+    val start = if (flush == Flush.Start) 0.dp else pad.calculateStartPadding(direction)
+    val end = if (flush == Flush.End) 0.dp else pad.calculateEndPadding(direction)
+    TextButton(
+        onClick = onClick,
+        modifier = modifier.heightIn(min = Spacing.minTouchTarget),
+        enabled = enabled,
+        contentPadding = PaddingValues(start = start, end = end, top = pad.calculateTopPadding(), bottom = pad.calculateBottomPadding()),
+    ) {
+        // The button centres a label narrower than its minimum width; filling that width keeps the label on its edge.
+        Text(
+            label,
+            labelModifier.widthIn(min = ButtonDefaults.MinWidth - start - end),
+            style = style,
+            color = if (enabled || color == Color.Unspecified) color else color.copy(alpha = DISABLED_ALPHA),
+            textAlign = when (flush) {
+                Flush.Start -> TextAlign.Start
+                Flush.End -> TextAlign.End
+                Flush.None -> TextAlign.Center
+            },
+            textDecoration = TextDecoration.Underline,
+        )
+    }
+}
+
+/** Material's alpha for disabled content. */
+internal const val DISABLED_ALPHA = 0.38f
 
 @Composable
 fun SwitchRow(label: String, checked: Boolean, onChange: (Boolean) -> Unit) {
@@ -259,20 +319,25 @@ fun ListPage(
     empty: String,
     undo: UndoDelete,
     items: List<ListItem>?,
-    menu: @Composable () -> Unit = {},
+    menu: (@Composable () -> Unit)? = null,
 ) {
     Page(
         title = title,
         onBack = onBack,
         actions = {
-            TextButton(onClick = onAdd) { Text(addLabel) }
-            menu()
+            if (menu == null) {
+                // The last action: its label ends on the page's text column, the bar's own inset included.
+                TextAction(addLabel, onAdd, Modifier.padding(end = Spacing.screen - BAR_INSET), flush = Flush.End)
+            } else {
+                TextAction(addLabel, onAdd, flush = Flush.None)
+                menu()
+            }
         },
     ) {
         val list = items?.filter { it.key !in undo.hidden } ?: return@Page
         if (list.isEmpty()) {
             Text(empty)
-            Button(onClick = onAdd) { Text(addLabel) }
+            Button(onClick = onAdd, shape = RoundedCornerShape(Radius.button)) { Text(addLabel) }
             return@Page
         }
         for (item in list) ListRow(item)
@@ -286,7 +351,7 @@ private fun ListRow(item: ListItem) {
     val deleteLabel = stringResource(R.string.delete_named, item.title)
     Card(Modifier.fillMaxWidth().sharedPlant("card", item.key).then(if (item.onOpen != null) Modifier.clickable(onClick = item.onOpen) else Modifier)) {
         BesideOrUnder(
-            Modifier.heightIn(min = Spacing.minTouchTarget).padding(start = Spacing.cardPadding, top = Spacing.cardPadding, bottom = Spacing.cardPadding, end = Spacing.grid),
+            Modifier.heightIn(min = Spacing.minTouchTarget).padding(Spacing.cardPadding),
             main = {
                 Column {
                     Text(item.title, Modifier.sharedPlant("name", item.key), style = MaterialTheme.typography.titleMedium)
@@ -295,13 +360,9 @@ private fun ListRow(item: ListItem) {
             },
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = item.onEdit, modifier = Modifier.semantics { contentDescription = editLabel }) { Text(stringResource(R.string.edit)) }
+                TextAction(stringResource(R.string.edit), item.onEdit, Modifier.semantics { contentDescription = editLabel }, flush = Flush.End)
                 // Text, not a filled button: deleting asks nothing of the person, and Undo covers a slip (P1, I10).
-                TextButton(
-                    onClick = item.onDelete,
-                    modifier = Modifier.semantics { contentDescription = deleteLabel },
-                    colors = ButtonDefaults.textButtonColors(contentColor = Overgrown.colors.errorText),
-                ) { Text(stringResource(R.string.delete)) }
+                TextAction(stringResource(R.string.delete), item.onDelete, Modifier.semantics { contentDescription = deleteLabel }, flush = Flush.End, color = Overgrown.colors.errorText)
             }
         }
     }

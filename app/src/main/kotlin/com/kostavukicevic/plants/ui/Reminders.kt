@@ -204,20 +204,13 @@ internal fun RemindersOffLine(off: List<String>, onDismiss: () -> Unit) {
     }
     Column(Modifier.fillMaxWidth()) {
         Text(stringResource(text), style = Type.secondary, color = Overgrown.colors.ink)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 4)) {
-            TextButton(
-                onClick = {
-                    if (channel != null) open(c, channelSettingsIntent(c, channel), notificationSettingsIntent(c))
-                    else open(c, notificationSettingsIntent(c))
-                },
-                modifier = Modifier.heightIn(min = Spacing.minTouchTarget),
-                contentPadding = PaddingValues(0.dp),
-            ) {
-                Text(stringResource(R.string.notifications_open_settings), style = Type.label, color = Overgrown.colors.ink)
-            }
-            TextButton(onClick = onDismiss, Modifier.heightIn(min = Spacing.minTouchTarget), contentPadding = PaddingValues(0.dp)) {
-                Text(stringResource(R.string.notifications_off_hide), style = Type.label, color = muted)
-            }
+        // With each action's end inset, labels stand 16 dp apart.
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.grid)) {
+            TextAction(stringResource(R.string.notifications_open_settings), {
+                if (channel != null) open(c, channelSettingsIntent(c, channel), notificationSettingsIntent(c))
+                else open(c, notificationSettingsIntent(c))
+            }, color = Overgrown.colors.ink)
+            TextAction(stringResource(R.string.notifications_off_hide), onDismiss, color = muted)
         }
     }
 }
@@ -237,9 +230,7 @@ fun RemindersHelpScreen(onBack: () -> Unit) {
             colors = ButtonDefaults.buttonColors(containerColor = ink, contentColor = Overgrown.colors.onInk),
         ) { Text(stringResource(R.string.notifications_help_battery), style = Type.label) }
         Text(stringResource(R.string.notifications_help_vendor), style = Type.body, color = ink)
-        TextButton(onClick = { openLink(c, DONT_KILL_MY_APP_URL) }, Modifier.heightIn(min = Spacing.minTouchTarget)) {
-            Text(stringResource(R.string.notifications_help_vendor_link), style = Type.label, color = ink)
-        }
+        TextAction(stringResource(R.string.notifications_help_vendor_link), { openLink(c, DONT_KILL_MY_APP_URL) }, color = ink)
     }
 }
 

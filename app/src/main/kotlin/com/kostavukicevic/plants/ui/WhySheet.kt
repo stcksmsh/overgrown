@@ -56,8 +56,7 @@ import kotlinx.datetime.LocalDate
 /**
  * "Why?" on a card, in the card's text colour, and the sheet it opens. [spoken] names the card for TalkBack
  * ("Why check the soil of Basil"), since several cards can show at once. No floating bubble: the sheet opens only
- * from this button (D114). [flushStart] pulls the word back over the button's start padding, so it lines up with
- * the start edge of buttons stacked above it (D119); the touch target keeps its size.
+ * from this button (D114). [flushStart] puts the word on the start edge of the buttons stacked above it (D119, D160).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -66,15 +65,13 @@ internal fun WhyButton(spoken: String, color: Color, flushStart: Boolean = false
     var open by rememberSaveable(spoken) { mutableStateOf(false) }
     // The button keeps its own semantics, so it stays a separate TalkBack stop inside a tappable card; only its words
     // are replaced, by the name of what it explains.
-    val direction = LocalLayoutDirection.current
-    val startPad = ButtonDefaults.TextButtonContentPadding.calculateStartPadding(direction)
-    val endPad = ButtonDefaults.TextButtonContentPadding.calculateEndPadding(direction)
-    val shift = if (flushStart) Modifier.offset(x = -startPad) else Modifier
-    // Filling the button's minimum content width keeps a short word at the padding's start instead of centred in it.
-    val fill = if (flushStart) Modifier.widthIn(min = ButtonDefaults.MinWidth - startPad - endPad) else Modifier
-    TextButton(onClick = { open = true }, modifier = shift.heightIn(min = Spacing.minTouchTarget)) {
-        Text(stringResource(R.string.why_button), fill.clearAndSetSemantics { contentDescription = spoken }, style = Type.label, color = color)
-    }
+    TextAction(
+        stringResource(R.string.why_button),
+        { open = true },
+        flush = if (flushStart) Flush.Start else Flush.None,
+        color = color,
+        labelModifier = Modifier.clearAndSetSemantics { contentDescription = spoken },
+    )
     if (!open) return
     val sheet = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
     ModalBottomSheet(onDismissRequest = { open = false }, sheetState = sheet, containerColor = Overgrown.colors.ground) {

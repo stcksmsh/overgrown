@@ -114,13 +114,9 @@ internal fun BeforeYouGoCard(
                 Text(stringResource(R.string.plant_watered_question), style = Type.body, color = ink)
                 FlowRow {
                     for ((label, ran) in ranOutAnswers) {
-                        TextButton(onClick = { asking = null; onWatered(w.status, w.tick, ran) }, modifier = Modifier.heightIn(min = Spacing.minTouchTarget)) {
-                            Text(stringResource(label), style = Type.label, color = ink)
-                        }
+                        TextAction(stringResource(label), { asking = null; onWatered(w.status, w.tick, ran) }, color = ink)
                     }
-                    TextButton(onClick = { asking = null }, modifier = Modifier.heightIn(min = Spacing.minTouchTarget)) {
-                        Text(stringResource(R.string.cancel), style = Type.label, color = ink)
-                    }
+                    TextAction(stringResource(R.string.cancel), { asking = null }, color = ink)
                 }
             }
         }
@@ -215,13 +211,9 @@ internal fun TickLine(
         } else {
             FlowRow {
                 second?.let { b ->
-                    TextButton(onClick = b.onClick, modifier = Modifier.heightIn(min = Spacing.minTouchTarget).semantics { contentDescription = b.label }) {
-                        Text(b.text, style = Type.label, color = Overgrown.colors.ink)
-                    }
+                    TextAction(b.text, b.onClick, Modifier.semantics { contentDescription = b.label }, flush = Flush.None, color = Overgrown.colors.ink)
                 }
-                TextButton(onClick = onTick, modifier = Modifier.heightIn(min = Spacing.minTouchTarget).semantics { contentDescription = actionLabel }) {
-                    Text(action, style = Type.label, color = Overgrown.colors.ink)
-                }
+                TextAction(action, onTick, Modifier.semantics { contentDescription = actionLabel }, flush = Flush.None, color = Overgrown.colors.ink)
             }
         }
     }

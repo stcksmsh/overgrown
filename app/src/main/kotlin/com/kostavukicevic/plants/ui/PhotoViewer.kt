@@ -101,9 +101,7 @@ internal fun PhotoViewer(
         Column(Modifier.fillMaxSize().padding(insets).padding(Spacing.grid * 2), verticalArrangement = Arrangement.SpaceBetween) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
                 Text(date, style = Type.label, color = Color.White)
-                TextButton(onClick = onClose, Modifier.heightIn(min = Spacing.minTouchTarget)) {
-                    Text(stringResource(R.string.close), style = Type.label, color = Color.White)
-                }
+                TextAction(stringResource(R.string.close), onClose, flush = Flush.End, color = Color.White)
             }
             Column(verticalArrangement = Arrangement.spacedBy(Spacing.grid * 2)) {
                 // The plant screen's own message is behind this screen-filling page, so it is repeated here.
