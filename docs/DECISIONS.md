@@ -1404,6 +1404,16 @@ Closes the minors left by the reviews of #228 and #236.
 2. **Unsupported names (D153).** Any name whose first word is the genus Tillandsia or Dionaea matches ("Tillandsia ionantha", "Dionaea muscipula 'B52'"). Dracaena has no genus entry, as most Dracaena are supported. `NameMatchTest` covers it.
 3. **PlantPictureTest.** The delete test advances the snackbar clock only once the Undo is showing and waits on the stored picture, not on a fixed time.
 
+## D156. Add-plant wizard polish: spots, whole degrees, labels
+
+From the V1 polish audit of the wizard goldens against P3, I1, I2 and DESIGN 7.
+
+1. **Spot, not place, indoors (D114).** The place step says "Which spot?", "New spot", "Name of the spot" and "Pick a spot." for indoors, as the bring-in flow does; outdoors keeps "place".
+2. **Whole degrees in "What it needs".** The minimum and the coming nights' low show in whole degrees with a true minus ("−4 °C" for −3.8), because the care data and forecasts are not precise to tenths (P3). Outdoors the minimum line is left out when the frost line already states the same limit (tender 10 °C, frost-free 0 °C, light frost −5 °C, hardy −15 °C); otherwise, and always indoors, it stays. Stored values and the cold comparison are unchanged.
+3. **Disabled Search and the check mark.** The city Search button's text is muted while it is disabled, so it does not read as enabled (I1). A label-only tile reserves the check mark's inset, size and one grid step, so the mark does not touch the label at 2.0x.
+4. **No match.** "No match. The name is kept." The look question below it gives the instruction, so it is said once.
+5. **Labels.** "Which place/spot?", "Shape" and "When did you get it?" use the semibold label style every other question uses. The plant width field reads "Plant width, cm", which fits on one line at 2.0x.
+
 ## D157. Today polish: alert header summary, unbreakable units, week-sheet events
 
 From the V1 polish audit of the Today and home goldens (P4, I2, DESIGN 7).
