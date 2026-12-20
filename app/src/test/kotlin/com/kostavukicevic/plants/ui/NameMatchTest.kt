@@ -146,6 +146,30 @@ class NameMatchTest {
     }
 
     @Test
+    fun aSharedNameGroupThatStraddlesTheCapShowsWhole() {
+        val distinct = (1..6).associate { i -> "testus-$i" to row("Testus $i", "en" to "Capped test plant $i") }
+        val group = (7..10).associate { i -> "testus-$i" to row("Testus $i", "en" to "Capped twin") }
+        val hits = searchCare(db.copy(names = distinct + group), "capped")
+        // The cap of 8 falls inside the group of four; all four show.
+        assertEquals(10, hits.size)
+        assertEquals(listOf(4), sharedNames(hits, "capped").map { it.second.size })
+    }
+
+    @Test
+    fun aHitSharingANameWithAShownOneIsNeverCutThoughItsGroupIsAnother() {
+        // The eighth hit shares "Capped twin" with the ninth, whose longer shared name groups it with the tenth.
+        val distinct = (1..7).associate { i -> "testus-$i" to row("Testus $i", "en" to "Capped test plant $i") }
+        val chain = mapOf(
+            "testus-8" to row("Testus 8", "en" to "Capped twin"),
+            "testus-9" to row("Testus 9", "en" to "Capped twin", "en" to "Capped twin longer"),
+            "testus-10" to row("Testus 10", "en" to "Capped twin longer"),
+        )
+        val hits = searchCare(db.copy(names = distinct + chain), "capped")
+        assertEquals(10, hits.size)
+        assertEquals(listOf("Testus 9", "Testus 10"), sharedNames(hits, "capped").single().second.map { it.detail })
+    }
+
+    @Test
     fun aNameSharedAcrossScriptsAndDiacriticsIsOneSharedName() {
         val two = db.copy(names = mapOf("testus-a" to row("Testus a", "sr" to "Muškatla testna"), "testus-b" to row("Testus b", "sr" to "Мушкатла тестна")))
         val hits = searchCare(two, "muskatla")
