@@ -49,6 +49,7 @@ object Voice {
         R.plurals.wizard_shared_name to R.plurals.wizard_shared_name_boris,
         R.plurals.week_summary_today to R.plurals.week_summary_today_boris,
         R.plurals.why_soil_floor to R.plurals.why_soil_floor_boris,
+        R.plurals.home_ask_alert to R.plurals.home_ask_alert_boris,
     )
 
     private fun pick(res: Resources, boris: Boolean, id: Int, twins: Map<Int, Int>): Int =

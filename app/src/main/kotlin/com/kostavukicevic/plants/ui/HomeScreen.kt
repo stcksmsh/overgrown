@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.kostavukicevic.plants.ui
 
+import android.content.Context
 import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -33,6 +34,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -44,6 +46,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.kostavukicevic.plants.LocalBoris
 import com.kostavukicevic.plants.R
 import com.kostavukicevic.plants.Texts
+import com.kostavukicevic.plants.Voice
 import com.kostavukicevic.plants.data.AlertEvent
 import com.kostavukicevic.plants.data.AwayPeriod
 import com.kostavukicevic.plants.data.BeforeYouGo
@@ -104,6 +107,18 @@ internal fun homeAsks(list: List<PlantStatus>, events: List<AlertEvent>): List<H
     events.map { HomeAsk.Alert(it) } +
         list.filter { it.today is Action.WaterNow || it.today is Action.RepotOrWaterDaily }.map { HomeAsk.Water(it) } +
         list.filter { it.today is Action.CheckSoil }.map { HomeAsk.Check(it) }
+
+/**
+ * The line over the top card when an alert leads: what the weather does, then how many plants all [alerts] name, so it
+ * sums the alert cards up instead of repeating the first one's advice. [alerts] in ask order, the most urgent first.
+ */
+internal fun alertSummary(c: Context, alerts: List<AlertEvent>, today: LocalDate, boris: Boolean): String {
+    val plants = alerts.flatMap { e -> e.plants.map { it.id } }.distinct().size
+    return Voice.plural(c.resources, boris, R.plurals.home_ask_alert, plants, Texts.eventWhat(c, alerts.first(), today), plants)
+}
+
+/** From this font scale the header line goes under the mark: beside it, the line is a word or two wide. */
+internal const val STACK_FONT_SCALE = 1.3f
 
 /** Big while anything is asked, compact once it is done or answered. */
 internal fun borisSize(asks: List<HomeAsk>): BorisSize = if (asks.isEmpty()) BorisSize.Compact else BorisSize.Big
@@ -214,7 +229,7 @@ internal fun HomeContent(
             BorisSize.Big -> {
                 val top = asks.first()
                 val line = when (top) {
-                    is HomeAsk.Alert -> Texts.eventAdvice(c, top.event, boris)
+                    is HomeAsk.Alert -> alertSummary(c, asks.filterIsInstance<HomeAsk.Alert>().map { it.event }, today, boris)
                     // The card under it carries the action and the dose (D52), so this line never repeats them.
                     is HomeAsk.Water -> voicedResource(R.string.home_ask_water)
                     is HomeAsk.Check -> voicedResource(R.string.home_ask_check)
@@ -226,24 +241,29 @@ internal fun HomeContent(
                         .padding(Spacing.cardPadding),
                     verticalArrangement = Arrangement.spacedBy(Spacing.cardGap),
                 ) {
-                    Row(
-                        Modifier.fillMaxWidth()
-                            .heightIn(min = Spacing.minTouchTarget)
-                            .clickable(onClickLabel = voicedResource(R.string.home_ask_open), role = Role.Button) {
-                                when (val t = homeTap(top)) {
-                                    is HomeTap.Plant -> onPlant(t.id)
-                                    is HomeTap.Event -> onOpen(t.event)
-                                }
-                            },
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 3),
-                    ) {
-                        if (boris) {
-                            Box(Modifier.size(BIG_BORIS_MARK)) { Mark() }
-                        } else {
-                            Box(Modifier.size(APP_MARK)) { AppMark() }
+                    val tap = Modifier.fillMaxWidth()
+                        .heightIn(min = Spacing.minTouchTarget)
+                        .clickable(onClickLabel = voicedResource(R.string.home_ask_open), role = Role.Button) {
+                            when (val t = homeTap(top)) {
+                                is HomeTap.Plant -> onPlant(t.id)
+                                is HomeTap.Event -> onOpen(t.event)
+                            }
                         }
-                        Text(line, Modifier.weight(1f), style = Type.cardTitle, color = Overgrown.colors.ink)
+                    // Only the 144 dp Boris stacks: the plain 44 dp mark leaves the line room at any font scale.
+                    if (boris && LocalDensity.current.fontScale >= STACK_FONT_SCALE) {
+                        Column(tap, verticalArrangement = Arrangement.spacedBy(Spacing.grid * 2)) {
+                            Box(Modifier.size(BIG_BORIS_MARK)) { Mark() }
+                            Text(line, style = Type.cardTitle, color = Overgrown.colors.ink)
+                        }
+                    } else {
+                        Row(tap, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 3)) {
+                            if (boris) {
+                                Box(Modifier.size(BIG_BORIS_MARK)) { Mark() }
+                            } else {
+                                Box(Modifier.size(APP_MARK)) { AppMark() }
+                            }
+                            Text(line, Modifier.weight(1f), style = Type.cardTitle, color = Overgrown.colors.ink)
+                        }
                     }
                     AskCard(top)
                 }
