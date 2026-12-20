@@ -54,7 +54,7 @@ class CareDataPinTest {
     }
 
     @Test
-    fun exactlyTheFifteenReviewedSpeciesShip() {
+    fun exactlyTheTwentyFiveReviewedSpeciesShip() {
         assertEquals(
             setOf(
                 "buxus-sempervirens",
@@ -72,6 +72,16 @@ class CareDataPinTest {
                 "petroselinum-crispum",
                 "mentha",
                 "monstera-deliciosa",
+                "aloe-vera",
+                "cyclamen-persicum",
+                "dieffenbachia",
+                "euphorbia-pulcherrima",
+                "hydrangea",
+                "kalanchoe-blossfeldiana",
+                "nerium-oleander",
+                "olea-europaea",
+                "spathiphyllum",
+                "zamioculcas-zamiifolia",
             ),
             ids("species", reviewed = true),
         )
