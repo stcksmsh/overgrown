@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Glyph: filled shapes plus round-capped stems, one colour (tinted at the use site). 48-unit grid, see docs/DESIGN.md section 5. -->
+<!-- Hardy perennial (outdoor hardy herbaceous perennial): a hosta or daylily clump, long leaves fanning from one crown at the soil line. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="48dp"
+    android:height="48dp"
+    android:viewportWidth="48"
+    android:viewportHeight="48">
+    <path android:strokeColor="#FF000000" android:strokeWidth="3" android:strokeLineCap="round" android:strokeLineJoin="round" android:pathData="M8,45H40" />
+    <group android:pivotX="24" android:pivotY="44" android:rotation="-58">
+      <path android:fillColor="#FF000000" android:pathData="M20.5,34 a3.5,10 0 1,0 7,0 a3.5,10 0 1,0 -7,0 z" />
+    </group>
+    <group android:pivotX="24" android:pivotY="44" android:rotation="58">
+      <path android:fillColor="#FF000000" android:pathData="M20.5,34 a3.5,10 0 1,0 7,0 a3.5,10 0 1,0 -7,0 z" />
+    </group>
+    <group android:pivotX="24" android:pivotY="44" android:rotation="-28">
+      <path android:fillColor="#FF000000" android:pathData="M20,30 a4,14 0 1,0 8,0 a4,14 0 1,0 -8,0 z" />
+    </group>
+    <group android:pivotX="24" android:pivotY="44" android:rotation="28">
+      <path android:fillColor="#FF000000" android:pathData="M20,30 a4,14 0 1,0 8,0 a4,14 0 1,0 -8,0 z" />
+    </group>
+    <path android:fillColor="#FF000000" android:pathData="M20,26 a4,18 0 1,0 8,0 a4,18 0 1,0 -8,0 z" />
+</vector>

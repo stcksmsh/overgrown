@@ -18,6 +18,7 @@ class GlyphTest {
         assertEquals(GlyphKind.Fruit, glyphFor("outdoor-fruiting-vegetable"))
         assertEquals(GlyphKind.Sprig, glyphFor("outdoor-mediterranean-shrub"))
         assertEquals(GlyphKind.Shrub, glyphFor("outdoor-hardy-flowering-shrub"))
+        assertEquals(GlyphKind.Perennial, glyphFor("outdoor-hardy-herbaceous-perennial"))
         assertEquals(GlyphKind.Tree, glyphFor("outdoor-tender-evergreen"))
     }
 

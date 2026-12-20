@@ -32,7 +32,7 @@ class CareDataPinTest {
             .toSet()
 
     @Test
-    fun exactlyTheTwelveReviewedArchetypesShip() {
+    fun exactlyTheThirteenReviewedArchetypesShip() {
         assertEquals(
             setOf(
                 "hardy-potted-conifer",
@@ -42,6 +42,7 @@ class CareDataPinTest {
                 "indoor-tropical-foliage",
                 "outdoor-annual-bedding",
                 "outdoor-fruiting-vegetable",
+                "outdoor-hardy-herbaceous-perennial",
                 "outdoor-hardy-flowering-shrub",
                 "outdoor-leafy-herb",
                 "outdoor-mediterranean-shrub",

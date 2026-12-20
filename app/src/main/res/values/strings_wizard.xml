@@ -36,6 +36,7 @@
     <string name="look_vegetable">Tomato or pepper</string>
     <string name="look_woody_herb">Rosemary or lavender</string>
     <string name="look_shrub">Flowering shrub</string>
+    <string name="look_perennial">Hosta or daylily</string>
     <string name="look_citrus">Citrus or olive</string>
 
     <string name="wizard_where_title">Where does it live?</string>
