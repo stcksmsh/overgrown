@@ -3,13 +3,16 @@ package com.kostavukicevic.plants.ui
 
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import com.kostavukicevic.plants.Graph
+import com.kostavukicevic.plants.R
 import com.kostavukicevic.plants.Texts
 import com.kostavukicevic.plants.data.PlaceEntity
 import com.kostavukicevic.plants.data.PlantEntity
 import com.kostavukicevic.plants.engine.Alert
 import com.kostavukicevic.plants.engine.AlertType
+import com.kostavukicevic.plants.engine.WaterStrategy
 import com.kostavukicevic.plants.ui.theme.OvergrownTheme
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.LocalDate
@@ -69,6 +72,27 @@ class PlantPolishTest {
             }
         }
         assertTrue("jargon in: $offending", offending.isEmpty())
+    }
+
+    private fun bounds(text: String) = compose.onNodeWithText(text).fetchSemanticsNode().boundsInRoot
+
+    /** As on Today's soil card: labels too long for half the width each are stacked at full width, all one height. */
+    @Test
+    fun theSoilAnswersStackAsOnTodayAndWateredAndSnoozeShareARow() {
+        val c = compose.activity
+        showsCareLine(c.getString(R.string.plant_care_source_generic))
+        // Whichever strategy the generic plant is watered by: the one whose words are on screen.
+        val strategy = WaterStrategy.entries.first { st -> compose.onAllNodes(hasText(answerLabel(c, PLANT_ANSWERS.first(), st))).fetchSemanticsNodes().isNotEmpty() }
+        val answers = PLANT_ANSWERS.map { bounds(answerLabel(c, it, strategy)) }
+        assertEquals("answers not one width: $answers", 1, answers.map { it.width }.distinct().size)
+        assertEquals("answers not one left edge: $answers", 1, answers.map { it.left }.distinct().size)
+        assertEquals("answers not one height: $answers", 1, answers.map { it.height }.distinct().size)
+        assertTrue("answers not stacked: $answers", answers.zipWithNext().all { (a, b) -> a.bottom <= b.top })
+        val watered = bounds(c.getString(R.string.plant_watered))
+        val snooze = bounds(c.getString(R.string.plant_snooze))
+        assertEquals("Watered and Snooze not in one row", watered.top, snooze.top)
+        assertEquals("Watered and Snooze not one height", watered.height, snooze.height)
+        assertTrue("Watered and Snooze inside the answers", watered.top >= answers.last().bottom)
     }
 
     private fun lines(vararg alerts: Alert) = alertLines(compose.activity, alerts.toList())

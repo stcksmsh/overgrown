@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.kostavukicevic.plants.ui
 
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.ui.text.style.TextAlign
 import android.content.ActivityNotFoundException
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -262,9 +264,10 @@ fun PlantScreen(
 
                 Text(stringResource(R.string.plant_check_in), style = Type.label, color = colors.ink)
                 AnswerButtons(Texts.strategy(s)) { m -> act { g.garden.checkIn(plantId, m.name) } }
+                // Their own row, apart from the answers, both as tall as the taller and centred when one wraps.
                 EvenRows(2) {
-                    PrimaryButton(stringResource(R.string.plant_watered), onClick = { askRanOut = true })
-                    SecondaryButton(stringResource(R.string.plant_snooze), onClick = { act { g.garden.snooze(plantId) } })
+                    PrimaryButton(stringResource(R.string.plant_watered), onClick = { askRanOut = true }, Modifier.fillMaxHeight())
+                    SecondaryButton(stringResource(R.string.plant_snooze), onClick = { act { g.garden.snooze(plantId) } }, Modifier.fillMaxHeight(), textAlign = TextAlign.Center)
                 }
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 2), verticalArrangement = Arrangement.spacedBy(Spacing.grid * 2)) {
                     SecondaryButton(stringResource(R.string.plant_moved), onClick = { act { g.garden.moved(plantId) } })

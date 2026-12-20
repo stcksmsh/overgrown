@@ -270,7 +270,7 @@ internal fun RestingTile(s: PlantStatus, today: LocalDate, modifier: Modifier = 
  * under another at full width, so a long label never leaves another alone at half width.
  */
 @Composable
-private fun AnswerRows(content: @Composable () -> Unit) = Layout(content) { items, constraints ->
+internal fun AnswerRows(content: @Composable () -> Unit) = Layout(content) { items, constraints ->
     val gap = (Spacing.grid * 2).roundToPx()
     val n = items.size.coerceAtLeast(1)
     // Unbounded, as when a parent asks for the intrinsic width: one row, each at the widest label's width.

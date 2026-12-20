@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.kostavukicevic.plants.ui
 
+import androidx.compose.ui.text.style.TextAlign
 import android.content.Context
 import android.content.res.Resources
 import androidx.compose.foundation.BorderStroke
@@ -178,7 +179,7 @@ fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
 
 /** Surface fill on ground; no outline. */
 @Composable
-fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, textAlign: TextAlign = TextAlign.Unspecified) {
     val c = Overgrown.colors
     Button(
         onClick = onClick,
@@ -186,7 +187,7 @@ fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modi
         shape = RoundedCornerShape(Radius.button),
         colors = ButtonDefaults.buttonColors(containerColor = c.surface, contentColor = c.ink),
         contentPadding = PaddingValues(horizontal = Spacing.grid * 2, vertical = Spacing.grid * 2),
-    ) { Text(text, style = Type.label) }
+    ) { Text(text, style = Type.label, textAlign = textAlign) }
 }
 
 /** The full moss card at the top: back and edit, name, type and place, glyph, and the 84 dp gauge. */
@@ -423,13 +424,15 @@ fun LearningDots(name: String, answers: Int, learned: Boolean) {
     }
 }
 
-/** The four answers as equal surface buttons, in the words of the plant's [strategy]. */
+/**
+ * The four answers as equal surface buttons, in the words of the plant's [strategy], laid out as Today's soil card
+ * lays them: side by side when every label fits on one line, else stacked at full width, with their lines centred.
+ */
 @Composable
 fun AnswerButtons(strategy: WaterStrategy, onAnswer: (Moisture) -> Unit) {
     val c = LocalContext.current
-    // A strategy's words run to three, so two to a row: four in a row would break them over three lines.
-    EvenRows(2, Modifier.fillMaxWidth()) {
-        for (m in PLANT_ANSWERS) SecondaryButton(answerLabel(c, m, strategy), onClick = { onAnswer(m) })
+    AnswerRows {
+        for (m in PLANT_ANSWERS) SecondaryButton(answerLabel(c, m, strategy), onClick = { onAnswer(m) }, textAlign = TextAlign.Center)
     }
 }
 
