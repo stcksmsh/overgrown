@@ -2,6 +2,7 @@
 package com.kostavukicevic.plants.ui
 
 import android.Manifest
+import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -112,6 +113,7 @@ import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cbrt
+import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
 // ---- Pot geometry (docs/DECISIONS.md D38) -----------------------------------------------
@@ -826,15 +828,15 @@ private fun WhereStep(st: WizardState, places: List<PlaceEntity>, plants: List<P
     val outdoor = st.outdoor ?: return
     val ofKind = places.filter { it.outdoor == outdoor }
     if (ofKind.isNotEmpty()) {
-        Text(stringResource(R.string.wizard_which_place), style = Type.secondary, color = c.ink)
+        Text(stringResource(if (outdoor) R.string.wizard_which_place else R.string.wizard_which_spot), style = Type.label, color = c.ink)
         TileGrid(ofKind + null, columns = 2, minHeight = 64.dp) { p, m ->
             if (p == null) {
-                Tile(stringResource(R.string.wizard_new_place), st.newPlace, st::pickNewPlace, m)
+                Tile(stringResource(if (outdoor) R.string.wizard_new_place else R.string.wizard_new_spot), st.newPlace, st::pickNewPlace, m)
             } else {
                 Tile(p.name, st.placeId == p.id && !st.newPlace, { st.pickPlace(p, if (plantId != null) st.light else neighbourLight(plants, p, st.savedPlantId)) }, m)
             }
         }
-        if (st.showErrors && !st.creating(places) && st.placeId == null) ErrorText(stringResource(R.string.wizard_place_needed))
+        if (st.showErrors && !st.creating(places) && st.placeId == null) ErrorText(stringResource(if (outdoor) R.string.wizard_place_needed else R.string.wizard_spot_needed))
     }
     // Outdoors the place sets the cold the plant meets, so its needs show where the place is picked.
     if (outdoor && (st.creating(places) || st.placeId != null)) {
@@ -855,7 +857,7 @@ private fun WhereStep(st: WizardState, places: List<PlaceEntity>, plants: List<P
     var failed by remember { mutableStateOf(false) }
     OutlinedTextField(
         st.placeName, { st.placeName = it },
-        label = { Text(stringResource(R.string.wizard_place_name)) },
+        label = { Text(stringResource(if (outdoor) R.string.wizard_place_name else R.string.wizard_spot_name)) },
         isError = st.showErrors && st.placeName.isBlank(),
         singleLine = true,
         modifier = Modifier.fillMaxWidth(),
@@ -876,7 +878,8 @@ private fun WhereStep(st: WizardState, places: List<PlaceEntity>, plants: List<P
         },
         enabled = st.cityQuery.isNotBlank(),
         modifier = Modifier.heightIn(min = Spacing.minTouchTarget),
-    ) { Text(stringResource(R.string.city_search), style = Type.label, color = c.ink) }
+        // Ink on a disabled button reads as enabled (I1).
+    ) { Text(stringResource(R.string.city_search), style = Type.label, color = if (st.cityQuery.isNotBlank()) c.ink else c.muted) }
     if (outdoor) UseMyLocation(st)
     if (failed) ErrorText(stringResource(R.string.wizard_city_offline))
     if (searched && !failed && matches.isEmpty()) Text(stringResource(R.string.city_none), style = Type.secondary, color = c.ink)
@@ -964,7 +967,7 @@ private fun PotStep(st: WizardState) {
         },
         onLeave = st::leaveHeight,
     ) { st.typeHeight(it) }
-    Text(stringResource(R.string.wizard_pot_shape), style = Type.secondary, color = c.ink)
+    Text(stringResource(R.string.wizard_pot_shape), style = Type.label, color = c.ink)
     TileGrid(listOf("SHALLOW", "STANDARD", "TALL"), columns = 3, minHeight = 104.dp) { shape, m ->
         val label = when (shape) {
             "SHALLOW" -> R.string.shape_shallow
@@ -988,7 +991,7 @@ private fun PotStep(st: WizardState) {
     val date = parseDate(st.acquiredOn)
     val shown = date?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)) ?: st.acquiredOn
     val dateLabel = stringResource(R.string.wizard_acquired_button, shown)
-    Text(stringResource(R.string.wizard_acquired), style = Type.secondary, color = c.ink)
+    Text(stringResource(R.string.wizard_acquired), style = Type.label, color = c.ink)
     OutlinedButton(
         onClick = { picking = true },
         modifier = Modifier.fillMaxWidth().heightIn(min = Spacing.minTouchTarget).semantics { contentDescription = dateLabel },
@@ -1225,11 +1228,15 @@ private fun PlantNeeds(care: CareGroups?, outdoor: Boolean, light: String?, dryA
                 ?: stringResource(R.string.needs_light_none),
         )
         val minC = care.temperature?.minTempC
-        line(minC?.let { stringResource(R.string.needs_min_temp, Texts.low(context, it)) } ?: stringResource(R.string.needs_min_temp_none))
+        val frostClass = care.temperature?.frostClass
+        // Outdoors the frost line below already says the limit when it is the same number.
+        if (!(outdoor && minC != null && frostLimitC(frostClass) == minC.roundToInt())) {
+            line(minC?.let { stringResource(R.string.needs_min_temp, wholeDegrees(context, it)) } ?: stringResource(R.string.needs_min_temp_none))
+        }
         if (outdoor) {
             line(
                 stringResource(
-                    when (care.temperature?.frostClass) {
+                    when (frostClass) {
                         "tender" -> R.string.needs_frost_tender
                         "frost_free" -> R.string.needs_frost_free
                         "light_frost" -> R.string.needs_frost_light
@@ -1258,10 +1265,26 @@ private fun PlantNeeds(care: CareGroups?, outdoor: Boolean, light: String?, dryA
             if (forecastMinC == null) {
                 line(stringResource(R.string.needs_no_forecast))
             } else if (forecastMinC < minC) {
-                warning(stringResource(R.string.needs_colder, Texts.low(context, forecastMinC)))
+                warning(stringResource(R.string.needs_colder, wholeDegrees(context, forecastMinC)))
             }
         }
     }
+}
+
+/** The limit each frost line states, in whole degrees; very hardy and unknown state none. */
+internal fun frostLimitC(frostClass: String?): Int? = when (frostClass) {
+    "tender" -> 10
+    "frost_free" -> 0
+    "light_frost" -> -5
+    "hardy" -> -15
+    else -> null
+}
+
+/** A temperature in whole degrees with a true minus sign, "−4 °C": the care data and forecasts are rough, so tenths would claim too much (P3). */
+internal fun wholeDegrees(context: Context, c: Double): String {
+    val n = c.roundToInt()
+    val digits = String.format(context.resources.configuration.locales[0], "%d", abs(n))
+    return context.getString(R.string.help_low, if (n < 0) "\u2212$digits" else digits)
 }
 
 // ---- Parts --------------------------------------------------------------------------------
@@ -1333,7 +1356,8 @@ private fun Tile(label: String, selected: Boolean, onClick: () -> Unit, modifier
         ) {
             art?.invoke(text)
             // Without art the label is the top line, so it leaves the mark's corner clear.
-            Text(label, Modifier.padding(end = if (art == null) CHECK_SIZE + Spacing.grid - Spacing.grid * 2 else 0.dp), style = Type.label, color = text)
+            // The mark's inset and size plus a grid step of air, less the column's side padding, so at large text they never touch.
+            Text(label, Modifier.padding(end = if (art == null) CHECK_SIZE + Spacing.grid + Spacing.grid - Spacing.grid * 2 else 0.dp), style = Type.label, color = text)
             hint?.let { Text(it, style = Type.secondary, color = text) }
         }
         if (selected) Box(Modifier.align(Alignment.TopEnd).padding(Spacing.grid)) { Check(text) }

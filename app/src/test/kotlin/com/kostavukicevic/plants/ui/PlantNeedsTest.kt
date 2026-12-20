@@ -13,7 +13,6 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.hasSetTextAction
 import com.kostavukicevic.plants.Graph
 import com.kostavukicevic.plants.R
-import com.kostavukicevic.plants.Texts
 import com.kostavukicevic.plants.caredb.CareDb
 import com.kostavukicevic.plants.data.Garden
 import com.kostavukicevic.plants.data.GardenDao
@@ -64,7 +63,7 @@ class PlantNeedsTest {
 
     private fun shows(text: String) = compose.waitUntil(5_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
     private fun absent(text: String) = compose.onNodeWithText(text).assertDoesNotExist()
-    private fun lowest(c: Double) = Texts.low(compose.activity, c)
+    private fun lowest(c: Double) = wholeDegrees(compose.activity, c)
 
     private fun save(place: PlaceEntity) = runBlocking { g.garden.savePlace(place) }
 
@@ -133,8 +132,10 @@ class PlantNeedsTest {
         tap(R.string.place_outdoor)
         tap("Balcony")
 
-        shows(s(R.string.needs_min_temp, lowest(10.0)))
+        // Tender says "about 10 °C" already, so the 10.0 °C minimum is not a second line.
         shows(s(R.string.needs_frost_tender))
+        absent(s(R.string.needs_min_temp, lowest(10.0)))
+        compose.onNodeWithText("10.0", substring = true).assertDoesNotExist()
         // Outdoors the light need shows without the room wording, and is not compared.
         shows(s(R.string.needs_light, s(R.string.needs_light_outdoor_high)))
         absent(s(R.string.needs_light, s(R.string.wizard_light_high)))
@@ -145,7 +146,26 @@ class PlantNeedsTest {
         tap("Terrace")
         shows(s(R.string.needs_no_forecast))
         absent(s(R.string.needs_colder, lowest(4.0)))
-        shows(s(R.string.needs_min_temp, lowest(10.0)))
+        absent(s(R.string.needs_min_temp, lowest(10.0)))
+    }
+
+    @Test
+    fun temperaturesShowInWholeDegreesWithATrueMinus() {
+        assertEquals("10 °C", lowest(10.0))
+        assertEquals("4 °C", lowest(4.4))
+        assertEquals("\u22124 °C", lowest(-3.8))
+        // Rounding to zero leaves no minus.
+        assertEquals("0 °C", lowest(-0.4))
+    }
+
+    @Test
+    fun theMinimumLineGoesOnlyWhenTheFrostLineSaysTheSameLimit() {
+        assertEquals(10, frostLimitC("tender"))
+        assertEquals(0, frostLimitC("frost_free"))
+        assertEquals(-5, frostLimitC("light_frost"))
+        assertEquals(-15, frostLimitC("hardy"))
+        assertEquals(null, frostLimitC("very_hardy"))
+        assertEquals(null, frostLimitC(null))
     }
 
     // The fixture species has no light or temperature values.
@@ -216,7 +236,7 @@ class PlantNeedsTest {
         press(R.string.wizard_next_where)
         shows(s(R.string.needs_title))
         shows(s(R.string.needs_light, s(R.string.needs_light_outdoor_high)))
-        shows(s(R.string.needs_min_temp, lowest(10.0)))
+        absent(s(R.string.needs_min_temp, lowest(10.0)))
         shows(s(R.string.needs_frost_tender))
         shows(s(R.string.needs_colder, lowest(4.0)))
     }

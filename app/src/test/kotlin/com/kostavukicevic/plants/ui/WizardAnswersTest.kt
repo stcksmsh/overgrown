@@ -32,7 +32,7 @@ class WizardAnswersTest : WizardTestSupport() {
         looks.forEach { tap(it) }
         press(R.string.wizard_next_where)
         tap(R.string.place_indoor)
-        field(R.string.wizard_place_name).performTextInput("Kitchen")
+        field(R.string.wizard_spot_name).performTextInput("Kitchen")
         tap(R.string.wizard_advanced)
         field(R.string.field_latitude).performTextInput("44.8")
         field(R.string.field_longitude).performTextInput("20.5")
