@@ -42,6 +42,7 @@ enum class GlyphKind(@DrawableRes val drawable: Int) {
     Fruit(R.drawable.glyph_fruit),
     Sprig(R.drawable.glyph_sprig),
     Shrub(R.drawable.glyph_shrub),
+    Perennial(R.drawable.glyph_perennial),
     Tree(R.drawable.glyph_tree),
 }
 
@@ -60,6 +61,7 @@ fun glyphFor(archetypeId: String?): GlyphKind = when (archetypeId) {
     "outdoor-fruiting-vegetable" -> GlyphKind.Fruit
     "outdoor-mediterranean-shrub" -> GlyphKind.Sprig
     "outdoor-hardy-flowering-shrub" -> GlyphKind.Shrub
+    "outdoor-hardy-herbaceous-perennial" -> GlyphKind.Perennial
     "outdoor-tender-evergreen" -> GlyphKind.Tree
     else -> GlyphKind.Leafy
 }

@@ -222,6 +222,7 @@ enum class Look(val glyph: GlyphKind?, val archetype: String?, @StringRes val la
     Herb(GlyphKind.Herb, "outdoor-leafy-herb", R.string.look_herb, indoor = true, outdoor = true),
     WoodyHerb(GlyphKind.Sprig, "outdoor-mediterranean-shrub", R.string.look_woody_herb, indoor = false, outdoor = true),
     Shrub(GlyphKind.Shrub, "outdoor-hardy-flowering-shrub", R.string.look_shrub, indoor = false, outdoor = true),
+    Perennial(GlyphKind.Perennial, "outdoor-hardy-herbaceous-perennial", R.string.look_perennial, indoor = false, outdoor = true),
     Citrus(GlyphKind.Tree, "outdoor-tender-evergreen", R.string.look_citrus, indoor = false, outdoor = true),
     Conifer(GlyphKind.Conifer, "hardy-potted-conifer", R.string.look_conifer, indoor = false, outdoor = true),
     /** No archetype: the plant gets the general rules a name-only plant gets, and says so. */
