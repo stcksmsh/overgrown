@@ -190,7 +190,7 @@ function drawChart(i, t) {
   const H = W < 520 ? 150 : 170;
   chart.setAttribute("viewBox", `0 0 ${W} ${H}`);
   chart.replaceChildren();
-  const L = 6, R = 6, T = 26, B = 24;
+  const L = 6, R = 6, T = 38, B = 24;
   const span = days.length + 12;
   const x = (day) => L + ((W - L - R) * day) / span;
   const y = (v) => T + (H - T - B) * (1 - v);
@@ -204,7 +204,6 @@ function drawChart(i, t) {
     if (likely != null) el("line", { x1: x(from + likely), x2: x(from + likely), y1: T, y2: H - B, class: "c-likely" }, chart);
   }
   el("line", { x1: L, x2: W - R, y1: y(1 - DRY), y2: y(1 - DRY), class: "c-dry" }, chart);
-  el("text", { x: L + 6, y: y(1 - DRY) + 15, class: "c-label" }, chart).textContent = "Dry enough to water";
 
   // Month ticks.
   for (let k = 0; k <= span; k++) {
@@ -229,12 +228,19 @@ function drawChart(i, t) {
   el("path", { d: path("truth"), class: "c-real" }, chart);
   el("path", { d: path("engine"), class: "c-guess" }, chart);
 
-  // Questions and waterings so far.
+  // Questions and waterings so far, each on its own row. Markers closer than they are wide merge into one,
+  // which on a phone joins questions a few days apart.
+  let lastAsk = -99, lastWater = -99;
   for (let j = 0; j <= i; j++) {
     const e = days[j];
-    if (j === i && t < eventAt(e)) break;
-    if (e.asked) el("circle", { cx: x(j + ASK_AT), cy: T - 15, r: 5, class: "c-ask" }, chart);
-    if (e.wateredMl) el("path", { d: `M${x(j + eventAt(e))} ${T - 9}l-4.5 -6a5.6 5.6 0 1 0 9 0Z`, class: "c-water", transform: `translate(0 -1)` }, chart);
+    if (e.asked && !(j === i && t < ASK_AT) && x(j + ASK_AT) - lastAsk >= 10) {
+      lastAsk = x(j + ASK_AT);
+      el("circle", { cx: lastAsk, cy: T - 26, r: 5, class: "c-ask" }, chart);
+    }
+    if (e.wateredMl && !(j === i && t < eventAt(e)) && x(j + eventAt(e)) - lastWater >= 10) {
+      lastWater = x(j + eventAt(e));
+      el("path", { d: `M${lastWater} ${T - 4}l-4.5 -6a5.6 5.6 0 1 0 9 0Z`, class: "c-water" }, chart);
+    }
   }
   el("line", { x1: x(i + t), x2: x(i + t), y1: T - 4, y2: H - B, class: "c-now" }, chart);
 }
@@ -246,13 +252,18 @@ function rangeAt(i, t) {
 }
 
 // ---- words ----
+// After a watering the range is for the refilled pot, so it is labelled as the next one.
 function windowText(i0, t) {
   const [i, [early, , late]] = rangeAt(i0, t);
-  if (early == null) return "Not dry for weeks";
-  if (late != null && i + late <= i0) return "Dry today";
-  if (early === late) return `Dry ${fmt.format(dateOf(i, early))}`;
-  if (late == null) return `Dry ${fmt.format(dateOf(i, early))} or later`;
-  return `Dry between ${fmt.format(dateOf(i, early))} and ${fmt.format(dateOf(i, late))}`;
+  const label = days[i0].wateredMl && t >= eventAt(days[i0]) ? "Next dry:" : "Dry:";
+  if (early == null) return `${label} not for weeks`;
+  if (late != null && i + late <= i0) return "Dry: today";
+  const a = dateOf(i, early);
+  if (early === late) return `${label} ${fmt.format(a)}`;
+  if (late == null) return `${label} ${fmt.format(a)} or later`;
+  const b = dateOf(i, late);
+  const from = a.getUTCMonth() === b.getUTCMonth() ? a.getUTCDate() : fmt.format(a);
+  return `${label} ${from}–${fmt.format(b)}`;
 }
 
 const firstConfident = days.findIndex((d) => d.sd < CONFIDENT);
@@ -271,9 +282,9 @@ function caption(i, t) {
   if (d.asked && t < ASK_AT) return "It isn’t sure yet whether the pot is dry, so it asks: how does the soil feel a finger deep?";
   if (d.asked && (d.answer === "moist" || d.answer === "wet")) return `“${d.answer === "wet" ? "Wet" : "Still moist"}.” ${learned(i)} Not time to water yet.`;
   if (d.asked && d.wateredMl && t < waterAt(d)) return `“${d.answer === "bone dry" ? "Bone dry" : "Dry"}.” Time to water. ${learned(i)}`;
-  if (d.wateredMl) return i >= firstConfident && !d.asked
-    ? `It is sure enough of this plant now not to ask. It just says: water today, about ${round50(d.wateredMl)} ml.`
-    : `Watered until it runs out of the bottom. The pot is full again, and the countdown starts over.`;
+  if (d.wateredMl && t < eventAt(d) && i >= firstConfident && !d.asked)
+    return `It is sure enough of this plant now not to ask. It just says: water today, about ${round50(d.wateredMl)} ml.`;
+  if (d.wateredMl) return `Watered, about ${round50(d.wateredMl)} ml. The pot is full again, and the countdown to the next dry day starts over.`;
   if (i === 0) return "A new plant in an 8-litre pot on a Belgrade balcony. The app has never seen it drink, so its guess of when the pot will be dry is wide.";
   if (i >= firstConfident && i < firstConfident + 4) return "After a few answers it is sure enough of this plant to stop asking. From here on it just says when to water.";
   if (d.rain >= 5) return `${Math.round(d.rain)} mm of rain. Some of it lands in the pot, and the app counts it from the weather record.`;

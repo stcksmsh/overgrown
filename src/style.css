@@ -231,6 +231,7 @@ code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
 .k-guess { background: #3C7F45; }
 .k-real { background: #5B8FC4; }
 .k-window { background: var(--sky); }
+.eng-legend .k-dry { height: 0; border-radius: 0; border-top: 2px dashed var(--ink); vertical-align: 4px; }
 .k-ask { background: var(--marigold); border-radius: 50% !important; }
 .k-water { background: #5B8FC4; border-radius: 50% 50% 50% 0 !important; transform: rotate(-45deg); }
 @media (prefers-color-scheme: dark) {

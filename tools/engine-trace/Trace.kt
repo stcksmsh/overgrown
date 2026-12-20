@@ -2,8 +2,9 @@
 // Dumps one simulated plant's season, day by day, for the website's engine animation.
 // Not part of the app or main. To regenerate src/engine-trace.json, in a checkout of main (with the submodule and
 // local.properties) copy this file into engine-sim/src/main/kotlin/com/kostavukicevic/plants/sim/ and run
-//   ./gradlew -I <this dir>/run.init.gradle.kts :engine-sim:engineTrace -PtraceArgs="<out.json> 7 2023-05-01 <main sha>"
-// Args: output file, seed for the simulated plant and person, first day, and the main commit (recorded in the JSON).
+//   ./gradlew -I <this dir>/run.init.gradle.kts :engine-sim:engineTrace -PtraceArgs="<out.json> <seed> 2023-05-01 <main sha> 1-20"
+// Args: output file, seed for the simulated plant and person, first day, main commit (recorded in the JSON), and an
+// optional seed range to survey (one summary line per seed).
 package com.kostavukicevic.plants.sim
 
 import com.kostavukicevic.plants.engine.Action
@@ -61,13 +62,27 @@ private fun truthDaysToDry(tp: TruthPlant, d0: Double, s0: Double, weather: List
     return null
 }
 
+/**
+ * Args: output file, the seed to write, first day, main commit, and optionally a seed range such as 1-20 to survey:
+ * one line per seed on stdout, so the written seed can be compared with the rest.
+ */
 fun main(args: Array<String>) {
     val out = File(args[0])
     val seed = args.getOrNull(1)?.toInt() ?: 7
     val startDate = LocalDate.parse(args.getOrNull(2) ?: "2023-05-01")
+    val sha = args.getOrNull(3) ?: "?"
     val all = loadWeather(SITE)
-    val first = all.indexOfFirst { it.date == startDate }
-    val weather = all.subList(first, all.size)
+    val weather = all.subList(all.indexOfFirst { it.date == startDate }, all.size)
+    args.getOrNull(4)?.split('-')?.let { (a, b) ->
+        println("seed bias asks firstConfidentDay dryDays dryDaysAfterDay21 maxTrueDepletion")
+        for (s in a.toInt()..b.toInt()) println(trace(s, weather, sha).second)
+    }
+    out.writeText(trace(seed, weather, sha).first)
+    println("wrote ${out.absolutePath}")
+}
+
+/** The trace as JSON, and a one-line summary: days the true soil was past the dry fraction count as dry days. */
+private fun trace(seed: Int, weather: List<ObsDay>, sha: String): Pair<String, String> {
 
     val plant = Plant(
         CareProfile(WaterStrategy.DRY_TOP_PART),
@@ -97,6 +112,11 @@ fun main(args: Array<String>) {
     }
 
     val days = ArrayList<String>()
+    var asks = 0
+    var dryDays = 0
+    var dryDaysLate = 0
+    var maxTrue = 0.0
+    var firstConfident = -1
     for (i in 0 until DAYS) {
         val obs = weather[i]
         val upcoming = (i until min(weather.size, i + 7)).map { weather[it].toWeatherDay(true) }
@@ -130,6 +150,13 @@ fun main(args: Array<String>) {
             is Action.Hold -> hold = action.reason.name.lowercase()
             Action.None -> Unit
         }
+        if (ask) asks++
+        if (truthBefore > dry) {
+            dryDays++
+            if (i >= 21) dryDaysLate++
+        }
+        maxTrue = max(maxTrue, truthBefore)
+        if (firstConfident < 0 && state.belief.sd < 0.2) firstConfident = i
         val early = daysToDry(plant, state, weather, i, +1.0)
         val likely = daysToDry(plant, state, weather, i, 0.0)
         val late = daysToDry(plant, state, weather, i, -1.0)
@@ -165,8 +192,8 @@ fun main(args: Array<String>) {
         "\"dryFraction\":${r(dry)}", "\"confidentSd\":0.2", "\"capacityMl\":${r(WaterBalance.capacityMl(plant), 0)}",
         "\"trueCapacityMl\":${r(tp.capacityMl, 0)}", "\"personBias\":${r(person.bias)}",
         "\"weather\":\"Open-Meteo Historical Weather API, CC BY 4.0 (Copernicus C3S reanalysis)\"",
-        "\"generatedBy\":\"tools/engine-trace/Trace.kt on main ${args.getOrNull(3) ?: "?"}\"",
+        "\"generatedBy\":\"tools/engine-trace/Trace.kt on main $sha\"",
     )
-    out.writeText("{" + meta.joinToString(",") + ",\"days\":[\n" + days.joinToString(",\n") + "\n]}\n")
-    println("wrote ${out.absolutePath}")
+    val json = "{" + meta.joinToString(",") + ",\"days\":[\n" + days.joinToString(",\n") + "\n]}\n"
+    return json to "$seed ${r(person.bias)} $asks $firstConfident $dryDays $dryDaysLate ${r(maxTrue)}"
 }
