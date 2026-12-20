@@ -56,6 +56,8 @@
     <string name="tile_fine_check">Fine. Check %1$s.</string>
     <!-- A due plant's tile while a trip pauses today (D147). -->
     <string name="tile_waits">Waits until you\'re back.</string>
+    <!-- A due plant's tile while a trip pauses today and Before you go asks for it (D147). -->
+    <string name="tile_before_you_go">Check before you go.</string>
     <!-- Today while a trip pauses the day (D147): the due plants (%1$s, joined by event_names_last), in place of their cards. -->
     <plurals name="away_due">
         <item quantity="one">%1$s is due. It waits until you\'re back.</item>

@@ -183,6 +183,10 @@ class AwayTest {
         // Before you go asks for the fern, so neither the line nor its tile says it waits.
         compose.onNodeWithText(s(R.string.tile_waits)).assertDoesNotExist()
         compose.onNodeWithText(due).assertDoesNotExist()
+        // Its tile points at that card, and never calls a due plant fine, in either voice.
+        compose.onNodeWithText(s(R.string.tile_before_you_go)).assertExists()
+        compose.onNodeWithText(s(R.string.tile_fine), substring = true).assertDoesNotExist()
+        compose.onNodeWithText(s(R.string.tile_fine_boris), substring = true).assertDoesNotExist()
     }
 
     @Test

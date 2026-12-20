@@ -222,15 +222,19 @@ internal fun ActionCard(s: PlantStatus, onOpen: () -> Unit, onWatered: (ranOutOf
     }
 }
 
-/** An "All fine" tile: always surface, half width. [waiting] for a due plant while a trip pauses today. */
+/**
+ * An "All fine" tile: always surface, half width. While a trip pauses today, [waiting] for a due plant that waits and
+ * [beforeYouGo] for one the Before you go card asks for.
+ */
 @Composable
-internal fun RestingTile(s: PlantStatus, today: LocalDate, modifier: Modifier = Modifier, waiting: Boolean = false, onTakenOut: () -> Unit = {}, onOpen: () -> Unit) {
+internal fun RestingTile(s: PlantStatus, today: LocalDate, modifier: Modifier = Modifier, waiting: Boolean = false, beforeYouGo: Boolean = false, onTakenOut: () -> Unit = {}, onOpen: () -> Unit) {
     val c = LocalContext.current
     val res = LocalResources.current
     val colors = Overgrown.colors
     val line = when {
-        // Due, but a trip pauses today (D147): never "Fine." on a plant that waits, and a feed or repot reminder waits too.
+        // Due, but a trip pauses today (D147): never "Fine." on a due plant, and a feed or repot reminder waits too.
         waiting -> stringResource(R.string.tile_waits)
+        beforeYouGo -> stringResource(R.string.tile_before_you_go)
         s.reminders.isNotEmpty() -> s.reminders.map { Texts.reminder(c, it) }.reduce { a, b -> res.getString(R.string.two_sentences, a, b) }
         s.today is Action.Hold -> Texts.action(c, s.today)
         else -> s.nextPrompt?.let { voicedResource(R.string.tile_fine_check, Texts.day(c, it.first, today)) } ?: voicedResource(R.string.tile_fine)

@@ -123,7 +123,8 @@ private fun HomeAsk.pose(): Int = if (this is HomeAsk.Check) R.drawable.boris_qu
  * pauses today, until [back], the water and soil asks give way to
  * [WaitingLine] (D147) and the due plants keep their tiles, which say they
  * wait, and sit on [back] in Boris's week; alerts stay. The plants
- * [beforeYouGo] lists are not waiting, as that card already asks for them.
+ * [beforeYouGo] lists are not waiting, as that card already asks for them;
+ * their tiles point at it.
  */
 @Composable
 internal fun HomeContent(
@@ -158,6 +159,7 @@ internal fun HomeContent(
     val asked = if (paused) emptySet() else due.map { it.plant.id }.toSet()
     val resting = list.filter { it.plant.id !in asked }
     val waiting = if (paused) due.map { it.plant.id }.toSet() - beforeYouGo else emptySet()
+    val listed = if (paused) due.map { it.plant.id }.toSet() intersect beforeYouGo else emptySet()
     var query by rememberSaveable { mutableStateOf("") }
 
     @Composable
@@ -235,7 +237,7 @@ internal fun HomeContent(
         // Two tiles to a row; a name whose longest word won't fit half the width, as at 2.0x font scale, takes the
         // whole width instead of breaking.
         EvenRows(2, Modifier.fillMaxWidth(), gap = Spacing.cardGap) {
-            for (s in shown) RestingTile(s, today, Modifier.fillMaxHeight(), waiting = s.plant.id in waiting, onOpen = { onPlant(s.plant.id) }, onTakenOut = { onTakenOut(s) })
+            for (s in shown) RestingTile(s, today, Modifier.fillMaxHeight(), waiting = s.plant.id in waiting, beforeYouGo = s.plant.id in listed, onOpen = { onPlant(s.plant.id) }, onTakenOut = { onTakenOut(s) })
         }
         weather()
     }
