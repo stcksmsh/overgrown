@@ -86,6 +86,13 @@ private fun animatorScale(context: Context): Float =
     Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
 
 /**
+ * The system animation scale, which multiplies every Boris duration, while Boris may move; 0 when he may not:
+ * without [LocalBorisMotion] or with animations off, he draws the still.
+ */
+@Composable
+internal fun borisMotionScale(): Float = if (LocalBorisMotion.current) animatorScale(LocalContext.current) else 0f
+
+/**
  * A Boris pose that sways and blinks while [LocalBorisMotion] is on and the system animation
  * scale is above zero; otherwise exactly [BorisPose]. The pot never moves. The scale is read at
  * each composition, and multiplies every duration.
@@ -96,9 +103,9 @@ internal fun BorisMotionPose(
     modifier: Modifier = Modifier,
     state: BorisMotionState = remember { BorisMotionState() },
 ) {
-    val scale = animatorScale(LocalContext.current)
+    val scale = borisMotionScale()
     val pivots = borisPivots(id)
-    if (!LocalBorisMotion.current || scale <= 0f || pivots == null) {
+    if (scale <= 0f || pivots == null) {
         BorisPose(id, modifier)
         return
     }

@@ -98,7 +98,7 @@ internal fun weekEvents(events: List<AlertEvent>, today: LocalDate): List<AlertE
  * At the top of home: a quiet row with the mark and one line on the week, in the chosen voice. A tap opens the
  * "This week" sheet. No card, no fill: it sits on the ground like the page title. [onPlant] opens a plant from the
  * sheet; [waiting] and [back] as in [weekItems]. [mark] is the Boris front pose (v3 art, replaced by v4 under the same file name) in the Boris voice and
- * [AppMark] in the plain voice, at [HEADER_MARK] and [APP_MARK].
+ * [AppMark] in the plain voice, at [HEADER_MARK] and [APP_MARK]; home passes the day's pose instead ([BorisDayMark], D149).
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
