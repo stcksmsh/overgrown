@@ -1421,3 +1421,14 @@ From the V1 polish audit of the wizard goldens against P3, I1, I2 and DESIGN 7.
 3. **Disabled Search and the check mark.** The city Search button's text is muted while it is disabled, so it does not read as enabled (I1). A label-only tile reserves the check mark's inset, size and one grid step, so the mark does not touch the label at 2.0x.
 4. **No match.** "No match. The name is kept." The look question below it gives the instruction, so it is said once.
 5. **Labels.** "Which place/spot?", "Shape" and "When did you get it?" use the semibold label style every other question uses. The plant width field reads "Plant width, cm", which fits on one line at 2.0x.
+
+## D157. Today polish: alert header summary, unbreakable units, week-sheet events
+
+From the V1 polish audit of the Today and home goldens (P4, I2, DESIGN 7).
+
+1. **Alert header.** When an alert leads the asks, the line beside Boris no longer repeats the alert card's advice word for word. It sums the alerts up: what the first alert's weather does, then how many plants all alerts name, "Severe frost Wed. 1 plant to protect." The Boris twin adds one dry line ("Just the one." / "I counted."), as the week summary does. "Most severe" is read as the first alert: alerts are ordered by day, as the asks are, and the card right under the line is that one; kinds have no severity order between them. No alert: the header is unchanged.
+2. **Stacked at large font.** From font scale 1.3 the Boris mark sits above the header line instead of beside it, in the big block and the compact header alike, so the line is not squeezed to a word or two per row. The plain voice's 44 dp mark leaves room and stays beside the line.
+3. **No-break spaces.** "Water about 700 ml", "2–3 cm" in the finger hint, and both sides of "·" in the level line use no-break spaces. The level line's percent is "20%", the same form as the plant screen's "80%"; the locale helpers from #193 have no percent formatter, so the plant screen's form is the app's one form.
+4. **Week sheet.** A weather event is one line with its plants and its days with an en dash, "Frost Wed–Thu: Boris", instead of the event and a separate "For Boris." line.
+5. **Why text.** The uncertain-soil detail names Overgrown instead of "it", which also stood for the plant.
+6. **Not here.** "Nothing to water." for the plant screen's `action_none` and the lower-case action after "Next:" are plant-screen strings and wait for a slice after the plant polish.
