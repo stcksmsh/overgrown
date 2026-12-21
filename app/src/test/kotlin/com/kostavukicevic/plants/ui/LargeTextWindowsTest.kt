@@ -17,8 +17,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasAnyAncestor
@@ -38,7 +38,6 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextInput
-import androidx.compose.ui.text.TextLayoutResult
 import androidx.core.app.ActivityOptionsCompat
 import androidx.test.core.app.ActivityScenario
 import androidx.test.core.app.ApplicationProvider
@@ -137,27 +136,31 @@ class LargeTextWindowsTest {
 
     private fun show(content: @Composable () -> Unit) = compose.setContent { OvergrownTheme { content() } }
 
-    /** Every text and everything to tap in the open window is on the screen in full, scrolled to where the window scrolls. */
+    private fun SemanticsNode.shownInFull() = boundsInWindow.let { it.width >= size.width - 1 && it.height >= size.height - 1 }
+
+    /**
+     * Every text and everything to tap in the open window can be brought onto the screen in full, and no text is cut,
+     * ellipsized, broken mid-word or on top of other text. Not [assertNoClippedText]: that needs a window where nothing scrolls.
+     */
     private fun assertAllReachable(name: String) {
         compose.waitForIdle()
-        val matcher = (hasClickAction() or SemanticsMatcher.keyIsDefined(SemanticsProperties.Text)) and hasAnyAncestor(isDialog())
-        val scrolled = compose.onAllNodes(matcher and hasAnyAncestor(hasScrollAction())).fetchSemanticsNodes().map { it.id }
-        val all = compose.onAllNodes(matcher)
+        val isText = SemanticsMatcher.keyIsDefined(SemanticsProperties.Text)
+        // Unmerged: a merged button hides the faults of all its texts but one.
+        val all = compose.onAllNodes((hasClickAction() or isText) and hasAnyAncestor(isDialog()), useUnmergedTree = true)
+        fun overlaps() = overlapFaults(all.fetchSemanticsNodes().filter { SemanticsProperties.Text in it.config })
+        val scrolled = compose.onAllNodes(hasAnyAncestor(isDialog()) and hasAnyAncestor(hasScrollAction()), useUnmergedTree = true)
+            .fetchSemanticsNodes().map { it.id }
         val nodes = all.fetchSemanticsNodes()
         assertTrue("$name: no window is open", nodes.isNotEmpty())
+        val faults = overlaps().toMutableList()
         for (i in nodes.indices) {
             if (nodes[i].id in scrolled) all[i].performScrollTo()
             val n = all[i].fetchSemanticsNode()
-            val shown = n.boundsInWindow
-            assertTrue(
-                "$name: ${n.config.getOrNull(SemanticsProperties.Text)} shows $shown of ${n.size}",
-                n.size.width > 0 && n.size.height > 0 && shown.width >= n.size.width - 1 && shown.height >= n.size.height - 1,
-            )
-            // Text given less room than its lines need is cut inside its own bounds.
-            val lines = mutableListOf<TextLayoutResult>()
-            n.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(lines)
-            assertFalse("$name: ${n.config.getOrNull(SemanticsProperties.Text)} is cut", lines.any { it.didOverflowHeight })
+            if (n.size.width == 0 || n.size.height == 0 || !n.shownInFull()) faults += "\"${n.label()}\" shows ${n.boundsInWindow} of ${n.size}"
+            faults += n.textFaults()
         }
+        faults += overlaps()
+        assertTrue("$name: ${faults.joinToString("; ")}", faults.isEmpty())
     }
 
     @OptIn(ExperimentalRoborazziApi::class)
@@ -167,12 +170,15 @@ class LargeTextWindowsTest {
         assertAllReachable(name)
     }
 
+    private fun checkInLine() = s(R.string.plant_history_check_in, "24 Nov", s(R.string.answer_dry_past_3cm_not_light))
+
     /** The plant screen of a plant with the longest name kept whole (PRECEPTS I3), its photos picked from a file. */
-    private fun plantScreen(photo: Boolean = false, askWatered: Boolean = false) {
+    private fun plantScreen(photo: Boolean = false, askWatered: Boolean = false, checkIn: Boolean = false) {
         val g = fixedClockGraph().first
         val id = runBlocking {
             g.garden.savePlant(PlantEntity(name = NAME, placeId = place(g, "Hall"), canopyWidthCm = 20.0, potVolumeL = 2.0, acquiredOn = "2026-11-01"))
                 .also { if (photo) g.garden.addPhoto(it, testPhoto()) }
+                .also { if (checkIn) g.garden.checkIn(it, "DRY") }
         }
         val gallery = object : ActivityResultRegistryOwner {
             override val activityResultRegistry = object : ActivityResultRegistry() {
@@ -188,7 +194,7 @@ class LargeTextWindowsTest {
         }
         // The strip comes from its own query; until it lands, the page under a window moves.
         waitFor(hasContentDescription(s(R.string.plant_next_days), substring = true))
-        waitFor(hasText(s(R.string.plant_history_empty)))
+        waitFor(if (checkIn) hasContentDescription(s(R.string.entry_menu_named, checkInLine())) else hasText(s(R.string.plant_history_empty)))
     }
 
     @Test
@@ -249,6 +255,27 @@ class LargeTextWindowsTest {
         for (m in PLANT_ANSWERS) {
             compose.onNodeWithText(answerLabel(compose.activity, m, WaterStrategy.DRY_TOP_PART)).performScrollTo().assertIsDisplayed()
         }
+    }
+
+    /** Refused twice for the same reason, the error text does not change, yet it has to be brought back into view. */
+    @Test
+    fun theEditErrorIsInViewAfterEachRefusedSave() {
+        plantScreen(checkIn = true)
+        compose.openEntryMenu(checkInLine())
+        compose.onNodeWithContentDescription(s(R.string.edit_named, checkInLine())).performClick()
+        waitFor(hasText(s(R.string.plant_edit_entry)))
+        val error = hasText(s(R.string.plant_entry_future))
+        fun errorInView() = compose.onAllNodes(error).fetchSemanticsNodes().singleOrNull()?.shownInFull() == true
+
+        repeat(3) { tap(hasText(s(R.string.plant_day_after))) }
+        compose.onNodeWithText(s(R.string.save)).performClick()
+        compose.waitUntil("the first refusal is in view", 15_000) { errorInView() }
+
+        tap(hasText(s(R.string.plant_day_before)))
+        compose.waitForIdle()
+        assertFalse("the error is still in view, so this test shows nothing", errorInView())
+        compose.onNodeWithText(s(R.string.save)).performClick()
+        compose.waitUntil("the second refusal is in view", 15_000) { errorInView() }
     }
 
     @Test
