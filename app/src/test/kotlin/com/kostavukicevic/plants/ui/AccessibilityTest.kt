@@ -70,7 +70,7 @@ class AccessibilityTest(private val fontScale: Float) {
     private val compose = createAndroidComposeRule<ComponentActivity>()
 
     @get:Rule
-    val rules: RuleChain = RuleChain.outerRule(RegisterHostActivity()).around(compose)
+    val rules: RuleChain = RuleChain.outerRule(RegisterHostActivity()).around(DeviceFontScale(fontScale)).around(compose)
 
     private fun s(id: Int, vararg args: Any) = compose.activity.getString(id, *args)
 

@@ -1532,3 +1532,13 @@ The overgrown-data pin moves from dfbaa4d to 7b10e9c (data D27, PRs #39 and #40)
 | Tomato | dogs toxic |
 
 Every other pet category of these species stays unknown, and so does every category not reviewed before; the app never says "safe". Only toxicity changed in the data, so no schedule moves.
+
+## D168. Dialogs, sheets and menus at large text sizes
+
+A dialog, a bottom sheet and a menu are windows of their own and take their text size from the device, not from the composition that opens them. The screenshot and accessibility tests set the size only in the composition (`FontScaled`), so their "1.3x" and "2.0x" windows had 1.0x text and nothing checked them.
+
+1. **Tests set the device's font scale too.** The rule `DeviceFontScale` sets it before the activity starts and puts it back to 1.0 after each test, so it does not reach the next one. Every test that shows a window at a scale other than 1.0 uses it; `DeviceFontScaleTest` proves that it reaches a dialog and that it is put back. Pages keep `FontScaled`, so no page golden changes. At 1.3x a page's text therefore still grows linearly (D62) while a window's grows on Android's own curve.
+2. **Each window has a 2.0x light golden** in `LargeTextWindowsTest`, on a 360 x 640 dp phone, and a check that all its text and buttons can be reached. The menu's is in `ListsScreenshotTest` and the return-day sheet's in `AwayScreenshotTest`. The add-plant date picker is Material's own and opens at the real date, so it has the check and no golden.
+3. **Fixed: the edit entry dialog.** On a small phone at 2.0x it lost the fourth answer and cut the error, because Material's dialog cuts tall text and does not scroll it. The fields now scroll, and when Save is refused the error scrolls into view.
+4. **Fixed: the date picker's next-month arrow.** Beside a full month name at 2.0x it was squeezed to 6 dp wide in September. Above 1.0x the picker shows the short month, "Sep 2026". Shortening the month keeps the text at the size the person chose, which a cap on the scale would not.
+5. **Nothing else was changed.** The other windows wrap and grow taller, which is fine, and nothing changes at 1.0x.

@@ -34,6 +34,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.OutlinedButton
@@ -66,6 +67,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -1033,7 +1035,16 @@ private fun PotStep(st: WizardState) {
                 }) { Text(stringResource(R.string.wizard_ok)) }
             },
             dismissButton = { TextButton(onClick = { picking = false }) { Text(stringResource(R.string.cancel)) } },
-        ) { DatePicker(state) }
+        ) {
+            // Larger text squeezes the next-month arrow off the edge beside a full month name, so the month is short there.
+            val largeText = LocalDensity.current.fontScale > 1f
+            DatePicker(
+                state,
+                dateFormatter = remember(largeText) {
+                    if (largeText) DatePickerDefaults.dateFormatter(yearSelectionSkeleton = "yMMM") else DatePickerDefaults.dateFormatter()
+                },
+            )
+        }
     }
 
     AdvancedToggle(st.potAdvanced) { st.potAdvanced = it }

@@ -20,6 +20,8 @@ import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import org.junit.Assert.assertTrue
+import org.junit.rules.ExternalResource
+import org.robolectric.RuntimeEnvironment
 
 /** Material's minimum touch target, also DESIGN section 4. */
 private const val MIN_TOUCH_DP = 48f
@@ -145,4 +147,15 @@ internal fun FontScaled(fontScale: Float, content: @Composable () -> Unit) {
         Density(context.createConfigurationContext(config))
     }
     CompositionLocalProvider(LocalDensity provides scaled, content = content)
+}
+
+/**
+ * Sets the phone's font size to [scale] for one test. A dialog, bottom sheet or menu is a window of its own and takes
+ * its text size from the activity, so [FontScaled] alone leaves it at 1.0x (docs/DECISIONS.md D168). Goes outside the
+ * compose rule, which starts the activity.
+ */
+internal class DeviceFontScale(private val scale: Float) : ExternalResource() {
+    override fun before() = RuntimeEnvironment.setFontScale(scale)
+
+    override fun after() = RuntimeEnvironment.setFontScale(1.0f)
 }
