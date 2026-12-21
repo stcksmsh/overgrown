@@ -1062,6 +1062,23 @@ class GardenTest {
     }
 
     @Test
+    fun changingTheNurseryPotOrRootBoundAnswerReArmsTheRepotAdvice() = runTest {
+        val edits = listOf<(PlantEntity) -> PlantEntity>({ it.copy(inNurseryPot = true) }, { it.copy(rootBound = true) })
+        edits.forEachIndexed { i, edit ->
+            val g = garden("pot-answer-$i")
+            val added = today.plus(DatePeriod(days = -20))
+            at(added)
+            val id = g.addOutgrown(acquiredOn = added)
+            at(today)
+            assertNotEquals(Action.RepotOrWaterDaily, g.status(id)?.today)
+
+            g.savePlant(edit(assertNotNull(g.plant(id))))
+            assertEquals(today.toString(), g.plant(id)?.potChangedOn)
+            assertEquals(Action.RepotOrWaterDaily, g.status(id)?.today)
+        }
+    }
+
+    @Test
     fun aRepottedEventAndAPotEditOnTheSameDayReArmTheAdviceOnce() = runTest {
         val g = garden("pot-edit-repotted")
         val added = today.plus(DatePeriod(days = -20))

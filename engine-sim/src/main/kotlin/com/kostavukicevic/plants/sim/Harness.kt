@@ -26,7 +26,7 @@ fun loadWeather(site: String): List<ObsDay> {
 /** What the model is told about a day. Without the provider's ET0 the engine falls back to Hargreaves. */
 fun ObsDay.toWeatherDay(withEt0: Boolean) = WeatherDay(
     date = date, tMinC = tMinC, tMaxC = tMaxC, precipitationMm = precipitationMm,
-    meanWindMs = windMs, meanRelativeHumidityPct = rhPct,
+    meanWindMs = windMs,
     et0Mm = if (withEt0) et0Mm else null, quality = WeatherQuality.FORECAST,
 )
 

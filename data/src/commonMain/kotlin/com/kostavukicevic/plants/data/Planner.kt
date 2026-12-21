@@ -168,8 +168,6 @@ object Planner {
         shape = PotShape.valueOf(plant.potShape),
         material = PotMaterial.valueOf(plant.potMaterial),
         drainageHoles = plant.drainageHoles,
-        inNurseryPot = plant.inNurseryPot,
-        rootBound = plant.rootBound,
     )
 
     fun enginePlant(plant: PlantEntity, place: PlaceEntity, profile: CareProfile) = Plant(

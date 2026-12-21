@@ -121,7 +121,9 @@ class Garden(
         val day = today().toString()
         val dated = when {
             stored == null -> p.copy(addedOn = day)
-            Planner.pot(stored) != Planner.pot(p) -> p.copy(potChangedOn = day)
+            // The nursery pot and root-bound answers are part of the pot here (D65), though the engine does not use them.
+            Triple(Planner.pot(stored), stored.inNurseryPot, stored.rootBound) != Triple(Planner.pot(p), p.inNurseryPot, p.rootBound) ->
+                p.copy(potChangedOn = day)
             else -> p
         }
         val lightChanged = stored == null || confirmedLight ||

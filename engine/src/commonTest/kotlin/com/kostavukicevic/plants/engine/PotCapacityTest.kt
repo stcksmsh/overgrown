@@ -31,7 +31,7 @@ class PotCapacityTest {
 
     @Test
     fun nurseryPotOfAPlantLeftToDryFully() {
-        val pot = Pot(0.94, heightCm = 10.8, inNurseryPot = true)
+        val pot = Pot(0.94, heightCm = 10.8)
         val awf = 0.30 + 0.01 * (15.0 - 10.8)
         assertEquals(awf, WaterBalance.availableWaterFraction(pot), 1e-12)
         val bucket = WaterBalance.capacityMl(plant(pot, WaterStrategy.DRY_OUT_FULLY, indoor))
