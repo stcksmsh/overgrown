@@ -1307,6 +1307,28 @@ class NotificationsTest {
     }
 
     @Test
+    fun imBackWhileTheReturnNotificationIsBeingWorkedOutLeavesNone() {
+        allow()
+        runBlocking { g.settings.clearAway() }
+        oldPlant("Fern", place(g, "Hall"))
+        backFromThreeNights()
+        val trip = runBlocking { g.homecoming.welcome()!!.trip }
+        // The job reads the care data for each plant's status: the tap lands there, before anything is posted.
+        var tapped = false
+        val tapping: () -> com.kostavukicevic.plants.caredb.CareDb? = {
+            if (!tapped) {
+                tapped = true
+                g.homecoming.confirm(trip)
+            }
+            g.careDb
+        }
+        Garden::class.java.getDeclaredField("careDb").apply { isAccessible = true }.set(g.garden, tapping)
+        assertFalse(runBlocking { g.scheduler.runBack() })
+        assertTrue(tapped)
+        assertNull(back())
+    }
+
+    @Test
     fun imBackMidTripAfterTheReminderTimePostsNoReturnNotification() {
         allow()
         runBlocking { g.settings.clearAway() }
@@ -1358,6 +1380,36 @@ class NotificationsTest {
         runBlocking { g.homecoming.confirm(g.homecoming.welcome()!!.trip) }
         app.getSystemService(NotificationManager::class.java).cancelAll()
         passDays(1)
+        runBlocking { g.scheduler.runPrompt(orchid) }
+        assertTrue(nm.getNotification(Notifier.promptId(orchid)) != null)
+        assertTrue(g.scheduler.alertPosted(Scheduler.remindersKey(orchid, runBlocking { g.garden.today() })))
+    }
+
+    @Test
+    fun aHeldPlantsFeedOrRepotReminderComesAfterAHoldThatExpiredUnconfirmed() {
+        allow()
+        runBlocking { g.settings.clearAway() }
+        val shipped: () -> com.kostavukicevic.plants.caredb.CareDb? = { g.careDb }
+        Garden::class.java.getDeclaredField("careDb").apply { isAccessible = true }.set(g.garden, shipped)
+        // Acquired long ago, so the orchid archetype's repot is due, and never watered.
+        val orchid = runBlocking {
+            g.dao.upsertPlant(
+                PlantEntity(name = "Orchid", placeId = place(g, "Hall"), archetypeId = "indoor-epiphytic-orchid", canopyWidthCm = 20.0, potVolumeL = 1.0, acquiredOn = "2020-01-01", addedOn = day(-30).toString()),
+            )
+        }
+        backFromThreeNights()
+        // The return day and the day after: held, so neither job says anything about the plant.
+        for (days in 0..1) {
+            passDays(days)
+            runBlocking {
+                g.scheduler.runPrompt(orchid)
+                g.scheduler.runReminder(orchid, g.garden.today())
+            }
+            assertNull(nm.getNotification(Notifier.promptId(orchid)))
+        }
+        app.getSystemService(NotificationManager::class.java).cancelAll()
+        passDays(2)
+        assertTrue(runBlocking { g.garden.status(orchid) }!!.reminders.isNotEmpty())
         runBlocking { g.scheduler.runPrompt(orchid) }
         assertTrue(nm.getNotification(Notifier.promptId(orchid)) != null)
         assertTrue(g.scheduler.alertPosted(Scheduler.remindersKey(orchid, runBlocking { g.garden.today() })))

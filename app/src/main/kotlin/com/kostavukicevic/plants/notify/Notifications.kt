@@ -652,9 +652,10 @@ class Scheduler(private val context: Context, private val graph: Graph) {
         if (alertPosted(key) || graph.homecoming.confirmed(trip)) return false
         val plants = graph.homecoming.waiting(trip).size
         if (plants == 0) return false
-        // Checked, posted and recorded as one step: the prompt jobs of that morning call this too.
-        synchronized(POSTED_LOCK) {
-            if (alertPosted(key) || !Notifier.postBack(context, plants)) return false
+        // Checked, posted and recorded as one step: the prompt jobs of that morning call this too, and "I'm back" may
+        // have been said while the plants were worked out.
+        synchronized(Homecoming.BACK_LOCK) {
+            if (alertPosted(key) || graph.homecoming.confirmed(trip) || !Notifier.postBack(context, plants)) return false
             markAlertPosted(key)
             return true
         }
