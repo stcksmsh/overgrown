@@ -1503,3 +1503,13 @@ Replaces the D102 Welcome back card. The old card listed the plants and weather 
    - The mid-trip banner's "I'm back" opens Back home only when a waited plant still needs water or the weather reached a plant (the check `returning()` uses); otherwise it ends the trip and stays on Today.
    - Before "I'm back" every due plant is held, including one first due on the return day or the day after (it has no "Due since" line; a return with only such plants gets the card too): the card counts them all and Back home lists them all, the newly due after those that waited. No per-plant water prompt posts while the hold is active. The return notification reads "Back today? N plants are waiting." since the person may not be home yet.
    - The dead per-day `closed` pref key is removed from `away_back` when the trip is read.
+
+## D165. Weighings: one form for logging and editing
+
+Edit on a weighing used to open a second grams and note form inside the capped list (D129), under the log form: cut off by the list's edge, and two near-identical forms on top of each other.
+
+1. **One form.** While a weighing is edited, the form at the top of the card is the edit form: "Editing <date and time>", its grams and note, Save and Cancel in place of Log. The list holds rows only. No dialog: the fields are already on the card.
+2. **The edited row stays and is marked** with the app's check mark and semibold text, and TalkBack says it is selected. The other rows say nothing about selection, so the list is not read as a chooser.
+3. **Edit brings the form to the person.** The line and the grams field scroll into view and the grams field takes focus, with the cursor after the number. Only those two are asked for, not the whole form, because at 2.0x the form can be taller than the space over the keyboard. The focus waits until the row's menu has closed, since the menu is a window of its own. A rotation is not a tap on Edit, so it moves nothing.
+4. **The log draft is kept** while a weighing is edited and comes back after Save, Cancel or deleting that weighing. Edit on another weighing switches to it and drops the unsaved change. The draft and the edit survive rotation and process recreation. Deleting a different weighing no longer ends the edit.
+5. **Grams as stored.** `Texts.grams` drops a trailing ".0" and uses the locale's decimal comma: "903", "903.5". It never rounds, and its digits stay ASCII, because the edit field starts from the same text and Save must read back what was stored. The weight changes beside the rows keep their own rounding to a tenth. Both grams fields are one line with the decimal keyboard.

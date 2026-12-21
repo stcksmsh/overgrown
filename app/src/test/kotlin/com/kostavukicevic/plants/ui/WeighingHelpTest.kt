@@ -146,7 +146,7 @@ class WeighingHelpTest {
         compose.onNode(hasContentDescription("180 grams more")).assertExists()
         compose.onNode(hasContentDescription("3 grams less, 1.5 grams a day")).assertExists()
         // The first entry has no change beside it.
-        compose.onNodeWithText("1000.0\u00A0g full", substring = true).assertExists()
+        compose.onNodeWithText("1000\u00A0g full", substring = true).assertExists()
         compose.onAllNodes(hasContentDescription("grams", substring = true)).fetchSemanticsNodes().let { assertEquals(2, it.size) }
         compose.onAllNodes(hasText("g/day", substring = true)).fetchSemanticsNodes().let { assertEquals(1, it.size) }
     }

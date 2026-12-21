@@ -19,8 +19,11 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.relocation.BringIntoViewRequester
+import androidx.compose.foundation.relocation.bringIntoViewRequester
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -36,21 +39,26 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -58,7 +66,10 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import com.kostavukicevic.plants.R
 import com.kostavukicevic.plants.Texts
@@ -84,6 +95,7 @@ import com.kostavukicevic.plants.ui.theme.Type
 import com.kostavukicevic.plants.voicedResource
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.LocalDate
@@ -579,28 +591,42 @@ internal fun Calibration(plantId: Long, onHelp: () -> Unit, undo: UndoDelete) {
     val g = rememberGraph()
     val res = LocalContext.current.resources
     val entries by g.garden.calibration(plantId).collectAsState(emptyList())
-    var grams by remember { mutableStateOf("") }
-    var note by remember { mutableStateOf("") }
-    var error by remember { mutableStateOf(false) }
-    var editing by remember { mutableStateOf<Long?>(null) }
+    // The log form's own text: kept, unseen, while a weighing is edited.
+    var grams by rememberSaveable(plantId) { mutableStateOf("") }
+    var note by rememberSaveable(plantId) { mutableStateOf("") }
+    var error by rememberSaveable(plantId) { mutableStateOf(false) }
+    var editing by rememberSaveable(plantId) { mutableStateOf<Long?>(null) }
+    // Not saved: a rotation keeps the edit but is no tap on Edit, so it moves neither the page nor the focus.
+    var editTaps by remember { mutableIntStateOf(0) }
+    // A delete waiting out its Undo is already gone from the list, and the changes between the others follow.
+    val shown = entries.filter { "weighing:${it.id}" !in undo.hidden }
+    val edited = shown.find { it.id == editing }
     Text(stringResource(R.string.calibration_title), Modifier.semantics { heading() }, style = MaterialTheme.typography.titleMedium)
     Text(stringResource(R.string.calibration_hint), style = MaterialTheme.typography.bodySmall)
     TextAction(stringResource(R.string.weigh_link), onHelp)
-    OutlinedTextField(grams, { grams = it; error = false }, label = { Text(stringResource(R.string.calibration_grams)) }, isError = error, modifier = Modifier.fillMaxWidth())
-    OutlinedTextField(note, { note = it }, label = { Text(stringResource(R.string.calibration_note)) }, modifier = Modifier.fillMaxWidth())
-    Button(onClick = {
-        val v = weighingGrams(grams)
-        if (v == null) error = true else g.scope.launch { g.garden.logMass(plantId, v, note.trim()); grams = ""; note = "" }
-    }, shape = RoundedCornerShape(Radius.button)) { Text(stringResource(R.string.calibration_log)) }
-    if (error) Text(stringResource(R.string.calibration_invalid), color = MaterialTheme.colorScheme.error)
-    // A delete waiting out its Undo is already gone from the list, and the changes between the others follow.
-    val shown = entries.filter { "weighing:${it.id}" !in undo.hidden }
+    if (edited != null) {
+        WeighingEditor(
+            edited, editTaps,
+            onSave = { v, n -> editing = null; g.scope.launch { g.garden.updateMass(edited.id, v, n) } },
+            onCancel = { editing = null },
+        )
+    } else {
+        OutlinedTextField(
+            grams, { grams = it; error = false }, label = { Text(stringResource(R.string.calibration_grams)) }, isError = error,
+            singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(note, { note = it }, label = { Text(stringResource(R.string.calibration_note)) }, modifier = Modifier.fillMaxWidth())
+        Button(onClick = {
+            val v = weighingGrams(grams)
+            if (v == null) error = true else g.scope.launch { g.garden.logMass(plantId, v, note.trim()); grams = ""; note = "" }
+        }, shape = RoundedCornerShape(Radius.button)) { Text(stringResource(R.string.calibration_log)) }
+        if (error) Text(stringResource(R.string.calibration_invalid), color = MaterialTheme.colorScheme.error)
+    }
     CalibrationEntries(
         shown, editing,
-        onEdit = { editing = it },
-        onSave = { e, v, n -> g.scope.launch { g.garden.updateMass(e.id, v, n); editing = null } },
+        onEdit = { editing = it.id; editTaps++ },
         onDelete = { e, line ->
-            editing = null
+            if (e.id == editing) editing = null
             undo.delete("weighing:${e.id}", res.getString(R.string.deleted, line), res.getString(R.string.undo), res.getString(R.string.delete_failed, line)) {
                 g.garden.deleteMass(e.id)
             }
@@ -608,13 +634,12 @@ internal fun Calibration(plantId: Long, onHelp: () -> Unit, undo: UndoDelete) {
     )
 }
 
-/** The logged weighings, newest first, each with Edit and Delete; the one being edited shows its fields instead. */
+/** The logged weighings, newest first, each with Edit and Delete; the one being edited is marked, its fields are in the form above. */
 @Composable
 internal fun CalibrationEntries(
     entries: List<CalibrationEntity>,
     editing: Long?,
-    onEdit: (Long?) -> Unit,
-    onSave: (CalibrationEntity, Double, String) -> Unit,
+    onEdit: (CalibrationEntity) -> Unit,
     onDelete: (CalibrationEntity, String) -> Unit,
 ) {
     val c = LocalContext.current
@@ -623,12 +648,8 @@ internal fun CalibrationEntries(
     if (entries.isEmpty()) return
     CappedList(WEIGHING_LIST_TAG) {
         for (e in entries.asReversed().take(30)) {
-            val line = stringResource(R.string.calibration_entry, Texts.dateTime(c, Instant.fromEpochMilliseconds(e.atEpochMs)), e.grams.toString(), e.note)
-            if (e.id == editing) {
-                WeighingEditor(e, onSave = { v, n -> onSave(e, v, n) }, onCancel = { onEdit(null) })
-                continue
-            }
-            HistoryRow(line, onEdit = { onEdit(e.id) }, onDelete = { onDelete(e, line) })
+            val line = stringResource(R.string.calibration_entry, Texts.dateTime(c, Instant.fromEpochMilliseconds(e.atEpochMs)), Texts.grams(c, e.grams), e.note)
+            HistoryRow(line, onEdit = { onEdit(e) }, onDelete = { onDelete(e, line) }, selected = e.id == editing)
             val change = changes[e.id] ?: continue
             val spoken = massChangeSpoken(c, change)
             // Read in words, not "minus 3 g".
@@ -637,19 +658,43 @@ internal fun CalibrationEntries(
     }
 }
 
-/** Grams and note of one weighing; its time cannot change. Save stays off, with the reason shown, until the grams are valid. */
+/**
+ * The card's form while the weighing [e] is edited, in place of the log form: its grams and note; its time cannot
+ * change. Save stays off, with the reason shown, until the grams are valid. Each new [editTaps] scrolls the form into
+ * view and focuses the grams.
+ */
 @Composable
-internal fun WeighingEditor(e: CalibrationEntity, onSave: (Double, String) -> Unit, onCancel: () -> Unit) {
+private fun WeighingEditor(e: CalibrationEntity, editTaps: Int, onSave: (Double, String) -> Unit, onCancel: () -> Unit) {
     val c = LocalContext.current
-    var grams by remember(e.id) { mutableStateOf(e.grams.toString()) }
-    var note by remember(e.id) { mutableStateOf(e.note) }
-    val v = weighingGrams(grams)
-    Text(Texts.dateTime(c, Instant.fromEpochMilliseconds(e.atEpochMs)), style = MaterialTheme.typography.bodySmall, color = Overgrown.colors.ink)
-    OutlinedTextField(
-        grams, { grams = it }, label = { Text(stringResource(R.string.calibration_grams)) }, isError = v == null,
-        supportingText = if (v == null) ({ Text(stringResource(R.string.calibration_invalid)) }) else null,
-        modifier = Modifier.fillMaxWidth(),
-    )
+    var grams by rememberSaveable(e.id, stateSaver = TextFieldValue.Saver) {
+        val text = Texts.grams(c, e.grams)
+        mutableStateOf(TextFieldValue(text, TextRange(text.length)))
+    }
+    var note by rememberSaveable(e.id) { mutableStateOf(e.note) }
+    val v = weighingGrams(grams.text)
+    val focus = remember { FocusRequester() }
+    val view = remember { BringIntoViewRequester() }
+    val window = LocalWindowInfo.current
+    LaunchedEffect(editTaps) {
+        if (editTaps == 0) return@LaunchedEffect
+        // Edit's menu is a window of its own; until it has closed, focusing the field would not open the keyboard.
+        snapshotFlow { window.isWindowFocused }.first { it }
+        focus.requestFocus()
+        view.bringIntoView()
+    }
+    // Not the whole form: at large text it can be taller than the space over the keyboard, and these two matter most.
+    Column(Modifier.bringIntoViewRequester(view), verticalArrangement = Arrangement.spacedBy(Spacing.cardGap)) {
+        Text(
+            stringResource(R.string.calibration_editing, Texts.dateTime(c, Instant.fromEpochMilliseconds(e.atEpochMs))),
+            style = Type.label, color = Overgrown.colors.ink,
+        )
+        OutlinedTextField(
+            grams, { grams = it }, label = { Text(stringResource(R.string.calibration_grams)) }, isError = v == null,
+            supportingText = if (v == null) ({ Text(stringResource(R.string.calibration_invalid)) }) else null,
+            singleLine = true, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+            modifier = Modifier.fillMaxWidth().focusRequester(focus),
+        )
+    }
     OutlinedTextField(note, { note = it }, label = { Text(stringResource(R.string.calibration_note)) }, modifier = Modifier.fillMaxWidth())
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 2)) {
         Button(onClick = { if (v != null) onSave(v, note.trim()) }, enabled = v != null, shape = RoundedCornerShape(Radius.button)) { Text(stringResource(R.string.save)) }
