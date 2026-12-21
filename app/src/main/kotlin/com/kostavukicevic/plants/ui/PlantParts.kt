@@ -440,15 +440,27 @@ fun WeekHeading(text: String) {
 
 /**
  * One logged event with a quiet overflow holding Edit and Delete: a red Delete on every row would make the
- * history loud. The overflow and both items name the entry for TalkBack.
+ * history loud. The overflow and both items name the entry for TalkBack. A [selected] entry, the one being edited
+ * elsewhere on the card, has a check mark and heavier text, and TalkBack says it is selected.
  */
 @Composable
-fun HistoryRow(line: String, onEdit: () -> Unit, onDelete: () -> Unit) {
+fun HistoryRow(line: String, onEdit: () -> Unit, onDelete: () -> Unit, selected: Boolean = false) {
     val colors = Overgrown.colors
     val editLabel = stringResource(R.string.edit_named, line)
     val deleteLabel = stringResource(R.string.delete_named, line)
     Row(Modifier.fillMaxWidth().heightIn(min = Spacing.minTouchTarget), verticalAlignment = Alignment.CenterVertically) {
-        Text(line, Modifier.weight(1f), style = Type.secondary, color = colors.ink)
+        if (selected) {
+            Check(colors.ink)
+            Spacer(Modifier.width(Spacing.grid))
+        }
+        Text(
+            line,
+            // Nothing on the other rows: "not selected" on each would be noise.
+            Modifier.weight(1f).then(if (selected) Modifier.semantics { this.selected = true } else Modifier),
+            style = Type.secondary,
+            fontWeight = if (selected) FontWeight.SemiBold else null,
+            color = colors.ink,
+        )
         OverflowMenu(stringResource(R.string.entry_menu_named, line)) { close ->
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.edit)) },
