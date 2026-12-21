@@ -37,10 +37,13 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -487,12 +490,22 @@ fun EditEntryDialog(event: EventEntity, error: String?, onDismiss: () -> Unit, o
     var date by remember(event.id) { mutableStateOf(LocalDate.parse(event.date)) }
     var moisture by remember(event.id) { mutableStateOf(event.moisture) }
     var drained by remember(event.id) { mutableStateOf(event.ranOutOfBottom ?: false) }
+    val scroll = rememberScrollState()
+    var saves by remember(event.id) { mutableIntStateOf(0) }
+    // The error is under fields that can be taller than the dialog, and it says why Save did nothing. A second Save
+    // refused for the same reason leaves the text as it was, so the taps count too.
+    LaunchedEffect(error, saves) {
+        if (error == null) return@LaunchedEffect
+        withFrameNanos {} // The error is laid out in this frame; only then is there an end to scroll to.
+        scroll.scrollTo(scroll.maxValue)
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = colors.surface,
         title = { Text(stringResource(R.string.plant_edit_entry), Modifier.semantics { heading() }, style = Type.cardTitle, color = colors.ink) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.grid * 3)) {
+            // AlertDialog cuts text taller than the screen; it does not scroll it.
+            Column(Modifier.verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(Spacing.grid * 3)) {
                 Text(Texts.date(c, date), style = Type.cardTitle, color = colors.ink)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 2), verticalArrangement = Arrangement.spacedBy(Spacing.grid * 2)) {
                     OutlineButton(stringResource(R.string.plant_day_before)) { date = date.minus(DatePeriod(days = 1)) }
@@ -528,6 +541,7 @@ fun EditEntryDialog(event: EventEntity, error: String?, onDismiss: () -> Unit, o
         },
         confirmButton = {
             TextButton(onClick = {
+                saves++
                 onSave(event.copy(date = date.toString(), moisture = moisture, ranOutOfBottom = if (event.type == "WATERED") drained else event.ranOutOfBottom))
             }) { Text(stringResource(R.string.save), style = Type.label, color = colors.ink) }
         },

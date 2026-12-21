@@ -20,6 +20,8 @@ import androidx.compose.ui.test.junit4.ComposeTestRule
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.Density
 import org.junit.Assert.assertTrue
+import org.junit.rules.ExternalResource
+import org.robolectric.RuntimeEnvironment
 
 /** Material's minimum touch target, also DESIGN section 4. */
 private const val MIN_TOUCH_DP = 48f
@@ -27,7 +29,7 @@ private const val MIN_TOUCH_DP = 48f
 /** Rounding of px to dp and of text bounds; anything past it is a real shortfall. */
 private const val SLACK_PX = 1f
 
-private fun SemanticsNode.label(): String = buildList {
+internal fun SemanticsNode.label(): String = buildList {
     config.getOrNull(SemanticsProperties.Text)?.forEach { add(it.text) }
     config.getOrNull(SemanticsProperties.ContentDescription)?.let { addAll(it) }
 }.joinToString(" ").ifEmpty { "unnamed ${config.getOrNull(SemanticsProperties.Role)}" }
@@ -68,6 +70,31 @@ private fun SemanticsNode.top(): SemanticsNode = parent?.top() ?: this
 private fun Rect.overlaps(o: Rect): Boolean =
     minOf(right, o.right) - maxOf(left, o.left) > SLACK_PX && minOf(bottom, o.bottom) - maxOf(top, o.top) > SLACK_PX
 
+/** What is wrong with this text inside its own box: wider or taller than the box, ellipsized, or broken mid-word. */
+internal fun SemanticsNode.textFaults(): List<String> = buildList {
+    val layouts = mutableListOf<TextLayoutResult>()
+    config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(layouts)
+    for (l in layouts) {
+        // Line widths, not hasVisualOverflow or line ends: both are measured against the paragraph's wrap width,
+        // which is wider than a short line's own box, so they flag centred or short text that fits.
+        val wide = (0 until l.lineCount).any { l.getLineRight(it) - l.getLineLeft(it) > l.size.width + SLACK_PX }
+        if (wide || l.didOverflowHeight || l.multiParagraph.didExceedMaxLines) add("\"${label()}\" overflows its layout")
+        if ((0 until l.lineCount).any { l.isLineEllipsized(it) }) add("\"${label()}\" is ellipsized")
+        // A box too narrow for its longest word breaks the word across lines, which reads as cut text.
+        if (l.breaksAWord()) add("\"${label()}\" breaks a word across lines")
+    }
+}
+
+/** Each two of [texts] in the same window that lie on top of each other. */
+internal fun overlapFaults(texts: List<SemanticsNode>): List<String> = buildList {
+    for ((i, a) in texts.withIndex()) {
+        for (b in texts.drop(i + 1)) {
+            if (a.top().id != b.top().id || a.isAncestorOf(b) || b.isAncestorOf(a)) continue
+            if (a.boundsInRoot.overlaps(b.boundsInRoot)) add("\"${a.label()}\" overlaps \"${b.label()}\"")
+        }
+    }
+}
+
 /**
  * Fails, naming [screen], if any text in any window is cut off: wider or taller than the room its layout gave it,
  * ellipsized, broken mid-word, drawn partly outside a parent, or lying on top of other text. Run in a window tall enough that nothing
@@ -80,28 +107,13 @@ internal fun ComposeTestRule.assertNoClippedText(screen: String) {
     assertTrue("$screen: no text was found", texts.isNotEmpty())
     val faults = mutableListOf<String>()
     for (n in texts) {
-        val layouts = mutableListOf<TextLayoutResult>()
-        n.config.getOrNull(SemanticsActions.GetTextLayoutResult)?.action?.invoke(layouts)
-        for (l in layouts) {
-            // Line widths, not hasVisualOverflow or line ends: both are measured against the paragraph's wrap width,
-            // which is wider than a short line's own box, so they flag centred or short text that fits.
-            val wide = (0 until l.lineCount).any { l.getLineRight(it) - l.getLineLeft(it) > l.size.width + SLACK_PX }
-            if (wide || l.didOverflowHeight || l.multiParagraph.didExceedMaxLines) faults += "\"${n.label()}\" overflows its layout"
-            if ((0 until l.lineCount).any { l.isLineEllipsized(it) }) faults += "\"${n.label()}\" is ellipsized"
-            // A box too narrow for its longest word breaks the word across lines, which reads as cut text.
-            if (l.breaksAWord()) faults += "\"${n.label()}\" breaks a word across lines"
-        }
+        faults += n.textFaults()
         val shown = n.boundsInRoot
         if (shown.width + SLACK_PX < n.size.width || shown.height + SLACK_PX < n.size.height) {
             faults += "\"${n.label()}\" shows %.0f x %.0f of %d x %d px".format(shown.width, shown.height, n.size.width, n.size.height)
         }
     }
-    for ((i, a) in texts.withIndex()) {
-        for (b in texts.drop(i + 1)) {
-            if (a.top().id != b.top().id || a.isAncestorOf(b) || b.isAncestorOf(a)) continue
-            if (a.boundsInRoot.overlaps(b.boundsInRoot)) faults += "\"${a.label()}\" overlaps \"${b.label()}\""
-        }
-    }
+    faults += overlapFaults(texts)
     assertTrue("$screen: ${faults.size} text fault(s): ${faults.joinToString("; ")}", faults.isEmpty())
 }
 
@@ -145,4 +157,15 @@ internal fun FontScaled(fontScale: Float, content: @Composable () -> Unit) {
         Density(context.createConfigurationContext(config))
     }
     CompositionLocalProvider(LocalDensity provides scaled, content = content)
+}
+
+/**
+ * Sets the phone's font size to [scale] for one test. A dialog, bottom sheet or menu is a window of its own and takes
+ * its text size from the activity, so [FontScaled] alone leaves it at 1.0x (docs/DECISIONS.md D168). Goes outside the
+ * compose rule, which starts the activity.
+ */
+internal class DeviceFontScale(private val scale: Float) : ExternalResource() {
+    override fun before() = RuntimeEnvironment.setFontScale(scale)
+
+    override fun after() = RuntimeEnvironment.setFontScale(1.0f)
 }
