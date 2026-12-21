@@ -74,7 +74,7 @@
     <!-- Leaves Back home for Today. -->
     <string name="back_done">Done</string>
     <plurals name="back_notify">
-        <item quantity="one">Welcome back: %1$d plant needs you</item>
-        <item quantity="other">Welcome back: %1$d plants need you</item>
+        <item quantity="one">Back today? %1$d plant is waiting.</item>
+        <item quantity="other">Back today? %1$d plants are waiting.</item>
     </plurals>
 </resources>

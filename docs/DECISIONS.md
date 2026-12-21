@@ -1498,6 +1498,11 @@ Replaces the D102 Welcome back card. The old card listed the plants and weather 
 4. **"Not yet" moves the return.** It opens the existing "Back on…" sheet without the leave chips (the trip is under way) and saves the trip as leaving on its original day and back on the new one, so the replay still covers the whole trip and "Before you go" does not come back. The moved return is a new trip key, so its return day asks again and the morning "Welcome back" notification fires once for it.
 5. **Notifications unchanged.** The morning "Welcome back: N plants need you" notification stays once per trip and opens Today with the card. Per-plant reminders on the day after the return are unchanged (out of this slice's scope).
 6. **Strings.** "Due since %1$s" has no full stop: it is a label under the name. Only `values/strings_away.xml` exists; there are no other locales to fill.
+7. **Amendments (back-home follow-ups).**
+   - The day after an unconfirmed return the waited plants' own water prompts stay suppressed, as Today still holds them: the "Welcome back" is the only notification. Confirmed, or once the hold ends, their prompts resume. When the "Welcome back" could not be posted, each plant's own prompt is tried as before. The day after, a held plant stays quiet even if none was posted (nothing was due on the return day), as no water prompt posts while the hold is active. Item 5's "unchanged" no longer applies to this day.
+   - The mid-trip banner's "I'm back" opens Back home only when a waited plant still needs water or the weather reached a plant (the check `returning()` uses); otherwise it ends the trip and stays on Today.
+   - Before "I'm back" every due plant is held, including one first due on the return day or the day after (it has no "Due since" line; a return with only such plants gets the card too): the card counts them all and Back home lists them all, the newly due after those that waited. No per-plant water prompt posts while the hold is active. The return notification reads "Back today? N plants are waiting." since the person may not be home yet.
+   - The dead per-day `closed` pref key is removed from `away_back` when the trip is read.
 
 ## D165. Weighings: one form for logging and editing
 
