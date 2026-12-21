@@ -1258,6 +1258,20 @@ class NotificationsTest {
     }
 
     @Test
+    fun aPlantFirstDueTheDayAfterPostsNoPromptThoughNoWelcomeBackWentOut() {
+        allow()
+        runBlocking { g.settings.clearAway() }
+        val hall = place(g, "Hall")
+        backFromThreeNights()
+        // Nothing due on the return day, so there was nothing to welcome back with.
+        assertFalse(runBlocking { g.scheduler.runBack() })
+        passDays(1)
+        val basil = plant(g, "Basil", hall)
+        runBlocking { g.scheduler.runPrompt(basil) }
+        assertEquals(0, nm.allNotifications.size)
+    }
+
+    @Test
     fun aPlantFirstDueOnTheReturnDayPostsNoPromptOfItsOwn() {
         allow()
         runBlocking { g.settings.clearAway() }
