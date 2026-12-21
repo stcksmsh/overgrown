@@ -35,8 +35,6 @@ data class Pot(
     val shape: PotShape = PotShape.STANDARD,
     val material: PotMaterial = PotMaterial.PLASTIC,
     val drainageHoles: Boolean = true,
-    val inNurseryPot: Boolean = false,
-    val rootBound: Boolean = false,
 ) {
     init {
         require(substrateVolumeL > 0) { "substrate volume must be positive" }
@@ -117,7 +115,6 @@ data class WeatherDay(
     val tMaxC: Double,
     val precipitationMm: Double,
     val meanWindMs: Double? = null,
-    val meanRelativeHumidityPct: Double? = null,
     /** Reference evapotranspiration from the provider, when it supplies one. */
     val et0Mm: Double? = null,
     val quality: WeatherQuality = WeatherQuality.FORECAST,
