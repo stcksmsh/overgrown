@@ -1202,7 +1202,7 @@ class NotificationsTest {
         }
         assertEquals(1, nm.allNotifications.size)
         val n = back()!!
-        assertEquals("Welcome back: 2 plants need you", backText(2))
+        assertEquals("Back today? 2 plants are waiting.", backText(2))
         assertEquals(backText(2), n.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
         assertEquals(Notifier.CHANNEL_PROMPTS, n.channelId)
         assertTrue(n.actions.isNullOrEmpty())

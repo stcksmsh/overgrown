@@ -531,4 +531,16 @@ class WelcomeBackCardTest {
         welcome()
         assertFalse(prefs.contains("closed"))
     }
+
+    @Test
+    fun aPlantFirstDueOnTheReturnDayIsHeldAndListedOnBackHome() {
+        garden()
+        val hall = place(g, "Hall")
+        val fern = plant("Fern", hall, LocalDate(2026, 11, 1))
+        val basil = plant("Basil", hall, TODAY)
+        trip(day(-3), TODAY)
+        val w = returning()!!
+        assertEquals(listOf(fern, basil), w.waited.map { it.plant.id })
+        assertEquals(TODAY, w.waited.last().since)
+    }
 }

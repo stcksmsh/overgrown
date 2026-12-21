@@ -136,7 +136,7 @@ class Homecoming(private val context: Context, private val graph: Graph) {
         val from = listOf(
             trip,
             plants,
-            plants.map { p -> dao.events(p.id).filter { LocalDate.parse(it.date) < trip.back } },
+            plants.map { p -> dao.events(p.id).filter { LocalDate.parse(it.date) <= trip.back } },
             placeIds.map { dao.place(it) },
             placeIds.map { dao.weather(it) },
             placeIds.map { dao.climatology(it) },
@@ -158,10 +158,10 @@ class Homecoming(private val context: Context, private val graph: Graph) {
 
     /**
      * [plant] replayed as it stood on each day of [trip] it was in the app, from the leave day, or the day it was
-     * added, to the day before the return.
+     * added, to the return day.
      *
      * It waited since the first of the last unbroken run of those days on which the planner prompted for it; not at
-     * all when the day before the return was not one.
+     * all when the return day was not one.
      *
      * Its alerts, outdoors, are those of every replayed day, so an alert the planner raises only for the day it is
      * replayed on, as waterlogging, is not missed. A cold day is the night ending on it, so cold counts from the day
@@ -174,10 +174,11 @@ class Homecoming(private val context: Context, private val graph: Graph) {
         var outdoors: PlantStatus? = null
         val alerts = ArrayList<Alert>()
         var d = trip.leave
-        while (d < trip.back) {
+        // The return day too: a plant first due then is held as one that waited, until "I'm back" (D164).
+        while (d <= trip.back) {
             val s = if (d >= start) replay(plant, d) else null
             since = if (s?.today?.isPrompt() == true) since ?: d else null
-            if (s != null && s.place.outdoor) {
+            if (s != null && s.place.outdoor && d < trip.back) {
                 if (outdoors == null) outdoors = s
                 alerts += s.alerts
             }
