@@ -1234,6 +1234,30 @@ class NotificationsTest {
     }
 
     @Test
+    fun aWaitedPlantsPromptStaysHeldTheDayAfterAnUnconfirmedReturnUntilImBack() {
+        allow()
+        runBlocking { g.settings.clearAway() }
+        val hall = place(g, "Hall")
+        val fern = oldPlant("Fern", hall)
+        val ivy = oldPlant("Ivy", hall)
+        backFromThreeNights()
+        runBlocking {
+            g.scheduler.runPrompt(fern)
+            g.scheduler.runPrompt(ivy)
+            g.scheduler.runBack()
+        }
+        app.getSystemService(NotificationManager::class.java).cancelAll()
+        // The day after, Today still holds both behind the return card: the Welcome back is the only word.
+        passDays(1)
+        runBlocking { g.scheduler.runPrompt(fern) }
+        assertNull(nm.getNotification(Notifier.promptId(fern)))
+        // Confirmed, they are due like any plant: the next prompt posts.
+        runBlocking { g.homecoming.confirm(g.homecoming.welcome()!!.trip) }
+        runBlocking { g.scheduler.runPrompt(ivy) }
+        assertTrue(nm.getNotification(Notifier.promptId(ivy)) != null)
+    }
+
+    @Test
     fun aPromptThatDidNotWaitStillPostsOnTheReturnDay() {
         allow()
         runBlocking { g.settings.clearAway() }

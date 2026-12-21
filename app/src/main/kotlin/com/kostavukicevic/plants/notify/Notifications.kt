@@ -803,10 +803,12 @@ class Scheduler(private val context: Context, private val graph: Graph) {
                 armPrompt(plantId, nextAt(today, graph.settings.reminderTime.first(), TimeZone.currentSystemDefault(), now), now)
                 return
             }
-            // Waited through a trip that ended today: told in the one "Welcome back" instead of on its own, once that
-            // is out. When it could not be posted, the plant's own prompt is tried as on any other day.
-            val trip = graph.homecoming.endedToday()
-            val waited = trip != null && graph.homecoming.waitedThrough(plantId) && (runBack() || alertPosted(backKey(trip)))
+            // Waited through a trip that ended today, or yesterday while its return is held (D164): told in the one
+            // "Welcome back" instead of on its own, once that is out. When it could not be posted, the plant's own
+            // prompt is tried as on any other day.
+            val trip = graph.homecoming.welcome()?.trip
+            val held = trip != null && (trip.back == today || graph.homecoming.returning() != null)
+            val waited = held && graph.homecoming.waitedThrough(plantId) && (runBack() || alertPosted(backKey(trip!!)))
             if (!waited && !Notifier.postPrompt(context, plantId, status.plant.name, status.today, status.reminders, graph.settings.borisVoice.first(), Texts.soilQuestion(status), status.plant.drainageHoles)) {
                 schedulePrompt(plantId, today.plus(DatePeriod(days = 1)), today)
                 return

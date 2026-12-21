@@ -68,14 +68,14 @@ class Homecoming(private val context: Context, private val graph: Graph) {
 
     /**
      * "I'm back" while away: the trip ends now, kept first so it can still be told about, and is confirmed, as the
-     * person just said so. True when there is anything to show on Back home.
+     * person just said so. True when there is anything to show on Back home: a plant that still needs water, or weather.
      */
     suspend fun imBack(): Boolean {
         trip()
         graph.garden.endAway()
         val w = welcome() ?: return false
         confirm(w.trip)
-        return w.waited.isNotEmpty() || w.weather.isNotEmpty()
+        return w.weather.isNotEmpty() || waiting(w.trip).isNotEmpty()
     }
 
     /** The trip whose return day is today, if any. One of no nights, ended by "I'm back" on its leave day, is none. */
@@ -107,9 +107,9 @@ class Homecoming(private val context: Context, private val graph: Graph) {
     /** "I'm back" on [trip]'s return: Today shows the plants that waited as any due plant from now on. */
     fun confirm(trip: AwayPeriod) = prefs.edit { putString(CONFIRMED, key(trip)) }
 
-    /** Whether [plantId] waited through the trip that ended today. */
+    /** Whether [plantId] waited through the trip that ended today, or yesterday while its return is still held. */
     suspend fun waitedThrough(plantId: Long): Boolean {
-        val trip = endedToday() ?: return false
+        val trip = welcome()?.trip ?: return false
         return replayed(trip).waited.keys.any { it.id == plantId }
     }
 
@@ -199,6 +199,8 @@ class Homecoming(private val context: Context, private val graph: Graph) {
     }
 
     private fun kept(): AwayPeriod? {
+        // Written by an earlier version and never read since.
+        if (prefs.contains(CLOSED)) prefs.edit { remove(CLOSED) }
         val parts = prefs.getString(TRIP, null)?.split('|') ?: return null
         val leave = parts.getOrNull(0)?.let { LocalDate.Formats.ISO.parseOrNull(it) }
         val back = parts.getOrNull(1)?.let { LocalDate.Formats.ISO.parseOrNull(it) }
@@ -211,6 +213,7 @@ class Homecoming(private val context: Context, private val graph: Graph) {
         private const val PREFS = "away_back"
         private const val TRIP = "trip"
         private const val CONFIRMED = "confirmed"
+        private const val CLOSED = "closed"
         fun key(trip: AwayPeriod) = "${trip.leave}|${trip.back}"
     }
 }

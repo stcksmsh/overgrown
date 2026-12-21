@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.kostavukicevic.plants.ui
 
+import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
@@ -36,6 +37,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.daysUntil
 import kotlinx.datetime.plus
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -506,5 +508,27 @@ class WelcomeBackCardTest {
         trip(day(-3), TODAY)
         trip(day(-3), day(2))
         assertNull(welcome())
+    }
+
+    @Test
+    fun imBackWithEveryWaitedPlantAlreadyAnsweredEndsTheTripWithoutBackHome() {
+        garden()
+        val fern = plant("Fern", place(g, "Hall"), LocalDate(2026, 11, 1))
+        trip(day(-2), day(2))
+        runBlocking { g.garden.watered(fern, ranOutOfBottom = true) }
+        assertFalse(runBlocking { g.homecoming.imBack() })
+        assertNull(stored())
+        assertNull(returning())
+    }
+
+    @Test
+    fun theDeadClosedKeyIsRemovedWhenTheTripIsRead() {
+        garden()
+        plant("Fern", place(g, "Hall"), LocalDate(2026, 11, 1))
+        trip(day(-3), TODAY)
+        val prefs = compose.activity.getSharedPreferences("away_back", Context.MODE_PRIVATE)
+        prefs.edit().putBoolean("closed", true).commit()
+        welcome()
+        assertFalse(prefs.contains("closed"))
     }
 }
