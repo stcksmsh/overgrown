@@ -356,10 +356,10 @@ object Notifier {
     /** Takes down the "Before you go" notification, once its trip has ended or been replaced. */
     fun cancelBefore(c: Context) = NotificationManagerCompat.from(c).cancel(BEFORE_TAG, 0)
 
-    /** The "Welcome back" notification is tagged, so its id never meets another's. */
+    /** The "Back today?" notification is tagged, so its id never meets another's. */
     const val BACK_TAG = "back"
 
-    /** On a trip's return morning, in place of the prompts that waited: "Welcome back: 2 plants need you". Opens Today. */
+    /** On a trip's return morning, in place of the prompts that waited: "Back today? 2 plants are waiting." Opens Today. */
     fun postBack(c: Context, plants: Int): Boolean {
         if (!allowed(c)) return false
         val text = c.resources.getQuantityString(R.plurals.back_notify, plants, plants)
@@ -371,6 +371,8 @@ object Notifier {
             .build()
         return post(c, 0, n, BACK_TAG)
     }
+
+    fun cancelBack(c: Context) = NotificationManagerCompat.from(c).cancel(BACK_TAG, 0)
 
     /** The person can revoke the permission at any moment; a missed reminder is better than a crash. */
     private fun post(c: Context, id: Int, n: android.app.Notification, tag: String? = null): Boolean {
@@ -630,8 +632,8 @@ class Scheduler(private val context: Context, private val graph: Graph) {
     }
 
     /**
-     * "Welcome back", once per trip: at the reminder time on the return day, or now when that has passed on it.
-     * Whether any plant waited is checked when it runs. The record of other trips is forgotten.
+     * "Back today?", once per trip: at the reminder time on the return day, or now when that has passed on it.
+     * Whether any plant is waiting is checked when it runs. The record of other trips is forgotten.
      */
     private suspend fun scheduleBack(now: Instant, zone: TimeZone) {
         val trip = graph.homecoming.trip()
@@ -643,11 +645,11 @@ class Scheduler(private val context: Context, private val graph: Graph) {
         enqueue("back", at - now, workDataOf(NotifyWorker.KIND to NotifyWorker.KIND_BACK))
     }
 
-    /** Posts "Welcome back" on the return day of a trip that plants waited through, unless it was posted for that trip. */
+    /** Posts "Back today?" on a trip's return day if plants are waiting, unless posted for that trip or "I'm back" was said. */
     suspend fun runBack(): Boolean {
         val trip = graph.homecoming.endedToday() ?: return false
         val key = backKey(trip)
-        if (alertPosted(key)) return false
+        if (alertPosted(key) || graph.homecoming.confirmed(trip)) return false
         val plants = graph.homecoming.waiting(trip).size
         if (plants == 0) return false
         // Checked, posted and recorded as one step: the prompt jobs of that morning call this too.
@@ -803,17 +805,19 @@ class Scheduler(private val context: Context, private val graph: Graph) {
                 armPrompt(plantId, nextAt(today, graph.settings.reminderTime.first(), TimeZone.currentSystemDefault(), now), now)
                 return
             }
-            // Waited through a trip that ended today: told in the one "Welcome back" instead of on its own, once that
-            // is out. When it could not be posted, the plant's own prompt is tried as on any other day.
-            val trip = graph.homecoming.endedToday()
-            val waited = trip != null && graph.homecoming.waitedThrough(plantId) && (runBack() || alertPosted(backKey(trip)))
-            if (!waited && !Notifier.postPrompt(context, plantId, status.plant.name, status.today, status.reminders, graph.settings.borisVoice.first(), Texts.soilQuestion(status), status.plant.drainageHoles)) {
+            // Held for a return (D164): told in the one "Back today?" instead of on its own, once that is out. When it
+            // could not be posted, the plant's own prompt is tried as on any other day. The day after, a held plant
+            // stays quiet even if none was ever posted, as when nothing was due on the return day.
+            val back = graph.homecoming.returning()
+            val held = back != null && back.waited.any { it.plant.id == plantId } &&
+                (back.trip.back < today || runBack() || alertPosted(backKey(back.trip)))
+            if (!held && !Notifier.postPrompt(context, plantId, status.plant.name, status.today, status.reminders, graph.settings.borisVoice.first(), Texts.soilQuestion(status), status.plant.drainageHoles)) {
                 schedulePrompt(plantId, today.plus(DatePeriod(days = 1)), today)
                 return
             }
             markPromptPosted(plantId, today)
-            // A "Welcome back" does not carry the reminders, so their own job still posts them.
-            if (!waited && status.reminders.isNotEmpty()) markAlertPosted(remindersKey(plantId, today))
+            // "Back today?" does not carry the reminders: unmarked, a later prompt or reminder job still posts them.
+            if (!held && status.reminders.isNotEmpty()) markAlertPosted(remindersKey(plantId, today))
         }
         schedulePrompt(plantId, today, today)
     }

@@ -122,6 +122,8 @@ class AwayTest {
     fun onTheMorningOfTheReturnDayTheTripHasEnded() {
         garden("10:00")
         runBlocking { g.settings.setAway(AwayPeriod(LocalDate(2026, 11, 20), LocalDate(2026, 11, 24))) }
+        // All watered, so no return card stands in for the banner (WelcomeBackCardTest has that).
+        runBlocking { g.dao.allPlants().forEach { g.garden.watered(it.id, ranOutOfBottom = true) } }
         showToday()
         waitFor(s(R.string.away_going))
         compose.onNodeWithText(s(R.string.away_im_back)).assertDoesNotExist()

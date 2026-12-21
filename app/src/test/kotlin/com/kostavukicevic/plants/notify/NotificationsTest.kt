@@ -1202,7 +1202,7 @@ class NotificationsTest {
         }
         assertEquals(1, nm.allNotifications.size)
         val n = back()!!
-        assertEquals("Welcome back: 2 plants need you", backText(2))
+        assertEquals("Back today? 2 plants are waiting.", backText(2))
         assertEquals(backText(2), n.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
         assertEquals(Notifier.CHANNEL_PROMPTS, n.channelId)
         assertTrue(n.actions.isNullOrEmpty())
@@ -1234,22 +1234,133 @@ class NotificationsTest {
     }
 
     @Test
-    fun aPromptThatDidNotWaitStillPostsOnTheReturnDay() {
+    fun aWaitedPlantsPromptStaysHeldTheDayAfterAnUnconfirmedReturnUntilImBack() {
+        allow()
+        runBlocking { g.settings.clearAway() }
+        val hall = place(g, "Hall")
+        val fern = oldPlant("Fern", hall)
+        val ivy = oldPlant("Ivy", hall)
+        backFromThreeNights()
+        runBlocking {
+            g.scheduler.runPrompt(fern)
+            g.scheduler.runPrompt(ivy)
+            g.scheduler.runBack()
+        }
+        app.getSystemService(NotificationManager::class.java).cancelAll()
+        // The day after, Today still holds both behind the return card: the Welcome back is the only word.
+        passDays(1)
+        runBlocking { g.scheduler.runPrompt(fern) }
+        assertNull(nm.getNotification(Notifier.promptId(fern)))
+        // Confirmed, they are due like any plant: the next prompt posts.
+        runBlocking { g.homecoming.confirm(g.homecoming.welcome()!!.trip) }
+        runBlocking { g.scheduler.runPrompt(ivy) }
+        assertTrue(nm.getNotification(Notifier.promptId(ivy)) != null)
+    }
+
+    @Test
+    fun aPlantFirstDueTheDayAfterPostsNoPromptThoughNoWelcomeBackWentOut() {
+        allow()
+        runBlocking { g.settings.clearAway() }
+        val hall = place(g, "Hall")
+        backFromThreeNights()
+        // Nothing due on the return day, so there was nothing to welcome back with.
+        assertFalse(runBlocking { g.scheduler.runBack() })
+        passDays(1)
+        val basil = plant(g, "Basil", hall)
+        runBlocking { g.scheduler.runPrompt(basil) }
+        assertEquals(0, nm.allNotifications.size)
+    }
+
+    @Test
+    fun aPlantFirstDueOnTheReturnDayPostsNoPromptOfItsOwn() {
         allow()
         runBlocking { g.settings.clearAway() }
         val hall = place(g, "Hall")
         val fern = oldPlant("Fern", hall)
         backFromThreeNights()
-        // Added today, so its prompt never fell on a day away.
+        // Added today, so its prompt never fell on a day away, but nothing asks before "I'm back" (D164).
         val basil = plant(g, "Basil", hall)
         assertTrue(runBlocking { g.garden.status(basil) }!!.today.isPrompt())
         runBlocking {
             g.scheduler.runPrompt(fern)
             g.scheduler.runPrompt(basil)
         }
-        assertEquals(backText(1), back()!!.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
-        assertTrue(nm.getNotification(Notifier.promptId(basil)) != null)
-        assertEquals(2, nm.allNotifications.size)
+        assertEquals(backText(2), back()!!.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
+        assertNull(nm.getNotification(Notifier.promptId(basil)))
+        assertEquals(1, nm.allNotifications.size)
+    }
+
+    @Test
+    fun imBackOnTheCardBeforeTheReturnNotificationLeavesEachPlantItsOwnPrompt() {
+        allow()
+        runBlocking { g.settings.clearAway() }
+        val fern = oldPlant("Fern", place(g, "Hall"))
+        backFromThreeNights()
+        runBlocking {
+            g.homecoming.confirm(g.homecoming.welcome()!!.trip)
+            // The job armed before the tap.
+            assertFalse(g.scheduler.runBack())
+            g.scheduler.runPrompt(fern)
+        }
+        assertNull(back())
+        assertTrue(nm.getNotification(Notifier.promptId(fern)) != null)
+    }
+
+    @Test
+    fun imBackMidTripAfterTheReminderTimePostsNoReturnNotification() {
+        allow()
+        runBlocking { g.settings.clearAway() }
+        val fern = oldPlant("Fern", place(g, "Hall"))
+        runBlocking {
+            g.settings.setReminderTime(hoursAgo(1))
+            g.garden.setAway(AwayPeriod(day(-2), day(2)))
+            g.scheduler.reschedule()
+            g.homecoming.imBack()
+            g.scheduler.reschedule()
+            assertFalse(g.scheduler.runBack())
+            g.scheduler.runPrompt(fern)
+        }
+        assertNull(back())
+        assertTrue(nm.getNotification(Notifier.promptId(fern)) != null)
+    }
+
+    @Test
+    fun imBackTakesDownTheReturnNotification() {
+        allow()
+        runBlocking { g.settings.clearAway() }
+        oldPlant("Fern", place(g, "Hall"))
+        backFromThreeNights()
+        assertTrue(runBlocking { g.scheduler.runBack() })
+        back()!!
+        runBlocking { g.homecoming.confirm(g.homecoming.welcome()!!.trip) }
+        assertNull(back())
+    }
+
+    @Test
+    fun aHeldPlantsFeedOrRepotReminderStaysQuietAndComesOnceTheHoldIsConfirmed() {
+        allow()
+        runBlocking { g.settings.clearAway() }
+        val shipped: () -> com.kostavukicevic.plants.caredb.CareDb? = { g.careDb }
+        Garden::class.java.getDeclaredField("careDb").apply { isAccessible = true }.set(g.garden, shipped)
+        // Acquired long ago, so the orchid archetype's repot is due, and never watered.
+        val orchid = runBlocking {
+            g.dao.upsertPlant(
+                PlantEntity(name = "Orchid", placeId = place(g, "Hall"), archetypeId = "indoor-epiphytic-orchid", canopyWidthCm = 20.0, potVolumeL = 1.0, acquiredOn = "2020-01-01", addedOn = day(-30).toString()),
+            )
+        }
+        backFromThreeNights()
+        runBlocking {
+            g.scheduler.runPrompt(orchid)
+            g.scheduler.runReminder(orchid, g.garden.today())
+        }
+        // Held: the return notification is the only one.
+        assertEquals(1, nm.allNotifications.size)
+        runBlocking { g.homecoming.confirm(g.homecoming.welcome()!!.trip) }
+        app.getSystemService(NotificationManager::class.java).cancelAll()
+        passDays(1)
+        runBlocking { g.scheduler.runPrompt(orchid) }
+        assertTrue(nm.getNotification(Notifier.promptId(orchid)) != null)
+        assertTrue(g.scheduler.alertPosted(Scheduler.remindersKey(orchid, runBlocking { g.garden.today() })))
     }
 
     @Test

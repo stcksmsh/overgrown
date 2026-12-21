@@ -24,11 +24,11 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.daysUntil
 import kotlinx.datetime.plus
 
-/** A plant whose watering prompt fell due on a day away and waited for the return: due since [since]. */
+/** A plant held for the return: due since [since], a day away, or for one that did not wait, today. */
 data class Waited(val plant: PlantEntity, val since: LocalDate)
 
 /**
- * What happened during [trip], which ended today: the plants that [waited], longest first, and the [weather] alert
+ * What happened during [trip], which ended today: the plants that [waited] or are due now, longest first, and the [weather] alert
  * events that fell on its days outdoors.
  */
 data class WelcomeBack(val trip: AwayPeriod, val waited: List<Waited>, val weather: List<AlertEvent>) {
@@ -36,7 +36,7 @@ data class WelcomeBack(val trip: AwayPeriod, val waited: List<Waited>, val weath
 }
 
 /**
- * The trip just ended, for "Welcome back". The stored trip is removed on the morning of its return day or by
+ * The trip just ended, for the return card and Back home. The stored trip is removed on the morning of its return day or by
  * "I'm back" (D95), so a copy is kept here, in app-private preferences that are never exported, until the end of the
  * day after its return, the last day the return still waits for "I'm back" (D164). A new trip replaces it.
  */
@@ -68,14 +68,14 @@ class Homecoming(private val context: Context, private val graph: Graph) {
 
     /**
      * "I'm back" while away: the trip ends now, kept first so it can still be told about, and is confirmed, as the
-     * person just said so. True when there is anything to show on Back home.
+     * person just said so. True when there is anything to show on Back home: a plant that needs water, or weather.
      */
     suspend fun imBack(): Boolean {
         trip()
         graph.garden.endAway()
-        val w = welcome() ?: return false
+        val (w, due) = read() ?: return false
         confirm(w.trip)
-        return w.waited.isNotEmpty() || w.weather.isNotEmpty()
+        return w.weather.isNotEmpty() || due
     }
 
     /** The trip whose return day is today, if any. One of no nights, ended by "I'm back" on its leave day, is none. */
@@ -85,37 +85,49 @@ class Homecoming(private val context: Context, private val graph: Graph) {
      * What happened during the trip that ended today, or yesterday, the day after its return, while no other trip is
      * stored: Back home lists it. Null on any other day.
      */
-    suspend fun welcome(): WelcomeBack? {
+    suspend fun welcome(): WelcomeBack? = read()?.first
+
+    /** [welcome], and whether any of its plants needs water today. */
+    private suspend fun read(): Pair<WelcomeBack, Boolean>? {
         val trip = endedToday() ?: kept()?.takeIf { graph.garden.away() == null && it.back.plus(DatePeriod(days = 1)) == graph.garden.today() }
             ?: return null
         val r = replayed(trip)
-        val waited = r.waited.map { (p, since) -> Waited(p, since) }.sortedWith(compareBy({ it.since }, { it.plant.name }, { it.plant.id }))
-        return WelcomeBack(trip, waited, r.weather)
+        // Due now without having waited, first due on the return day or after: held and listed with the rest (D164).
+        val today = graph.garden.today()
+        val due = waiting(trip)
+        val newly = due.filter { p -> r.waited.keys.none { it.id == p.id } }.map { Waited(it, today) }
+        val waited = (r.waited.map { (p, since) -> Waited(p, since) } + newly).sortedWith(compareBy({ it.since }, { it.plant.name }, { it.plant.id }))
+        return WelcomeBack(trip, waited, r.weather) to due.isNotEmpty()
     }
 
     /**
-     * The return still waiting for "I'm back" (D164): [welcome] until it is confirmed, while a plant that waited still
-     * needs water or the weather reached a plant. Until then Today holds the plants that waited. Null when nothing
-     * waited, so such a trip ends without a word.
+     * The return still waiting for "I'm back" (D164): [welcome] until it is confirmed, while a plant needs water or
+     * the weather reached a plant. Until then Today holds every plant that needs water. Null when there is neither,
+     * so such a trip ends without a word.
      */
     suspend fun returning(): WelcomeBack? {
-        val w = welcome() ?: return null
-        if (prefs.getString(CONFIRMED, null) == key(w.trip)) return null
-        return w.takeIf { it.weather.isNotEmpty() || waiting(it.trip).isNotEmpty() }
+        val (w, due) = read() ?: return null
+        if (confirmed(w.trip)) return null
+        return w.takeIf { it.weather.isNotEmpty() || due }
     }
 
-    /** "I'm back" on [trip]'s return: Today shows the plants that waited as any due plant from now on. */
-    fun confirm(trip: AwayPeriod) = prefs.edit { putString(CONFIRMED, key(trip)) }
-
-    /** Whether [plantId] waited through the trip that ended today. */
-    suspend fun waitedThrough(plantId: Long): Boolean {
-        val trip = endedToday() ?: return false
-        return replayed(trip).waited.keys.any { it.id == plantId }
+    /**
+     * "I'm back" on [trip]'s return: nothing is held from now on, and the return notification, if shown, comes down.
+     */
+    fun confirm(trip: AwayPeriod) {
+        prefs.edit { putString(CONFIRMED, key(trip)) }
+        Notifier.cancelBack(context)
     }
 
-    /** The plants that waited through [trip] and still need watering today. */
-    suspend fun waiting(trip: AwayPeriod): List<PlantEntity> =
-        replayed(trip).waited.keys.filter { p -> graph.garden.status(p.id)?.today?.isPrompt() == true }
+    /** Whether the person has said they are back from [trip]. */
+    fun confirmed(trip: AwayPeriod) = prefs.getString(CONFIRMED, null) == key(trip)
+
+    /** The plants that need watering today: those that waited through [trip], then any other. */
+    suspend fun waiting(trip: AwayPeriod): List<PlantEntity> {
+        val waited = replayed(trip).waited.keys
+        val others = graph.dao.allPlants().filter { p -> waited.none { it.id == p.id } }
+        return (waited + others).filter { p -> graph.garden.status(p.id)?.today?.isPrompt() == true }
+    }
 
     /** What the days of a trip came to: each plant that waited, with the day it waited from, and the weather. */
     private class Replayed(val waited: Map<PlantEntity, LocalDate>, val weather: List<AlertEvent>)
@@ -199,6 +211,8 @@ class Homecoming(private val context: Context, private val graph: Graph) {
     }
 
     private fun kept(): AwayPeriod? {
+        // Written by an earlier version and never read since.
+        if (prefs.contains(CLOSED)) prefs.edit { remove(CLOSED) }
         val parts = prefs.getString(TRIP, null)?.split('|') ?: return null
         val leave = parts.getOrNull(0)?.let { LocalDate.Formats.ISO.parseOrNull(it) }
         val back = parts.getOrNull(1)?.let { LocalDate.Formats.ISO.parseOrNull(it) }
@@ -211,6 +225,7 @@ class Homecoming(private val context: Context, private val graph: Graph) {
         private const val PREFS = "away_back"
         private const val TRIP = "trip"
         private const val CONFIRMED = "confirmed"
+        private const val CLOSED = "closed"
         fun key(trip: AwayPeriod) = "${trip.leave}|${trip.back}"
     }
 }

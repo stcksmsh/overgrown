@@ -129,7 +129,7 @@ internal fun homeTap(top: HomeAsk): HomeTap = when (top) {
 
 /**
  * One home screen (D128): Boris on top, the asks under him, every other
- * plant as a tile. [notices] (welcome back, away, before you go, reminders
+ * plant as a tile. [notices] (away, before you go, reminders
  * off) sit under Boris; [prompts] (bring in, take out) sit right under the
  * alerts they answer and above the water and soil asks (D110). While a trip
  * pauses today, until [back], the water and soil asks give way to
@@ -138,8 +138,8 @@ internal fun homeTap(top: HomeAsk): HomeTap = when (top) {
  * [beforeYouGo] lists are not waiting, as that card already asks for them;
  * their tiles point at it. In Boris's voice his pose follows the day (D149) from the alerts, the trip, what is
  * due and [answers]; while he moves he hops after Watered and after the last answer of the day. On the return from
- * a trip, until "I'm back" ([returning], D164), [ReturnCard] takes Boris's place on top and the plants that waited
- * are held as while away: no card, their tiles say they wait.
+ * a trip, until "I'm back" ([returning], D164), [ReturnCard] takes Boris's place on top and every plant that needs water
+ * is held as while away: no card, their tiles say they wait.
  */
 @Composable
 internal fun HomeContent(

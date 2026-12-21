@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.kostavukicevic.plants.ui
 
+import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
@@ -36,6 +37,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.daysUntil
 import kotlinx.datetime.plus
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -367,9 +369,10 @@ class WelcomeBackCardTest {
     @Test
     fun withNothingWaitingTheTripEndsWithoutACard() {
         garden()
-        // Added today, so it did not wait.
-        plant("Fern", place(g, "Hall"), TODAY)
+        // Added and watered today: it did not wait and does not need anyone.
+        val fern = plant("Fern", place(g, "Hall"), TODAY)
         trip(day(-3), TODAY)
+        runBlocking { g.garden.watered(fern, ranOutOfBottom = true) }
         assertNull(returning())
         showToday()
         waitFor("Fern")
@@ -394,7 +397,7 @@ class WelcomeBackCardTest {
     @Test
     fun theDayRollingOverToTheNextReturnReplaysThatTrip() {
         val (fern, _) = backFromThreeNights()
-        assertTrue(runBlocking { g.homecoming.waitedThrough(fern) })
+        assertTrue(welcome()!!.waited.any { it.plant.id == fern && it.since < TODAY })
         // Away again from today for one night: tomorrow the fern has waited since today, not since Saturday.
         trip(TODAY, day(1))
         now = PLANT_TEST_NOW + 1.days
@@ -506,5 +509,55 @@ class WelcomeBackCardTest {
         trip(day(-3), TODAY)
         trip(day(-3), day(2))
         assertNull(welcome())
+    }
+
+    @Test
+    fun imBackWithEveryWaitedPlantAlreadyAnsweredEndsTheTripWithoutBackHome() {
+        garden()
+        val fern = plant("Fern", place(g, "Hall"), LocalDate(2026, 11, 1))
+        trip(day(-2), day(2))
+        runBlocking { g.garden.watered(fern, ranOutOfBottom = true) }
+        assertFalse(runBlocking { g.homecoming.imBack() })
+        assertNull(stored())
+        assertNull(returning())
+    }
+
+    @Test
+    fun theDeadClosedKeyIsRemovedWhenTheTripIsRead() {
+        garden()
+        plant("Fern", place(g, "Hall"), LocalDate(2026, 11, 1))
+        trip(day(-3), TODAY)
+        val prefs = compose.activity.getSharedPreferences("away_back", Context.MODE_PRIVATE)
+        prefs.edit().putBoolean("closed", true).commit()
+        welcome()
+        assertFalse(prefs.contains("closed"))
+    }
+
+    @Test
+    fun aPlantFirstDueOnTheReturnDayIsHeldAndListedOnBackHome() {
+        backFromThreeNights()
+        // Added today, so its prompt never fell on a day away.
+        plant("Basil", place(g, "Hall"), TODAY)
+        showToday()
+        waitFor(need(3))
+        assertNoPlantCard()
+        assertEquals(3, count(s(R.string.tile_waits)))
+        tap(s(R.string.away_im_back))
+        compose.waitUntil(10_000) { page == Page.BACK_HOME }
+        waitFor(s(R.string.back_done))
+        waitFor("Basil")
+        assertTrue(top("Ivy") < top("Basil"))
+        // It did not wait, so it says nothing of since when.
+        assertEquals(1, count(s(R.string.back_due_since, "Sat")))
+        assertEquals(1, count(s(R.string.back_due_since, "Mon")))
+        assertEquals(2, compose.onAllNodes(hasText(s(R.string.back_due_since, ""), substring = true)).fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun aPlantFirstDueTheDayAfterAnUnconfirmedReturnIsHeldToo() {
+        backFromThreeNights()
+        now += 1.days
+        val basil = plant("Basil", place(g, "Hall"), day(1))
+        assertTrue(returning()!!.waited.any { it.plant.id == basil })
     }
 }
