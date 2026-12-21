@@ -122,9 +122,11 @@ class AwayTest {
     fun onTheMorningOfTheReturnDayTheTripHasEnded() {
         garden("10:00")
         runBlocking { g.settings.setAway(AwayPeriod(LocalDate(2026, 11, 20), LocalDate(2026, 11, 24))) }
+        // All watered, so no return card stands in for the banner (WelcomeBackCardTest has that).
+        runBlocking { g.dao.allPlants().forEach { g.garden.watered(it.id, ranOutOfBottom = true) } }
         showToday()
-        // The fern is due, so the return card asks first (D164); the trip itself is over.
-        waitFor(compose.activity.resources.getQuantityString(R.plurals.back_title, 4, 4))
+        waitFor(s(R.string.away_going))
+        compose.onNodeWithText(s(R.string.away_im_back)).assertDoesNotExist()
         waitStored(null)
         assertNull(runBlocking { g.garden.away() })
     }
