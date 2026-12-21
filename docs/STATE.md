@@ -19,7 +19,7 @@ Handover for the next coordinator. Read this, then run `nonslop status` in BOTH 
 
 ## Done (this round)
 
-Everything up to #255 is merged; the PRs and DECISIONS (D107-D166) hold the details. 21 Dec: #251 and #254 Back home (D164), #253 one weighing form (D165), #255 owner-approved pet toxicity (D166). Beta APK 95fec16 sent to the owner.
+The PRs merged up to #255 and DECISIONS (D107-D166) hold the details; #174 (parked) and #202 (strip attribution, workflow file, waits on the owner) are still open. 21 Dec: #251 and #254 Back home (D164), #253 one weighing form (D165), #255 owner-approved pet toxicity (D166). Beta APK 95fec16 sent to the owner.
 
 ## Translations
 
@@ -37,13 +37,14 @@ Everything up to #255 is merged; the PRs and DECISIONS (D107-D166) hold the deta
 Owner 20 Dec: work autonomously as long as possible; app fully polished; only engine-tuning data points left missing. Done since: all Boris poses and wiring (#223, #226-#228, #233), polish audit (#238-#245), seasonal light (#212, #217), spring learning (#220, #221), pot capacity (#218), away and Back home (#210, #225, #251). Details are in the PRs and D134-D165. 
 
 - Engine learning: a generic "Dry" before the first watering pushes K too far; one BONE_DRY finger answer empties the estimate although the finger feels only the top of the pot; "OK" at bone dry; wet-pot use rate (#174); the small-pot dry-fraction gap (EVENLY_MOIST dry point); the cold-side warmth slope is a PRIOR. Idea from the owner (18 Dec): a per-plant safe margin in days of slack, not a fixed k. A slice follows from the investigation's report.
-- WFO matching returned 403 on 21 Dec, so name rows for hardy perennials are blocked and that archetype is unreachable in the app. Retry; never fill ids from memory.
-- Small minors: #254: D164 point 7 says "waited plant" where the code opens Back home for any due plant, `runBack` reads `confirmed()` before `waiting()` and outside POSTED_LOCK (narrow race with "I'm back"), no test for a feed or repot reminder when the hold expires unconfirmed; event_back_out(_boris) still say "or be uncovered"; New spot form still asks "the spot"; save-then-broughtIn is not atomic; hop: lastAsked is not cleared on a day change; "Later…" chip stays tappable; RanOutScreenshotTest does not scale the dialog; #250 temp file not deleted in finally; #182: no Garden test that outlook sets `strong`, stripFrost derives its word from the event string. Unverified whether done: Other-name indoor preset.
+- q-engine-defaults (question audit): `inNurseryPot`, `rootBound` and `meanRelativeHumidityPct` are declared but never read; `LIGHT_LOW_MIN_LUX` is unused; `FROST_HOLD_MIN_C` is 1.0 while `FROST_ALERT_C` is 2.0; no input-sensitivity test. Also check what is left of q-soil-scale after #222. List in `.claude/tmp/c31/question-audit.md` (laptop).
+- WFO matching returned 403 on 21 Dec, so name rows for hardy perennials (and heather, which has too few sources) are blocked. The archetype itself is reachable through the "Hosta or daylily" look (#235). Retry; never fill ids from memory.
+- Small minors: #254: D164 point 7 says "waited plant" where the code opens Back home for any due plant, `runBack` reads `confirmed()` before `waiting()` and outside POSTED_LOCK (narrow race with "I'm back"), no test for a feed or repot reminder when the hold expires unconfirmed; event_back_out(_boris) still say "or be uncovered"; New spot form still asks "the spot"; save-then-broughtIn is not atomic; hop: lastAsked is not cleared on a day change; "Later…" chip stays tappable; RanOutScreenshotTest does not scale the dialog; #250 temp file not deleted in finally; #182: no Garden test that outlook sets `strong`, stripFrost derives its word from the event string.
 - Growth prompt is a 1.0 item (D115). "Send feedback" waits on the owner's contact address. Website animation v2 is live; the `claude/website-*` branches have no PR on purpose.
 
 The owner's order (D114, D116). Each PR: laptop build (re-record goldens via the `laptop-record` label), fresh review, then merge.
 
-3. Data, toxicity first (planner item 5, D114): hardy herbaceous perennial archetype and 11 species. V1 species-coverage research pass, no build, can run alongside (D116).
+3. Data: ten of the eleven D114 species and the hardy perennial archetype shipped (#234, #235); heather is open. V1 species-coverage research pass, no build, can run alongside (D116).
 4. Launch: Play closed test, then Play and F-Droid production (planner item 8, D114, D115).
 5. Evenly-moist indoor use: a fern-type pot is under-predicted about 3x when wet; wait for more weighings.
 6. The old items. Data docs: D20 rosemary -3.8 stays; D17/PIPELINE WFO-synonym tie, P171 genus names. outdoor-hardy-flowering-shrub min_temp_c still null. Pelargonium 55 F line is generic (data D22). Polish backlog `.claude/tmp/c26/backlog-open.md`. Owner report 4: a walk-through of add-plant and the daily check-in with captures.
@@ -67,7 +68,7 @@ Ask timing (D130): keep today's ask margin k = 1.0. In the sim, later asks do no
 - `nonslop clean` cannot remove worktrees with the submodule: check status and upstream, then `git worktree remove --force`.
 - Draft decision numbers in cloud PR bodies collide: match the numbers the merged code comments cite (`git grep 'D11[0-9]' -- '*.kt'`).
 - Laptop full runs with `--rerun-tasks`: `MigrationTest` sometimes hits its 1 min runTest timeout under load; rerun with `--continue` and no `--rerun-tasks` (passed app tests stay UP-TO-DATE).
-- App unit tests can hang (no output) when the foss and play test tasks run together; alone the suite takes 2 min. #172 adds a 25 min timeout and STARTED lines: read them to name the test. Wrap every gradle run in `flock /tmp/heavy-build.lock` (other coordinators share the laptop).
+- App unit tests can hang (no output) when the foss and play test tasks run together; alone the suite takes 2 min. #172 adds a 25 min timeout and STARTED lines: read them to name the test.
 - CI runs only on push to main and workflow_dispatch: dispatch it on a PR branch (`gh workflow run CI -R stcksmsh/overgrown --ref <branch>`) before merging, and after each merge watch the main run to the end (`gh run watch <id> --exit-status`). Run `gh pr merge -R stcksmsh/overgrown` from the app checkout as a single command; `gh pr ready` separately.
 - Worktrees need `git submodule update --init`, `ANDROID_HOME=~/Android/Sdk` and local.properties. `nonslop slice new` parses parentheses in Scope lines as paths.
 - `gradle build` does not regenerate docs/reports: run `:engine-sim:archetypeReport :engine-sim:simReport`. The archetype report records the data commit and species table: every data pin changes it.
@@ -75,4 +76,4 @@ Ask timing (D130): keep today's ask margin k = 1.0. In the sim, later asks do no
 - Name rows inherit archetype cold fields: a frost-tender plant must not map to a hardy archetype. Data worktrees of names-batch-5/6 hold staged name rows never pushed (acer-palmatum, hatiora, abutilon, amelanchier, lonicera, plectranthus, citrus-aurantiifolia, edits to a few others): check whether they were dropped on purpose before removing.
 - App tests depend on fixture plants being due on a given day: an engine change can fail them; change test inputs, never assertions, and re-record only the goldens whose numbers changed.
 - Screenshot harnesses must wrap content in Surface(color = ground) or text without an explicit colour renders black (PR #154).
-- The owner has limited usage: one slice at a time; builders that hit the usage limit are resumed after the reset, not re-dispatched.
+- The owner has limited usage: at most three slices in flight, fewer when work overlaps; builders that hit the usage limit are resumed after the reset, not re-dispatched.
