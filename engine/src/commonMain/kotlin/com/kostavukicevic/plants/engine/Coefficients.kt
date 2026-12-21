@@ -207,7 +207,6 @@ object Coefficients {
      * https://extension.umd.edu/resource/natural-lighting-indoor-plants):
      * low 270-1080, medium 1080-5400, high 5400-10 800, direct above 10 800 lux.
      */
-    const val LIGHT_LOW_MIN_LUX = 270.0
     const val LIGHT_MEDIUM_MIN_LUX = 1080.0
     const val LIGHT_HIGH_MIN_LUX = 5400.0
     const val LIGHT_DIRECT_MIN_LUX = 10_800.0
@@ -310,7 +309,10 @@ object Coefficients {
 
     // ---- Winter and alert rules ---------------------------------------------------------
 
-    /** PRIOR: never "water now" when the coming night's minimum is at or below this. */
+    /**
+     * PRIOR: never "water now" when the coming night's minimum is at or below this.
+     * Lower than [FROST_ALERT_C] on purpose: this only keeps freshly wetted soil from freezing tonight (D167).
+     */
     const val FROST_HOLD_MIN_C = 1.0
 
     /**
@@ -344,6 +346,7 @@ object Coefficients {
      * air temperature at 2 m; on clear, still nights leaves and pots cool below the air, so frost can reach a
      * plant while the forecast minimum is still a little above 0 degC. A missed frost kills a tender plant; a
      * spurious alert costs a tap.
+     * Higher than [FROST_HOLD_MIN_C] on purpose: this warns early about tender leaves (D167).
      */
     const val FROST_ALERT_C = 2.0
 

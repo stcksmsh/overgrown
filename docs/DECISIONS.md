@@ -1533,6 +1533,16 @@ The overgrown-data pin moves from dfbaa4d to 7b10e9c (data D27, PRs #39 and #40)
 
 Every other pet category of these species stays unknown, and so does every category not reviewed before; the app never says "safe". Only toxicity changed in the data, so no schedule moves.
 
+## D167. Engine inputs: nothing declared that the engine ignores
+
+A question audit found inputs the engine declared and no rule or formula read, so a caller could believe they mattered. No prompt, alert or schedule changes.
+
+1. **Removed from the engine.** `Pot.inNurseryPot`, `Pot.rootBound`, `WeatherDay.meanRelativeHumidityPct` and the unused constant `LIGHT_LOW_MIN_LUX` (its value, 270 lux, stays in the source note of the light bands).
+2. **The stored data stays.** The database columns, the export format, the wizard's nursery-pot question and the weather module's `DailyWeather` humidity are unchanged: they are the person's answers and the provider's values, dropping them would need a migration and lose data, and a later rule may use them. Only the copying into the engine's inputs is gone (`Planner.pot`, `DailyWeather.toWeatherDay`, the simulation harness).
+3. **D65's pot comparison is unchanged, in a new place.** Changing the nursery-pot or root-bound answer still counts as a pot change: it sets `potChangedOn` and shows "Repot or water daily" again. It used to follow from comparing the engine's `Pot`; `Garden.savePlant` now compares the two stored columns beside `Planner.pot`. `GardenTest` pins it.
+4. **Guard.** `InputSensitivityTest` holds, for every field of the engine's plant, care profile, pot, place and weather day, two scenarios that differ in that field alone and must give different outputs. `InputListTest` (JVM only, for its reflection) fails when an input class has a field without a case. No other ignored input was found.
+5. **Two frost limits, different on purpose.** `FROST_HOLD_MIN_C` (1.0) holds a watering so that freshly wetted soil does not freeze tonight. `FROST_ALERT_C` (2.0) warns early about tender leaves, because on clear nights plants cool below the forecast air temperature. Neither value changed, and each constant's KDoc points to the other.
+
 ## D168. Dialogs, sheets and menus at large text sizes
 
 A dialog, a bottom sheet and a menu are windows of their own and take their text size from the device, not from the composition that opens them. The screenshot and accessibility tests set the size only in the composition (`FontScaled`), so their "1.3x" and "2.0x" windows had 1.0x text and nothing checked them.
