@@ -1508,3 +1508,20 @@ Edit on a weighing used to open a second grams and note form inside the capped l
 3. **Edit brings the form to the person.** The line and the grams field scroll into view and the grams field takes focus, with the cursor after the number. Only those two are asked for, not the whole form, because at 2.0x the form can be taller than the space over the keyboard. The focus waits until the row's menu has closed, since the menu is a window of its own. A rotation is not a tap on Edit, so it moves nothing.
 4. **The log draft is kept** while a weighing is edited and comes back after Save, Cancel or deleting that weighing. Edit on another weighing switches to it and drops the unsaved change. The draft and the edit survive rotation and process recreation. Deleting a different weighing no longer ends the edit.
 5. **Grams as stored.** `Texts.grams` drops a trailing ".0" and uses the locale's decimal comma: "903", "903.5". It never rounds, and its digits stay ASCII, because the edit field starts from the same text and Save must read back what was stored. The weight changes beside the rows keep their own rounding to a tenth. Both grams fields are one line with the decimal keyboard.
+
+## D166. Owner-reviewed pet toxicity
+
+The overgrown-data pin moves from dfbaa4d to 7b10e9c (data D27, PRs #39 and #40). The owner approved these values on 21 December 2026. They add Pet Poison Helpline as a second publisher.
+
+| Species | Approved |
+| --- | --- |
+| Aloe | dogs toxic |
+| Kalanchoe | cats toxic, dogs toxic |
+| Poinsettia | cats mild irritant, dogs mild irritant |
+| Cyclamen | dogs toxic |
+| Snake plant | cats toxic |
+| Boxwood | dogs toxic, horses toxic |
+| Pelargonium | cats toxic |
+| Tomato | dogs toxic |
+
+Every other pet category of these species stays unknown, and so does every category not reviewed before; the app never says "safe". Only toxicity changed in the data, so no schedule moves.
