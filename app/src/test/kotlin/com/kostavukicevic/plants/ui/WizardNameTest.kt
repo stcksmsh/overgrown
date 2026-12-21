@@ -155,10 +155,21 @@ class WizardNameTest : WizardTestSupport() {
         for ((query, slug) in listOf("basil" to "ocimum-basilicum", "boxwood" to "buxus-sempervirens", "lemon" to "citrus-limon", "impatiens" to "impatiens-walleriana")) {
             assertEquals(slug, searchCare(db, query).first().slug)
         }
+        val unknown = ToxicityLevel.UNKNOWN
+        val toxic = ToxicityLevel.TOXIC
+        val irritant = ToxicityLevel.MILD_IRRITANT
         for ((slug, s) in db.species) {
-            // Only monstera, peace lily and oleander have reviewed human toxicity; every other category stays unknown, never safe.
-            val humans = if (slug in setOf("monstera-deliciosa", "spathiphyllum", "nerium-oleander")) ToxicityLevel.TOXIC else ToxicityLevel.UNKNOWN
-            assertEquals(listOf(ToxicityLevel.UNKNOWN, ToxicityLevel.UNKNOWN, ToxicityLevel.UNKNOWN, humans), listOf(s.toxicity.forCats, s.toxicity.forDogs, s.toxicity.forHorses, s.toxicity.forHumans))
+            // Only these values are owner-reviewed (cats, dogs, horses, people); everything else stays unknown, never safe.
+            val expected = when (slug) {
+                "monstera-deliciosa", "spathiphyllum", "nerium-oleander" -> listOf(unknown, unknown, unknown, toxic)
+                "aloe-vera", "cyclamen-persicum", "solanum-lycopersicum" -> listOf(unknown, toxic, unknown, unknown)
+                "dracaena-trifasciata", "pelargonium" -> listOf(toxic, unknown, unknown, unknown)
+                "kalanchoe-blossfeldiana" -> listOf(toxic, toxic, unknown, unknown)
+                "euphorbia-pulcherrima" -> listOf(irritant, irritant, unknown, unknown)
+                "buxus-sempervirens" -> listOf(unknown, toxic, toxic, unknown)
+                else -> listOf(unknown, unknown, unknown, unknown)
+            }
+            assertEquals(slug, expected, listOf(s.toxicity.forCats, s.toxicity.forDogs, s.toxicity.forHorses, s.toxicity.forHumans))
         }
     }
 
