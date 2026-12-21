@@ -32,6 +32,8 @@ import kotlinx.datetime.format.char
 import kotlinx.datetime.format
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import java.math.BigDecimal
+import java.text.DecimalFormatSymbols
 import java.util.Date
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -301,6 +303,16 @@ object Texts {
         // No-break spaces, so "8:00 AM" and its colon in a weighing line never split across lines.
         val time = DateFormat.getTimeFormat(c).format(Date(at.toEpochMilliseconds())).replace(' ', '\u00A0')
         return c.getString(R.string.date_time, date(c, t.date), time)
+    }
+
+    /**
+     * A weighing's grams as stored, without a trailing ".0" and with the app locale's decimal comma: "903", "903.5".
+     * The edit field starts from this text, so it is never rounded and keeps the digits and marks the field reads back.
+     */
+    fun grams(c: Context, g: Double): String {
+        val plain = BigDecimal.valueOf(g).stripTrailingZeros().toPlainString()
+        val comma = DecimalFormatSymbols.getInstance(c.resources.configuration.locales[0]).decimalSeparator == ','
+        return if (comma) plain.replace('.', ',') else plain
     }
 
     /** What to do today. [boris] voices it, for the notification body only. */
