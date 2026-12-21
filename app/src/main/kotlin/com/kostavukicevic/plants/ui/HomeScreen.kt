@@ -137,7 +137,9 @@ internal fun homeTap(top: HomeAsk): HomeTap = when (top) {
  * wait, and sit on [back] in Boris's week; alerts stay. The plants
  * [beforeYouGo] lists are not waiting, as that card already asks for them;
  * their tiles point at it. In Boris's voice his pose follows the day (D149) from the alerts, the trip, what is
- * due and [answers]; while he moves he hops after Watered and after the last answer of the day.
+ * due and [answers]; while he moves he hops after Watered and after the last answer of the day. On the return from
+ * a trip, until "I'm back" ([returning], D164), [ReturnCard] takes Boris's place on top and the plants that waited
+ * are held as while away: no card, their tiles say they wait.
  */
 @Composable
 internal fun HomeContent(
@@ -157,6 +159,9 @@ internal fun HomeContent(
     back: LocalDate? = null,
     beforeYouGo: Set<Long> = emptySet(),
     answers: TodayAnswers = TodayAnswers(),
+    returning: WelcomeBack? = null,
+    onImBack: () -> Unit = {},
+    onNotYet: () -> Unit = {},
     weather: @Composable () -> Unit,
 ) {
     if (list.isEmpty()) {
@@ -169,10 +174,11 @@ internal fun HomeContent(
     val all = homeAsks(list, events)
     val due = all.mapNotNull { (it as? HomeAsk.Water)?.status ?: (it as? HomeAsk.Check)?.status }
     val paused = back != null
-    val asks = if (paused) all.filterIsInstance<HomeAsk.Alert>() else all
-    val asked = if (paused) emptySet() else due.map { it.plant.id }.toSet()
+    val held = returning?.waited.orEmpty().map { it.plant.id }.toSet()
+    val asks = if (paused) all.filterIsInstance<HomeAsk.Alert>() else all.filterNot { a -> homeTap(a).let { it is HomeTap.Plant && it.id in held } }
+    val asked = if (paused) emptySet() else due.map { it.plant.id }.toSet() - held
     val resting = list.filter { it.plant.id !in asked }
-    val waiting = if (paused) due.map { it.plant.id }.toSet() - beforeYouGo else emptySet()
+    val waiting = if (paused) due.map { it.plant.id }.toSet() - beforeYouGo else due.map { it.plant.id }.toSet() intersect held
     val listed = if (paused) due.map { it.plant.id }.toSet() intersect beforeYouGo else emptySet()
     var query by rememberSaveable { mutableStateOf("") }
     val boris = LocalBoris.current
@@ -220,7 +226,9 @@ internal fun HomeContent(
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.cardGap)) {
-        when (borisSize(asks)) {
+        if (returning != null) {
+            ReturnCard(returning, waiting.size, mark = { Box(Modifier.size(if (boris) BIG_BORIS_MARK else APP_MARK)) { if (boris) Mark() else AppMark() } }, onImBack, onNotYet)
+        } else when (borisSize(asks)) {
             // Compact means nothing is asked, and an alert is an ask, so there is never a weather note here.
             // The waiting plants are not today's to-dos: the week has them on the return day.
             BorisSize.Compact -> BorisHeader(list, events, today, onPlant, waiting, back ?: today, mark = { if (boris) Mark() else AppMark() })
@@ -269,13 +277,13 @@ internal fun HomeContent(
         }
         // One call for both sizes, so the notices keep their state when an answer changes Boris's size.
         notices()
-        if (asks.isEmpty()) prompts() else {
-            val (alerts, plants) = asks.drop(1).partition { it is HomeAsk.Alert }
-            for (a in alerts) AskCard(a)
-            prompts()
-            for (a in plants) AskCard(a)
-        }
-        WaitingLine(due.filter { it.plant.id in waiting })
+        // Under the return card every ask is a card of its own; under Boris's block, the first is in it.
+        val (alerts, plants) = (if (returning != null) asks else asks.drop(1)).partition { it is HomeAsk.Alert }
+        for (a in alerts) AskCard(a)
+        prompts()
+        for (a in plants) AskCard(a)
+        // The return card says how many wait, so only a trip under way has this line.
+        if (paused) WaitingLine(due.filter { it.plant.id in waiting })
         val shown = if (resting.size > HOME_SEARCH_THRESHOLD) {
             OutlinedTextField(
                 value = query,
@@ -321,6 +329,8 @@ internal fun HomeScreen(
     onAlert: (AlertEvent) -> Unit = {},
     /** "Brought in" on a bring-in card: asks where the plants of the list went. */
     onBringIn: (List<Long>) -> Unit = {},
+    /** "I'm back", on the return card or while away: what came due while away (D164). */
+    onBackHome: () -> Unit = {},
 ) {
     val g = rememberGraph()
     val c = LocalContext.current
@@ -363,11 +373,11 @@ internal fun HomeScreen(
         delay(g.garden.timeUntil(plan.trip.leave.plus(DatePeriod(days = 1))))
         value = null
     }
-    // The trip that ended today: read again on each change, and gone when the next day starts, for a screen left
-    // open over midnight.
-    val welcome by produceState<WelcomeBack?>(null, tick) {
-        val back = g.homecoming.welcome().also { value = it } ?: return@produceState
-        delay(g.garden.timeUntil(back.trip.back.plus(DatePeriod(days = 1))))
+    // The return still waiting for "I'm back" (D164): read again on each change, and gone when the day after the
+    // return ends, for a screen left open over midnight.
+    val returning by produceState<WelcomeBack?>(null, tick) {
+        val back = g.homecoming.returning().also { value = it } ?: return@produceState
+        delay(g.garden.timeUntil(back.trip.back.plus(DatePeriod(days = 2))))
         value = null
     }
     // What was answered today, for Boris's pose only (D149), so not read in the plain voice. Keyed on the statuses: an
@@ -383,8 +393,11 @@ internal fun HomeScreen(
             broughtIn = done.any { it.type == "BROUGHT_IN" },
         )
     }
-    // The close button hides the card at once; the stored answer keeps it hidden after the next read.
-    var closed by remember(welcome) { mutableStateOf(false) }
+    // "I'm back" lets the plants go at once; the stored answer keeps them so after the next read.
+    var confirmed by remember(returning) { mutableStateOf(false) }
+    // "Not yet": the Back on… sheet, to move the return.
+    var moving by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     // A tick or untick shows at once, until the reload after storing it.
     var ticked by remember(before) { mutableStateOf(emptyMap<String, Boolean>()) }
     var unticked by remember(before) { mutableStateOf(emptySet<String>()) }
@@ -424,12 +437,24 @@ internal fun HomeScreen(
             onOpen = onAlert,
             back = away?.first?.takeIf { it.pauses(today) }?.back,
             answers = answers,
+            returning = returning?.takeUnless { confirmed },
+            onImBack = {
+                returning?.let { w -> confirmed = true; g.homecoming.confirm(w.trip); g.changed() }
+                onBackHome()
+            },
+            onNotYet = { moving = true },
             beforeYouGo = before?.let { plan -> (plan.water.map { it.status } + plan.held.map { it.status }).map { it.plant.id }.toSet() }.orEmpty(),
             notices = {
-                welcome?.takeUnless { closed }?.let { w -> WelcomeBackCard(w, onPlant = onPlant, onClose = { closed = true; g.homecoming.close(w.trip) }) }
-                // The reschedule in act moves or restores the prompts and reminders of the days away.
-                // Ending one before it starts keeps no trip to welcome back from (Homecoming.trip).
-                away?.let { (a, on) -> AwayBanner(a, on, onEnd = { act { g.homecoming.imBack() } }) }
+                // The reschedule moves or restores the prompts and reminders of the days away. Ending one before it
+                // starts keeps no trip to welcome back from (Homecoming.trip), so Back home opens only after one.
+                away?.let { (a, on) ->
+                    AwayBanner(a, on, onEnd = {
+                        scope.launch {
+                            val back = g.outlive { g.homecoming.imBack().also { g.scheduler.reschedule(); g.changed() } }
+                            if (back) onBackHome()
+                        }
+                    })
+                }
                 before?.let { plan ->
                     BeforeYouGoCard(
                         plan,
@@ -472,6 +497,10 @@ internal fun HomeScreen(
                 }
             }
             GoingAway(today, g.garden.defaultLeave(), onSave = { p -> act { g.garden.setAway(p) } })
+        }
+        // The trip goes on from its own leave day, so its replay still covers every day away.
+        returning?.let { w ->
+            if (moving) AwaySheet(today, today, leaveDays = false, onClose = { moving = false }, onSave = { p -> act { g.garden.setAway(AwayPeriod(w.trip.leave, p.back)) } })
         }
     }
 }

@@ -118,16 +118,25 @@ internal fun WaitingLine(waiting: List<PlantStatus>) {
 internal fun GoingAway(today: LocalDate, defaultLeave: LocalDate, onSave: (AwayPeriod) -> Unit) {
     var open by remember { mutableStateOf(false) }
     TextAction(stringResource(R.string.away_going), { open = true }, color = Overgrown.colors.muted, style = Type.secondary)
-    if (!open) return
+    if (open) AwaySheet(today, defaultLeave, onClose = { open = false }, onSave = onSave)
+}
+
+/**
+ * The "Back on…" sheet. A tap on a return day closes it with [onClose] and passes the trip to [onSave]. Without
+ * [leaveDays] it only moves the return of a trip already under way, "Not yet" on its return day (D164): leaving today.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun AwaySheet(today: LocalDate, defaultLeave: LocalDate, leaveDays: Boolean = true, onClose: () -> Unit, onSave: (AwayPeriod) -> Unit) {
     val sheet = rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))
-    ModalBottomSheet(onDismissRequest = { open = false }, sheetState = sheet, containerColor = Overgrown.colors.ground) {
-        val save = { p: AwayPeriod -> open = false; onSave(p) }
+    ModalBottomSheet(onDismissRequest = onClose, sheetState = sheet, containerColor = Overgrown.colors.ground) {
+        val save = { p: AwayPeriod -> onClose(); onSave(p) }
         Column(
             // Scrolls when every leave and return day is shown at large text sizes.
             Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(start = Spacing.screen, end = Spacing.screen, bottom = Spacing.screen),
             verticalArrangement = Arrangement.spacedBy(Spacing.grid * 4),
         ) {
-            ChipsSheet(today, defaultLeave, save)
+            ChipsSheet(today, defaultLeave, leaveDays, save)
             Text(stringResource(R.string.away_paused), style = Type.secondary, color = Overgrown.colors.muted)
         }
     }
@@ -140,7 +149,7 @@ internal fun GoingAway(today: LocalDate, defaultLeave: LocalDate, onSave: (AwayP
  * saying they are planned on typical weather, and TalkBack says it on each.
  */
 @Composable
-private fun ChipsSheet(today: LocalDate, defaultLeave: LocalDate, onSave: (AwayPeriod) -> Unit) {
+private fun ChipsSheet(today: LocalDate, defaultLeave: LocalDate, leaveDays: Boolean, onSave: (AwayPeriod) -> Unit) {
     var leave by remember { mutableStateOf(defaultLeave) }
     var later by remember { mutableStateOf(false) }
     var longer by remember { mutableStateOf(false) }
@@ -148,7 +157,7 @@ private fun ChipsSheet(today: LocalDate, defaultLeave: LocalDate, onSave: (AwayP
     val names = Texts.dateNames(LocalResources.current)
     val gap = Arrangement.spacedBy(Spacing.grid * 2)
     Text(stringResource(R.string.away_back_on), style = Type.cardTitle, color = Overgrown.colors.ink)
-    FlowRow(Modifier.selectableGroup(), horizontalArrangement = gap, verticalArrangement = gap) {
+    if (leaveDays) FlowRow(Modifier.selectableGroup(), horizontalArrangement = gap, verticalArrangement = gap) {
         LeaveChip(stringResource(R.string.away_leaving_today), leave == today) { leave = today }
         LeaveChip(stringResource(R.string.away_leaving_tomorrow), leave == tomorrow) { leave = tomorrow }
         LeaveChip(stringResource(R.string.away_leaving_later), leave > tomorrow) { later = !later }
