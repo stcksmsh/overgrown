@@ -38,8 +38,8 @@ class SpeciesPin4Test {
     }
 
     @Test
-    fun aloeToxicityReadsUnknownEverywhere() {
+    fun aloeIsToxicToDogsAndUnknownForTheRest() {
         val t = db.species("aloe-vera")!!.toxicity
-        assertEquals(listOf("unknown", "unknown", "unknown", "unknown"), listOf(t.cats, t.dogs, t.horses, t.humans))
+        assertEquals(listOf("unknown", "toxic", "unknown", "unknown"), listOf(t.cats, t.dogs, t.horses, t.humans))
     }
 }

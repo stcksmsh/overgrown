@@ -89,6 +89,31 @@ class CareDataPinTest {
         assertEquals(emptySet(), ids("species", reviewed = false))
     }
 
+    /** Every pet value that is not unknown, as the owner approved it (D166). */
+    @Test
+    fun theOwnerApprovedPetToxicityShips() {
+        val pets = listOf("cats", "dogs", "horses")
+        val actual = File(dataRoot, "species").listFiles { f -> f.extension == "yaml" }!!.associate { file ->
+            val block = file.readLines().dropWhile { it != "toxicity:" }.drop(1).takeWhile { it.startsWith(" ") }
+            val values = block.map { it.trim() }.filter { it.substringBefore(':') in pets && !it.endsWith(" unknown") }
+            if (values.isNotEmpty()) assertTrue("  status: reviewed" in block, "${file.name}: toxicity not reviewed")
+            file.nameWithoutExtension to values
+        }.filterValues { it.isNotEmpty() }
+        assertEquals(
+            mapOf(
+                "aloe-vera" to listOf("dogs: toxic"),
+                "buxus-sempervirens" to listOf("dogs: toxic", "horses: toxic"),
+                "cyclamen-persicum" to listOf("dogs: toxic"),
+                "dracaena-trifasciata" to listOf("cats: toxic"),
+                "euphorbia-pulcherrima" to listOf("cats: mild_irritant", "dogs: mild_irritant"),
+                "kalanchoe-blossfeldiana" to listOf("cats: toxic", "dogs: toxic"),
+                "pelargonium" to listOf("cats: toxic"),
+                "solanum-lycopersicum" to listOf("dogs: toxic"),
+            ),
+            actual,
+        )
+    }
+
     @Test
     fun theCypressAndTheSnakePlantAreReviewed() {
         assertTrue("chamaecyparis-lawsoniana" in ids("species", reviewed = true))
