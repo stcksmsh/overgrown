@@ -1258,22 +1258,22 @@ class NotificationsTest {
     }
 
     @Test
-    fun aPromptThatDidNotWaitStillPostsOnTheReturnDay() {
+    fun aPlantFirstDueOnTheReturnDayPostsNoPromptOfItsOwn() {
         allow()
         runBlocking { g.settings.clearAway() }
         val hall = place(g, "Hall")
         val fern = oldPlant("Fern", hall)
         backFromThreeNights()
-        // Added today, so its prompt never fell on a day away.
+        // Added today, so its prompt never fell on a day away, but nothing asks before "I'm back" (D164).
         val basil = plant(g, "Basil", hall)
         assertTrue(runBlocking { g.garden.status(basil) }!!.today.isPrompt())
         runBlocking {
             g.scheduler.runPrompt(fern)
             g.scheduler.runPrompt(basil)
         }
-        assertEquals(backText(1), back()!!.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
-        assertTrue(nm.getNotification(Notifier.promptId(basil)) != null)
-        assertEquals(2, nm.allNotifications.size)
+        assertEquals(backText(2), back()!!.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
+        assertNull(nm.getNotification(Notifier.promptId(basil)))
+        assertEquals(1, nm.allNotifications.size)
     }
 
     @Test

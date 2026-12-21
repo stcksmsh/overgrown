@@ -123,8 +123,8 @@ class AwayTest {
         garden("10:00")
         runBlocking { g.settings.setAway(AwayPeriod(LocalDate(2026, 11, 20), LocalDate(2026, 11, 24))) }
         showToday()
-        waitFor(s(R.string.away_going))
-        compose.onNodeWithText(s(R.string.away_im_back)).assertDoesNotExist()
+        // The fern is due, so the return card asks first (D164); the trip itself is over.
+        waitFor(compose.activity.resources.getQuantityString(R.plurals.back_title, 4, 4))
         waitStored(null)
         assertNull(runBlocking { g.garden.away() })
     }

@@ -369,9 +369,10 @@ class WelcomeBackCardTest {
     @Test
     fun withNothingWaitingTheTripEndsWithoutACard() {
         garden()
-        // Added today, so it did not wait.
-        plant("Fern", place(g, "Hall"), TODAY)
+        // Added and watered today: it did not wait and does not need anyone.
+        val fern = plant("Fern", place(g, "Hall"), TODAY)
         trip(day(-3), TODAY)
+        runBlocking { g.garden.watered(fern, ranOutOfBottom = true) }
         assertNull(returning())
         showToday()
         waitFor("Fern")
@@ -534,13 +535,29 @@ class WelcomeBackCardTest {
 
     @Test
     fun aPlantFirstDueOnTheReturnDayIsHeldAndListedOnBackHome() {
-        garden()
-        val hall = place(g, "Hall")
-        val fern = plant("Fern", hall, LocalDate(2026, 11, 1))
-        val basil = plant("Basil", hall, TODAY)
-        trip(day(-3), TODAY)
-        val w = returning()!!
-        assertEquals(listOf(fern, basil), w.waited.map { it.plant.id })
-        assertEquals(TODAY, w.waited.last().since)
+        backFromThreeNights()
+        // Added today, so its prompt never fell on a day away.
+        plant("Basil", place(g, "Hall"), TODAY)
+        showToday()
+        waitFor(need(3))
+        assertNoPlantCard()
+        assertEquals(3, count(s(R.string.tile_waits)))
+        tap(s(R.string.away_im_back))
+        compose.waitUntil(10_000) { page == Page.BACK_HOME }
+        waitFor(s(R.string.back_done))
+        waitFor("Basil")
+        assertTrue(top("Ivy") < top("Basil"))
+        // It did not wait, so it says nothing of since when.
+        assertEquals(1, count(s(R.string.back_due_since, "Sat")))
+        assertEquals(1, count(s(R.string.back_due_since, "Mon")))
+        assertEquals(2, compose.onAllNodes(hasText(s(R.string.back_due_since, ""), substring = true)).fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun aPlantFirstDueTheDayAfterAnUnconfirmedReturnIsHeldToo() {
+        backFromThreeNights()
+        now += 1.days
+        val basil = plant("Basil", place(g, "Hall"), day(1))
+        assertTrue(returning()!!.waited.any { it.plant.id == basil })
     }
 }

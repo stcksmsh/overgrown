@@ -24,11 +24,11 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.daysUntil
 import kotlinx.datetime.plus
 
-/** A plant whose watering prompt fell due on a day away and waited for the return: due since [since]. */
+/** A plant held for the return: due since [since], a day away, or for one that did not wait, today. */
 data class Waited(val plant: PlantEntity, val since: LocalDate)
 
 /**
- * What happened during [trip], which ended today: the plants that [waited], longest first, and the [weather] alert
+ * What happened during [trip], which ended today: the plants that [waited] or are due now, longest first, and the [weather] alert
  * events that fell on its days outdoors.
  */
 data class WelcomeBack(val trip: AwayPeriod, val waited: List<Waited>, val weather: List<AlertEvent>) {
@@ -68,7 +68,7 @@ class Homecoming(private val context: Context, private val graph: Graph) {
 
     /**
      * "I'm back" while away: the trip ends now, kept first so it can still be told about, and is confirmed, as the
-     * person just said so. True when there is anything to show on Back home: a plant that still needs water, or weather.
+     * person just said so. True when there is anything to show on Back home: a plant that needs water, or weather.
      */
     suspend fun imBack(): Boolean {
         trip()
@@ -89,14 +89,17 @@ class Homecoming(private val context: Context, private val graph: Graph) {
         val trip = endedToday() ?: kept()?.takeIf { graph.garden.away() == null && it.back.plus(DatePeriod(days = 1)) == graph.garden.today() }
             ?: return null
         val r = replayed(trip)
-        val waited = r.waited.map { (p, since) -> Waited(p, since) }.sortedWith(compareBy({ it.since }, { it.plant.name }, { it.plant.id }))
+        // Due now without having waited, first due on the return day or after: held and listed with the rest (D164).
+        val today = graph.garden.today()
+        val newly = waiting(trip).filter { p -> r.waited.keys.none { it.id == p.id } }.map { Waited(it, today) }
+        val waited = (r.waited.map { (p, since) -> Waited(p, since) } + newly).sortedWith(compareBy({ it.since }, { it.plant.name }, { it.plant.id }))
         return WelcomeBack(trip, waited, r.weather)
     }
 
     /**
-     * The return still waiting for "I'm back" (D164): [welcome] until it is confirmed, while a plant that waited still
-     * needs water or the weather reached a plant. Until then Today holds the plants that waited. Null when nothing
-     * waited, so such a trip ends without a word.
+     * The return still waiting for "I'm back" (D164): [welcome] until it is confirmed, while a plant needs water or
+     * the weather reached a plant. Until then Today holds every plant that needs water. Null when there is neither,
+     * so such a trip ends without a word.
      */
     suspend fun returning(): WelcomeBack? {
         val w = welcome() ?: return null
@@ -107,15 +110,18 @@ class Homecoming(private val context: Context, private val graph: Graph) {
     /** "I'm back" on [trip]'s return: Today shows the plants that waited as any due plant from now on. */
     fun confirm(trip: AwayPeriod) = prefs.edit { putString(CONFIRMED, key(trip)) }
 
-    /** Whether [plantId] waited through the trip that ended today, or yesterday while its return is still held. */
+    /** Whether [plantId] waited through the trip that ended today. */
     suspend fun waitedThrough(plantId: Long): Boolean {
-        val trip = welcome()?.trip ?: return false
+        val trip = endedToday() ?: return false
         return replayed(trip).waited.keys.any { it.id == plantId }
     }
 
-    /** The plants that waited through [trip] and still need watering today. */
-    suspend fun waiting(trip: AwayPeriod): List<PlantEntity> =
-        replayed(trip).waited.keys.filter { p -> graph.garden.status(p.id)?.today?.isPrompt() == true }
+    /** The plants that need watering today: those that waited through [trip], then any other. */
+    suspend fun waiting(trip: AwayPeriod): List<PlantEntity> {
+        val waited = replayed(trip).waited.keys
+        val others = graph.dao.allPlants().filter { p -> waited.none { it.id == p.id } }
+        return (waited + others).filter { p -> graph.garden.status(p.id)?.today?.isPrompt() == true }
+    }
 
     /** What the days of a trip came to: each plant that waited, with the day it waited from, and the weather. */
     private class Replayed(val waited: Map<PlantEntity, LocalDate>, val weather: List<AlertEvent>)
@@ -136,7 +142,7 @@ class Homecoming(private val context: Context, private val graph: Graph) {
         val from = listOf(
             trip,
             plants,
-            plants.map { p -> dao.events(p.id).filter { LocalDate.parse(it.date) <= trip.back } },
+            plants.map { p -> dao.events(p.id).filter { LocalDate.parse(it.date) < trip.back } },
             placeIds.map { dao.place(it) },
             placeIds.map { dao.weather(it) },
             placeIds.map { dao.climatology(it) },
@@ -158,10 +164,10 @@ class Homecoming(private val context: Context, private val graph: Graph) {
 
     /**
      * [plant] replayed as it stood on each day of [trip] it was in the app, from the leave day, or the day it was
-     * added, to the return day.
+     * added, to the day before the return.
      *
      * It waited since the first of the last unbroken run of those days on which the planner prompted for it; not at
-     * all when the return day was not one.
+     * all when the day before the return was not one.
      *
      * Its alerts, outdoors, are those of every replayed day, so an alert the planner raises only for the day it is
      * replayed on, as waterlogging, is not missed. A cold day is the night ending on it, so cold counts from the day
@@ -174,11 +180,10 @@ class Homecoming(private val context: Context, private val graph: Graph) {
         var outdoors: PlantStatus? = null
         val alerts = ArrayList<Alert>()
         var d = trip.leave
-        // The return day too: a plant first due then is held as one that waited, until "I'm back" (D164).
-        while (d <= trip.back) {
+        while (d < trip.back) {
             val s = if (d >= start) replay(plant, d) else null
             since = if (s?.today?.isPrompt() == true) since ?: d else null
-            if (s != null && s.place.outdoor && d < trip.back) {
+            if (s != null && s.place.outdoor) {
                 if (outdoors == null) outdoors = s
                 alerts += s.alerts
             }

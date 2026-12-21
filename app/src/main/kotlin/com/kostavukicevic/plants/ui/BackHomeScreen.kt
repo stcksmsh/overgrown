@@ -138,7 +138,8 @@ internal fun BackHomeContent(
             onWatered = { onWatered(s, it) },
             onAnswer = { onAnswer(s, it) },
             onTakenOut = { onTakenOut(s) },
-            dueSince = stringResource(R.string.back_due_since, Texts.day(c, w.since, back!!.trip.leave)),
+            // A plant that came due on the return day or after did not wait: no line.
+            dueSince = w.since.takeIf { it < back!!.trip.back }?.let { stringResource(R.string.back_due_since, Texts.day(c, it, back!!.trip.leave)) },
         )
         if (back != null && weather.isNotEmpty()) {
             Column(

@@ -359,7 +359,7 @@ object Notifier {
     /** The "Welcome back" notification is tagged, so its id never meets another's. */
     const val BACK_TAG = "back"
 
-    /** On a trip's return morning, in place of the prompts that waited: "Welcome back: 2 plants need you". Opens Today. */
+    /** On a trip's return morning, in place of the prompts that waited: "Back today? 2 plants are waiting." Opens Today. */
     fun postBack(c: Context, plants: Int): Boolean {
         if (!allowed(c)) return false
         val text = c.resources.getQuantityString(R.plurals.back_notify, plants, plants)
@@ -803,12 +803,13 @@ class Scheduler(private val context: Context, private val graph: Graph) {
                 armPrompt(plantId, nextAt(today, graph.settings.reminderTime.first(), TimeZone.currentSystemDefault(), now), now)
                 return
             }
-            // Waited through a trip that ended today, or yesterday while its return is held (D164): told in the one
-            // "Welcome back" instead of on its own, once that is out. When it could not be posted, the plant's own
-            // prompt is tried as on any other day.
+            // Held for a return (D164), or waited through a trip that ended today: told in the one "Welcome back"
+            // instead of on its own, once that is out. When it could not be posted, the plant's own prompt is tried as
+            // on any other day.
             val trip = graph.homecoming.welcome()?.trip
-            val held = trip != null && (trip.back == today || graph.homecoming.returning() != null)
-            val waited = held && graph.homecoming.waitedThrough(plantId) && (runBack() || alertPosted(backKey(trip!!)))
+            val waited = trip != null &&
+                (graph.homecoming.returning()?.waited?.any { it.plant.id == plantId } == true || graph.homecoming.waitedThrough(plantId)) &&
+                (runBack() || alertPosted(backKey(trip)))
             if (!waited && !Notifier.postPrompt(context, plantId, status.plant.name, status.today, status.reminders, graph.settings.borisVoice.first(), Texts.soilQuestion(status), status.plant.drainageHoles)) {
                 schedulePrompt(plantId, today.plus(DatePeriod(days = 1)), today)
                 return
