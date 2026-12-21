@@ -36,7 +36,7 @@ data class WelcomeBack(val trip: AwayPeriod, val waited: List<Waited>, val weath
 }
 
 /**
- * The trip just ended, for "Welcome back". The stored trip is removed on the morning of its return day or by
+ * The trip just ended, for the return card and Back home. The stored trip is removed on the morning of its return day or by
  * "I'm back" (D95), so a copy is kept here, in app-private preferences that are never exported, until the end of the
  * day after its return, the last day the return still waits for "I'm back" (D164). A new trip replaces it.
  */
@@ -73,9 +73,9 @@ class Homecoming(private val context: Context, private val graph: Graph) {
     suspend fun imBack(): Boolean {
         trip()
         graph.garden.endAway()
-        val w = welcome() ?: return false
+        val (w, due) = read() ?: return false
         confirm(w.trip)
-        return w.weather.isNotEmpty() || waiting(w.trip).isNotEmpty()
+        return w.weather.isNotEmpty() || due
     }
 
     /** The trip whose return day is today, if any. One of no nights, ended by "I'm back" on its leave day, is none. */
@@ -85,15 +85,19 @@ class Homecoming(private val context: Context, private val graph: Graph) {
      * What happened during the trip that ended today, or yesterday, the day after its return, while no other trip is
      * stored: Back home lists it. Null on any other day.
      */
-    suspend fun welcome(): WelcomeBack? {
+    suspend fun welcome(): WelcomeBack? = read()?.first
+
+    /** [welcome], and whether any of its plants needs water today. */
+    private suspend fun read(): Pair<WelcomeBack, Boolean>? {
         val trip = endedToday() ?: kept()?.takeIf { graph.garden.away() == null && it.back.plus(DatePeriod(days = 1)) == graph.garden.today() }
             ?: return null
         val r = replayed(trip)
         // Due now without having waited, first due on the return day or after: held and listed with the rest (D164).
         val today = graph.garden.today()
-        val newly = waiting(trip).filter { p -> r.waited.keys.none { it.id == p.id } }.map { Waited(it, today) }
+        val due = waiting(trip)
+        val newly = due.filter { p -> r.waited.keys.none { it.id == p.id } }.map { Waited(it, today) }
         val waited = (r.waited.map { (p, since) -> Waited(p, since) } + newly).sortedWith(compareBy({ it.since }, { it.plant.name }, { it.plant.id }))
-        return WelcomeBack(trip, waited, r.weather)
+        return WelcomeBack(trip, waited, r.weather) to due.isNotEmpty()
     }
 
     /**
@@ -102,19 +106,21 @@ class Homecoming(private val context: Context, private val graph: Graph) {
      * so such a trip ends without a word.
      */
     suspend fun returning(): WelcomeBack? {
-        val w = welcome() ?: return null
-        if (prefs.getString(CONFIRMED, null) == key(w.trip)) return null
-        return w.takeIf { it.weather.isNotEmpty() || waiting(it.trip).isNotEmpty() }
+        val (w, due) = read() ?: return null
+        if (confirmed(w.trip)) return null
+        return w.takeIf { it.weather.isNotEmpty() || due }
     }
 
-    /** "I'm back" on [trip]'s return: Today shows the plants that waited as any due plant from now on. */
-    fun confirm(trip: AwayPeriod) = prefs.edit { putString(CONFIRMED, key(trip)) }
-
-    /** Whether [plantId] waited through the trip that ended today. */
-    suspend fun waitedThrough(plantId: Long): Boolean {
-        val trip = endedToday() ?: return false
-        return replayed(trip).waited.keys.any { it.id == plantId }
+    /**
+     * "I'm back" on [trip]'s return: nothing is held from now on, and the return notification, if shown, comes down.
+     */
+    fun confirm(trip: AwayPeriod) {
+        prefs.edit { putString(CONFIRMED, key(trip)) }
+        Notifier.cancelBack(context)
     }
+
+    /** Whether the person has said they are back from [trip]. */
+    fun confirmed(trip: AwayPeriod) = prefs.getString(CONFIRMED, null) == key(trip)
 
     /** The plants that need watering today: those that waited through [trip], then any other. */
     suspend fun waiting(trip: AwayPeriod): List<PlantEntity> {

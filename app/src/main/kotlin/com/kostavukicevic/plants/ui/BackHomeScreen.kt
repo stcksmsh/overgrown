@@ -42,7 +42,7 @@ import kotlinx.coroutines.launch
 
 /**
  * At the top of Today on a trip's return day, and the day after, until "I'm back" (D164): Boris, how long the trip was
- * and how many of the plants that waited still need water, [onImBack] and, quietly, "Not yet" ([onNotYet]), which moves
+ * and how many plants need water, [onImBack] and, quietly, "Not yet" ([onNotYet]), which moves
  * the return. [need] counts those plants; with none, the weather reached some plants. [mark] is Boris, or the plain
  * voice's mark, at its size.
  */
@@ -79,8 +79,8 @@ internal fun ReturnCard(back: WelcomeBack, need: Int, mark: @Composable () -> Un
 }
 
 /**
- * Back home (D164), after "I'm back": each plant that waited and still needs water, longest wait first, as its card on
- * Today with the day it waited from, then the weather the outdoor plants had while away. A card goes once answered, as
+ * Back home (D164), after "I'm back": each plant that needs water, longest wait first, as its card on Today, with the
+ * day it waited from if it did, then the weather the outdoor plants had while away. A card goes once answered, as
  * on Today. [onDone] goes back to Today; so does answering the last card when no weather line is left to read.
  */
 @Composable

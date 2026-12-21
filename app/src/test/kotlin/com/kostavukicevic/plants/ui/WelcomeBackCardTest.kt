@@ -397,7 +397,7 @@ class WelcomeBackCardTest {
     @Test
     fun theDayRollingOverToTheNextReturnReplaysThatTrip() {
         val (fern, _) = backFromThreeNights()
-        assertTrue(runBlocking { g.homecoming.waitedThrough(fern) })
+        assertTrue(welcome()!!.waited.any { it.plant.id == fern && it.since < TODAY })
         // Away again from today for one night: tomorrow the fern has waited since today, not since Saturday.
         trip(TODAY, day(1))
         now = PLANT_TEST_NOW + 1.days
