@@ -115,8 +115,10 @@ class Homecoming(private val context: Context, private val graph: Graph) {
      * "I'm back" on [trip]'s return: nothing is held from now on, and the return notification, if shown, comes down.
      */
     fun confirm(trip: AwayPeriod) {
-        prefs.edit { putString(CONFIRMED, key(trip)) }
-        Notifier.cancelBack(context)
+        synchronized(BACK_LOCK) {
+            prefs.edit { putString(CONFIRMED, key(trip)) }
+            Notifier.cancelBack(context)
+        }
     }
 
     /** Whether the person has said they are back from [trip]. */
@@ -226,6 +228,12 @@ class Homecoming(private val context: Context, private val graph: Graph) {
         private const val TRIP = "trip"
         private const val CONFIRMED = "confirmed"
         private const val CLOSED = "closed"
+
+        /**
+         * Orders [confirm] against posting the return notification: held to check, post and record it, never while
+         * working out what waits, as [confirm] is called from the screen.
+         */
+        val BACK_LOCK = Any()
         fun key(trip: AwayPeriod) = "${trip.leave}|${trip.back}"
     }
 }

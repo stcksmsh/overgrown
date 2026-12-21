@@ -89,8 +89,11 @@ class PlantPictureTest {
         // The plant picture decodes on Dispatchers.IO. If that is the JVM's first BitmapFactory.decodeFile, native
         // graphics cannot find java.nio classes on that thread and aborts the JVM (D163), so decode one here first.
         File.createTempFile("warm-up", ".png").also { it.writeBytes(testPhoto()) }.let {
-            BitmapFactory.decodeFile(it.path)?.recycle()
-            it.delete()
+            try {
+                BitmapFactory.decodeFile(it.path)?.recycle()
+            } finally {
+                it.delete()
+            }
         }
         g = fixedClockGraph().first
         plantId = runBlocking {
