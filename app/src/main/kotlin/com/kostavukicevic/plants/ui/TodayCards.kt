@@ -130,9 +130,14 @@ private val AlertKind.icon get() = when (this) {
     AlertKind.WIND -> R.drawable.ic_alert_wind
 }
 
-/** A "Do now" card: sky when the plant needs water, marigold when the app has a question. */
+/**
+ * A "Do now" card: sky when the plant needs water, marigold when the app has a question. [dueSince], on Back home, says
+ * under the name how long it waited (D164).
+ */
 @Composable
-internal fun ActionCard(s: PlantStatus, onOpen: () -> Unit, onWatered: (ranOutOfBottom: Boolean) -> Unit, onAnswer: (Moisture) -> Unit, onTakenOut: () -> Unit = {}) {
+internal fun ActionCard(
+    s: PlantStatus, onOpen: () -> Unit, onWatered: (ranOutOfBottom: Boolean) -> Unit, onAnswer: (Moisture) -> Unit, onTakenOut: () -> Unit = {}, dueSince: String? = null,
+) {
     val c = LocalContext.current
     // Watered was tapped on a pot with holes: the card asks whether water ran out before anything is recorded.
     var asking by remember(s.plant.id) { mutableStateOf(false) }
@@ -154,6 +159,7 @@ internal fun ActionCard(s: PlantStatus, onOpen: () -> Unit, onWatered: (ranOutOf
             val icon = @Composable { PlantIcon(s.plant, block.text, iconSize) }
             val texts = @Composable {
                 Text(s.plant.name, Modifier.sharedPlant("name", "plant:${s.plant.id}"), style = Type.title, color = block.text, autoSize = autoSize)
+                dueSince?.let { Text(it, style = Type.secondary, color = block.text) }
                 val body = when (action) {
                     is Action.WaterNow -> stringResource(R.string.today_water_dose, Texts.roundDose(action.doseMl))
                     is Action.CheckSoil -> stringResource(R.string.today_soil_question)

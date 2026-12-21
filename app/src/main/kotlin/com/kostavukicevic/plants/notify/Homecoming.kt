@@ -37,8 +37,8 @@ data class WelcomeBack(val trip: AwayPeriod, val waited: List<Waited>, val weath
 
 /**
  * The trip just ended, for "Welcome back". The stored trip is removed on the morning of its return day or by
- * "I'm back" (D95), so a copy is kept here, in app-private preferences that are never exported, until the day after
- * its return. A new trip replaces it.
+ * "I'm back" (D95), so a copy is kept here, in app-private preferences that are never exported, until the end of the
+ * day after its return, the last day the return still waits for "I'm back" (D164). A new trip replaces it.
  */
 class Homecoming(private val context: Context, private val graph: Graph) {
     private val prefs get() = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -61,30 +61,51 @@ class Homecoming(private val context: Context, private val graph: Graph) {
             kept.leave < today -> AwayPeriod(kept.leave, today)
             else -> null
         }
-        if (trip != kept) keep(trip)
+        // Kept through the day after its return, which still holds the plants that waited until "I'm back".
+        if (trip != kept && !(trip == null && kept.back < today && today <= kept.back.plus(DatePeriod(days = 1)))) keep(trip)
         return trip
     }
 
-    /** "I'm back": the trip ends now, kept first so it can still be told about. */
-    suspend fun imBack() {
+    /**
+     * "I'm back" while away: the trip ends now, kept first so it can still be told about, and is confirmed, as the
+     * person just said so. True when there is anything to show on Back home.
+     */
+    suspend fun imBack(): Boolean {
         trip()
         graph.garden.endAway()
+        val w = welcome() ?: return false
+        confirm(w.trip)
+        return w.waited.isNotEmpty() || w.weather.isNotEmpty()
     }
 
     /** The trip whose return day is today, if any. One of no nights, ended by "I'm back" on its leave day, is none. */
     suspend fun endedToday(): AwayPeriod? = trip()?.takeIf { it.back == graph.garden.today() }
 
-    /** "Welcome back" for the trip that ended today; null on any other day and once closed. */
+    /**
+     * What happened during the trip that ended today, or yesterday, the day after its return, while no other trip is
+     * stored: Back home lists it. Null on any other day.
+     */
     suspend fun welcome(): WelcomeBack? {
-        val trip = endedToday() ?: return null
-        if (prefs.getString(CLOSED, null) == key(trip)) return null
+        val trip = endedToday() ?: kept()?.takeIf { graph.garden.away() == null && it.back.plus(DatePeriod(days = 1)) == graph.garden.today() }
+            ?: return null
         val r = replayed(trip)
         val waited = r.waited.map { (p, since) -> Waited(p, since) }.sortedWith(compareBy({ it.since }, { it.plant.name }, { it.plant.id }))
         return WelcomeBack(trip, waited, r.weather)
     }
 
-    /** Closes "Welcome back" for the rest of [trip]'s return day. */
-    fun close(trip: AwayPeriod) = prefs.edit { putString(CLOSED, key(trip)) }
+    /**
+     * The return still waiting for "I'm back" (D164): [welcome] until it is confirmed, while a plant that waited still
+     * needs water or the weather reached a plant. Until then Today holds the plants that waited. Null when nothing
+     * waited, so such a trip ends without a word.
+     */
+    suspend fun returning(): WelcomeBack? {
+        val w = welcome() ?: return null
+        if (prefs.getString(CONFIRMED, null) == key(w.trip)) return null
+        return w.takeIf { it.weather.isNotEmpty() || waiting(it.trip).isNotEmpty() }
+    }
+
+    /** "I'm back" on [trip]'s return: Today shows the plants that waited as any due plant from now on. */
+    fun confirm(trip: AwayPeriod) = prefs.edit { putString(CONFIRMED, key(trip)) }
 
     /** Whether [plantId] waited through the trip that ended today. */
     suspend fun waitedThrough(plantId: Long): Boolean {
@@ -189,7 +210,7 @@ class Homecoming(private val context: Context, private val graph: Graph) {
     companion object {
         private const val PREFS = "away_back"
         private const val TRIP = "trip"
-        private const val CLOSED = "closed"
+        private const val CONFIRMED = "confirmed"
         fun key(trip: AwayPeriod) = "${trip.leave}|${trip.back}"
     }
 }
