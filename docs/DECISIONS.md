@@ -1500,9 +1500,10 @@ Replaces the D102 Welcome back card. The old card listed the plants and weather 
 6. **Strings.** "Due since %1$s" has no full stop: it is a label under the name. Only `values/strings_away.xml` exists; there are no other locales to fill.
 7. **Amendments (back-home follow-ups).**
    - The day after an unconfirmed return the held plants' own water prompts stay suppressed, as Today still holds them: the return notification is the only one. Confirmed, or once the hold ends, their prompts resume. When the return notification could not be posted, each plant's own prompt is tried as before. The day after, a held plant stays quiet even if none was posted (nothing was due on the return day), as no water prompt posts while the hold is active. Item 5's "unchanged" no longer applies to this day.
-   - The mid-trip banner's "I'm back" opens Back home only when a waited plant still needs water or the weather reached a plant (the check `returning()` uses); otherwise it ends the trip and stays on Today.
+   - The mid-trip banner's "I'm back" opens Back home only when any plant needs water or the weather reached a plant (the check `returning()` uses); otherwise it ends the trip and stays on Today.
    - Before "I'm back" every due plant is held, including one first due on the return day or the day after (it has no "Due since" line; a return with only such plants gets the card too): the card counts them all and Back home lists them all, the newly due after those that waited. No per-plant water prompt posts while the hold is active. The return notification reads "Back today? N plants are waiting." since the person may not be home yet.
    - Once "I'm back" is said, no return notification posts and a shown one is cancelled; each plant still due gets its own prompt at the reminder time. Feed and repot reminders of a held plant stay quiet with it and come with a later prompt or reminder job.
+   - The return job works out what waits without a lock, then checks "I'm back", posts and records under the lock that `confirm()` also takes to store the answer and cancel, so a tap during the job leaves no notification. The lock covers no computation, as `confirm()` runs from the screen.
    - The dead per-day `closed` pref key is removed from `away_back` when the trip is read.
 
 ## D165. Weighings: one form for logging and editing
