@@ -4,6 +4,7 @@ package com.kostavukicevic.plants.data
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
+import com.kostavukicevic.plants.caredb.Season
 import com.kostavukicevic.plants.engine.Engine
 import com.kostavukicevic.plants.weather.HttpResponse
 import com.kostavukicevic.plants.weather.HttpTransport
@@ -22,6 +23,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
+import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 import okio.Path.Companion.toOkioPath
 import java.nio.file.Files
@@ -34,7 +36,7 @@ import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
-/** A plant's width as dated history (D171): the replay, the stored widths, and what an edit of the width means. */
+/** A plant's width as dated history (D171): the replay, the stored widths, what an edit of the width means, and when it is asked for. */
 class GrowthTest {
 
     private val dir = Files.createTempDirectory("growth-test")
@@ -302,6 +304,121 @@ class GrowthTest {
         assertFailsWith<IllegalArgumentException> { garden.sized(p + 1, 30.0) }
         assertEquals(null to 20.0, widths(p))
         assertTrue(db.dao().allEvents().isEmpty())
+    }
+
+    // ---- When the question is asked (D173) --------------------------------------------------
+
+    private val june = LocalDate(2026, 6, 30)
+    private fun LocalDate.before(days: Int) = minus(DatePeriod(days = days))
+
+    /** A plant added [days] days before [on]. */
+    private fun waiting(days: Int, on: LocalDate = june, name: String = "Fern", id: Long = 1) =
+        GrowthFacts(never.copy(id = id, name = name, acquiredOn = "2025-01-01", addedOn = on.before(days).toString()), room, season = null)
+
+    private fun asks(f: GrowthFacts, on: LocalDate = june) = Planner.growthQuestion(listOf(f), on) != null
+
+    @Test
+    fun aPlantIsAskedAboutFromThe56thDayAfterItsLastWidth() {
+        assertEquals(false to true, asks(waiting(55)) to asks(waiting(56)))
+        // A width since then starts the count again.
+        val old = waiting(300)
+        assertEquals(false to true, asks(old.copy(lastSized = june.before(55))) to asks(old.copy(lastSized = june.before(56))))
+        // Moved before the day the plant was added, a width does not bring the question forward.
+        assertEquals(false, asks(waiting(55).copy(lastSized = june.before(100))))
+        // A plant from before the added day was kept counts from the day it was acquired.
+        fun acquired(days: Int) = waiting(0).let { it.copy(plant = it.plant.copy(addedOn = null, acquiredOn = june.before(days).toString())) }
+        assertEquals(false to true, asks(acquired(55)) to asks(acquired(56)))
+    }
+
+    /** The months of 2026 the question is asked in, on the 1st and the last day alike. */
+    private fun askedMonths(latitude: Double, months: List<Int>?): List<Int> = (1..12).filter { m ->
+        val first = LocalDate(2026, m, 1)
+        val last = first.plus(DatePeriod(months = 1)).before(1)
+        val (a, b) = listOf(first, last).map { on ->
+            asks(waiting(200, on).copy(place = room.copy(latitude = latitude), season = Season(feedingMonthsNorthernHemisphere = months)), on)
+        }
+        assertEquals(a, b, "month $m")
+        a
+    }
+
+    @Test
+    fun aPlantIsAskedAboutInItsFeedingMonthsElseFromAprilToSeptember() {
+        assertEquals(listOf(3, 4, 10), askedMonths(44.8, listOf(3, 4, 10)))
+        assertEquals((4..9).toList(), askedMonths(44.8, null))
+        assertEquals((4..9).toList(), askedMonths(44.8, emptyList()))
+        assertEquals(true, asks(waiting(200).copy(season = null)))
+        assertEquals(false, asks(waiting(200, day0.before(60)).copy(season = null), day0.before(60)))
+    }
+
+    @Test
+    fun southOfTheEquatorTheSeasonIsSixMonthsLater() {
+        assertEquals(listOf(4, 9, 10), askedMonths(-34.6, listOf(3, 4, 10)))
+        assertEquals(listOf(1, 2, 3, 10, 11, 12), askedMonths(-34.6, null))
+        assertEquals(listOf(1, 2, 3, 10, 11, 12), askedMonths(-34.6, emptyList()))
+    }
+
+    @Test
+    fun notNowHoldsTheQuestionFor14Days() {
+        val f = waiting(200)
+        assertEquals(false to true, asks(f.copy(notNow = june.before(13))) to asks(f.copy(notNow = june.before(14))))
+    }
+
+    @Test
+    fun aPlantThatNeedsWaterOrACheckTodayIsNotAskedAbout() {
+        assertEquals(false, asks(waiting(200).copy(asked = true)))
+    }
+
+    @Test
+    fun theLongestWaitIsAskedFirstThenByNameAndOnlyOneADay() {
+        val fern = waiting(100, name = "Fern", id = 1)
+        val aloe = waiting(80, name = "Aloe", id = 2)
+        val ivy = waiting(200, name = "Ivy", id = 3).copy(lastSized = june.before(100))
+        fun first(vararg f: GrowthFacts) = Planner.growthQuestion(f.toList(), june)?.name
+        assertEquals("Fern", first(aloe, ivy, fern))
+        assertEquals("Ivy", first(aloe, ivy, fern.copy(notNow = june.before(3))))
+        assertEquals("Ivy", first(aloe, ivy, fern.copy(asked = true)))
+        // An answer or "Not now" today is the day's one, also for the plants after it.
+        assertEquals(null, first(aloe, ivy, fern.copy(lastSized = june)))
+        assertEquals(null, first(aloe, ivy, fern.copy(notNow = june)))
+        assertEquals("Ivy", first(aloe, ivy, fern.copy(lastSized = june.before(1))))
+    }
+
+    @Test
+    fun theGardenAsksFromWhatIsStoredAndAnImportForgetsNotNow() = runTest {
+        val placeId = garden.savePlace(room.copy(id = 0))
+        suspend fun add(name: String) = garden.savePlant(PlantEntity(name = name, placeId = placeId, canopyWidthCm = 20.0, potVolumeL = 5.0, acquiredOn = "2026-01-01"))
+        clock = Instant.parse("2026-04-01T08:00:00Z")
+        val ivy = add("Ivy")
+        val fern = add("Fern")
+        fun on(day: String) { clock = Instant.parse("${day}T08:00:00Z") }
+        suspend fun asked(needsWater: Set<Long> = emptySet()) = garden.growthQuestion(needsWater)?.name
+
+        on("2026-05-26")
+        assertEquals(null, asked())
+        on("2026-05-27")
+        assertEquals("Fern", asked())
+        assertEquals("Ivy", asked(setOf(fern)))
+        val answer = garden.sized(fern, 30.0)
+        assertEquals(null, asked())
+        garden.deleteEvent(answer)
+        assertEquals(20.0, garden.growthQuestion(emptySet())!!.canopyWidthCm)
+
+        garden.growthNotNow(fern)
+        assertEquals(null, asked())
+        on("2026-05-28")
+        assertEquals("Ivy", asked())
+        garden.sized(ivy, 20.0)
+        on("2026-06-09")
+        assertEquals(null, asked())
+        val export = garden.exportJson("test")
+        garden.importJson(export)
+        assertEquals("Fern", asked())
+        // Put off again after the import, for the full time.
+        garden.growthNotNow(fern)
+        on("2026-06-22")
+        assertEquals(null, asked())
+        on("2026-06-23")
+        assertEquals("Fern", asked())
     }
 
     private companion object {

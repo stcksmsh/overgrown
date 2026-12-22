@@ -286,6 +286,23 @@ class Garden(
         return dao.insertSized(EventEntity(plantId = plantId, date = today().toString(), type = "SIZED", widthCm = widthCm))
     }
 
+    /** The plant to ask "Has it grown?" today ([Planner.growthQuestion]); not one of [asked], which need water or a soil check. */
+    suspend fun growthQuestion(asked: Set<Long>): PlantEntity? {
+        val notNow = settings.growthNotNow.first()
+        val facts = dao.allPlants().mapNotNull { p ->
+            val place = dao.place(p.placeId) ?: return@mapNotNull null
+            GrowthFacts(
+                p, place, Planner.season(p, place, careDb()),
+                lastSized = dao.events(p.id).filter { it.type == "SIZED" }.maxOfOrNull { LocalDate.parse(it.date) },
+                notNow = notNow[p.id], asked = p.id in asked,
+            )
+        }
+        return Planner.growthQuestion(facts, today())
+    }
+
+    /** "Not now" on the growth question about [plantId]. */
+    suspend fun growthNotNow(plantId: Long) = settings.setGrowthNotNow(plantId, today())
+
     private fun requireWidth(cm: Double) = require(cm > 0 && cm.isFinite()) { "width must be a positive number of cm" }
 
     suspend fun repotted(plantId: Long) {
@@ -669,7 +686,8 @@ class Garden(
             deleteFiles(copied)
             throw t
         }
-        // Both hold event ids, which now name the imported events: an untick or a stay's end would touch the wrong one.
+        // These hold ids, which now name the imported events and plants: an untick, a stay's end or a "Not now" would
+        // touch the wrong one.
         settings.forgetEventIds()
         deleteFiles(old - photos.map { it.file }.toSet())
         return missing.size
@@ -847,6 +865,7 @@ class Settings(private val store: DataStore<Preferences>) : FallbackState {
     private val awayBackKey = stringPreferencesKey("away_back")
     private val awayTicksKey = stringSetPreferencesKey("away_ticks")
     private val coldStaysKey = stringSetPreferencesKey("cold_stays")
+    private val growthNotNowKey = stringSetPreferencesKey("growth_not_now")
     private val acksSerializer = ListSerializer(AlertAck.serializer())
 
     override suspend fun useFallback() = store.data.first()[fallbackKey] ?: false
@@ -934,11 +953,20 @@ class Settings(private val store: DataStore<Preferences>) : FallbackState {
         }
     }
 
-    /** Forgets the ticks and cold stays, which name events by id, when the events are replaced. */
+    /** The day "Not now" was last tapped on each plant's growth question, stored as "plant id@day" on the phone only. */
+    val growthNotNow: Flow<Map<Long, LocalDate>> get() = store.data.map { p ->
+        p[growthNotNowKey].orEmpty().associate { it.substringBefore('@').toLong() to LocalDate.parse(it.substringAfter('@')) }
+    }
+    suspend fun setGrowthNotNow(plantId: Long, day: LocalDate) {
+        store.edit { p -> p[growthNotNowKey] = p[growthNotNowKey].orEmpty().filterNot { it.startsWith("$plantId@") }.toSet() + "$plantId@$day" }
+    }
+
+    /** Forgets the ticks, the cold stays and each "Not now", which name events or plants by id, when those are replaced. */
     suspend fun forgetEventIds() {
         store.edit {
             it.remove(awayTicksKey)
             it.remove(coldStaysKey)
+            it.remove(growthNotNowKey)
         }
     }
 
