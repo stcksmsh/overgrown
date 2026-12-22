@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.kostavukicevic.plants.ui
 
+import android.provider.Settings
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -11,6 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeTimeoutException
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.StateRestorationTester
@@ -22,6 +24,7 @@ import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
+import com.kostavukicevic.plants.App
 import com.kostavukicevic.plants.Graph
 import com.kostavukicevic.plants.R
 import com.kostavukicevic.plants.data.AwayPeriod
@@ -602,5 +605,37 @@ class GrowthOnTodayTest {
         waitFor(saved50)
         tap(s(R.string.growth_add_photo))
         compose.waitUntil(10_000) { opened == fern }
+    }
+
+    /** The whole app with animations on, in the plain voice, whose mark does not move: the question and Fern's tile come to rest together. */
+    private fun assertTheAppRests() {
+        Settings.Global.putFloat(compose.activity.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
+        compose.setContent { OvergrownTheme { App(null) } }
+        waitFor(question("Fern"))
+        compose.waitForIdle()
+        compose.onNodeWithText("Fern").assertExists()
+    }
+
+    @Test
+    fun theAppRestsWhileTheQuestionAndTheTileShow() {
+        garden()
+        plant("Fern")
+        assertTheAppRests()
+        tap("50\u00A0cm")
+        waitFor(saved50)
+        tap(s(R.string.growth_add_photo))
+        waitFor(s(R.string.edit))
+        compose.waitForIdle()
+    }
+
+    @Test
+    fun theAppRestsWithAPicturedPlantToo() {
+        garden()
+        val fern = plant("Fern")
+        runBlocking { g.garden.setPicture(fern, g.garden.addPhoto(fern, testPhoto())) }
+        assertTheAppRests()
+        val picture = hasContentDescription(s(R.string.photo_of_plant, "Fern"))
+        compose.waitUntil(10_000) { compose.onAllNodes(picture, useUnmergedTree = true).fetchSemanticsNodes().size == 2 }
+        compose.waitForIdle()
     }
 }

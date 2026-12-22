@@ -21,6 +21,7 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -89,7 +90,10 @@ internal fun GrowthCard(plant: PlantEntity, onAnswer: (Double) -> Unit, onNotNow
             Text(stringResource(R.string.growth_last_width, cm(plant.canopyWidthCm)), style = Type.body, color = ink)
         }
     }) {
-        PlantIcon(plant, StateBlock.Moss.text, Spacing.grid * 12, glyphSize = Spacing.grid * 8, chip = StateBlock.Moss.fill)
+        // The plant's tile is on the same page and grows into the plant's page. Two icons with its key never come to rest.
+        CompositionLocalProvider(LocalSharedTransition provides null) {
+            PlantIcon(plant, StateBlock.Moss.text, Spacing.grid * 12, glyphSize = Spacing.grid * 8, chip = StateBlock.Moss.fill)
+        }
     }
     GrowthWidths(plant, onAnswer)
     GrowthActions(plant, onAnswer, onNotNow)

@@ -1605,6 +1605,7 @@ The growth check of D115, with the card of D172 on the width history of D171. Th
 8. **"Not now" is a setting on the phone,** by plant, not an event: it says nothing about the plant. It is not exported, and an import clears it, because the ids then name other plants.
 9. **"Brought inside" keeps the stored width.** Its screen saves the plant too, and passes `keepWidth` (D172 point 2), so it cannot undo a growth answer.
 10. **The card moves nothing under a finger.** Today is first drawn with the card in its place, and waits at most one second for the card's read, so a slow one cannot keep the page empty. After that second Today is drawn without the card, and the late card then moves the tiles down. After a tap on a width the question stays, taking no other answer, until the saved line takes its place in one step. Only a screen made again during the store, as when the phone is turned, forgets the tap: its question takes an answer until the reload, and a second tap stores a second width.
+11. **The card's icon takes part in no transition.** The plant's tile is on the same page and grows into the plant's page. Two icons with one shared key pull it between their two places for ever, and the page never comes to rest.
 
 ## D174. The store pictures are recorded by a test
 
