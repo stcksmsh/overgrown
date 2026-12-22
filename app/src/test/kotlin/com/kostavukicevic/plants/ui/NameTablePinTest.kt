@@ -325,6 +325,20 @@ class NameTablePinTest {
         )
     }
 
+    /**
+     * The expected older hits are what searchCare returned on the asset of the data pinned before the 15 name rows of
+     * #264: they are all still offered, in the same order, after the new row that has the typed name itself.
+     */
+    @Test
+    fun daisyAndIvyStillOfferThePlantsTheyOfferedBeforeTheFifteenNewNameRows() {
+        fun offered(query: String) = searchCare(db, query).map { it.label to it.detail }
+        assertEquals(
+            listOf("daisy" to "Bellis perennis", "Marguerite daisy" to "Argyranthemum frutescens", "blue daisy bush" to "Felicia amelloides"),
+            offered("daisy"),
+        )
+        assertEquals(listOf("Ivy" to "Hedera helix", "Devil's ivy" to "Epipremnum aureum"), offered("ivy"))
+    }
+
     @Test
     fun searchingTheShippedAssetForMintFindsTheMenthaSpecies() {
         val hits = searchCare(db, "mint")

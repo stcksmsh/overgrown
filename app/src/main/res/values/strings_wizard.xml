@@ -91,7 +91,7 @@
     <string name="wind_sheltered_hint">Walls or hedges break the wind.</string>
     <string name="wind_normal_hint">Default. An ordinary garden or balcony.</string>
     <string name="wind_exposed_hint">A rooftop, a high balcony or an open slope.</string>
-    <string name="wizard_light">How much light does the spot get?</string>
+    <string name="wizard_light">How much light does the plant get?</string>
     <string name="wizard_light_direct">Direct sun</string>
     <string name="wizard_light_direct_hint">Sun reaches the leaves for part of the day.</string>
     <string name="wizard_light_high">Bright, no direct sun</string>

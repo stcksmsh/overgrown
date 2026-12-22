@@ -281,6 +281,87 @@ class BringInTest {
         assertEquals(LightClass.MEDIUM.name, runBlocking { g.garden.plant(id) }!!.lightClass)
     }
 
+    private fun spotNames(g: Graph) = runBlocking { g.garden.places.first() }.map { it.name }.toSet()
+
+    /** The chooser alone, so that only its own move reloads the app once [refuse] has made the tap's move impossible. */
+    private fun tapAfter(g: Graph, id: Long, spot: String, refuse: suspend () -> Unit) {
+        compose.setContent { OvergrownTheme { BringInScreen(listOf(id), onBack = {}, onChange = {}) } }
+        waitForChooser("Boris")
+        compose.onNodeWithText(spot).performClick()
+        runBlocking { refuse() }
+        val before = g.changes.value
+        compose.onNodeWithText(s(R.string.spot_put_here)).performScrollTo().performClick()
+        compose.waitUntil(10_000) { g.changes.value > before }
+    }
+
+    @Test
+    fun aNewSpotGoesAgainWhenThePlantWasBroughtInElsewhereMeanwhile() {
+        val (g, id, _) = boris("Hall")
+        val spots = spotNames(g)
+        tapAfter(g, id, s(R.string.spot_new)) { g.scheduler.broughtIn(id, place(g, "Hall").id) }
+        assertEquals(spots, spotNames(g))
+        assertEquals(listOf("BROUGHT_IN"), moves(g, id))
+    }
+
+    @Test
+    fun aNewSpotGoesAgainWhenThePlantWasDeletedMeanwhile() {
+        val (g, id, _) = boris()
+        val spots = spotNames(g)
+        tapAfter(g, id, s(R.string.spot_new)) { g.garden.deletePlant(id) }
+        assertEquals(spots, spotNames(g))
+    }
+
+    @Test
+    fun aRefusedMoveIntoASavedSpotLeavesThatSpot() {
+        val (g, id, _) = boris("Hall")
+        val spots = spotNames(g)
+        tapAfter(g, id, "Hall") { g.garden.deletePlant(id) }
+        assertEquals(spots, spotNames(g))
+    }
+
+    @Test
+    fun aNewSpotThatAnotherPlantWentIntoMeanwhileStays() {
+        val (g, id, _) = boris("Hall", juniper = true)
+        val juniper = runBlocking { g.garden.statuses() }.single { it.plant.name == "Juniper" }.plant.id
+        val spot = s(R.string.new_spot_name)
+        var made = false
+        var taken = false
+        interceptDao(g) { method, args, real ->
+            if (made && !taken && method.name == "plant") {
+                // The move's first read, after the new spot is stored: Boris is in the hall by then, Juniper in the new spot.
+                taken = true
+                runBlocking {
+                    val at = real.allPlaces().associate { it.name to it.id }
+                    val day = g.garden.today().toString()
+                    real.insertEvent(EventEntity(plantId = id, date = day, type = "BROUGHT_IN", placeId = at.getValue("Hall")))
+                    real.insertEvent(EventEntity(plantId = juniper, date = day, type = "BROUGHT_IN", placeId = at.getValue(spot)))
+                }
+            }
+            if (method.name == "upsertPlace") made = true
+            callReal(method, args, real)
+        }
+        tapAfter(g, id, s(R.string.spot_new)) {}
+        // Refused, and the spot is Juniper's now.
+        assertEquals("Hall", runBlocking { g.garden.status(id) }!!.inside?.name)
+        assertEquals(spot, runBlocking { g.garden.status(juniper) }!!.inside?.name)
+    }
+
+    @Test
+    fun aNewSpotThatTheNextPlantThenPicksStays() {
+        val (g, id, e) = boris(juniper = true)
+        val juniper = e.plants.single { it.name == "Juniper" }.id
+        compose.setContent { OvergrownTheme { App(null, openAlert = Screen.BringIn(e.plants.map { it.id })) } }
+        waitForChooser("Boris")
+        compose.onNodeWithText(s(R.string.spot_new)).performClick()
+        compose.onNodeWithText(s(R.string.spot_put_here)).performScrollTo().performClick()
+        waitForChooser("Juniper")
+        val spot = s(R.string.new_spot_name)
+        compose.onNodeWithText(spot).performClick()
+        compose.onNodeWithText(s(R.string.spot_put_here)).performScrollTo().performClick()
+        compose.waitUntilRead { g.garden.status(juniper)?.inside?.name == spot }
+        assertEquals(spot, runBlocking { g.garden.status(id) }!!.inside?.name)
+    }
+
     @Test
     fun changeOpensThatSpotsEditor() {
         val (g, id, _) = boris("Hall", "Kitchen")
