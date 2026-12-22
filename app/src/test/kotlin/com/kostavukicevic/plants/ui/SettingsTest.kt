@@ -2,8 +2,11 @@
 package com.kostavukicevic.plants.ui
 
 import android.content.Intent
+import android.net.Uri
+import android.os.Build
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.isToggleable
@@ -33,6 +36,7 @@ import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.shadows.ShadowToast
 
 /** The Settings screen: import asks first, weighing only under developer options, theme, voice, reminder time and About. */
 @RunWith(RobolectricTestRunner::class)
@@ -73,6 +77,46 @@ class SettingsTest {
     }
 
     private fun startedActivity(): Intent? = shadowOf(compose.activity).nextStartedActivity
+
+    /** The two lines and the room above them: all a feedback message may carry. */
+    private fun feedbackBody() = "\n\n\nApp version: ${g.versionName}\nAndroid version: ${Build.VERSION.RELEASE}"
+
+    @Test
+    fun sendFeedbackDraftsAnEmailWithOnlyTheVersions() {
+        assertTrue(g.versionName.isNotBlank() && Build.VERSION.RELEASE.isNotBlank())
+        compose.onNodeWithText("Send feedback").performScrollTo().performClick()
+        compose.waitForIdle()
+        val intent = startedActivity()!!
+        assertEquals(Intent.ACTION_SENDTO, intent.action)
+        assertNull("nothing but the URI", intent.extras)
+        val uri = intent.dataString!!
+        assertEquals("mailto:support.overgrown@kostavukicevic.com", uri.substringBefore('?'))
+        val fields = uri.substringAfter('?').split('&').associate { it.substringBefore('=') to Uri.decode(it.substringAfter('=')) }
+        assertEquals(mapOf("subject" to "Overgrown feedback", "body" to feedbackBody()), fields)
+    }
+
+    @Test
+    fun theGitHubActionOpensAPrefilledIssue() {
+        compose.onNodeWithText("Open a GitHub issue").performScrollTo().performClick()
+        compose.waitForIdle()
+        val intent = startedActivity()!!
+        assertEquals(Intent.ACTION_VIEW, intent.action)
+        val uri = intent.data!!
+        assertEquals("https://github.com/stcksmsh/overgrown/issues/new", uri.toString().substringBefore('?'))
+        assertEquals(setOf("title", "body"), uri.queryParameterNames)
+        assertEquals("Overgrown feedback", uri.getQueryParameter("title"))
+        assertEquals(feedbackBody(), uri.getQueryParameter("body"))
+    }
+
+    @Test
+    fun withoutAMailAppAToastSaysSoAndTheAddressStaysOnThePage() {
+        shadowOf(compose.activity.application).checkActivities(true)
+        compose.onNodeWithText("Send feedback").performScrollTo().performClick()
+        compose.waitForIdle()
+        assertNull(startedActivity())
+        assertEquals(s(R.string.link_no_app), ShadowToast.getTextOfLatestToast())
+        compose.onNodeWithText("support.overgrown@\u200Bkostavukicevic.com", substring = true).performScrollTo().assertIsDisplayed()
+    }
 
     @Test
     fun importAsksFirstAndCancelOpensNoPicker() {

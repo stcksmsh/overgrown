@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.kostavukicevic.plants.ui
 
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
 import android.provider.DocumentsContract
 import android.text.format.DateFormat
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -169,6 +173,10 @@ fun SettingsScreen(onBack: () -> Unit, onRemindersHelp: () -> Unit) {
         TextAction(stringResource(R.string.about_privacy_link), { openLink(c, PRIVACY_URL) })
         Text(stringResource(R.string.about_care_notice), style = MaterialTheme.typography.bodySmall)
         Text(stringResource(R.string.about_care_no_guarantee), style = MaterialTheme.typography.bodySmall)
+        // The zero-width space lets a long address break after the @ and not inside a word.
+        Text(stringResource(R.string.about_contact, FEEDBACK_ADDRESS.replace("@", "@\u200B")))
+        TextAction(stringResource(R.string.feedback_email), { emailFeedback(c, g.versionName) })
+        TextAction(stringResource(R.string.feedback_github), { openFeedbackIssue(c, g.versionName) })
         TextAction(stringResource(R.string.about_source), { openLink(c, SOURCE_URL) })
         Text(stringResource(R.string.about_font))
         TextAction(stringResource(R.string.about_font_licence), { fontLicence = true })
@@ -225,6 +233,21 @@ fun SettingsScreen(onBack: () -> Unit, onRemindersHelp: () -> Unit) {
 
 private const val SOURCE_URL = "https://github.com/stcksmsh/overgrown"
 private const val PRIVACY_URL = "https://github.com/stcksmsh/overgrown/blob/main/docs/PRIVACY.md"
+private const val FEEDBACK_ADDRESS = "support.overgrown@kostavukicevic.com"
+
+/** The lines a feedback message starts with: room to write, then the two versions. The person can delete them. */
+private fun feedbackBody(c: Context, version: String) = c.getString(R.string.feedback_body, version, Build.VERSION.RELEASE)
+
+/** Opens a draft in the person's mail app; `mailto:` with SENDTO is answered by mail apps only. The app sends nothing. */
+private fun emailFeedback(c: Context, version: String) {
+    val subject = Uri.encode(c.getString(R.string.feedback_subject))
+    openLink(c, "mailto:$FEEDBACK_ADDRESS?subject=$subject&body=${Uri.encode(feedbackBody(c, version))}", Intent.ACTION_SENDTO)
+}
+
+private fun openFeedbackIssue(c: Context, version: String) {
+    val title = Uri.encode(c.getString(R.string.feedback_subject))
+    openLink(c, "$SOURCE_URL/issues/new?title=$title&body=${Uri.encode(feedbackBody(c, version))}")
+}
 
 /** A section of Settings, a heading TalkBack can jump to. */
 @Composable

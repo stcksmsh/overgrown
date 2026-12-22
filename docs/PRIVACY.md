@@ -2,13 +2,13 @@
 
 **Draft, pending the owner's review before any release.**
 
-Overgrown is published by Kosta Vukićević. Questions: open an issue at https://github.com/stcksmsh/overgrown/issues.
+Overgrown is published by Kosta Vukićević. Contact: support.overgrown@kostavukicevic.com, or open an issue at https://github.com/stcksmsh/overgrown/issues (GitHub issues are public).
 
 ## What Overgrown does not do
 
 - No account. No sign-in.
 - No analytics, no crash reporting, no advertising, no tracking.
-- No server run by the developer. Nothing you enter is sent to the developer.
+- No server run by the developer. Nothing you enter is sent to the developer unless you send it yourself, as feedback (see below).
 
 ## What stays on your phone
 
@@ -32,6 +32,13 @@ The provider receives your phone's IP address and the location of each place, ro
 **City list.** The names offered for "Use my location" come from a list bundled in the app (Natural Earth populated places, public domain). It is read on the phone, offline.
 
 The "Report wrong data" button opens GitHub in your browser with a prefilled issue. Nothing is sent unless you submit it there.
+
+## Feedback
+
+Settings, About has two ways to write to the developer. Neither sends anything by itself: nothing leaves your phone through them unless you send the e-mail or submit the issue.
+
+- **"Send feedback"** opens a draft in your mail app, to the contact address above, with the subject "Overgrown feedback" and two lines naming the app version and your Android version. You can edit or delete them. An e-mail you send reaches the developer with your e-mail address and whatever you wrote or attached.
+- **"Open a GitHub issue"** opens GitHub in your browser with the same subject and lines. A GitHub issue is public: anyone can read it, together with your GitHub user name. Do not put anything private in it.
 
 ## Permissions
 
