@@ -181,8 +181,6 @@ class StoreScreenshotTest {
 
     @Test
     fun frost() {
-        // Today's own weather line reads the real clock, and says a forecast is old after three days; a day far ahead is never that.
-        day = LocalDate(2099, 11, 24)
         val balcony = place("Balcony", outdoor = true)
         val living = place("Living room")
         weather(balcony, 10) { i -> if (i == 1 || i == 2) Triple(-2.0, 5.0, 0.0) else Triple(15.0, 20.0, 0.0) }
@@ -200,10 +198,10 @@ class StoreScreenshotTest {
     fun learned() {
         day = JUNE
         val balcony = place("Balcony", outdoor = true)
-        weather(balcony, 60) { i -> Triple(14.0 + i.mod(3), 24.0 + i.mod(4), if (i == -2 || i == 5) 12.0 else 0.0) }
-        val id = plant("English lavender", "lavandula-angustifolia", balcony, age = 56, watered = 56, litres = 5.0)
+        weather(balcony, 60) { i -> Triple(14.0 + i.mod(3), 24.0 + i.mod(4), 0.0) }
+        val id = plant("Olive tree", "olea-europaea", balcony, age = 56, watered = 56, litres = 5.0)
         lookAfter(id, 55)
-        day = JUNE.minus(DatePeriod(days = 2))
+        day = JUNE.minus(DatePeriod(days = 1))
         runBlocking { g.garden.watered(id, ranOutOfBottom = true) }
         day = JUNE
         show { App(id) }
@@ -259,9 +257,11 @@ class StoreScreenshotTest {
         day = JUNE
         val living = place("Living room")
         plant("Basil", "ocimum-basilicum", living, age = 90, watered = 1, width = 20.0)
-        plant("Peace lily", "spathiphyllum", living, age = 20, watered = 1)
+        val lily = plant("Peace lily", "spathiphyllum", living, age = 20, watered = 1)
         plant("Monstera", "monstera-deliciosa", living, age = 20, watered = 2)
-        plant("Aloe vera", "aloe-vera", living, age = 20, watered = 3)
+        val aloe = plant("Aloe vera", "aloe-vera", living, age = 20, watered = 3)
+        // "Time to feed" on a tile would hide the day Boris names.
+        runBlocking { g.garden.fed(lily); g.garden.fed(aloe) }
         show()
         waitFor(s(R.string.growth_title, "Basil"))
         scrollPastTopPadding()

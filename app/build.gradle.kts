@@ -119,13 +119,14 @@ dependencies {
     testImplementation(libs.compose.ui.test.junit4)
 }
 
-// Screenshot tests compare against the committed goldens in src/test/snapshots on every test run,
-// so `./gradlew build` fails when a rendered image differs. Re-record them on purpose with
-// `./gradlew :app:testFossDebugUnitTest -Proborazzi.record=true`.
+// Screenshot tests compare against the committed goldens in src/test/snapshots, and the store pictures
+// in fastlane's phoneScreenshots (D174), on every test run, so `./gradlew build` fails when a rendered
+// image differs. Re-record them on purpose with `./gradlew :app:testFossDebugUnitTest -Proborazzi.record=true`.
 tasks.withType<Test>().configureEach {
     val record = providers.gradleProperty("roborazzi.record").isPresent
     systemProperty(if (record) "roborazzi.test.record" else "roborazzi.test.verify", "true")
     inputs.files(fileTree("src/test/snapshots")).withPathSensitivity(PathSensitivity.RELATIVE)
+    inputs.files(fileTree("../fastlane/metadata/android/en-US/images/phoneScreenshots")).withPathSensitivity(PathSensitivity.RELATIVE)
     if (record) outputs.upToDateWhen { false }
     // A test that hangs (seen on CI and locally) fails the task instead of holding it for hours,
     // and the STARTED lines name it.
