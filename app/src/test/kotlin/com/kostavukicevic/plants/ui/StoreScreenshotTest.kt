@@ -85,7 +85,7 @@ class StoreScreenshotTest {
         java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("UTC"))
         // As on a phone where the reminders are on, so Today has no line about them.
         shadowOf(ApplicationProvider.getApplicationContext<Application>()).grantPermissions(Manifest.permission.POST_NOTIFICATIONS)
-        // As on a phone with animations removed, so Boris is still and the screens change at once.
+        // As on a phone with animations removed, so Boris stands still.
         Settings.Global.putFloat(ApplicationProvider.getApplicationContext<Application>().contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 0f)
         fixedClockGraph({ day.atStartOfDayIn(TimeZone.UTC) + 10.hours }).let { (graph, d) -> g = graph; db = d }
         runBlocking { g.settings.clearAway(); g.settings.forgetEventIds() }
@@ -171,6 +171,15 @@ class StoreScreenshotTest {
     }
 
     @Test
+    fun soil() {
+        // Alone, and a plant with the short hint and three answers, so the whole card and the end of the page fit.
+        plant("Mint", "mentha", place("Kitchen"), age = 8, watered = 8, width = 20.0)
+        show()
+        waitFor(s(R.string.today_soil_question))
+        capture(2)
+    }
+
+    @Test
     fun frost() {
         // Today's own weather line reads the real clock, and says a forecast is old after three days; a day far ahead is never that.
         day = LocalDate(2099, 11, 24)
@@ -184,7 +193,7 @@ class StoreScreenshotTest {
         show()
         waitFor(s(R.string.weather_credit_open_meteo))
         scrollPastTopPadding()
-        capture(2)
+        capture(3)
     }
 
     @Test
@@ -200,7 +209,7 @@ class StoreScreenshotTest {
         show { App(id) }
         waitFor(hasContentDescription(s(R.string.plant_next_days), substring = true))
         waitFor(s(R.string.weather_credit_open_meteo))
-        capture(3)
+        capture(4)
     }
 
     private fun wizard() {
@@ -224,7 +233,7 @@ class StoreScreenshotTest {
     fun search() {
         wizard()
         type(R.string.wizard_name, "fern")
-        capture(4)
+        capture(5)
     }
 
     @Test
@@ -242,7 +251,7 @@ class StoreScreenshotTest {
         // So no field is drawn as the one being typed in.
         compose.runOnUiThread { compose.activity.currentFocus?.clearFocus() }
         compose.onNodeWithText(s(R.string.wizard_pot_title)).performScrollTo()
-        capture(5)
+        capture(6)
     }
 
     @Test
@@ -256,7 +265,7 @@ class StoreScreenshotTest {
         show()
         waitFor(s(R.string.growth_title, "Basil"))
         scrollPastTopPadding()
-        capture(6)
+        capture(7)
     }
 
     private companion object {
