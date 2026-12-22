@@ -85,8 +85,14 @@ class PlantScreenshotTest(private val dark: Boolean, private val fontScale: Floa
         compose.onAllNodes(if (description) hasContentDescription(text, substring) else hasText(text, substring)).fetchSemanticsNodes().isNotEmpty()
     }
 
-    /** The strip comes from its own query after the status; until it lands, the page below it moves. */
-    private fun waitForStrip(contains: String = s(R.string.plant_next_days)) = waitFor(contains, description = true, substring = true)
+    /**
+     * The strip and the weather credit under it each come from a query of their own after the status; until both land,
+     * the page below them moves. The providers are set, and empty, for a plant without a credit.
+     */
+    private fun waitForStrip(contains: String = s(R.string.plant_next_days)) {
+        waitFor(contains, description = true, substring = true)
+        compose.waitUntil(15_000) { compose.onAllNodes(SemanticsMatcher.keyIsDefined(WeatherProviders)).fetchSemanticsNodes().isNotEmpty() }
+    }
 
     @OptIn(ExperimentalRoborazziApi::class)
     private fun capture(name: String) {
@@ -157,7 +163,7 @@ class PlantScreenshotTest(private val dark: Boolean, private val fontScale: Floa
         start(id)
         waitFor(s(R.string.inside_at, "Living room"))
         waitForStrip()
-        // The history, and in it the place's name, which comes from another flow: until then the line has no name.
+        // The place's name in the history comes from another flow than the entry: until then the line has no name.
         waitFor(s(R.string.history_brought_inside, "24 Nov", "Living room"))
         capture("inside")
     }
@@ -243,7 +249,6 @@ class PlantScreenshotTest(private val dark: Boolean, private val fontScale: Floa
         start(id)
         waitFor(s(R.string.cold_glass))
         waitForStrip()
-        waitFor(s(R.string.plant_history_empty))
         capture("cold_glass")
     }
 
@@ -279,7 +284,6 @@ class PlantScreenshotTest(private val dark: Boolean, private val fontScale: Floa
         start(id)
         waitFor(s(R.string.plant_knows_well, "Pothos"))
         waitForStrip()
-        waitFor(s(R.string.plant_week_last))
         capture("learned")
     }
 
@@ -293,7 +297,6 @@ class PlantScreenshotTest(private val dark: Boolean, private val fontScale: Floa
         start(id)
         waitFor(s(R.string.toxicity_disclaimer))
         waitForStrip()
-        waitFor(s(R.string.plant_history_empty))
         capture(name)
     }
 
