@@ -6,9 +6,20 @@
     <string name="away_back_on">Back on…</string>
     <string name="away_leaving_today">Leaving today</string>
     <string name="away_leaving_tomorrow">Leaving tomorrow</string>
+    <!-- Reveals leave days after tomorrow, up to two weeks from today. -->
+    <string name="away_leaving_later">Later…</string>
+    <!-- Reveals return days from two to four weeks after leaving. -->
+    <string name="away_longer">Longer…</string>
+    <!-- Above the return days past the forecast, on the sheet and on Before you go. %1$s is the forecast's last day, e.g. "Sun 6 Dec". -->
+    <string name="away_typical">The forecast ends %1$s. Later days are planned on typical weather.</string>
+    <!-- Read by TalkBack after a return day past the forecast. -->
+    <string name="away_typical_day">Typical weather</string>
     <string name="away_paused">Watering reminders pause while you are away.</string>
     <string name="away_until">Away until %1$s</string>
     <string name="away_im_back">I\'m back</string>
+    <!-- A trip saved for a later day, before it starts. %1$s is the leave day, %2$s the return day. -->
+    <string name="away_upcoming">Away from %1$s until %2$s</string>
+    <string name="away_cancel">Cancel trip</string>
     <!-- Before you go: the card on Today from saving a trip to the end of its leave day, and its notification. -->
     <string name="before_title">Before you go</string>
     <string name="before_water">Water %1$s before you go, about %2$d\u00A0ml</string>
@@ -26,7 +37,6 @@
     <string name="before_held">%1$s. %2$s. Check it when you\'re back</string>
     <string name="before_held_ok">Got it</string>
     <string name="before_fine">Fine until you\'re back: %1$s</string>
-    <string name="before_forecast_end">%1$s (forecast covers up to %2$s)</string>
     <string name="before_ready">Ready to go</string>
     <string name="before_notify">Before you go: %1$s</string>
     <plurals name="before_notify_water">
@@ -41,16 +51,30 @@
         <item quantity="one">%1$d plant held for the weather</item>
         <item quantity="other">%1$d plants held for the weather</item>
     </plurals>
-    <!-- Welcome back: the card on Today on a trip's return day, and its notification that morning. -->
+    <!-- The return from a trip (D164): the card on Today on a trip's return day, the Back home screen it opens, and the
+         notification that morning. -->
     <plurals name="back_title">
         <item quantity="one">Back from %1$d night away</item>
         <item quantity="other">Back from %1$d nights away</item>
     </plurals>
-    <string name="back_due_since">%1$s: due since %2$s</string>
+    <!-- Under the title on the return day's card: the plants that need water. -->
+    <plurals name="back_need">
+        <item quantity="one">%1$d plant needs you.</item>
+        <item quantity="other">%1$d plants need you.</item>
+    </plurals>
+    <!-- The same line when no plant needs water, but the weather reached outdoor plants while away. -->
+    <string name="back_weather_only">The weather reached some plants while you were away.</string>
+    <!-- Moves the return day: opens the Back on… sheet. -->
+    <string name="back_not_yet">Not yet</string>
+    <!-- Under a plant's name on Back home. %1$s is the day it waited from, e.g. "Sat". -->
+    <string name="back_due_since">Due since %1$s</string>
     <string name="back_weather">%1$s Look over %2$s.</string>
-    <string name="back_nothing">Nothing waited for you.</string>
+    <!-- The screen "I'm back" opens: the plants that need water, then the weather while away. -->
+    <string name="back_home">Back home</string>
+    <!-- Leaves Back home for Today. -->
+    <string name="back_done">Done</string>
     <plurals name="back_notify">
-        <item quantity="one">Welcome back: %1$d plant needs you</item>
-        <item quantity="other">Welcome back: %1$d plants need you</item>
+        <item quantity="one">Back today? %1$d plant is waiting.</item>
+        <item quantity="other">Back today? %1$d plants are waiting.</item>
     </plurals>
 </resources>

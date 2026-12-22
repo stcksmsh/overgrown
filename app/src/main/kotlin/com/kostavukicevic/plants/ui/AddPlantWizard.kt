@@ -2,6 +2,7 @@
 package com.kostavukicevic.plants.ui
 
 import android.Manifest
+import android.content.Context
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -12,9 +13,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -35,6 +34,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDefaults
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.OutlinedButton
@@ -67,6 +67,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -112,6 +113,7 @@ import java.util.Locale
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cbrt
+import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
 // ---- Pot geometry (docs/DECISIONS.md D38) -----------------------------------------------
@@ -222,6 +224,7 @@ enum class Look(val glyph: GlyphKind?, val archetype: String?, @StringRes val la
     Herb(GlyphKind.Herb, "outdoor-leafy-herb", R.string.look_herb, indoor = true, outdoor = true),
     WoodyHerb(GlyphKind.Sprig, "outdoor-mediterranean-shrub", R.string.look_woody_herb, indoor = false, outdoor = true),
     Shrub(GlyphKind.Shrub, "outdoor-hardy-flowering-shrub", R.string.look_shrub, indoor = false, outdoor = true),
+    Perennial(GlyphKind.Perennial, "outdoor-hardy-herbaceous-perennial", R.string.look_perennial, indoor = false, outdoor = true),
     Citrus(GlyphKind.Tree, "outdoor-tender-evergreen", R.string.look_citrus, indoor = false, outdoor = true),
     Conifer(GlyphKind.Conifer, "hardy-potted-conifer", R.string.look_conifer, indoor = false, outdoor = true),
     /** No archetype: the plant gets the general rules a name-only plant gets, and says so. */
@@ -233,14 +236,8 @@ private const val DEFAULT_RAIN = "PARTIAL"
 private const val DEFAULT_WIND = "NORMAL"
 private const val DEFAULT_LIGHT = "MEDIUM"
 
-/** The wizard's pot-material entry for concrete, fabric and wood; the engine has no such material. */
+/** The pot-material entry for concrete, fabric and wood: saved as its own value so the edit screen reopens it, and the engine treats it like unglazed terracotta. */
 internal const val POROUS = "POROUS"
-
-/**
- * The material stored for a wizard choice. Concrete, fabric and wood lose water through the pot wall like unglazed
- * terracotta, and the engine has no separate factor for them, so porous is stored as terracotta.
- */
-internal fun storedMaterial(choice: String) = if (choice == POROUS) "UNGLAZED_TERRACOTTA" else choice
 
 /** The pot-material answers, in the order the wizard lists them. */
 internal val materialChoices = listOf("PLASTIC", "GLAZED_CERAMIC", "UNGLAZED_TERRACOTTA", POROUS)
@@ -256,8 +253,41 @@ internal fun materialLabel(choice: String) = when (choice) {
 
 // ---- State --------------------------------------------------------------------------------
 
+/** A new place's name and location: the wizard's answers, and the place editor's. */
+internal interface PlaceLocation {
+    var placeName: String
+    var cityQuery: String
+    /** What "Near" shows: the city searched for, or the nearest one to a fix. */
+    var cityPicked: String?
+    var lat: String
+    var lon: String
+    /** Whether the coordinate fields are shown (DESIGN 6). */
+    var placeAdvanced: Boolean
+
+    /**
+     * A location fix: rounded before it is kept, labelled by the nearest city; a typed place name stays. [far] is
+     * R.string.wizard_city_far, [pair] R.string.wizard_city_country and [coordinates] R.string.wizard_coordinates.
+     * The coordinates keep ASCII digits and a dot: they are the values the coordinate fields read back.
+     */
+    fun useLocation(
+        latitude: Double, longitude: Double, cities: List<City>, far: String,
+        pair: String = CITY_COUNTRY, coordinates: String = CITY_COUNTRY,
+    ) {
+        val la = roundCoordinate(latitude)
+        val lo = roundCoordinate(longitude)
+        lat = plain(la); lon = plain(lo)
+        val near = nearestCity(cities, la, lo)
+        cityPicked = near?.let { cityLabel(it, far, pair) } ?: String.format(Locale.ROOT, coordinates, lat, lon)
+        // A far city is not a fitting name, so the person names the place then.
+        if (placeName.isBlank() && near != null && near.km <= NEAR_KM) placeName = near.city.name
+    }
+
+    fun latitude() = lat.replace(',', '.').toDoubleOrNull()?.takeIf { it in -90.0..90.0 }
+    fun longitude() = lon.replace(',', '.').toDoubleOrNull()?.takeIf { it in -180.0..180.0 }
+}
+
 /** Every answer of the wizard. Saved with the instance state, so rotation and process death keep the step and answers. */
-internal class WizardState(acquiredOn: String) {
+internal class WizardState(acquiredOn: String) : PlaceLocation {
     var step by mutableStateOf(1)
     var loaded by mutableStateOf(false)
     var showErrors by mutableStateOf(false)
@@ -273,12 +303,12 @@ internal class WizardState(acquiredOn: String) {
     var outdoor by mutableStateOf<Boolean?>(null)
     var placeId by mutableStateOf<Long?>(null)
     var newPlace by mutableStateOf(false)
-    var placeName by mutableStateOf("")
-    var cityQuery by mutableStateOf("")
-    var cityPicked by mutableStateOf<String?>(null)
-    var lat by mutableStateOf("")
-    var lon by mutableStateOf("")
-    var placeAdvanced by mutableStateOf(false)
+    override var placeName by mutableStateOf("")
+    override var cityQuery by mutableStateOf("")
+    override var cityPicked by mutableStateOf<String?>(null)
+    override var lat by mutableStateOf("")
+    override var lon by mutableStateOf("")
+    override var placeAdvanced by mutableStateOf(false)
 
     var potWidth by mutableStateOf("")
     /** The width as loaded for an edit. Left as it is, it is accepted even above [MAX_WIDTH_CM], so an older large pot still saves. */
@@ -300,6 +330,13 @@ internal class WizardState(acquiredOn: String) {
     var wind by mutableStateOf(DEFAULT_WIND)
     var light by mutableStateOf(DEFAULT_LIGHT)
 
+    /** Set once the light question has been on screen; until then the default must not trigger the "needs more light" warning. */
+    var lightSeen by mutableStateOf(false)
+    /** The way the window faces, a WindowFacing name; null is Not sure, which starts selected (D141). */
+    var facing by mutableStateOf<String?>(null)
+    /** Set when the light check gave a class, which counts as the light confirmed today even if it is unchanged (D141). */
+    var lightChecked by mutableStateOf(false)
+
     /** A new indoor place's answers, which the place editor asks too. */
     var warmth by mutableStateOf(Warmth.WARM.name)
     var dryAir by mutableStateOf(false)
@@ -310,7 +347,7 @@ internal class WizardState(acquiredOn: String) {
     /** Every answer, so a change to any of them can be noticed. */
     val answers get() = listOf(
         name, speciesSlug, archetype, look, outdoor, placeId, newPlace, placeName, cityQuery, cityPicked, lat, lon,
-        potWidth, potHeight, shape, material, drainage, nursery, canopy, volumeOverride, acquiredOn, rain, wind, light, warmth, dryAir,
+        potWidth, potHeight, shape, material, drainage, nursery, canopy, volumeOverride, acquiredOn, rain, wind, light, warmth, dryAir, facing,
     )
 
     /** The plant goes to a place this wizard creates: chosen, or no place of the kind exists yet. */
@@ -361,24 +398,6 @@ internal class WizardState(acquiredOn: String) {
         newPlace = true; placeId = null; rain = DEFAULT_RAIN; wind = DEFAULT_WIND; light = DEFAULT_LIGHT
     }
 
-    /**
-     * A location fix: rounded before it is kept, labelled by the nearest city; a typed place name stays. [far] is
-     * R.string.wizard_city_far, [pair] R.string.wizard_city_country and [coordinates] R.string.wizard_coordinates.
-     * The coordinates keep ASCII digits and a dot: they are the values the coordinate fields read back.
-     */
-    fun useLocation(
-        latitude: Double, longitude: Double, cities: List<City>, far: String,
-        pair: String = CITY_COUNTRY, coordinates: String = CITY_COUNTRY,
-    ) {
-        val la = roundCoordinate(latitude)
-        val lo = roundCoordinate(longitude)
-        lat = plain(la); lon = plain(lo)
-        val near = nearestCity(cities, la, lo)
-        cityPicked = near?.let { cityLabel(it, far, pair) } ?: String.format(Locale.ROOT, coordinates, lat, lon)
-        // A far city is not a fitting name, so the person names the place then.
-        if (placeName.isBlank() && near != null && near.km <= NEAR_KM) placeName = near.city.name
-    }
-
     fun potWidthValue(): Double? = if (potWidth == storedPotWidth) positive(potWidth) else width(potWidth)
 
     /** The typed height, or null when it is blank or out of range. */
@@ -412,9 +431,6 @@ internal class WizardState(acquiredOn: String) {
 
     fun volumeL(): Double? = if (volumeOverride.isBlank()) computedVolumeL() else positive(volumeOverride)
 
-    fun latitude() = lat.replace(',', '.').toDoubleOrNull()?.takeIf { it in -90.0..90.0 }
-    fun longitude() = lon.replace(',', '.').toDoubleOrNull()?.takeIf { it in -180.0..180.0 }
-
     fun valid(s: Int, places: List<PlaceEntity>): Boolean = when (s) {
         1 -> name.isNotBlank()
         2 -> outdoor != null && if (creating(places)) {
@@ -434,7 +450,8 @@ internal class WizardState(acquiredOn: String) {
                     s.step, s.loaded, s.showErrors, s.name, s.speciesSlug, s.speciesLabel, s.archetype, s.look?.ordinal, s.lookGroupOutdoor,
                     s.outdoor, s.placeId, s.newPlace, s.placeName, s.cityQuery, s.cityPicked, s.lat, s.lon, s.placeAdvanced,
                     s.potWidth, s.storedPotWidth, s.potHeight, s.shape, s.material, s.drainage, s.nursery, s.canopy, s.volumeOverride, s.potAdvanced, s.acquiredOn,
-                    s.rain, s.wind, s.light, s.warmth, s.dryAir, s.savedPlantId, s.heightBeforeClear,
+                    s.rain, s.wind, s.light, s.warmth, s.dryAir, s.savedPlantId, s.heightBeforeClear, s.lightSeen,
+                    s.facing, s.lightChecked,
                 )
             },
             restore = { saved ->
@@ -452,6 +469,8 @@ internal class WizardState(acquiredOn: String) {
                     volumeOverride = str(); potAdvanced = bool(); acquiredOn = str()
                     rain = str(); wind = str(); light = str(); warmth = str(); dryAir = bool(); savedPlantId = v.next() as Long?
                     heightBeforeClear = v.next() as Double?
+                    lightSeen = bool()
+                    facing = strOrNull(); lightChecked = bool()
                     // The field is not focused after a restore, so a cleared height counts as left.
                     leaveHeight()
                 }
@@ -494,6 +513,7 @@ fun AddPlantWizard(plantId: Long?, onDone: () -> Unit, careDb: CareDb? = remembe
         // Other has no archetype, so a plant saved with only a name cannot be told from one picked as Other: neither reopens with a look selected.
         if (p.speciesSlug == null) st.look = Look.entries.firstOrNull { it.archetype != null && it.archetype == p.archetypeId }
         if (place != null) { st.outdoor = place.outdoor; st.pickPlace(place, p.lightClass) }
+        st.facing = p.windowFacing
         st.material = p.potMaterial; st.drainage = p.drainageHoles; st.nursery = p.inNurseryPot
         st.canopy = plain(p.canopyWidthCm); st.acquiredOn = p.acquiredOn
         val (w, h, litres) = storedPot(p)
@@ -632,12 +652,16 @@ private suspend fun savePlantAndPlace(g: Graph, st: WizardState, plantId: Long?,
             potVolumeL = if (potKept) base.potVolumeL else volume,
             potHeightCm = if (potKept) base.potHeightCm else st.potHeightValue() ?: (potWidth * heightToWidth(shape)),
             potWidthCm = if (potKept) base.potWidthCm else potWidth,
-            potShape = if (potKept) base.potShape else shape, potMaterial = storedMaterial(st.material), drainageHoles = st.drainage, inNurseryPot = st.nursery,
+            potShape = if (potKept) base.potShape else shape, potMaterial = st.material, drainageHoles = st.drainage, inNurseryPot = st.nursery,
             acquiredOn = st.acquiredOn,
-            lightClass = if (outdoor) null else st.light,
+            // Outdoors the light is the one asked when it was last brought in (D136), kept for the next time.
+            lightClass = if (outdoor) base.lightClass else st.light,
             // A stored lux wins over the class in WaterBalance, so a changed class clears it (D28).
             lux = if (!outdoor && st.light == base.lightClass) base.lux else null,
+            // Outdoors, like the light, the window asked when it was last brought in.
+            windowFacing = if (outdoor) base.windowFacing else st.facing,
         ),
+        confirmedLight = !outdoor && st.lightChecked,
     )
     return creating && outdoor
 }
@@ -654,7 +678,7 @@ private fun MissingPlant(onDone: () -> Unit) {
         verticalArrangement = Arrangement.spacedBy(Spacing.grid * 4),
     ) {
         Text(stringResource(R.string.wizard_plant_missing), style = Type.body, color = c.ink)
-        Button(onClick = onDone, modifier = Modifier.heightIn(min = Spacing.minTouchTarget)) {
+        Button(onClick = onDone, modifier = Modifier.heightIn(min = Spacing.minTouchTarget), shape = RoundedCornerShape(Radius.button)) {
             Text(stringResource(R.string.back), style = Type.label)
         }
     }
@@ -666,13 +690,11 @@ private fun WizardTop(step: Int, onBack: () -> Unit) {
     val description = stringResource(R.string.wizard_progress_description, step, STEPS)
     Row(
         Modifier.fillMaxWidth().background(c.ground).statusBarsPadding()
-            .padding(top = Spacing.grid * 2, start = Spacing.grid * 2, end = Spacing.screen),
+            .padding(top = Spacing.grid * 2, start = Spacing.screen, end = Spacing.screen),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 2),
     ) {
-        TextButton(onClick = onBack, modifier = Modifier.heightIn(min = Spacing.minTouchTarget)) {
-            Text(stringResource(R.string.back), style = Type.label, color = c.ink)
-        }
+        TextAction(stringResource(R.string.back), onBack, color = c.ink)
         Row(
             Modifier.weight(1f).clearAndSetSemantics { contentDescription = description },
             horizontalArrangement = Arrangement.spacedBy(Spacing.grid + 2.dp),
@@ -701,7 +723,7 @@ private fun WizardBottom(step: Int, editing: Boolean, outdoor: Boolean, enabled:
             else -> null
         }
         if (editing && next != null) {
-            OutlinedButton(onClick = onSave, enabled = enabled, modifier = Modifier.heightIn(min = Spacing.buttonHeight)) {
+            OutlinedButton(onClick = onSave, enabled = enabled, modifier = Modifier.heightIn(min = Spacing.buttonHeight), shape = RoundedCornerShape(Radius.button)) {
                 Text(stringResource(R.string.save), style = Type.label, color = c.ink)
             }
         }
@@ -710,6 +732,7 @@ private fun WizardBottom(step: Int, editing: Boolean, outdoor: Boolean, enabled:
             Button(
                 onClick = if (next == null) onSave else onNext,
                 enabled = enabled,
+                shape = RoundedCornerShape(Radius.button),
                 colors = primary,
                 modifier = Modifier.weight(1f).heightIn(min = Spacing.buttonHeight),
             ) { Text(stringResource(next ?: R.string.save), style = Type.label) }
@@ -737,22 +760,22 @@ private fun PlantStep(st: WizardState, db: CareDb?) {
         // The picked result stands as the choice, so editing the name above does not search again.
         Row(
             Modifier.fillMaxWidth().clip(RoundedCornerShape(Radius.card)).background(StateBlock.Moss.fill)
-                .padding(start = Spacing.cardPadding, top = Spacing.grid * 2, bottom = Spacing.grid * 2, end = Spacing.grid),
+                .padding(start = Spacing.cardPadding, top = Spacing.grid * 2, bottom = Spacing.grid * 2, end = Spacing.cardPadding),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Glyph(glyphFor(st.archetype), StateBlock.Moss.text, null, size = 32.dp)
             Text(picked, Modifier.weight(1f).padding(horizontal = Spacing.grid * 3), style = Type.label, color = StateBlock.Moss.text)
             val change = stringResource(R.string.wizard_change_named, picked)
-            TextButton(
-                onClick = st::clearSpecies,
-                modifier = Modifier.heightIn(min = Spacing.minTouchTarget).semantics { contentDescription = change },
-            ) { Text(stringResource(R.string.wizard_change), style = Type.label, color = StateBlock.Moss.text) }
+            TextAction(stringResource(R.string.wizard_change), st::clearSpecies, Modifier.semantics { contentDescription = change }, flush = Flush.End, color = StateBlock.Moss.text)
         }
     } else if (st.name.trim().length >= 2) {
         val matches = remember(db, st.name) { searchCare(db, st.name) }
-        if (matches.isEmpty()) {
+        val unsupported = remember(st.name) { unsupportedFor(st.name) }
+        if (matches.isEmpty() && unsupported.isEmpty()) {
             Text(stringResource(R.string.wizard_no_match), style = Type.secondary, color = c.muted)
         }
+        // Said beside any real hits, never instead of them; the wizard goes on as for any name.
+        for (u in unsupported) Text(stringResource(unsupportedLine(u)), style = Type.secondary, color = c.ink)
         val shared = remember(matches) { sharedNames(matches, st.name) }
         for ((sharedName, group) in shared) {
             // The typed spelling when it is the whole name, so the line repeats what the person wrote.
@@ -789,6 +812,8 @@ private fun PlantStep(st: WizardState, db: CareDb?) {
         stringResource(R.string.wizard_look_title),
         listOf(false to stringResource(R.string.wizard_looks_indoor), true to stringResource(R.string.wizard_looks_outdoor)),
         outdoorLooks,
+        // The label wraps to two lines at large text and sat tight on the chips.
+        labelGap = Spacing.grid * 3,
     ) { st.pickLookGroup(it) }
     TileGrid(Look.entries.filter { if (outdoorLooks) it.outdoor else it.indoor }, columns = 2, minHeight = 122.dp) { l, m ->
         Tile(stringResource(l.label), st.look == l, { st.pickLook(l) }, m) { color -> l.glyph?.let { Glyph(it, color, null, size = 40.dp) } }
@@ -801,7 +826,6 @@ private fun PlantStep(st: WizardState, db: CareDb?) {
 @Composable
 private fun WhereStep(st: WizardState, places: List<PlaceEntity>, plants: List<PlantEntity>, plantId: Long?, careDb: CareDb?) {
     val g = rememberGraph()
-    val scope = rememberCoroutineScope()
     val c = Overgrown.colors
     Title(stringResource(R.string.wizard_where_title))
     TileGrid(listOf(false, true), columns = 2, minHeight = 96.dp) { out, m ->
@@ -811,15 +835,15 @@ private fun WhereStep(st: WizardState, places: List<PlaceEntity>, plants: List<P
     val outdoor = st.outdoor ?: return
     val ofKind = places.filter { it.outdoor == outdoor }
     if (ofKind.isNotEmpty()) {
-        Text(stringResource(R.string.wizard_which_place), style = Type.secondary, color = c.ink)
+        Text(stringResource(if (outdoor) R.string.wizard_which_place else R.string.wizard_which_spot), style = Type.label, color = c.ink)
         TileGrid(ofKind + null, columns = 2, minHeight = 64.dp) { p, m ->
             if (p == null) {
-                Tile(stringResource(R.string.wizard_new_place), st.newPlace, st::pickNewPlace, m)
+                Tile(stringResource(if (outdoor) R.string.wizard_new_place else R.string.wizard_new_spot), st.newPlace, st::pickNewPlace, m)
             } else {
                 Tile(p.name, st.placeId == p.id && !st.newPlace, { st.pickPlace(p, if (plantId != null) st.light else neighbourLight(plants, p, st.savedPlantId)) }, m)
             }
         }
-        if (st.showErrors && !st.creating(places) && st.placeId == null) ErrorText(stringResource(R.string.wizard_place_needed))
+        if (st.showErrors && !st.creating(places) && st.placeId == null) ErrorText(stringResource(if (outdoor) R.string.wizard_place_needed else R.string.wizard_spot_needed))
     }
     // Outdoors the place sets the cold the plant meets, so its needs show where the place is picked.
     if (outdoor && (st.creating(places) || st.placeId != null)) {
@@ -835,18 +859,35 @@ private fun WhereStep(st: WizardState, places: List<PlaceEntity>, plants: List<P
     }
     if (!st.creating(places)) return
 
-    var matches by remember { mutableStateOf<List<PlaceMatch>>(emptyList()) }
-    var searched by remember { mutableStateOf(false) }
-    var failed by remember { mutableStateOf(false) }
     OutlinedTextField(
         st.placeName, { st.placeName = it },
-        label = { Text(stringResource(R.string.wizard_place_name)) },
+        label = { Text(stringResource(if (outdoor) R.string.wizard_place_name else R.string.wizard_spot_name)) },
         isError = st.showErrors && st.placeName.isBlank(),
         singleLine = true,
         modifier = Modifier.fillMaxWidth(),
     )
+    LocationFields(st, outdoor, st.showErrors)
+    // Same questions and defaults as the place editor: a place made here is not left on Warm with moist air unasked.
+    if (!outdoor) {
+        WarmthChoice(Warmth.of(st.warmth)) { st.warmth = it.name }
+        SwitchRow(stringResource(R.string.field_dry_air), st.dryAir) { st.dryAir = it }
+    }
+}
+
+/**
+ * A new place's location, in the wizard and the place editor: a city search, "Use my location" outdoors, and the
+ * coordinates only under Advanced (DESIGN 6). [loc.placeName] is filled from a picked city when still blank.
+ */
+@Composable
+internal fun LocationFields(loc: PlaceLocation, outdoor: Boolean, showErrors: Boolean) {
+    val g = rememberGraph()
+    val scope = rememberCoroutineScope()
+    val c = Overgrown.colors
+    var matches by remember { mutableStateOf<List<PlaceMatch>>(emptyList()) }
+    var searched by remember { mutableStateOf(false) }
+    var failed by remember { mutableStateOf(false) }
     OutlinedTextField(
-        st.cityQuery, { st.cityQuery = it },
+        loc.cityQuery, { loc.cityQuery = it },
         label = { Text(stringResource(R.string.field_city)) },
         singleLine = true,
         modifier = Modifier.fillMaxWidth(),
@@ -854,15 +895,17 @@ private fun WhereStep(st: WizardState, places: List<PlaceEntity>, plants: List<P
     OutlinedButton(
         onClick = {
             scope.launch {
-                g.openMeteo.searchPlaces(st.cityQuery)
+                g.openMeteo.searchPlaces(loc.cityQuery)
                     .onSuccess { matches = it; failed = false; searched = true }
                     .onFailure { failed = true; matches = emptyList() }
             }
         },
-        enabled = st.cityQuery.isNotBlank(),
+        enabled = loc.cityQuery.isNotBlank(),
         modifier = Modifier.heightIn(min = Spacing.minTouchTarget),
-    ) { Text(stringResource(R.string.city_search), style = Type.label, color = c.ink) }
-    if (outdoor) UseMyLocation(st)
+        shape = RoundedCornerShape(Radius.button),
+        // Ink on a disabled button reads as enabled (I1).
+    ) { Text(stringResource(R.string.city_search), style = Type.label, color = if (loc.cityQuery.isNotBlank()) c.ink else c.muted) }
+    if (outdoor) UseMyLocation(loc)
     if (failed) ErrorText(stringResource(R.string.wizard_city_offline))
     if (searched && !failed && matches.isEmpty()) Text(stringResource(R.string.city_none), style = Type.secondary, color = c.ink)
     val res = LocalResources.current
@@ -872,31 +915,26 @@ private fun WhereStep(st: WizardState, places: List<PlaceEntity>, plants: List<P
             label,
             Modifier.fillMaxWidth().heightIn(min = Spacing.minTouchTarget).clip(RoundedCornerShape(Radius.button))
                 .background(c.surface).clickable(role = Role.Button) {
-                    st.lat = m.latitude.toString(); st.lon = m.longitude.toString(); st.cityPicked = label
-                    if (st.placeName.isBlank()) st.placeName = m.name
+                    loc.lat = m.latitude.toString(); loc.lon = m.longitude.toString(); loc.cityPicked = label
+                    if (loc.placeName.isBlank()) loc.placeName = m.name
                     matches = emptyList(); searched = false
                 }.padding(horizontal = Spacing.cardPadding, vertical = Spacing.grid * 3),
             style = Type.body, color = c.ink,
         )
     }
-    st.cityPicked?.let { Text(stringResource(R.string.wizard_city_picked, it), style = Type.label, color = c.ink) }
-    if (st.showErrors && (st.latitude() == null || st.longitude() == null)) ErrorText(stringResource(R.string.invalid_coordinates))
-    AdvancedToggle(st.placeAdvanced) { st.placeAdvanced = it }
-    if (st.placeAdvanced) {
-        DecimalField(stringResource(R.string.field_latitude), st.lat, st.showErrors && st.latitude() == null) { st.lat = it; st.cityPicked = null }
-        DecimalField(stringResource(R.string.field_longitude), st.lon, st.showErrors && st.longitude() == null) { st.lon = it; st.cityPicked = null }
+    loc.cityPicked?.let { Text(stringResource(R.string.wizard_city_picked, it), style = Type.label, color = c.ink) }
+    if (showErrors && (loc.latitude() == null || loc.longitude() == null)) ErrorText(stringResource(R.string.invalid_coordinates))
+    AdvancedToggle(loc.placeAdvanced) { loc.placeAdvanced = it }
+    if (loc.placeAdvanced) {
+        DecimalField(stringResource(R.string.field_latitude), loc.lat, showErrors && loc.latitude() == null) { loc.lat = it; loc.cityPicked = null }
+        DecimalField(stringResource(R.string.field_longitude), loc.lon, showErrors && loc.longitude() == null) { loc.lon = it; loc.cityPicked = null }
     }
     Text(stringResource(if (outdoor) R.string.location_privacy else R.string.location_indoor), style = Type.secondary, color = c.muted)
-    // Same questions and defaults as the place editor: a place made here is not left on Warm with moist air unasked.
-    if (!outdoor) {
-        WarmthChoice(Warmth.of(st.warmth)) { st.warmth = it.name }
-        SwitchRow(stringResource(R.string.field_dry_air), st.dryAir) { st.dryAir = it }
-    }
 }
 
 /** Asks for approximate location only on tap, takes one fix and fills the coordinates and city; any failure leaves the fields as they were. */
 @Composable
-private fun UseMyLocation(st: WizardState) {
+private fun UseMyLocation(st: PlaceLocation) {
     val c = Overgrown.colors
     val context = LocalContext.current
     val far = stringResource(R.string.wizard_city_far)
@@ -924,6 +962,7 @@ private fun UseMyLocation(st: WizardState) {
         onClick = { if (hasCoarseLocation(context)) locate() else ask.launch(Manifest.permission.ACCESS_COARSE_LOCATION) },
         enabled = !locating,
         modifier = Modifier.heightIn(min = Spacing.minTouchTarget),
+        shape = RoundedCornerShape(Radius.button),
     ) { Text(stringResource(if (locating) R.string.wizard_location_finding else R.string.wizard_use_location), style = Type.label, color = c.ink) }
     problem?.let { ErrorText(stringResource(it)) }
 }
@@ -949,7 +988,7 @@ private fun PotStep(st: WizardState) {
         },
         onLeave = st::leaveHeight,
     ) { st.typeHeight(it) }
-    Text(stringResource(R.string.wizard_pot_shape), style = Type.secondary, color = c.ink)
+    Text(stringResource(R.string.wizard_pot_shape), style = Type.label, color = c.ink)
     TileGrid(listOf("SHALLOW", "STANDARD", "TALL"), columns = 3, minHeight = 104.dp) { shape, m ->
         val label = when (shape) {
             "SHALLOW" -> R.string.shape_shallow
@@ -973,10 +1012,11 @@ private fun PotStep(st: WizardState) {
     val date = parseDate(st.acquiredOn)
     val shown = date?.format(DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM)) ?: st.acquiredOn
     val dateLabel = stringResource(R.string.wizard_acquired_button, shown)
-    Text(stringResource(R.string.wizard_acquired), style = Type.secondary, color = c.ink)
+    Text(stringResource(R.string.wizard_acquired), style = Type.label, color = c.ink)
     OutlinedButton(
         onClick = { picking = true },
         modifier = Modifier.fillMaxWidth().heightIn(min = Spacing.minTouchTarget).semantics { contentDescription = dateLabel },
+        shape = RoundedCornerShape(Radius.button),
     ) { Text(shown, style = Type.label, color = c.ink) }
     if (picking) {
         val todayMs = LocalDate.now().toEpochDay() * DAY_MS
@@ -995,7 +1035,16 @@ private fun PotStep(st: WizardState) {
                 }) { Text(stringResource(R.string.wizard_ok)) }
             },
             dismissButton = { TextButton(onClick = { picking = false }) { Text(stringResource(R.string.cancel)) } },
-        ) { DatePicker(state) }
+        ) {
+            // Larger text squeezes the next-month arrow off the edge beside a full month name, so the month is short there.
+            val largeText = LocalDensity.current.fontScale > 1f
+            DatePicker(
+                state,
+                dateFormatter = remember(largeText) {
+                    if (largeText) DatePickerDefaults.dateFormatter(yearSelectionSkeleton = "yMMM") else DatePickerDefaults.dateFormatter()
+                },
+            )
+        }
     }
 
     AdvancedToggle(st.potAdvanced) { st.potAdvanced = it }
@@ -1070,12 +1119,14 @@ private fun ExposureStep(st: WizardState, places: List<PlaceEntity>, plants: Lis
         RainChoice(st.rain) { st.rain = it }
         WindChoice(st.wind) { st.wind = it }
     } else {
+        LaunchedEffect(Unit) { st.lightSeen = true }
         LightChoice(st.light) { st.light = it }
-        LightCheck(st.light) { st.light = it.name }
+        LightCheck(st.light) { st.light = it.name; st.lightChecked = true }
+        WindowFacingChoice(st.facing) { st.facing = it }
         // A place made in this wizard has the dry-air answer given on the place step.
         val dryAir = if (st.creating(places)) st.dryAir else places.firstOrNull { it.id == st.placeId }?.dryAir == true
         PlantNeeds(
-            Planner.careGroups(st.speciesSlug, st.archetype, outdoor = false, db = careDb), outdoor = false, light = st.light,
+            Planner.careGroups(st.speciesSlug, st.archetype, outdoor = false, db = careDb), outdoor = false, light = st.light.takeIf { st.lightSeen },
             dryAir = dryAir, forecastRead = false, forecastMinC = null,
         )
     }
@@ -1112,8 +1163,8 @@ internal fun <T> TileChoice(label: String, options: List<Triple<T, String, Strin
 }
 
 @Composable
-internal fun LightChoice(value: String, onSelect: (String) -> Unit) = TileChoice(
-    stringResource(R.string.wizard_light),
+internal fun LightChoice(value: String, label: String = stringResource(R.string.wizard_light), onSelect: (String) -> Unit) = TileChoice(
+    label,
     lightOrder.map { Triple(it.name, stringResource(lightLabel(it)), stringResource(lightHint(it))) },
     value, onSelect,
 )
@@ -1208,11 +1259,15 @@ private fun PlantNeeds(care: CareGroups?, outdoor: Boolean, light: String?, dryA
                 ?: stringResource(R.string.needs_light_none),
         )
         val minC = care.temperature?.minTempC
-        line(minC?.let { stringResource(R.string.needs_min_temp, Texts.low(context, it)) } ?: stringResource(R.string.needs_min_temp_none))
+        val frostClass = care.temperature?.frostClass
+        // Outdoors the frost line below already says the limit when it is the same number.
+        if (!(outdoor && minC != null && frostLimitC(frostClass) == minC.roundToInt())) {
+            line(minC?.let { stringResource(R.string.needs_min_temp, wholeDegrees(context, it)) } ?: stringResource(R.string.needs_min_temp_none))
+        }
         if (outdoor) {
             line(
                 stringResource(
-                    when (care.temperature?.frostClass) {
+                    when (frostClass) {
                         "tender" -> R.string.needs_frost_tender
                         "frost_free" -> R.string.needs_frost_free
                         "light_frost" -> R.string.needs_frost_light
@@ -1241,10 +1296,26 @@ private fun PlantNeeds(care: CareGroups?, outdoor: Boolean, light: String?, dryA
             if (forecastMinC == null) {
                 line(stringResource(R.string.needs_no_forecast))
             } else if (forecastMinC < minC) {
-                warning(stringResource(R.string.needs_colder, Texts.low(context, forecastMinC)))
+                warning(stringResource(R.string.needs_colder, wholeDegrees(context, forecastMinC)))
             }
         }
     }
+}
+
+/** The limit each frost line states, in whole degrees; very hardy and unknown state none. */
+internal fun frostLimitC(frostClass: String?): Int? = when (frostClass) {
+    "tender" -> 10
+    "frost_free" -> 0
+    "light_frost" -> -5
+    "hardy" -> -15
+    else -> null
+}
+
+/** A temperature in whole degrees with a true minus sign, "−4 °C": the care data and forecasts are rough, so tenths would claim too much (P3). */
+internal fun wholeDegrees(context: Context, c: Double): String {
+    val n = c.roundToInt()
+    val digits = String.format(context.resources.configuration.locales[0], "%d", abs(n))
+    return context.getString(R.string.help_low, if (n < 0) "\u2212$digits" else digits)
 }
 
 // ---- Parts --------------------------------------------------------------------------------
@@ -1283,7 +1354,8 @@ private fun DecimalField(
 private fun AdvancedToggle(open: Boolean, onChange: (Boolean) -> Unit) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = Spacing.minTouchTarget).clip(RoundedCornerShape(Radius.button))
-            .toggleable(open, role = Role.Switch, onValueChange = onChange).padding(horizontal = Spacing.grid),
+            // No start inset: "Advanced" starts on the text column, as every text action does (D160).
+            .toggleable(open, role = Role.Switch, onValueChange = onChange).padding(end = Spacing.grid),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Text(stringResource(R.string.wizard_advanced), Modifier.weight(1f), style = Type.label, color = Overgrown.colors.ink)
@@ -1316,7 +1388,8 @@ private fun Tile(label: String, selected: Boolean, onClick: () -> Unit, modifier
         ) {
             art?.invoke(text)
             // Without art the label is the top line, so it leaves the mark's corner clear.
-            Text(label, Modifier.padding(end = if (art == null) CHECK_SIZE + Spacing.grid - Spacing.grid * 2 else 0.dp), style = Type.label, color = text)
+            // The mark's inset and size plus a grid step of air, less the column's side padding, so at large text they never touch.
+            Text(label, Modifier.padding(end = if (art == null) CHECK_SIZE + Spacing.grid + Spacing.grid - Spacing.grid * 2 else 0.dp), style = Type.label, color = text)
             hint?.let { Text(it, style = Type.secondary, color = text) }
         }
         if (selected) Box(Modifier.align(Alignment.TopEnd).padding(Spacing.grid)) { Check(text) }
@@ -1336,4 +1409,10 @@ internal fun Check(color: Color) {
         val path = Path().apply { moveTo(s * 0.18f, s * 0.52f); lineTo(s * 0.42f, s * 0.76f); lineTo(s * 0.84f, s * 0.28f) }
         drawPath(path, color, style = Stroke(width = s * 0.14f, cap = StrokeCap.Round))
     }
+}
+
+private fun unsupportedLine(u: Unsupported): Int = when (u) {
+    Unsupported.AirPlant -> R.string.wizard_unsupported_air_plant
+    Unsupported.LuckyBamboo -> R.string.wizard_unsupported_lucky_bamboo
+    Unsupported.Flytrap -> R.string.wizard_unsupported_flytrap
 }

@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.kostavukicevic.plants.ui
 
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -29,7 +32,7 @@ class WizardAnswersTest : WizardTestSupport() {
         looks.forEach { tap(it) }
         press(R.string.wizard_next_where)
         tap(R.string.place_indoor)
-        field(R.string.wizard_place_name).performTextInput("Kitchen")
+        field(R.string.wizard_spot_name).performTextInput("Kitchen")
         tap(R.string.wizard_advanced)
         field(R.string.field_latitude).performTextInput("44.8")
         field(R.string.field_longitude).performTextInput("20.5")
@@ -112,7 +115,9 @@ class WizardAnswersTest : WizardTestSupport() {
         indoorToStep4()
         potToStep4()
         compose.onNodeWithText(s(R.string.wizard_light_medium)).assertExists()
-        compose.onNodeWithText("Not sure").assertDoesNotExist()
+        // The one "Not sure" on the step is the window question's (D141); the light question has none.
+        compose.onAllNodesWithText("Not sure").assertCountEquals(1)
+        assertEquals("Not sure", s(R.string.window_not_sure))
     }
 
     @Test
@@ -120,7 +125,7 @@ class WizardAnswersTest : WizardTestSupport() {
         indoorToStep4()
         // The place editor's defaults: Warm, dry air off.
         compose.onNodeWithText(s(R.string.warmth_warm)).performScrollTo().assertIsSelected()
-        for (hint in listOf(R.string.warmth_warm_hint, R.string.warmth_cool_spot_hint, R.string.warmth_cold_room_hint, R.string.warmth_by_heater_hint)) {
+        for (hint in listOf(R.string.warmth_warm_hint, R.string.warmth_cool_spot_hint, R.string.warmth_cold_room_hint, R.string.warmth_very_cold_hint, R.string.warmth_by_heater_hint)) {
             compose.onNodeWithText(s(hint)).assertExists()
         }
         tap(R.string.warmth_cool_spot)
@@ -131,6 +136,16 @@ class WizardAnswersTest : WizardTestSupport() {
         val place = places().single()
         assertEquals("COOL_SPOT", place.warmth)
         assertTrue(place.dryAir)
+    }
+
+    @Test
+    fun aNewVeryColdSpotIsStoredAsVeryCold() {
+        indoorToStep4()
+        compose.onNodeWithText(s(R.string.warmth_very_cold_hint)).performScrollTo().assertExists()
+        tap(R.string.warmth_very_cold)
+        potToStep4()
+        saveAndWait()
+        assertEquals("VERY_COLD", places().single().warmth)
     }
 
     @Test
@@ -164,7 +179,7 @@ class WizardAnswersTest : WizardTestSupport() {
     }
 
     @Test
-    fun porousStoresTheTerracottaMaterialAndOtherStoresNoArchetype() {
+    fun porousStoresItsOwnMaterialAndOtherStoresNoArchetype() {
         // A look picked and then swapped for Other leaves no archetype: the general rules a name-only plant gets.
         indoorToStep4(R.string.look_fern, R.string.look_other)
         press(R.string.wizard_next_pot)
@@ -177,6 +192,19 @@ class WizardAnswersTest : WizardTestSupport() {
         val p = plants().single()
         assertNull(p.archetypeId)
         assertNull(p.speciesSlug)
-        assertEquals("UNGLAZED_TERRACOTTA", p.potMaterial)
+        assertEquals("POROUS", p.potMaterial)
+    }
+
+    @Test
+    fun aPorousPotReopensAsPorousNotTerracotta() {
+        val kitchen = runBlocking { g.garden.savePlace(PlaceEntity(name = "Kitchen", outdoor = false, latitude = 44.8, longitude = 20.5)) }
+        val id = runBlocking {
+            g.garden.savePlant(PlantEntity(name = "Old", placeId = kitchen, canopyWidthCm = 20.0, potVolumeL = 2.0, acquiredOn = "2026-01-01", potMaterial = "POROUS"))
+        }
+        startEditing(id, "Old")
+        press(R.string.wizard_next_where)
+        press(R.string.wizard_next_pot)
+        compose.onNodeWithText(s(R.string.material_porous)).performScrollTo().assertIsSelected()
+        compose.onNodeWithText(s(R.string.material_terracotta)).performScrollTo().assertIsNotSelected()
     }
 }

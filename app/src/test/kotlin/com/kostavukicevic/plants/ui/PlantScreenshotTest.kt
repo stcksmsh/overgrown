@@ -2,8 +2,12 @@
 package com.kostavukicevic.plants.ui
 
 import androidx.activity.ComponentActivity
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -20,6 +24,7 @@ import com.kostavukicevic.plants.data.EventEntity
 import com.kostavukicevic.plants.data.GardenDb
 import com.kostavukicevic.plants.data.PlaceEntity
 import com.kostavukicevic.plants.data.PlantEntity
+import com.kostavukicevic.plants.data.Warmth
 import com.kostavukicevic.plants.data.WeatherDayEntity
 import com.kostavukicevic.plants.engine.Coefficients
 import com.kostavukicevic.plants.ui.theme.OvergrownTheme
@@ -29,6 +34,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
 import kotlinx.datetime.plus
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -41,8 +47,8 @@ import kotlin.time.Duration.Companion.hours
 
 /**
  * Golden images of the plant screen, light and dark, at 1.0x, 1.3x and 2.0x: an outdoor plant with frost ahead and two
- * weeks of history, a plant the app knows well, a plant with nothing logged, the edit-entry dialog, and the
- * toxicity lines for unknown, no known and toxic fixture species. The window is tall enough to show the whole page.
+ * weeks of history, a plant the app knows well, a plant with nothing logged, a tender plant on a cool sill in winter,
+ * the edit-entry dialog, and the toxicity lines for unknown, no known and toxic fixture species. The window is tall enough to show the whole page.
  */
 @RunWith(ParameterizedRobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
@@ -52,7 +58,7 @@ class PlantScreenshotTest(private val dark: Boolean, private val fontScale: Floa
     private val compose = createAndroidComposeRule<ComponentActivity>()
 
     @get:Rule
-    val rules: RuleChain = RuleChain.outerRule(RegisterHostActivity()).around(compose)
+    val rules: RuleChain = RuleChain.outerRule(RegisterHostActivity()).around(DeviceFontScale(fontScale)).around(compose)
 
     private val suffix = "${if (dark) "dark" else "light"}_${fontScale}x"
 
@@ -158,13 +164,59 @@ class PlantScreenshotTest(private val dark: Boolean, private val fontScale: Floa
     fun editEntry() {
         val id = outdoorPlant()
         start(id)
-        val line = s(R.string.plant_history_check_in, "23 Nov", s(R.string.answer_dry_deeper))
+        val line = s(R.string.plant_history_check_in, "23 Nov", s(R.string.answer_dry_past_3cm_not_light))
+        openEdit(line)
+        capture("edit_entry")
+    }
+
+    private fun openEdit(line: String) {
         waitFor(s(R.string.entry_menu_named, line), description = true)
         waitForStrip(s(R.string.plant_strip_frost))
         compose.openEntryMenu(line)
         compose.onNodeWithContentDescription(s(R.string.edit_named, line)).performClick()
         waitFor(s(R.string.plant_edit_entry))
-        capture("edit_entry")
+    }
+
+    private val radio = SemanticsMatcher.expectValue(SemanticsProperties.Role, Role.RadioButton)
+
+    /** The answers the edit dialog offers, or only the [chosen] of them. */
+    private fun answers(chosen: Boolean = false): List<String> = compose.onAllNodes(if (chosen) radio and isSelected() else radio)
+        .fetchSemanticsNodes().map { it.config[SemanticsProperties.Text].joinToString("") }
+
+    private fun save() {
+        compose.onNodeWithText(s(R.string.save)).performClick()
+        compose.waitUntil(15_000) { compose.onAllNodes(hasText(s(R.string.plant_edit_entry))).fetchSemanticsNodes().isEmpty() }
+    }
+
+    private val four = listOf(
+        R.string.answer_top_still_damp, R.string.answer_top_3cm_dry, R.string.answer_dry_past_3cm_not_light, R.string.answer_dry_through_pot_light,
+    )
+
+    /** Today and a notification store one "Dry" for both dry bands: only an entry that has it offers it, as chosen. */
+    @Test
+    fun editingAQuickDryAnswer() {
+        val id = outdoorPlant()
+        val entry = log(id, "2026-11-22", "CHECK_IN", "DRY_OR_BONE_DRY")
+        fun stored() = runBlocking { db.dao().event(entry) }!!.moisture
+        fun line(answer: Int) = s(R.string.plant_history_check_in, "22 Nov", s(answer))
+        val quick = R.string.answer_dry_past_3cm
+        start(id)
+
+        openEdit(line(quick))
+        assertEquals((four + quick).map { s(it) }, answers())
+        assertEquals(listOf(s(quick)), answers(chosen = true))
+        save()
+        assertEquals("DRY_OR_BONE_DRY", stored())
+
+        openEdit(line(quick))
+        compose.onNode(radio and hasText(s(R.string.answer_top_3cm_dry))).performScrollTo().performClick()
+        assertEquals(listOf(s(R.string.answer_top_3cm_dry)), answers(chosen = true))
+        save()
+        assertEquals("OK", stored())
+
+        openEdit(line(R.string.answer_top_3cm_dry))
+        assertEquals(four.map { s(it) }, answers())
+        assertEquals(listOf(s(R.string.answer_top_3cm_dry)), answers(chosen = true))
     }
 
     @Test
@@ -177,6 +229,19 @@ class PlantScreenshotTest(private val dark: Boolean, private val fontScale: Floa
         waitFor(s(R.string.plant_history_empty))
         waitForStrip()
         capture("empty")
+    }
+
+    /** A tender pothos on a cool window sill in November: the cold-glass line under the status (D150). */
+    @Test
+    fun coldGlass() {
+        val id = runBlocking {
+            val sill = g.garden.savePlace(PlaceEntity(name = "Sill", outdoor = false, latitude = 44.8, longitude = 20.5, warmth = Warmth.COOL_SPOT.name))
+            g.garden.savePlant(PlantEntity(name = "Pothos", placeId = sill, archetypeId = "indoor-tropical-foliage", canopyWidthCm = 30.0, potVolumeL = 3.0, acquiredOn = "2026-11-20"))
+        }
+        start(id)
+        waitFor(s(R.string.cold_glass))
+        waitForStrip()
+        capture("cold_glass")
     }
 
     /**

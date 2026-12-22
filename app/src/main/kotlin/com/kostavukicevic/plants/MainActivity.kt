@@ -60,6 +60,7 @@ import com.kostavukicevic.plants.data.ThemeChoice
 import com.kostavukicevic.plants.notify.Notifier
 import com.kostavukicevic.plants.ui.AlertHelpScreen
 import com.kostavukicevic.plants.ui.AddPlantWizard
+import com.kostavukicevic.plants.ui.BackHomeScreen
 import com.kostavukicevic.plants.ui.BringInScreen
 import com.kostavukicevic.plants.ui.EditPlaceScreen
 import com.kostavukicevic.plants.ui.HomeScreen
@@ -197,6 +198,8 @@ sealed interface Screen {
     data class AlertHelp(val kind: AlertKind, val start: LocalDate) : Screen
     /** Where each of [plantIds] still outside went, one plant at a time (D115). */
     data class BringIn(val plantIds: List<Long>) : Screen
+    /** What came due while away, after "I'm back" (D164). */
+    data object BackHome : Screen
 
     fun key(): String = when (this) {
         Home -> "home"
@@ -209,6 +212,7 @@ sealed interface Screen {
         WeighingHelp -> "weighing"
         is AlertHelp -> "alerthelp:$kind:$start"
         is BringIn -> "bringin:${plantIds.joinToString(",")}"
+        BackHome -> "backhome"
     }
 
     companion object {
@@ -241,6 +245,7 @@ sealed interface Screen {
                 "settings" -> Settings
                 "reminders" -> RemindersHelp
                 "weighing" -> WeighingHelp
+                "backhome" -> BackHome
                 else -> Home
             }
         }
@@ -336,6 +341,7 @@ internal fun App(
                     onSettings = { go(screen, Screen.Settings) },
                     onAlert = { go(screen, Screen.AlertHelp(it.kind, it.start)) },
                     onBringIn = { go(screen, Screen.BringIn(it)) },
+                    onBackHome = { go(screen, Screen.BackHome) },
                 )
                 Screen.Places -> PlacesScreen(
                     undo,
@@ -362,6 +368,7 @@ internal fun App(
                 Screen.WeighingHelp -> WeighingHelpScreen(onBack = { back(screen) })
                 is Screen.AlertHelp -> AlertHelpScreen(screen.kind, screen.start, onBack = { back(screen) }, onBringIn = { go(screen, Screen.BringIn(it)) })
                 is Screen.BringIn -> BringInScreen(screen.plantIds, onBack = { back(screen) }, onChange = { go(screen, Screen.EditPlace(it)) })
+                Screen.BackHome -> BackHomeScreen(onBack = { back(screen) }, onPlant = { go(screen, Screen.Plant(it)) })
             }
         }
     }

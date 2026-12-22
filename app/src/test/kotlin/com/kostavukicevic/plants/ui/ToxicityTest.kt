@@ -2,6 +2,10 @@
 package com.kostavukicevic.plants.ui
 
 import androidx.activity.ComponentActivity
+import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
@@ -119,6 +123,33 @@ class ToxicityTest {
         compose.waitUntil(15_000) { compose.onAllNodes(hasText(s(R.string.plant_care_source_generic))).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText(s(R.string.toxicity_title)).assertDoesNotExist()
         compose.onNodeWithText(s(R.string.toxicity_disclaimer)).assertDoesNotExist()
+    }
+
+    /** The owner-approved pet values (D166) from the pinned data, worded as the plant screen words them. */
+    @Test
+    fun theEightReviewedSpeciesShowTheirApprovedPetValues() {
+        val db = CareDb.parse(File("build/generated/caredb/caredb.json").readText())
+        val toxic = R.string.toxicity_toxic
+        val irritant = R.string.toxicity_mild_irritant
+        val u = R.string.toxicity_unknown
+        val approved = mapOf(
+            "aloe-vera" to listOf(u, toxic, u, u),
+            "kalanchoe-blossfeldiana" to listOf(toxic, toxic, u, u),
+            "euphorbia-pulcherrima" to listOf(irritant, irritant, u, u),
+            "cyclamen-persicum" to listOf(u, toxic, u, u),
+            "dracaena-trifasciata" to listOf(toxic, u, u, u),
+            "buxus-sempervirens" to listOf(u, toxic, toxic, u),
+            "pelargonium" to listOf(toxic, u, u, u),
+            "solanum-lycopersicum" to listOf(u, toxic, u, u),
+        )
+        var slug by mutableStateOf(approved.keys.first())
+        compose.setContent { OvergrownTheme { Column { ToxicityInfo(db.species(slug)!!.toxicity) } } }
+        for ((species, lines) in approved) {
+            slug = species
+            compose.waitForIdle()
+            val (cats, dogs, horses, humans) = lines
+            assertShown(cats, dogs, horses, humans)
+        }
     }
 
     /** Every string in strings_toxicity.xml, and any other that speaks of toxicity or poison, avoids "safe". */

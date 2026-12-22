@@ -1,17 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.kostavukicevic.plants.ui
 
-import androidx.annotation.DrawableRes
+import android.content.Context
+import androidx.compose.animation.core.Animatable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
@@ -20,18 +19,20 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -43,6 +44,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import com.kostavukicevic.plants.LocalBoris
 import com.kostavukicevic.plants.R
 import com.kostavukicevic.plants.Texts
+import com.kostavukicevic.plants.Voice
 import com.kostavukicevic.plants.data.AlertEvent
 import com.kostavukicevic.plants.data.AwayPeriod
 import com.kostavukicevic.plants.data.BeforeYouGo
@@ -64,14 +66,15 @@ import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.plus
 
-/** Boris's mark when he wants something: big, but well under a quarter of the screen. */
-internal val BIG_BORIS_MARK = 112.dp
+/** Boris's mark when he wants something (D131: the owner's pick from captures); his row grows with his line. */
+internal val BIG_BORIS_MARK = 144.dp
 
 /** The search field shows only when more plants than this are resting as tiles. */
 internal const val HOME_SEARCH_THRESHOLD = 8
@@ -103,6 +106,18 @@ internal fun homeAsks(list: List<PlantStatus>, events: List<AlertEvent>): List<H
         list.filter { it.today is Action.WaterNow || it.today is Action.RepotOrWaterDaily }.map { HomeAsk.Water(it) } +
         list.filter { it.today is Action.CheckSoil }.map { HomeAsk.Check(it) }
 
+/**
+ * The line over the top card when an alert leads: what the weather does, then how many plants all [alerts] name, so it
+ * sums the alert cards up instead of repeating the first one's advice. [alerts] in ask order, the most urgent first.
+ */
+internal fun alertSummary(c: Context, alerts: List<AlertEvent>, today: LocalDate, boris: Boolean): String {
+    val plants = alerts.flatMap { e -> e.plants.map { it.id } }.distinct().size
+    return Voice.plural(c.resources, boris, R.plurals.home_ask_alert, plants, Texts.eventWhat(c, alerts.first(), today), plants)
+}
+
+/** From this font scale the header line goes under the mark: beside it, the line is a word or two wide. */
+internal const val STACK_FONT_SCALE = 1.3f
+
 /** Big while anything is asked, compact once it is done or answered. */
 internal fun borisSize(asks: List<HomeAsk>): BorisSize = if (asks.isEmpty()) BorisSize.Compact else BorisSize.Big
 
@@ -112,14 +127,19 @@ internal fun homeTap(top: HomeAsk): HomeTap = when (top) {
     is HomeAsk.Check -> HomeTap.Plant(top.status.plant.id)
 }
 
-@DrawableRes
-private fun HomeAsk.pose(): Int = if (this is HomeAsk.Check) R.drawable.boris_question else R.drawable.boris_explaining
-
 /**
  * One home screen (D128): Boris on top, the asks under him, every other
- * plant as a tile. [notices] (welcome back, away, before you go, reminders
+ * plant as a tile. [notices] (away, before you go, reminders
  * off) sit under Boris; [prompts] (bring in, take out) sit right under the
- * alerts they answer and above the water and soil asks (D110).
+ * alerts they answer and above the water and soil asks (D110). While a trip
+ * pauses today, until [back], the water and soil asks give way to
+ * [WaitingLine] (D147) and the due plants keep their tiles, which say they
+ * wait, and sit on [back] in Boris's week; alerts stay. The plants
+ * [beforeYouGo] lists are not waiting, as that card already asks for them;
+ * their tiles point at it. In Boris's voice his pose follows the day (D149) from the alerts, the trip, what is
+ * due and [answers]; while he moves he hops after Watered and after the last answer of the day. On the return from
+ * a trip, until "I'm back" ([returning], D164), [ReturnCard] takes Boris's place on top and every plant that needs water
+ * is held as while away: no card, their tiles say they wait.
  */
 @Composable
 internal fun HomeContent(
@@ -136,6 +156,12 @@ internal fun HomeContent(
     onOpen: (AlertEvent) -> Unit = {},
     notices: @Composable () -> Unit = {},
     prompts: @Composable () -> Unit = {},
+    back: LocalDate? = null,
+    beforeYouGo: Set<Long> = emptySet(),
+    answers: TodayAnswers = TodayAnswers(),
+    returning: WelcomeBack? = null,
+    onImBack: () -> Unit = {},
+    onNotYet: () -> Unit = {},
     weather: @Composable () -> Unit,
 ) {
     if (list.isEmpty()) {
@@ -145,27 +171,71 @@ internal fun HomeContent(
         return
     }
     val c = LocalContext.current
-    val asks = homeAsks(list, events)
-    val asked = asks.mapNotNull { (it as? HomeAsk.Water)?.status ?: (it as? HomeAsk.Check)?.status }.map { it.plant.id }.toSet()
+    val all = homeAsks(list, events)
+    val due = all.mapNotNull { (it as? HomeAsk.Water)?.status ?: (it as? HomeAsk.Check)?.status }
+    val paused = back != null
+    val held = returning?.waited.orEmpty().map { it.plant.id }.toSet()
+    val asks = if (paused) all.filterIsInstance<HomeAsk.Alert>() else all.filterNot { a -> homeTap(a).let { it is HomeTap.Plant && it.id in held } }
+    val asked = if (paused) emptySet() else due.map { it.plant.id }.toSet() - held
     val resting = list.filter { it.plant.id !in asked }
+    val waiting = if (paused) due.map { it.plant.id }.toSet() - beforeYouGo else due.map { it.plant.id }.toSet() intersect held
+    val listed = if (paused) due.map { it.plant.id }.toSet() intersect beforeYouGo else emptySet()
     var query by rememberSaveable { mutableStateOf("") }
+    val boris = LocalBoris.current
+    val scale = if (boris) borisMotionScale() else 0f
+    val moves = scale > 0f
+    // Held here, not in a header, so a hop and the pose after it carry over when an answer turns the big header compact.
+    val lift = remember { Animatable(0f) }
+    val scope = rememberCoroutineScope()
+    fun hopNow() {
+        if (moves) scope.launch { hop(lift, scale) }
+    }
+    // The last due plant when a soil answer was given; the hop waits for what is due after it, as the answer may turn a Check into a Water ask.
+    // Per day, so an answer from yesterday cannot hop today.
+    var lastAsked by remember(today) { mutableStateOf<List<PlantStatus>?>(null) }
+    // Before shownPose's effect, so the lift is running when it looks and the new pose waits for the hop.
+    LaunchedEffect(due) {
+        // Kept through a changed but non-empty due: an answer can update the status in two steps, and the hop is
+        // for the step that leaves nothing due.
+        if (lastAsked != null && due.isEmpty()) {
+            lastAsked = null
+            if (moves) hop(lift, scale)
+        }
+    }
+    val pose = if (boris) shownPose(borisPose(events.map { it.kind }, paused, due.size, answers), moves) { lift.isRunning } else 0
+
+    @Composable
+    fun Mark() = BorisDayMark(pose, moves, scale) { lift.value }
+
+    fun watered(s: PlantStatus, ran: Boolean) {
+        lastAsked = null
+        hopNow()
+        onWatered(s, ran)
+    }
+
+    fun answered(s: PlantStatus, m: Moisture) {
+        lastAsked = if (due.size == 1) due else null
+        onAnswer(s, m)
+    }
 
     @Composable
     fun AskCard(a: HomeAsk) = when (a) {
         is HomeAsk.Alert -> AlertCard(a.event, today, onDone = { onDone(a.event) }, onDismiss = { onDismiss(a.event) }, onOpen = { onOpen(a.event) })
-        is HomeAsk.Water -> ActionCard(a.status, onOpen = { onPlant(a.status.plant.id) }, onWatered = { onWatered(a.status, it) }, onAnswer = { onAnswer(a.status, it) }, onTakenOut = { onTakenOut(a.status) })
-        is HomeAsk.Check -> ActionCard(a.status, onOpen = { onPlant(a.status.plant.id) }, onWatered = { onWatered(a.status, it) }, onAnswer = { onAnswer(a.status, it) }, onTakenOut = { onTakenOut(a.status) })
+        is HomeAsk.Water -> ActionCard(a.status, onOpen = { onPlant(a.status.plant.id) }, onWatered = { watered(a.status, it) }, onAnswer = { answered(a.status, it) }, onTakenOut = { onTakenOut(a.status) })
+        is HomeAsk.Check -> ActionCard(a.status, onOpen = { onPlant(a.status.plant.id) }, onWatered = { watered(a.status, it) }, onAnswer = { answered(a.status, it) }, onTakenOut = { onTakenOut(a.status) })
     }
 
     Column(verticalArrangement = Arrangement.spacedBy(Spacing.cardGap)) {
-        when (borisSize(asks)) {
+        if (returning != null) {
+            ReturnCard(returning, waiting.size, mark = { Box(Modifier.size(if (boris) BIG_BORIS_MARK else APP_MARK)) { if (boris) Mark() else AppMark() } }, onImBack, onNotYet)
+        } else when (borisSize(asks)) {
             // Compact means nothing is asked, and an alert is an ask, so there is never a weather note here.
-            BorisSize.Compact -> BorisHeader(list, events, today, onPlant)
+            // The waiting plants are not today's to-dos: the week has them on the return day.
+            BorisSize.Compact -> BorisHeader(list, events, today, onPlant, waiting, back ?: today, mark = { if (boris) Mark() else AppMark() })
             BorisSize.Big -> {
                 val top = asks.first()
-                val boris = LocalBoris.current
                 val line = when (top) {
-                    is HomeAsk.Alert -> Texts.eventAdvice(c, top.event, boris)
+                    is HomeAsk.Alert -> alertSummary(c, asks.filterIsInstance<HomeAsk.Alert>().map { it.event }, today, boris)
                     // The card under it carries the action and the dose (D52), so this line never repeats them.
                     is HomeAsk.Water -> voicedResource(R.string.home_ask_water)
                     is HomeAsk.Check -> voicedResource(R.string.home_ask_check)
@@ -177,26 +247,29 @@ internal fun HomeContent(
                         .padding(Spacing.cardPadding),
                     verticalArrangement = Arrangement.spacedBy(Spacing.cardGap),
                 ) {
-                    Row(
-                        Modifier.fillMaxWidth()
-                            .heightIn(min = Spacing.minTouchTarget)
-                            .clickable(onClickLabel = voicedResource(R.string.home_ask_open), role = Role.Button) {
-                                when (val t = homeTap(top)) {
-                                    is HomeTap.Plant -> onPlant(t.id)
-                                    is HomeTap.Event -> onOpen(t.event)
-                                }
-                            },
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 3),
-                    ) {
-                        if (boris) {
-                            Box(Modifier.size(BIG_BORIS_MARK)) {
-                                BorisMotionPose(top.pose(), Modifier.fillMaxSize().testTag(BORIS_MARK_TAG))
+                    val tap = Modifier.fillMaxWidth()
+                        .heightIn(min = Spacing.minTouchTarget)
+                        .clickable(onClickLabel = voicedResource(R.string.home_ask_open), role = Role.Button) {
+                            when (val t = homeTap(top)) {
+                                is HomeTap.Plant -> onPlant(t.id)
+                                is HomeTap.Event -> onOpen(t.event)
                             }
-                        } else {
-                            Box(Modifier.size(HEADER_MARK)) { AppMark() }
                         }
-                        Text(line, Modifier.weight(1f), style = Type.cardTitle, color = Overgrown.colors.ink)
+                    // Only the 144 dp Boris stacks: the plain 44 dp mark leaves the line room at any font scale.
+                    if (boris && LocalDensity.current.fontScale >= STACK_FONT_SCALE) {
+                        Column(tap, verticalArrangement = Arrangement.spacedBy(Spacing.grid * 2)) {
+                            Box(Modifier.size(BIG_BORIS_MARK)) { Mark() }
+                            Text(line, style = Type.cardTitle, color = Overgrown.colors.ink)
+                        }
+                    } else {
+                        Row(tap, verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 3)) {
+                            if (boris) {
+                                Box(Modifier.size(BIG_BORIS_MARK)) { Mark() }
+                            } else {
+                                Box(Modifier.size(APP_MARK)) { AppMark() }
+                            }
+                            Text(line, Modifier.weight(1f), style = Type.cardTitle, color = Overgrown.colors.ink)
+                        }
                     }
                     AskCard(top)
                 }
@@ -204,12 +277,13 @@ internal fun HomeContent(
         }
         // One call for both sizes, so the notices keep their state when an answer changes Boris's size.
         notices()
-        if (asks.isEmpty()) prompts() else {
-            val (alerts, plants) = asks.drop(1).partition { it is HomeAsk.Alert }
-            for (a in alerts) AskCard(a)
-            prompts()
-            for (a in plants) AskCard(a)
-        }
+        // Under the return card every ask is a card of its own; under Boris's block, the first is in it.
+        val (alerts, plants) = (if (returning != null) asks else asks.drop(1)).partition { it is HomeAsk.Alert }
+        for (a in alerts) AskCard(a)
+        prompts()
+        for (a in plants) AskCard(a)
+        // The return card says how many wait, so only a trip under way has this line.
+        if (paused) WaitingLine(due.filter { it.plant.id in waiting })
         val shown = if (resting.size > HOME_SEARCH_THRESHOLD) {
             OutlinedTextField(
                 value = query,
@@ -223,7 +297,7 @@ internal fun HomeContent(
         // Two tiles to a row; a name whose longest word won't fit half the width, as at 2.0x font scale, takes the
         // whole width instead of breaking.
         EvenRows(2, Modifier.fillMaxWidth(), gap = Spacing.cardGap) {
-            for (s in shown) RestingTile(s, today, Modifier.fillMaxHeight(), onOpen = { onPlant(s.plant.id) }, onTakenOut = { onTakenOut(s) })
+            for (s in shown) RestingTile(s, today, Modifier.fillMaxHeight(), waiting = s.plant.id in waiting, beforeYouGo = s.plant.id in listed, onOpen = { onPlant(s.plant.id) }, onTakenOut = { onTakenOut(s) })
         }
         weather()
     }
@@ -236,7 +310,7 @@ internal fun HomePage(onAdd: () -> Unit, onPlaces: () -> Unit, onSettings: () ->
         title = stringResource(R.string.today_title),
         large = true,
         actions = {
-            TextButton(onClick = onAdd) { Text(stringResource(R.string.add_plant)) }
+            TextAction(stringResource(R.string.add_plant), onAdd, flush = Flush.None)
             TopMenu(onPlaces, onSettings)
         },
         content = content,
@@ -255,6 +329,8 @@ internal fun HomeScreen(
     onAlert: (AlertEvent) -> Unit = {},
     /** "Brought in" on a bring-in card: asks where the plants of the list went. */
     onBringIn: (List<Long>) -> Unit = {},
+    /** "I'm back", on the return card or while away: what came due while away (D164). */
+    onBackHome: () -> Unit = {},
 ) {
     val g = rememberGraph()
     val c = LocalContext.current
@@ -279,12 +355,17 @@ internal fun HomeScreen(
         val ids = statuses?.filter { it.place.outdoor }?.map { it.place.id }?.distinct()
         value = ids?.mapNotNull { g.garden.lastFetchOnce(it) }?.maxOrNull()?.let { it to g.garden.providers(ids) }
     }
-    // Ended on the morning of its return day: read again on each change, and once more when that day starts, for a
-    // screen left open over midnight. Null until read and while home.
-    val away by produceState<AwayPeriod?>(null, tick) {
-        val trip = g.garden.away().also { value = it } ?: return@produceState
-        delay(g.garden.timeUntil(trip.back))
-        value = g.garden.away()
+    // The trip and the day it was read on, so one saved for later turns from upcoming to away. Ended on the morning
+    // of its return day: read again on each change, and when its leave and return days start, for a screen left open
+    // over midnight. Null until read and while home.
+    val away by produceState<Pair<AwayPeriod, LocalDate>?>(null, tick) {
+        while (true) {
+            val trip = g.garden.away()
+            val on = g.garden.today()
+            value = trip?.let { it to on }
+            if (trip == null) break
+            delay(g.garden.timeUntil(if (trip.leave > on) trip.leave else trip.back))
+        }
     }
     // Read again on each change, and once more when the day after leaving starts, for a screen left open over midnight.
     val before by produceState<BeforeYouGo?>(null, tick, statuses, events) {
@@ -292,15 +373,31 @@ internal fun HomeScreen(
         delay(g.garden.timeUntil(plan.trip.leave.plus(DatePeriod(days = 1))))
         value = null
     }
-    // The trip that ended today: read again on each change, and gone when the next day starts, for a screen left
-    // open over midnight.
-    val welcome by produceState<WelcomeBack?>(null, tick) {
-        val back = g.homecoming.welcome().also { value = it } ?: return@produceState
-        delay(g.garden.timeUntil(back.trip.back.plus(DatePeriod(days = 1))))
+    // The return still waiting for "I'm back" (D164): read again on each change, and gone when the day after the
+    // return ends, for a screen left open over midnight.
+    val returning by produceState<WelcomeBack?>(null, tick) {
+        val back = g.homecoming.returning().also { value = it } ?: return@produceState
+        delay(g.garden.timeUntil(back.trip.back.plus(DatePeriod(days = 2))))
         value = null
     }
-    // The close button hides the card at once; the stored answer keeps it hidden after the next read.
-    var closed by remember(welcome) { mutableStateOf(false) }
+    // What was answered today, for Boris's pose only (D149), so not read in the plain voice. Keyed on the statuses: an
+    // answer reloads them.
+    val boris = LocalBoris.current
+    val answers by produceState(TodayAnswers(), boris, statuses) {
+        if (!boris) return@produceState
+        val on = g.garden.today().toString()
+        val done = statuses?.flatMap { g.garden.events(it.plant.id).first() }?.filter { it.date == on } ?: return@produceState
+        value = TodayAnswers(
+            watered = done.any { it.type == "WATERED" },
+            any = done.any { it.type == "WATERED" || it.type == "CHECK_IN" },
+            broughtIn = done.any { it.type == "BROUGHT_IN" },
+        )
+    }
+    // "I'm back" lets the plants go at once; the stored answer keeps them so after the next read.
+    var confirmed by remember(returning) { mutableStateOf(false) }
+    // "Not yet": the Back on… sheet, to move the return.
+    var moving by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
     // A tick or untick shows at once, until the reload after storing it.
     var ticked by remember(before) { mutableStateOf(emptyMap<String, Boolean>()) }
     var unticked by remember(before) { mutableStateOf(emptySet<String>()) }
@@ -338,10 +435,26 @@ internal fun HomeScreen(
             onDone = { e -> answered += e.key; act { g.garden.done(e); g.scheduler.cancelEvent(e) } },
             onDismiss = { e -> answered += e.key; act { g.garden.dismiss(e); g.scheduler.cancelEvent(e) } },
             onOpen = onAlert,
+            back = away?.first?.takeIf { it.pauses(today) }?.back,
+            answers = answers,
+            returning = returning?.takeUnless { confirmed },
+            onImBack = {
+                returning?.let { w -> confirmed = true; g.homecoming.confirm(w.trip); g.changed() }
+                onBackHome()
+            },
+            onNotYet = { moving = true },
+            beforeYouGo = before?.let { plan -> (plan.water.map { it.status } + plan.held.map { it.status }).map { it.plant.id }.toSet() }.orEmpty(),
             notices = {
-                welcome?.takeUnless { closed }?.let { w -> WelcomeBackCard(w, onPlant = onPlant, onClose = { closed = true; g.homecoming.close(w.trip) }) }
-                // The reschedule in act moves or restores the prompts and reminders of the days away.
-                away?.let { a -> AwayBanner(a.back, today, onBack = { act { g.homecoming.imBack() } }) }
+                // The reschedule moves or restores the prompts and reminders of the days away. Ending one before it
+                // starts keeps no trip to welcome back from (Homecoming.trip), so Back home opens only after one.
+                away?.let { (a, on) ->
+                    AwayBanner(a, on, onEnd = {
+                        scope.launch {
+                            val back = g.outlive { g.homecoming.imBack().also { g.scheduler.reschedule(); g.changed() } }
+                            if (back) onBackHome()
+                        }
+                    })
+                }
                 before?.let { plan ->
                     BeforeYouGoCard(
                         plan,
@@ -385,6 +498,10 @@ internal fun HomeScreen(
             }
             GoingAway(today, g.garden.defaultLeave(), onSave = { p -> act { g.garden.setAway(p) } })
         }
+        // The trip goes on from its own leave day, so its replay still covers every day away.
+        returning?.let { w ->
+            if (moving) AwaySheet(today, today, leaveDays = false, onClose = { moving = false }, onSave = { p -> act { g.garden.setAway(AwayPeriod(w.trip.leave, p.back)) } })
+        }
     }
 }
 
@@ -412,10 +529,8 @@ internal fun WeatherStatus(fetched: Pair<Long, List<String>>?, now: Instant, ref
             }
             fetched.second.forEach { WeatherCredit(it) }
         }
-        TextButton(enabled = !refreshing, onClick = onRefresh, modifier = Modifier.heightIn(min = Spacing.minTouchTarget), contentPadding = PaddingValues(0.dp)) {
-            // Material's disabled alpha, so a Refresh that cannot be tapped looks it.
-            Text(stringResource(R.string.refresh), style = Type.secondary, color = if (refreshing) muted.copy(alpha = 0.38f) else muted)
-        }
+        // Faded while refreshing, so a Refresh that cannot be tapped looks it.
+        TextAction(stringResource(R.string.refresh), onRefresh, enabled = !refreshing, color = muted, style = Type.secondary)
     }
 }
 

@@ -24,6 +24,7 @@ import com.kostavukicevic.plants.engine.RainExposure
 import com.kostavukicevic.plants.engine.WeatherDay
 import com.kostavukicevic.plants.engine.WeatherQuality
 import com.kostavukicevic.plants.engine.WindExposure
+import com.kostavukicevic.plants.engine.WindowFacing
 import com.kostavukicevic.plants.weather.CachedResponse
 import com.kostavukicevic.plants.weather.Climatology
 import com.kostavukicevic.plants.weather.Coordinates
@@ -48,6 +49,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.LocalTime
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.atStartOfDayIn
+import kotlinx.datetime.daysUntil
 import kotlinx.datetime.minus
 import kotlinx.datetime.plus
 import kotlinx.datetime.toLocalDateTime
@@ -109,15 +111,24 @@ class Garden(
     suspend fun place(id: Long) = dao.place(id)
     suspend fun plant(id: Long) = dao.plant(id)
     suspend fun savePlace(p: PlaceEntity) = dao.upsertPlace(p).let { if (p.id != 0L) p.id else it }
-    /** Records the day a plant is added and the day its pot really changes, for the planner's repot advice. */
-    suspend fun savePlant(p: PlantEntity): Long {
+    /**
+     * Records the day a plant is added and the day its pot really changes, for the planner's repot advice. Its light
+     * counts as set today when the plant is new, when its light or window changed, or when the person [confirmedLight]
+     * again, as on bringing it in; the light's seasonal curve starts from that day (D141).
+     */
+    suspend fun savePlant(p: PlantEntity, confirmedLight: Boolean = false): Long {
         val stored = if (p.id != 0L) dao.plant(p.id) else null
         val day = today().toString()
-        val saved = when {
+        val dated = when {
             stored == null -> p.copy(addedOn = day)
-            Planner.pot(stored) != Planner.pot(p) -> p.copy(potChangedOn = day)
+            // The nursery pot and root-bound answers are part of the pot here (D65), though the engine does not use them.
+            Triple(Planner.pot(stored), stored.inNurseryPot, stored.rootBound) != Triple(Planner.pot(p), p.inNurseryPot, p.rootBound) ->
+                p.copy(potChangedOn = day)
             else -> p
         }
+        val lightChanged = stored == null || confirmedLight ||
+            Triple(stored.lightClass, stored.lux, stored.windowFacing) != Triple(p.lightClass, p.lux, p.windowFacing)
+        val saved = if (lightChanged) dated.copy(lightSetOn = day) else dated
         val id = dao.upsertPlant(saved).let { if (p.id != 0L) p.id else it }
         // A plant given another place is no longer where it was brought in to. Without "Taken out", the open move would
         // keep it inside at a new outdoor place, or put it inside again once it is moved back outdoors.
@@ -360,12 +371,13 @@ class Garden(
         })
     }
 
-    suspend fun status(plantId: Long): PlantStatus? {
+    /** [plantId]'s status, planned [days] ahead; past the forecast outdoors, on typical weather. */
+    suspend fun status(plantId: Long, days: Int = Planner.FORECAST_DAYS): PlantStatus? {
         val plant = dao.plant(plantId) ?: return null
         val place = dao.place(plant.placeId) ?: return null
         val events = dao.events(plantId)
         val places = if (events.any { it.type == "BROUGHT_IN" }) dao.allPlaces() else emptyList()
-        return Planner.status(plant, place, events, dao.weather(place.id), dao.climatology(place.id), careDb(), today(), places)
+        return Planner.status(plant, place, events, dao.weather(place.id), dao.climatology(place.id), careDb(), today(), places, days)
     }
 
     suspend fun statuses(): List<PlantStatus> = dao.allPlants().mapNotNull { status(it.id) }
@@ -459,10 +471,17 @@ class Garden(
     /** "I'm back": the trip ends now. */
     suspend fun endAway() = settings.clearAway()
 
-    /** "Before you go" for the stored trip, from [statuses] and the [visible] alert events; null when there is none to show. */
+    /**
+     * "Before you go" for the stored trip, from [statuses] and the [visible] alert events; null when there is none to
+     * show. For a trip back after the forecast, each plant's next watering is planned up to the return, on typical
+     * weather past the forecast.
+     */
     suspend fun beforeYouGo(statuses: List<PlantStatus>, visible: List<AlertEvent>): BeforeYouGo? {
         val trip = away() ?: return null
-        return beforeYouGo(statuses, visible, trip, today(), settings.awayTicks.first())
+        val today = today()
+        val days = today.daysUntil(trip.back)
+        val planned = if (days <= Planner.FORECAST_DAYS) statuses else statuses.map { s -> s.copy(nextPrompt = status(s.plant.id, days)?.nextPrompt) }
+        return beforeYouGo(planned, visible, trip, today, settings.awayTicks.first())
     }
 
     /**
@@ -569,10 +588,12 @@ class Garden(
         require(e.format == Export.FORMAT) { "not an Overgrown export" }
         require(e.version <= Export.VERSION) { "export version ${e.version} is newer than this app" }
         // Before version 3 the light was the place's: each plant takes its place's, as the database migration does.
-        val upgraded = if (e.version >= 3) e else {
+        val lit = if (e.version >= 3) e else {
             val byId = e.places.associateBy { it.id }
             e.copy(plants = e.plants.map { p -> byId[p.placeId]?.let { p.copy(lightClass = it.lightClass, lux = it.lux) } ?: p })
         }
+        // Before version 5 no light had a set day: each counts as set on the import day, as the database migration does (D141).
+        val upgraded = if (e.version >= 5) lit else lit.copy(plants = lit.plants.map { it.copy(lightSetOn = today().toString()) })
         // Only an outdoor plant goes inside, and only into an indoor place. A move into a place that is not in the file,
         // or that is not indoors, or of a plant that is not outdoors, counts as outside. The app writes such moves
         // itself when a place is deleted or a place or plant changes kind later, so they are kept as history, not
@@ -665,6 +686,8 @@ class Garden(
             require(runCatching { PotShape.valueOf(p.potShape); PotMaterial.valueOf(p.potMaterial) }.isSuccess) { "bad pot for plant ${p.id}" }
             p.lightClass?.let { require(runCatching { LightClass.valueOf(it) }.isSuccess) { "bad light class for plant ${p.id}" } }
             p.lux?.let { require(it.isFinite() && it >= 0) { "bad lux for plant ${p.id}" } }
+            p.windowFacing?.let { require(runCatching { WindowFacing.valueOf(it) }.isSuccess) { "bad window direction for plant ${p.id}" } }
+            p.lightSetOn?.let { date(it, "plant ${p.id}") }
             date(p.acquiredOn, "plant ${p.id}")
             p.lastRepotOn?.let { date(it, "plant ${p.id}") }
             p.addedOn?.let { date(it, "plant ${p.id}") }
@@ -720,8 +743,11 @@ data class Export(
 ) {
     companion object {
         const val FORMAT = "overgrown-export"
-        /** 2 added photos. 3 moved the light from the place to the plant. 4 added bringing a plant inside and taking it out. */
-        const val VERSION = 4
+        /**
+         * 2 added photos. 3 moved the light from the place to the plant. 4 added bringing a plant inside and taking it out.
+         * 5 added the plant's window direction and the day its light was set.
+         */
+        const val VERSION = 5
         /** Zip layout: the JSON at the root, photo files in a folder beside it. */
         const val ZIP_JSON = "garden.json"
         const val ZIP_PHOTOS = "photos/"

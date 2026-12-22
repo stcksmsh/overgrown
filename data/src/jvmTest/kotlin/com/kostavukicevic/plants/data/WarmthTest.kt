@@ -47,7 +47,7 @@ class WarmthTest {
     /** The plant's predicted use today, with one shared learned rate so only the place differs. */
     private fun dailyUse(s: PlantStatus, k: Double) = WaterBalance.dailyUseMl(s.engine, s.forecast.first(), k)
 
-    private val expected = mapOf(Warmth.WARM to 21.0, Warmth.COOL_SPOT to 17.0, Warmth.COLD_ROOM to 14.0, Warmth.BY_HEATER to 25.0)
+    private val expected = mapOf(Warmth.WARM to 21.0, Warmth.COOL_SPOT to 17.0, Warmth.COLD_ROOM to 14.0, Warmth.VERY_COLD to 10.0, Warmth.BY_HEATER to 25.0)
 
     @Test
     fun anIndoorPlantIsGivenItsSpotsTemperature() {
@@ -60,6 +60,7 @@ class WarmthTest {
     fun aColdRoomPlantUsesLessThanInAWarmSpotAndOneByAHeaterMore() {
         val k = status(plant(2), listOf(spot(Warmth.WARM))).state.belief.k
         val use = Warmth.entries.associateWith { dailyUse(status(plant(2), listOf(spot(it))), k) }
+        assertTrue(use.getValue(Warmth.VERY_COLD) < use.getValue(Warmth.COLD_ROOM), "$use")
         assertTrue(use.getValue(Warmth.COLD_ROOM) < use.getValue(Warmth.COOL_SPOT), "$use")
         assertTrue(use.getValue(Warmth.COOL_SPOT) < use.getValue(Warmth.WARM), "$use")
         assertTrue(use.getValue(Warmth.WARM) < use.getValue(Warmth.BY_HEATER), "$use")
@@ -114,10 +115,10 @@ class WarmthTest {
         return Garden(db, settings, WeatherService(om, met, settings), om, { null }, { clock }, { TimeZone.UTC }, dir.resolve("$name-photos").toFile())
     }
 
-    /** An export of one indoor spot by a heater. */
-    private suspend fun export(name: String): String {
+    /** An export of one indoor spot, by a heater unless said otherwise. */
+    private suspend fun export(name: String, warmth: Warmth = Warmth.BY_HEATER): String {
         val g = garden(name)
-        g.savePlace(spot(Warmth.BY_HEATER).copy(id = 0))
+        g.savePlace(spot(warmth).copy(id = 0))
         return g.exportJson("0.1.0")
     }
 
@@ -129,6 +130,16 @@ class WarmthTest {
     @Test
     fun anExportKeepsTheWarmth() = runTest {
         assertEquals("BY_HEATER", importedWarmth("keep-b", export("keep-a")))
+    }
+
+    @Test
+    fun aVeryColdSpotIsStoredAndReloadedByName() = runTest {
+        val g = garden("very-cold-a")
+        g.savePlace(spot(Warmth.VERY_COLD).copy(id = 0))
+        val stored = dbs.last().dao().allPlaces().single().warmth
+        assertEquals("VERY_COLD", stored)
+        assertEquals(Warmth.VERY_COLD, Warmth.of(stored))
+        assertEquals("VERY_COLD", importedWarmth("very-cold-b", export("very-cold-c", Warmth.VERY_COLD)))
     }
 
     @Test

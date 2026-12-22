@@ -201,7 +201,8 @@ private fun matches(rows: List<Row>, typed: String, score: (String) -> Int?): Li
  * inside a word ("rose" in "Petroselinum"). Only when
  * nothing matches that way are names allowed to differ from the typed name by a letter or two ([allowedEdits]), the
  * closest first.
- * At most [MAX_MATCHES], except that every plant sharing a name with a shown one is shown too ([sharedNames]).
+ * At most [MAX_MATCHES], except that every plant sharing a matched name with a shown one is shown too, so a
+ * [sharedNames] group is never cut.
  */
 internal fun searchCare(db: CareDb?, query: String): List<CareMatch> {
     val typed = query.trim()
@@ -215,8 +216,16 @@ internal fun searchCare(db: CareDb?, query: String): List<CareMatch> {
         if (max > 0) hits = matches(all, typed) { key -> forms.minOf { q -> typoDistance(q, key, max) }.takeIf { it <= max } }
     }
     val found = hits.map { it.second }
+    // Every hit sharing a matched name with a shown one shows too, and so on from those, so the cap never cuts a
+    // shared-name group however [sharedNames] later groups the shown list (D162).
     val shown = found.take(MAX_MATCHES).toMutableSet()
-    for ((_, group) in sharedNames(found, typed)) if (group.any { it in shown }) shown += group
+    val keys = shown.flatMapTo(HashSet()) { it.keys }
+    while (true) {
+        val more = found.filter { it !in shown && it.keys.any(keys::contains) }
+        if (more.isEmpty()) break
+        shown += more
+        more.flatMapTo(keys) { it.keys }
+    }
     return found.filter { it in shown }
 }
 
@@ -254,4 +263,43 @@ internal fun sharedNames(matches: List<CareMatch>, query: String): List<Pair<Str
             left.removeAll(group.toSet())
             group.first().let { it.names[it.keys.indexOf(name)] } to group
         }
+}
+
+// ---- Plants the care model cannot predict (docs/DECISIONS.md D153) --------------------------------
+
+/**
+ * A plant whose watering does not follow the soil-in-a-pot model, found by name. [names] are whole names, [words] the
+ * one word that tells the plant apart ("bamboo"), so typing it still gets the line. It lives here, not in the data
+ * repo, whose name rows need an archetype.
+ */
+internal enum class Unsupported(val names: List<String>, val words: List<String>, val genus: String? = null) {
+    AirPlant(listOf("air plant", "tillandsia"), emptyList(), genus = "tillandsia"),
+    LuckyBamboo(listOf("lucky bamboo", "dracaena sanderiana", "dracaena braunii", "ribbon dracaena"), listOf("bamboo")),
+    Flytrap(listOf("venus flytrap", "dionaea muscipula", "Венерина мухоловка"), listOf("flytrap", "dionaea"), genus = "dionaea"),
+}
+
+/** Typed names shorter than this match an unsupported name only whole, so "air" alone says nothing. */
+private const val UNSUPPORTED_PREFIX_FROM = 4
+
+/**
+ * The unsupported plants [query] names, by the same folding, plural endings and letter slips as [searchCare]. A name
+ * matches when it is the typed name, starts with it (once it is [UNSUPPORTED_PREFIX_FROM] letters long, and only a whole
+ * word or a typed phrase, so "dracaena" alone is not lucky bamboo) or is a
+ * slip or two away from it ("venus fly trap").
+ */
+internal fun unsupportedFor(query: String): List<Unsupported> {
+    val typed = query.trim()
+    if (typed.length < MIN_QUERY) return emptyList()
+    val forms = queryForms(typed)
+    if (forms.first().length < MIN_QUERY) return emptyList()
+    return Unsupported.entries.filter { u ->
+        // Any species or cultivar of the genus, named by its first word. Dracaena has no genus here: most are supported.
+        (u.genus != null && forms.any { it.substringBefore(' ') == u.genus }) ||
+            (u.names + u.words).map(::fold).any { key ->
+            forms.any { q ->
+                key == q || (q.length >= UNSUPPORTED_PREFIX_FROM && key.startsWith(q) && (' ' in q || ' ' !in key)) ||
+                    (allowedEdits(q.length).let { max -> max > 0 && editDistance(q, key, max) <= max })
+            }
+        }
+    }
 }

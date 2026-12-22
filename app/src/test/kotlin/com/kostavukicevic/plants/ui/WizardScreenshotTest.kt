@@ -26,7 +26,6 @@ import com.github.takahirom.roborazzi.RoborazziOptions
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.kostavukicevic.plants.Graph
 import com.kostavukicevic.plants.R
-import com.kostavukicevic.plants.Texts
 import com.kostavukicevic.plants.UrlTransport
 import com.kostavukicevic.plants.caredb.CareDb
 import com.kostavukicevic.plants.data.DbResponseStore
@@ -189,6 +188,16 @@ class WizardScreenshotTest(private val dark: Boolean, private val fontScale: Flo
         capture("step1_no_match")
     }
 
+    /** A plant the care model cannot predict: the not-supported line under the name (D153). */
+    @Test
+    fun step1NotSupported() {
+        start()
+        type(R.string.wizard_name, "lucky bamboo")
+        unfocus()
+        compose.onNodeWithText(s(R.string.wizard_name)).performScrollTo()
+        capture("step1_not_supported")
+    }
+
     @Test
     fun steps2To4() {
         start()
@@ -277,7 +286,7 @@ class WizardScreenshotTest(private val dark: Boolean, private val fontScale: Flo
         tap(R.string.look_leafy)
         next(R.string.wizard_next_where)
         tap(R.string.place_indoor)
-        tap(R.string.wizard_new_place)
+        tap(R.string.wizard_new_spot)
         unfocus()
         compose.onNodeWithText(s(R.string.field_dry_air)).performScrollTo()
         capture("step2_new_indoor")
@@ -375,7 +384,7 @@ class WizardScreenshotTest(private val dark: Boolean, private val fontScale: Flo
     @Test
     fun step4NeedsMet() {
         snakePlantWith(R.string.wizard_light_high)
-        compose.onNodeWithText(s(R.string.needs_min_temp, Texts.low(compose.activity, 4.4))).performScrollTo()
+        compose.onNodeWithText(s(R.string.needs_min_temp, wholeDegrees(compose.activity, 4.4))).performScrollTo()
         capture("step4_needs_met")
     }
 
@@ -396,7 +405,7 @@ class WizardScreenshotTest(private val dark: Boolean, private val fontScale: Flo
         next(R.string.wizard_next_where)
         tap(R.string.place_outdoor)
         compose.onNodeWithText("Balcony").performClick()
-        val cold = s(R.string.needs_colder, Texts.low(compose.activity, 4.0))
+        val cold = s(R.string.needs_colder, wholeDegrees(compose.activity, 4.0))
         compose.waitUntil(5_000) { compose.onAllNodesWithText(cold).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText(cold).performScrollTo()
         capture("step2_needs_cold")

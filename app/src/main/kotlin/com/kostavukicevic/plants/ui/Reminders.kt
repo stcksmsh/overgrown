@@ -16,7 +16,6 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -33,7 +32,6 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
 import androidx.core.app.ActivityCompat
 import androidx.core.app.NotificationManagerCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
@@ -204,20 +202,13 @@ internal fun RemindersOffLine(off: List<String>, onDismiss: () -> Unit) {
     }
     Column(Modifier.fillMaxWidth()) {
         Text(stringResource(text), style = Type.secondary, color = Overgrown.colors.ink)
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 4)) {
-            TextButton(
-                onClick = {
-                    if (channel != null) open(c, channelSettingsIntent(c, channel), notificationSettingsIntent(c))
-                    else open(c, notificationSettingsIntent(c))
-                },
-                modifier = Modifier.heightIn(min = Spacing.minTouchTarget),
-                contentPadding = PaddingValues(0.dp),
-            ) {
-                Text(stringResource(R.string.notifications_open_settings), style = Type.label, color = Overgrown.colors.ink)
-            }
-            TextButton(onClick = onDismiss, Modifier.heightIn(min = Spacing.minTouchTarget), contentPadding = PaddingValues(0.dp)) {
-                Text(stringResource(R.string.notifications_off_hide), style = Type.label, color = muted)
-            }
+        // With each action's end inset, labels stand 16 dp apart.
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.grid)) {
+            TextAction(stringResource(R.string.notifications_open_settings), {
+                if (channel != null) open(c, channelSettingsIntent(c, channel), notificationSettingsIntent(c))
+                else open(c, notificationSettingsIntent(c))
+            }, color = Overgrown.colors.ink)
+            TextAction(stringResource(R.string.notifications_off_hide), onDismiss, color = muted)
         }
     }
 }
@@ -237,9 +228,7 @@ fun RemindersHelpScreen(onBack: () -> Unit) {
             colors = ButtonDefaults.buttonColors(containerColor = ink, contentColor = Overgrown.colors.onInk),
         ) { Text(stringResource(R.string.notifications_help_battery), style = Type.label) }
         Text(stringResource(R.string.notifications_help_vendor), style = Type.body, color = ink)
-        TextButton(onClick = { openLink(c, DONT_KILL_MY_APP_URL) }, Modifier.heightIn(min = Spacing.minTouchTarget)) {
-            Text(stringResource(R.string.notifications_help_vendor_link), style = Type.label, color = ink)
-        }
+        TextAction(stringResource(R.string.notifications_help_vendor_link), { openLink(c, DONT_KILL_MY_APP_URL) }, color = ink)
     }
 }
 

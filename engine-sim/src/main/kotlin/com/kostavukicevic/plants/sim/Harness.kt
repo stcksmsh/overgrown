@@ -19,14 +19,14 @@ fun loadWeather(site: String): List<ObsDay> {
     val text = checkNotNull(ObsDay::class.java.getResource("/weather/$site.csv")) { "no weather for $site" }.readText()
     return text.lineSequence().drop(1).filter { it.isNotBlank() }.map { line ->
         val c = line.split(',')
-        ObsDay(LocalDate.parse(c[0]), c[1].toDouble(), c[2].toDouble(), c[3].toDouble(), c[4].toDouble(), c[5].toDouble(), c[6].toDouble())
+        ObsDay(LocalDate.parse(c[0]), c[1].toDouble(), c[2].toDouble(), c[3].toDouble(), c[4].toDouble(), c[5].toDouble(), c[6].toDouble(), c[7].toDouble())
     }.toList()
 }
 
 /** What the model is told about a day. Without the provider's ET0 the engine falls back to Hargreaves. */
 fun ObsDay.toWeatherDay(withEt0: Boolean) = WeatherDay(
     date = date, tMinC = tMinC, tMaxC = tMaxC, precipitationMm = precipitationMm,
-    meanWindMs = windMs, meanRelativeHumidityPct = rhPct,
+    meanWindMs = windMs,
     et0Mm = if (withEt0) et0Mm else null, quality = WeatherQuality.FORECAST,
 )
 
@@ -91,13 +91,7 @@ class Harness(private val weather: List<ObsDay>, private val withEt0: Boolean, p
 
         fun perceive(): Moisture {
             answers++
-            val p = truthD + person.bias + rng.gaussian() * person.noiseSd
-            return when {
-                p < 0.3 -> Moisture.TOO_WET
-                p < 0.7 -> Moisture.OK
-                p < 0.95 -> Moisture.DRY
-                else -> Moisture.BONE_DRY
-            }
+            return answerFor(truthD + person.bias + rng.gaussian() * person.noiseSd)
         }
 
         fun water(i: Int, doseMl: Double): Boolean {
@@ -105,11 +99,9 @@ class Harness(private val weather: List<ObsDay>, private val withEt0: Boolean, p
                 wateringsWhileWet++
                 lastWetWatering = i
             }
-            val deficit = truthD * tp.capacityMl
-            val ranOut = plant.pot.drainageHoles && doseMl >= deficit
+            val ranOut = plant.pot.drainageHoles && doseMl >= truthD * tp.capacityMl
             truthD = max(0.0, truthD - doseMl / tp.capacityMl)
-            // Water poured on top passes through the top layer first, so the layer takes its share before the pot.
-            truthS = if (tp.surfaceLayerMl > 0) max(truthD, max(0.0, truthS - doseMl / tp.surfaceLayerMl)) else 1.0
+            truthS = surfaceAfterDose(tp, truthD, truthS, doseMl)
             return ranOut
         }
 
@@ -197,7 +189,7 @@ class Harness(private val weather: List<ObsDay>, private val withEt0: Boolean, p
     }
 
     /** Days from [start] until the model, left alone with the real weather, believes the plant reaches its dry fraction. */
-    private fun <S> predictCrossing(model: WateringModel<S>, plant: Plant, from: S, start: Int, dryFraction: Double): Int? {
+    internal fun <S> predictCrossing(model: WateringModel<S>, plant: Plant, from: S, start: Int, dryFraction: Double): Int? {
         var s = from
         for (j in start until min(weather.size, start + HORIZON_DAYS)) {
             if (model.predictedDepletion(plant, s, weather[j].date) >= dryFraction) return j - start
@@ -207,7 +199,7 @@ class Harness(private val weather: List<ObsDay>, private val withEt0: Boolean, p
     }
 
     /** Days from [start] until the true plant, left alone, reaches the dry fraction. */
-    private fun truthCrossing(tp: TruthPlant, from: Double, fromSurface: Double, start: Int, dryFraction: Double): Int? {
+    internal fun truthCrossing(tp: TruthPlant, from: Double, fromSurface: Double, start: Int, dryFraction: Double): Int? {
         var d = from
         var s = fromSurface
         for (j in start until min(weather.size, start + HORIZON_DAYS)) {
@@ -219,3 +211,18 @@ class Harness(private val weather: List<ObsDay>, private val withEt0: Boolean, p
         return null
     }
 }
+
+/** The answer a person gives for a perceived depletion [p]: the bands every simulated person answers with. */
+internal fun answerFor(p: Double): Moisture = when {
+    p < 0.3 -> Moisture.TOO_WET
+    p < 0.7 -> Moisture.OK
+    p < 0.95 -> Moisture.DRY
+    else -> Moisture.BONE_DRY
+}
+
+/**
+ * The top layer's depletion after [doseMl] is poured on a pot now at [depletion] (after the dose): water poured on top
+ * passes through the top layer first, so the layer takes its share before the pot.
+ */
+internal fun surfaceAfterDose(tp: TruthPlant, depletion: Double, surface: Double, doseMl: Double): Double =
+    if (tp.surfaceLayerMl > 0) max(depletion, max(0.0, surface - doseMl / tp.surfaceLayerMl)) else 1.0

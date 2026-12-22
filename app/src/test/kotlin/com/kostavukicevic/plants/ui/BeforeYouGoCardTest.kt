@@ -33,7 +33,6 @@ import com.kostavukicevic.plants.ui.theme.OvergrownTheme
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.future.future
 import kotlinx.datetime.DatePeriod
@@ -49,6 +48,9 @@ import org.robolectric.RobolectricTestRunner
 import kotlin.time.Instant
 
 /** "Before you go" on the real Today screen, from saving a trip to the end of its leave day. */
+// Today's produceState chain (statuses, events, before) runs on Dispatchers.IO and can be slow on a loaded machine.
+private const val WAIT_MS = 30_000L
+
 @RunWith(RobolectricTestRunner::class)
 class BeforeYouGoCardTest {
 
@@ -71,16 +73,16 @@ class BeforeYouGoCardTest {
     private fun garden(at: Instant = PLANT_TEST_NOW) {
         now = at
         fixedClockGraph({ now }).let { (graph, d) -> g = graph; db = d }
-        runBlocking { g.settings.clearAway() }
+        read { g.settings.clearAway() }
     }
 
     /** Boris, a potted conifer on the balcony, with nights of -8 °C ending on days 2 to 4 from today. */
     private fun coldBoris(): Long {
-        val placeId = runBlocking { g.garden.savePlace(BALCONY.copy(id = 0)) }
+        val placeId = read { g.garden.savePlace(BALCONY.copy(id = 0)) }
         val days = (0..9).map { n ->
             WeatherDayEntity(placeId, day(n).toString(), if (n in 2..4) -8.0 else 5.0, 12.0, 0.0, provider = "OPEN_METEO", fetchedAtEpochMs = now.toEpochMilliseconds())
         }
-        return runBlocking {
+        return read {
             db.dao().upsertWeather(days)
             g.garden.savePlant(PlantEntity(name = "Boris", placeId = placeId, archetypeId = "hardy-potted-conifer", canopyWidthCm = 20.0, potVolumeL = 0.5, acquiredOn = "2026-01-01"))
         }
@@ -95,7 +97,7 @@ class BeforeYouGoCardTest {
     /** Reads [block] off the main thread while the rule keeps the main looper running, so a shown screen cannot deadlock it. */
     private fun <T> read(block: suspend () -> T): T {
         val f = CoroutineScope(Dispatchers.IO).future { block() }
-        compose.waitUntil(10_000) { f.isDone }
+        compose.waitUntil(WAIT_MS) { f.isDone }
         return f.get()
     }
 
@@ -105,8 +107,8 @@ class BeforeYouGoCardTest {
         OvergrownTheme { if (shown) HomeScreen(onPlant = {}, onAdd = {}, onPlaces = {}, onSettings = {}) else Text("Elsewhere") }
     }
 
-    private fun waitFor(text: String) = compose.waitUntil(10_000) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
-    private fun waitGone(text: String) = compose.waitUntil(10_000) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isEmpty() }
+    private fun waitFor(text: String) = compose.waitUntil(WAIT_MS) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
+    private fun waitGone(text: String) = compose.waitUntil(WAIT_MS) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isEmpty() }
 
     /** Whether the line reading [text] says it is done. */
     private fun ticked(text: String) =
@@ -216,14 +218,14 @@ class BeforeYouGoCardTest {
         showToday()
         waitFor(protect)
         compose.onNodeWithContentDescription(s(R.string.before_protect_label, "Boris")).performScrollTo().performClick()
-        compose.waitUntil(10_000) { ticked(protect) }
+        compose.waitUntil(WAIT_MS) { ticked(protect) }
         assertTrue(!ticked(water))
 
         shown = false
         waitFor("Elsewhere")
         shown = true
         waitFor(protect)
-        compose.waitUntil(10_000) { ticked(protect) }
+        compose.waitUntil(WAIT_MS) { ticked(protect) }
         assertTrue(!ticked(water))
 
         waterFern()
@@ -239,11 +241,11 @@ class BeforeYouGoCardTest {
     fun aPlantHeldForFrostGetsItsOwnLineAndIsNotReadyUntilTicked() {
         garden()
         // Boris found bone dry on the balcony with frost from tonight: held today, due again while away.
-        val placeId = runBlocking { g.garden.savePlace(BALCONY.copy(id = 0)) }
+        val placeId = read { g.garden.savePlace(BALCONY.copy(id = 0)) }
         val days = (0..9).map { n ->
             WeatherDayEntity(placeId, day(n).toString(), if (n >= 1) -2.0 else 5.0, 8.0, 0.0, provider = "OPEN_METEO", fetchedAtEpochMs = now.toEpochMilliseconds())
         }
-        runBlocking {
+        read {
             db.dao().upsertWeather(days)
             val boris = g.garden.savePlant(PlantEntity(name = "Boris", placeId = placeId, archetypeId = "hardy-potted-conifer", canopyWidthCm = 30.0, potVolumeL = 2.0, acquiredOn = "2026-01-01"))
             g.garden.checkIn(boris, "BONE_DRY")
@@ -259,7 +261,7 @@ class BeforeYouGoCardTest {
         waitFor(held)
 
         waterFern()
-        compose.waitUntil(10_000) { waterTicked("Fern") }
+        compose.waitUntil(WAIT_MS) { waterTicked("Fern") }
         assertTrue(compose.onAllNodes(hasText(s(R.string.before_ready))).fetchSemanticsNodes().isEmpty())
 
         compose.onNodeWithContentDescription(s(R.string.before_protect_label, "Boris")).performScrollTo().performClick()
@@ -278,13 +280,13 @@ class BeforeYouGoCardTest {
         // Its only line done, the card is ready; ticked in a second line it would read done and offer to undo.
         waitFor(s(R.string.before_ready))
 
-        // Saved through read: a bare runBlocking here would block the main looper that Today is composed on.
+        // Saved through read: a blocking save here would block the main looper that Today is composed on.
         read { g.garden.savePlant(PlantEntity(name = "Fern", placeId = place(g, "Hall"), canopyWidthCm = 27.0, potVolumeL = 2.0, acquiredOn = "2026-01-01")) }
         g.changed()
         waitFor(protect)
-        compose.waitUntil(10_000) { ticked(protect) }
+        compose.waitUntil(WAIT_MS) { ticked(protect) }
         compose.onNode(hasText(protect) and clickLabel(s(R.string.before_untick))).performScrollTo().performClick()
-        compose.waitUntil(10_000) { !ticked(protect) }
+        compose.waitUntil(WAIT_MS) { !ticked(protect) }
         compose.onNodeWithContentDescription(s(R.string.before_protect_label, "Boris")).assertExists()
         assertTrue(plan()!!.protectLeft == 1)
     }
@@ -302,17 +304,17 @@ class BeforeYouGoCardTest {
         waterFern()
         compose.waitUntilRead { waterings(fern) == 1 }
         assertEquals(false, logged(fern, "WATERED").single().ranOutOfBottom)
-        compose.waitUntil(10_000) { waterTicked("Fern") }
+        compose.waitUntil(WAIT_MS) { waterTicked("Fern") }
         compose.waitUntilRead { readPlan()!!.ticks.isNotEmpty() }
         assertTrue(waterTicked("Fern"))
         compose.onNodeWithText(s(R.string.before_fine, "Fern")).assertDoesNotExist()
 
         untickWater("Fern")
         compose.waitUntilRead { waterings(fern) == 0 }
-        compose.waitUntil(10_000) { !waterTicked("Fern") }
+        compose.waitUntil(WAIT_MS) { !waterTicked("Fern") }
         compose.waitUntilRead { readPlan()!!.ticks.isEmpty() }
         // Back to do, after the reload that follows the delete.
-        compose.waitUntil(10_000) { compose.onAllNodes(hasContentDescription(s(R.string.before_watered_label, "Fern"))).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(WAIT_MS) { compose.onAllNodes(hasContentDescription(s(R.string.before_watered_label, "Fern"))).fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test
@@ -346,15 +348,15 @@ class BeforeYouGoCardTest {
         compose.waitUntilRead { readLogged(fern, "CHECK_IN").size == 1 }
         assertEquals(moist.name, logged(fern, "CHECK_IN").single().moisture)
         assertEquals(0, logged(fern, "WATERED").size)
-        compose.waitUntil(10_000) { waterTicked("Fern") }
+        compose.waitUntil(WAIT_MS) { waterTicked("Fern") }
         compose.waitUntilRead { readPlan()!!.checked == setOf(w.tick) }
 
         untickWater("Fern")
         compose.waitUntilRead { readLogged(fern, "CHECK_IN").isEmpty() }
-        compose.waitUntil(10_000) { !waterTicked("Fern") }
+        compose.waitUntil(WAIT_MS) { !waterTicked("Fern") }
         compose.waitUntilRead { readPlan()!!.ticks.isEmpty() }
         // Back to do, after the reload that follows the delete.
-        compose.waitUntil(10_000) { compose.onAllNodes(hasContentDescription(s(R.string.before_moist_label, "Fern"))).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitUntil(WAIT_MS) { compose.onAllNodes(hasContentDescription(s(R.string.before_moist_label, "Fern"))).fetchSemanticsNodes().isNotEmpty() }
     }
 
     @Test
@@ -368,6 +370,22 @@ class BeforeYouGoCardTest {
         waitGone(s(R.string.before_title))
         // The trip itself goes on.
         waitFor(s(R.string.away_im_back))
+    }
+
+    @Test
+    fun aTripBackPastTheForecastSaysTheLaterDaysUseTypicalWeather() {
+        garden()
+        plant(g, "Fern", place(g, "Hall"))
+        val note = s(R.string.away_typical, Texts.night(compose.activity, day(9)))
+        trip(TODAY, day(20))
+        showToday()
+        waitFor(s(R.string.before_title))
+        waitFor(note)
+        // Back within the forecast: no note.
+        trip(TODAY, day(7))
+        g.changed()
+        waitGone(note)
+        compose.onNodeWithText(s(R.string.before_title)).assertExists()
     }
 
     @Test

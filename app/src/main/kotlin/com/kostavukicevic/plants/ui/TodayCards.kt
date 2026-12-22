@@ -20,7 +20,6 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -118,9 +117,7 @@ internal fun AlertCard(e: AlertEvent, today: LocalDate, onDone: () -> Unit, onDi
         }
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 2)) {
             OnBlockButton(stringResource(R.string.alert_done), onDone)
-            TextButton(onClick = onDismiss, modifier = Modifier.heightIn(min = Spacing.minTouchTarget)) {
-                Text(stringResource(R.string.alert_dismiss), style = Type.label, color = block.text)
-            }
+            TextAction(stringResource(R.string.alert_dismiss), onDismiss, flush = Flush.None, color = block.text)
         }
     }
 }
@@ -133,17 +130,26 @@ private val AlertKind.icon get() = when (this) {
     AlertKind.WIND -> R.drawable.ic_alert_wind
 }
 
-/** A "Do now" card: sky when the plant needs water, marigold when the app has a question. */
+/**
+ * A "Do now" card: sky when the plant needs water, marigold when the app has a question. [dueSince], on Back home, says
+ * under the name how long it waited (D164).
+ */
 @Composable
-internal fun ActionCard(s: PlantStatus, onOpen: () -> Unit, onWatered: (ranOutOfBottom: Boolean) -> Unit, onAnswer: (Moisture) -> Unit, onTakenOut: () -> Unit = {}) {
+internal fun ActionCard(
+    s: PlantStatus, onOpen: () -> Unit, onWatered: (ranOutOfBottom: Boolean) -> Unit, onAnswer: (Moisture) -> Unit, onTakenOut: () -> Unit = {}, dueSince: String? = null,
+) {
     val c = LocalContext.current
     // Watered was tapped on a pot with holes: the card asks whether water ran out before anything is recorded.
     var asking by remember(s.plant.id) { mutableStateOf(false) }
     val action = s.today
     val block = if (action is Action.WaterNow) StateBlock.Sky else StateBlock.Marigold
+    // A closing "Why?" has its 48 dp touch target's slack under the word already; the full card padding below that
+    // left the word floating above the card's edge.
+    val whyLast = action is Action.CheckSoil && s.inside == null
+    val bottom = if (whyLast) Spacing.cardPaddingLarge - Spacing.grid * 3 else Spacing.cardPaddingLarge
     Column(
         Modifier.fillMaxWidth().sharedPlant("card", "plant:${s.plant.id}").clip(RoundedCornerShape(Radius.card)).background(block.fill)
-            .clickable(onClick = onOpen).padding(Spacing.cardPaddingLarge),
+            .clickable(onClick = onOpen).padding(start = Spacing.cardPaddingLarge, top = Spacing.cardPaddingLarge, end = Spacing.cardPaddingLarge, bottom = bottom),
         verticalArrangement = Arrangement.spacedBy(Spacing.grid * 3),
     ) {
         BoxWithConstraints {
@@ -153,6 +159,7 @@ internal fun ActionCard(s: PlantStatus, onOpen: () -> Unit, onWatered: (ranOutOf
             val icon = @Composable { PlantIcon(s.plant, block.text, iconSize) }
             val texts = @Composable {
                 Text(s.plant.name, Modifier.sharedPlant("name", "plant:${s.plant.id}"), style = Type.title, color = block.text, autoSize = autoSize)
+                dueSince?.let { Text(it, style = Type.secondary, color = block.text) }
                 val body = when (action) {
                     is Action.WaterNow -> stringResource(R.string.today_water_dose, Texts.roundDose(action.doseMl))
                     is Action.CheckSoil -> stringResource(R.string.today_soil_question)
@@ -214,21 +221,25 @@ internal fun ActionCard(s: PlantStatus, onOpen: () -> Unit, onWatered: (ranOutOf
             AnswerRows {
                 for ((label, ran) in ranOutAnswers) OnBlockButton(stringResource(label), { asking = false; onWatered(ran) }, textAlign = TextAlign.Center)
             }
-            TextButton(onClick = { asking = false }, modifier = Modifier.heightIn(min = Spacing.minTouchTarget)) {
-                Text(stringResource(R.string.cancel), style = Type.label, color = block.text)
-            }
+            TextAction(stringResource(R.string.cancel), { asking = false }, color = block.text)
         }
         if (s.inside != null) OnBlockButton(stringResource(R.string.inside_taken_out), onTakenOut)
     }
 }
 
-/** An "All fine" tile: always surface, half width. */
+/**
+ * An "All fine" tile: always surface, half width. While a trip pauses today, [waiting] for a due plant that waits and
+ * [beforeYouGo] for one the Before you go card asks for.
+ */
 @Composable
-internal fun RestingTile(s: PlantStatus, today: LocalDate, modifier: Modifier = Modifier, onTakenOut: () -> Unit = {}, onOpen: () -> Unit) {
+internal fun RestingTile(s: PlantStatus, today: LocalDate, modifier: Modifier = Modifier, waiting: Boolean = false, beforeYouGo: Boolean = false, onTakenOut: () -> Unit = {}, onOpen: () -> Unit) {
     val c = LocalContext.current
     val res = LocalResources.current
     val colors = Overgrown.colors
     val line = when {
+        // Due, but a trip pauses today (D147): never "Fine." on a due plant, and a feed or repot reminder waits too.
+        waiting -> stringResource(R.string.tile_waits)
+        beforeYouGo -> stringResource(R.string.tile_before_you_go)
         s.reminders.isNotEmpty() -> s.reminders.map { Texts.reminder(c, it) }.reduce { a, b -> res.getString(R.string.two_sentences, a, b) }
         s.today is Action.Hold -> Texts.action(c, s.today)
         else -> s.nextPrompt?.let { voicedResource(R.string.tile_fine_check, Texts.day(c, it.first, today)) } ?: voicedResource(R.string.tile_fine)
@@ -264,7 +275,7 @@ internal fun RestingTile(s: PlantStatus, today: LocalDate, modifier: Modifier = 
  * under another at full width, so a long label never leaves another alone at half width.
  */
 @Composable
-private fun AnswerRows(content: @Composable () -> Unit) = Layout(content) { items, constraints ->
+internal fun AnswerRows(content: @Composable () -> Unit) = Layout(content) { items, constraints ->
     val gap = (Spacing.grid * 2).roundToPx()
     val n = items.size.coerceAtLeast(1)
     // Unbounded, as when a parent asks for the intrinsic width: one row, each at the widest label's width.

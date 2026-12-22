@@ -7,11 +7,17 @@ import com.kostavukicevic.plants.data.AlertEvent
 import com.kostavukicevic.plants.data.AlertKind
 import com.kostavukicevic.plants.data.PlantEntity
 import com.kostavukicevic.plants.engine.AlertType
+import com.kostavukicevic.plants.engine.Action
+import com.kostavukicevic.plants.engine.HoldReason
+import com.kostavukicevic.plants.engine.PromptReason
+import com.kostavukicevic.plants.ui.fixture
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.format
 import kotlinx.datetime.format.DayOfWeekNames
 import kotlinx.datetime.format.MonthNames
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -28,6 +34,53 @@ class TextsTest {
         app,
         AlertEvent(AlertKind.COLD, LocalDate(2026, 12, 2), LocalDate(2026, 12, 4), severity, pots.map { plant(it.first, it.second) }),
     )
+
+    @Test
+    fun theActionAfterNextIsLowerCaseAndTheSentenceActionKeepsItsCapital() {
+        val water = Action.WaterNow(700, PromptReason.DRY_BY_MODEL)
+        val check = Action.CheckSoil(PromptReason.DRY_BY_MODEL)
+        assertEquals("water", Texts.nextAction(app, water))
+        assertEquals("check the soil", Texts.nextAction(app, check))
+        assertNull(Texts.nextAction(app, Action.None))
+        assertNull(Texts.nextAction(app, Action.Hold(HoldReason.FROST)))
+        assertEquals("Water now: about 700 ml", Texts.action(app, water))
+        assertEquals("Check the soil", Texts.action(app, check))
+        assertEquals("Nothing to do", Texts.action(app, Action.None))
+    }
+
+    /** A winter soil check only knows the pot could be dry; a water prompt says more. */
+    @Test
+    fun aWinterSoilCheckSaysThePotMayBeDry() {
+        fun reason(a: Action) = Texts.reason(app, fixture("Pothos", a))
+        assertEquals("May be dry by now.", reason(Action.CheckSoil(PromptReason.DRY_BY_MODEL)))
+        assertEquals("Should be dry by now.", reason(Action.WaterNow(700, PromptReason.DRY_BY_MODEL)))
+    }
+
+    /** Every hint ends with a full stop, as the wizard's other hints do (D159). */
+    @Test
+    fun warmthAndShapeHintsEndWithAFullStop() {
+        val ids = listOf(
+            R.string.warmth_warm_hint, R.string.warmth_cool_spot_hint, R.string.warmth_cold_room_hint, R.string.warmth_very_cold_hint,
+            R.string.warmth_by_heater_hint, R.string.shape_shallow_hint, R.string.shape_standard_hint, R.string.shape_tall_hint,
+        )
+        for (id in ids) {
+            val hint = app.getString(id)
+            assertTrue("$hint has no full stop", hint.endsWith("."))
+        }
+    }
+
+    @Test
+    fun theIndoorLocationNoteSaysSpot() {
+        assertEquals("Indoors the location only sets the day length; no weather is fetched for this spot.", app.getString(R.string.location_indoor))
+    }
+
+    @Test
+    fun aListInASentenceEndsWithAnd() {
+        assertEquals("", Texts.plantNames(app, emptyList()))
+        assertEquals("Fern", Texts.plantNames(app, listOf("Fern")))
+        assertEquals("Fern and Aloe", Texts.plantNames(app, listOf("Fern", "Aloe")))
+        assertEquals("Fern, Pachira and Aloe", Texts.plantNames(app, listOf("Fern", "Pachira", "Aloe")))
+    }
 
     @Test
     fun englishDateNamesMatchKotlinxDatetime() {

@@ -4,16 +4,18 @@ package com.kostavukicevic.plants.ui
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
-import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
-import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isFocused
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
@@ -42,6 +44,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.minus
+import org.junit.After
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -51,6 +54,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import java.util.TimeZone
 import kotlin.time.Instant
 
 /**
@@ -71,8 +75,13 @@ class HistoryScrollTest {
     private var plantId = 0L
     private val day = 86_400_000L
 
+    private var zone: TimeZone? = null
+
+    // Weighing times are shown in the device's zone; pin it so the goldens match on every machine.
     @Before
     fun setUp() {
+        zone = TimeZone.getDefault()
+        TimeZone.setDefault(TimeZone.getTimeZone("UTC"))
         val (graph, database) = fixedClockGraph()
         g = graph
         db = database
@@ -81,6 +90,9 @@ class HistoryScrollTest {
             g.garden.savePlant(PlantEntity(name = "Fern", placeId = placeId, canopyWidthCm = 27.0, potVolumeL = 2.0, acquiredOn = "2026-01-01"))
         }
     }
+
+    @After
+    fun restoreZone() = TimeZone.setDefault(zone)
 
     private fun s(id: Int, vararg args: Any) = compose.activity.getString(id, *args)
 
@@ -104,7 +116,7 @@ class HistoryScrollTest {
     private fun eventLine(e: EventEntity) = historyLine(compose.activity, e, WaterStrategy.DRY_TOP_PART)
 
     private fun weighingLine(e: CalibrationEntity) =
-        s(R.string.calibration_entry, Texts.dateTime(compose.activity, Instant.fromEpochMilliseconds(e.atEpochMs)), e.grams.toString(), e.note)
+        s(R.string.calibration_entry, Texts.dateTime(compose.activity, Instant.fromEpochMilliseconds(e.atEpochMs)), Texts.grams(compose.activity, e.grams), e.note)
 
     private fun start(waitForRow: String) {
         compose.setContent { OvergrownTheme { PlantScreen(plantId, onBack = {}, onEdit = {}) } }
@@ -170,9 +182,9 @@ class HistoryScrollTest {
         captureTopAndBottom("events", HISTORY_LIST_TAG, eventLine(events.first()))
     }
 
-    // Tall enough to show the whole page, as PlantScreenshotTest.
+    // Taller than the history capture: the weighing form sits above the list, so 1800 dp ends inside the list.
     @Test
-    @Config(qualifiers = "w400dp-h1800dp-xhdpi")
+    @Config(qualifiers = "w400dp-h2000dp-xhdpi")
     fun longWeighingGoldens() {
         val entries = weighings(30)
         start(weighingLine(entries.last()))
@@ -180,20 +192,23 @@ class HistoryScrollTest {
     }
 
     @Test
-    fun theOldestWeighingCanBeEditedInsideTheList() {
+    fun editOnTheOldestWeighingBringsTheFormIntoViewWithTheGramsFocused() {
         val entries = weighings(30)
         val oldest = entries.first()
         start(weighingLine(entries.last()))
         reach(WEIGHING_LIST_TAG, hasText(weighingLine(oldest)))
+        val grams = hasText(s(R.string.calibration_grams)) and hasSetTextAction()
+        // The page is short here, so with the oldest row on it the form is scrolled off the top.
+        compose.onNode(grams).assertIsNotDisplayed()
         compose.openEntryMenu(weighingLine(oldest))
         compose.onNodeWithContentDescription(s(R.string.edit_named, weighingLine(oldest))).performClick()
-        // The editor's grams field is the only one inside the list; the log form's is above it.
-        val grams = hasText(s(R.string.calibration_grams)) and hasSetTextAction() and hasAnyAncestor(hasTestTag(WEIGHING_LIST_TAG))
-        reach(WEIGHING_LIST_TAG, grams)
+        compose.waitUntil(15_000) { compose.onAllNodes(grams and isFocused()).fetchSemanticsNodes().isNotEmpty() }
+        compose.waitForIdle()
+        compose.onNode(grams).assertIsDisplayed().assertIsFocused()
+        compose.onNodeWithText(s(R.string.calibration_editing, Texts.dateTime(compose.activity, Instant.fromEpochMilliseconds(oldest.atEpochMs)))).assertIsDisplayed()
+
         compose.onNode(grams).performTextReplacement("1500")
-        val save = hasText(s(R.string.save)) and hasClickAction()
-        reach(WEIGHING_LIST_TAG, save)
-        compose.onNode(save).performClick()
+        compose.onNode(hasText(s(R.string.save)) and hasClickAction()).performScrollTo().performClick()
         compose.waitUntilRead(15_000) { withContext(Dispatchers.IO) { g.garden.calibration(plantId).first() }.first() == oldest.copy(grams = 1500.0) }
     }
 }

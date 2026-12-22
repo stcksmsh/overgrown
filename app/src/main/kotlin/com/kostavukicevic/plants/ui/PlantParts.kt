@@ -6,8 +6,7 @@ import android.content.res.Resources
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -25,9 +24,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -36,15 +37,17 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
@@ -61,6 +64,7 @@ import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -68,9 +72,10 @@ import com.kostavukicevic.plants.R
 import com.kostavukicevic.plants.Texts
 import com.kostavukicevic.plants.data.EventEntity
 import com.kostavukicevic.plants.data.OutlookDay
-import com.kostavukicevic.plants.engine.AlertType
 import com.kostavukicevic.plants.data.PlaceEntity
 import com.kostavukicevic.plants.data.PlantEntity
+import com.kostavukicevic.plants.engine.Alert
+import com.kostavukicevic.plants.engine.AlertType
 import com.kostavukicevic.plants.engine.Moisture
 import com.kostavukicevic.plants.engine.WaterStrategy
 import com.kostavukicevic.plants.ui.theme.Overgrown
@@ -176,7 +181,7 @@ fun PrimaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifi
 
 /** Surface fill on ground; no outline. */
 @Composable
-fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, textAlign: TextAlign = TextAlign.Unspecified) {
     val c = Overgrown.colors
     Button(
         onClick = onClick,
@@ -184,12 +189,19 @@ fun SecondaryButton(text: String, onClick: () -> Unit, modifier: Modifier = Modi
         shape = RoundedCornerShape(Radius.button),
         colors = ButtonDefaults.buttonColors(containerColor = c.surface, contentColor = c.ink),
         contentPadding = PaddingValues(horizontal = Spacing.grid * 2, vertical = Spacing.grid * 2),
-    ) { Text(text, style = Type.label) }
+    ) { Text(text, style = Type.label, textAlign = textAlign) }
 }
 
 /** The full moss card at the top: back and edit, name, type and place, glyph, and the 84 dp gauge. */
 @Composable
-fun NameBlock(plant: PlantEntity, typeAndPlace: String, waterLeft: Float, onBack: () -> Unit, onEdit: () -> Unit) {
+fun NameBlock(
+    plant: PlantEntity,
+    typeAndPlace: String,
+    waterLeft: Float,
+    onBack: () -> Unit,
+    onEdit: () -> Unit,
+    onPicture: (() -> Unit)? = null,
+) {
     val block = StateBlock.Moss
     val key = "plant:${plant.id}"
     val name = plant.name
@@ -198,18 +210,22 @@ fun NameBlock(plant: PlantEntity, typeAndPlace: String, waterLeft: Float, onBack
             .padding(start = Spacing.grid * 2, end = Spacing.grid * 2, top = Spacing.grid, bottom = Spacing.cardPaddingLarge),
         verticalArrangement = Arrangement.spacedBy(Spacing.grid * 2),
     ) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            TextButton(onClick = onBack, modifier = Modifier.heightIn(min = Spacing.minTouchTarget)) {
-                Text(stringResource(R.string.back), style = Type.label, color = block.text)
-            }
-            TextButton(onClick = onEdit, modifier = Modifier.heightIn(min = Spacing.minTouchTarget)) {
-                Text(stringResource(R.string.edit), style = Type.label, color = block.text)
-            }
+        // Back and Edit on the name's edges.
+        Row(Modifier.fillMaxWidth().padding(horizontal = Spacing.grid * 3), horizontalArrangement = Arrangement.SpaceBetween) {
+            TextAction(stringResource(R.string.back), onBack, color = block.text)
+            TextAction(stringResource(R.string.edit), onEdit, flush = Flush.End, color = block.text)
         }
         BoxWithConstraints(Modifier.padding(horizontal = Spacing.grid * 3)) {
             val autoSize = WholeWords(Type.display.fontSize)
             val glyphSize = 72.dp
-            val glyph = @Composable { PlantIcon(plant, block.text, glyphSize) }
+            // Only a photo opens: the glyph has nothing larger to show.
+            val open = onPicture?.takeIf { plant.pictureId != null }
+            val openLabel = stringResource(R.string.photos_open)
+            val glyph = @Composable {
+                Box(if (open != null) Modifier.clickable(onClickLabel = openLabel, role = Role.Button, onClick = open) else Modifier) {
+                    PlantIcon(plant, block.text, glyphSize)
+                }
+            }
             val texts = @Composable {
                 Text(name, Modifier.sharedPlant("name", key).semantics { heading() }, color = block.text, autoSize = autoSize, style = Type.display)
                 Text(typeAndPlace, style = Type.label, color = block.text)
@@ -251,6 +267,36 @@ internal fun stripFrost(res: android.content.res.Resources, d: OutlookDay): Stri
     if (d.strong) res.getString(Texts.coldName(AlertType.ROOT_FREEZE_STRONG), "").trim().removeSuffix(".").trim().lowercase()
     else res.getString(R.string.plant_strip_frost)
 
+/** Runs of consecutive days in the strip's words: "Fri-Sun", "Tue". */
+private fun dayRunNames(res: Resources, dates: List<LocalDate>): List<String> = Texts.dayRuns(dates).map { (first, last) ->
+    if (first == last) dayName(res, first) else res.getString(R.string.today_day_range, dayName(res, first), dayName(res, last))
+}
+
+/** What each cold kind asks for, after its name. */
+private val COLD_ADVICE = mapOf(
+    AlertType.COLD to R.string.plant_cold_advice_cold,
+    AlertType.FROST to R.string.plant_cold_advice_frost,
+    AlertType.ROOT_FREEZE_CAUTION to R.string.plant_cold_advice_root_caution,
+    AlertType.ROOT_FREEZE_STRONG to R.string.plant_cold_advice_root_strong,
+)
+
+/**
+ * The plant screen's alert lines. Each cold kind is one line naming all its nights as the day strip does, under the
+ * kind's one name (D124): "Frost Fri and Mon. Move the pot against a wall or insulate it." Other alerts keep a line each.
+ */
+internal fun alertLines(c: Context, alerts: List<Alert>): List<String> {
+    val res = c.resources
+    val shown = mutableSetOf<AlertType>()
+    return alerts.mapNotNull { a ->
+        val advice = COLD_ADVICE[a.type] ?: return@mapNotNull Texts.alert(c, a)
+        if (!shown.add(a.type)) return@mapNotNull null
+        val runs = dayRunNames(res, alerts.filter { it.type == a.type }.map { it.date })
+        // Two read "Fri and Mon"; more take the strip's list, "Fri, Mon, Wed".
+        val days = if (runs.size == 2) res.getString(R.string.event_names_last, runs[0], runs[1]) else runs.reduce { acc, run -> res.getString(R.string.today_day_list, acc, run) }
+        res.getString(R.string.two_sentences, res.getString(Texts.coldName(a.type), days), res.getString(advice))
+    }
+}
+
 /** Ten days of predicted water left with frost, rain and heat marks; the next day with something to do is ink and bold. */
 @Composable
 fun DayStrip(days: List<OutlookDay>, next: LocalDate?) {
@@ -278,9 +324,7 @@ fun DayStrip(days: List<OutlookDay>, next: LocalDate?) {
                 Text(stringResource(R.string.plant_next_days), style = Type.label, color = colors.ink, modifier = Modifier.weight(1f))
                 if (frost.isNotEmpty()) {
                     // Runs of consecutive days, as in the alert texts: "Fri-Sun, Tue"; a gap day never sits inside a range.
-                    val runs = Texts.dayRuns(frost.map { it.date }).map { (first, last) ->
-                        if (first == last) dayName(res, first) else res.getString(R.string.today_day_range, dayName(res, first), dayName(res, last))
-                    }.reduce { acc, run -> res.getString(R.string.today_day_list, acc, run) }
+                    val runs = dayRunNames(res, frost.map { it.date }).reduce { acc, run -> res.getString(R.string.today_day_list, acc, run) }
                     Text(
                         stringResource(R.string.plant_frost_days, runs),
                         style = Type.label,
@@ -379,13 +423,15 @@ fun LearningDots(name: String, answers: Int, learned: Boolean) {
     }
 }
 
-/** The four answers as equal surface buttons, in the words of the plant's [strategy]. */
+/**
+ * The four answers as equal surface buttons, in the words of the plant's [strategy], laid out as Today's soil card
+ * lays them: side by side when every label fits on one line, else stacked at full width, with their lines centred.
+ */
 @Composable
 fun AnswerButtons(strategy: WaterStrategy, onAnswer: (Moisture) -> Unit) {
     val c = LocalContext.current
-    // A strategy's words run to three, so two to a row: four in a row would break them over three lines.
-    EvenRows(2, Modifier.fillMaxWidth()) {
-        for (m in PLANT_ANSWERS) SecondaryButton(answerLabel(c, m, strategy), onClick = { onAnswer(m) })
+    AnswerRows {
+        for (m in PLANT_ANSWERS) SecondaryButton(answerLabel(c, m, strategy), onClick = { onAnswer(m) }, textAlign = TextAlign.Center)
     }
 }
 
@@ -397,15 +443,27 @@ fun WeekHeading(text: String) {
 
 /**
  * One logged event with a quiet overflow holding Edit and Delete: a red Delete on every row would make the
- * history loud. The overflow and both items name the entry for TalkBack.
+ * history loud. The overflow and both items name the entry for TalkBack. A [selected] entry, the one being edited
+ * elsewhere on the card, has a check mark and heavier text, and TalkBack says it is selected.
  */
 @Composable
-fun HistoryRow(line: String, onEdit: () -> Unit, onDelete: () -> Unit) {
+fun HistoryRow(line: String, onEdit: () -> Unit, onDelete: () -> Unit, selected: Boolean = false) {
     val colors = Overgrown.colors
     val editLabel = stringResource(R.string.edit_named, line)
     val deleteLabel = stringResource(R.string.delete_named, line)
     Row(Modifier.fillMaxWidth().heightIn(min = Spacing.minTouchTarget), verticalAlignment = Alignment.CenterVertically) {
-        Text(line, Modifier.weight(1f), style = Type.secondary, color = colors.ink)
+        if (selected) {
+            Check(colors.ink)
+            Spacer(Modifier.width(Spacing.grid))
+        }
+        Text(
+            line,
+            // Nothing on the other rows: "not selected" on each would be noise.
+            Modifier.weight(1f).then(if (selected) Modifier.semantics { this.selected = true } else Modifier),
+            style = Type.secondary,
+            fontWeight = if (selected) FontWeight.SemiBold else null,
+            color = colors.ink,
+        )
         OverflowMenu(stringResource(R.string.entry_menu_named, line)) { close ->
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.edit)) },
@@ -423,7 +481,8 @@ fun HistoryRow(line: String, onEdit: () -> Unit, onDelete: () -> Unit) {
 
 /**
  * Changes an entry's date with Day before / Day after, and its answer (check-in) or drained flag
- * (watering). [error] is shown under the fields; the caller refuses a future date.
+ * (watering). The answers are the plant screen's four, and the quick "Dry" of Today and the notifications for an entry
+ * stored with it. [error] is shown under the fields; the caller refuses a future date.
  */
 @Composable
 fun EditEntryDialog(event: EventEntity, error: String?, onDismiss: () -> Unit, onSave: (EventEntity) -> Unit, strategy: WaterStrategy) {
@@ -432,22 +491,32 @@ fun EditEntryDialog(event: EventEntity, error: String?, onDismiss: () -> Unit, o
     var date by remember(event.id) { mutableStateOf(LocalDate.parse(event.date)) }
     var moisture by remember(event.id) { mutableStateOf(event.moisture) }
     var drained by remember(event.id) { mutableStateOf(event.ranOutOfBottom ?: false) }
+    val scroll = rememberScrollState()
+    var saves by remember(event.id) { mutableIntStateOf(0) }
+    // The error is under fields that can be taller than the dialog, and it says why Save did nothing. A second Save
+    // refused for the same reason leaves the text as it was, so the taps count too.
+    LaunchedEffect(error, saves) {
+        if (error == null) return@LaunchedEffect
+        withFrameNanos {} // The error is laid out in this frame; only then is there an end to scroll to.
+        scroll.scrollTo(scroll.maxValue)
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = colors.surface,
         title = { Text(stringResource(R.string.plant_edit_entry), Modifier.semantics { heading() }, style = Type.cardTitle, color = colors.ink) },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(Spacing.grid * 3)) {
+            // AlertDialog cuts text taller than the screen; it does not scroll it.
+            Column(Modifier.verticalScroll(scroll), verticalArrangement = Arrangement.spacedBy(Spacing.grid * 3)) {
                 Text(Texts.date(c, date), style = Type.cardTitle, color = colors.ink)
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 2), verticalArrangement = Arrangement.spacedBy(Spacing.grid * 2)) {
                     OutlineButton(stringResource(R.string.plant_day_before)) { date = date.minus(DatePeriod(days = 1)) }
                     OutlineButton(stringResource(R.string.plant_day_after)) { date = date.plus(DatePeriod(days = 1)) }
                 }
                 when (event.type) {
-                    // One answer of four: each says it is a radio button and whether it is the chosen one. The chosen one
+                    // One answer of these: each says it is a radio button and whether it is the chosen one. The chosen one
                     // also has a check mark: its moss fill is under 3:1 on the dialog's surface in dark (ContrastTest).
                     "CHECK_IN" -> FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 2), verticalArrangement = Arrangement.spacedBy(Spacing.grid * 2)) {
-                        for (m in PLANT_ANSWERS) {
+                        for (m in Moisture.entries.filter { it in PLANT_ANSWERS || it.name == event.moisture }) {
                             val label = answerLabel(c, m, strategy)
                             val chosen = Modifier.semantics { role = Role.RadioButton; selected = moisture == m.name }
                             if (moisture == m.name) {
@@ -473,6 +542,7 @@ fun EditEntryDialog(event: EventEntity, error: String?, onDismiss: () -> Unit, o
         },
         confirmButton = {
             TextButton(onClick = {
+                saves++
                 onSave(event.copy(date = date.toString(), moisture = moisture, ranOutOfBottom = if (event.type == "WATERED") drained else event.ranOutOfBottom))
             }) { Text(stringResource(R.string.save), style = Type.label, color = colors.ink) }
         },

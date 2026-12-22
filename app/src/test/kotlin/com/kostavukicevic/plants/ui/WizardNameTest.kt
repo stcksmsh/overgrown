@@ -22,6 +22,8 @@ import com.kostavukicevic.plants.caredb.toProfile
 import com.kostavukicevic.plants.data.CareSource
 import com.kostavukicevic.plants.data.PlaceEntity
 import com.kostavukicevic.plants.data.Planner
+import com.kostavukicevic.plants.engine.Place
+import com.kostavukicevic.plants.engine.WaterStrategy
 import com.kostavukicevic.plants.ui.WizardTest.Companion.NAMES_DB
 import com.kostavukicevic.plants.ui.theme.OvergrownTheme
 import kotlinx.coroutines.flow.first
@@ -41,6 +43,16 @@ class WizardNameTest : WizardTestSupport() {
 
     // Archetype search matches the archetype's own name, not its description, so "tomato" finds nothing.
     @Test
+    fun anUnsupportedPlantGetsItsLineAndNoNoMatchLine() {
+        compose.setContent { OvergrownTheme { AddPlantWizard(null, onDone = { done = true }, careDb = g.careDb) } }
+        field(R.string.wizard_name).performTextInput("venus fly trap")
+        compose.onNodeWithText(s(R.string.wizard_unsupported_flytrap)).assertExists()
+        compose.onNodeWithText(s(R.string.wizard_no_match)).assertDoesNotExist()
+        // The wizard goes on: a look can still be picked.
+        compose.onNodeWithText(s(R.string.look_other)).assertExists()
+    }
+
+    @Test
     fun theShippedOutdoorFruitingVegetableArchetypeIsFoundByItsName() {
         compose.setContent { OvergrownTheme { AddPlantWizard(null, onDone = { done = true }, careDb = g.careDb) } }
         field(R.string.wizard_name).performTextInput("fruiting")
@@ -56,6 +68,46 @@ class WizardNameTest : WizardTestSupport() {
         tap("Outdoor leafy herb")
         compose.onNodeWithText(s(R.string.wizard_no_match)).assertDoesNotExist()
         compose.onNode(hasSetTextAction() and hasText("Outdoor leafy herb")).assertExists()
+    }
+
+    @Test
+    fun anUnknownNameAddedIndoorsWithNoLookGetsTheGeneralIndoorRulesAndNoArchetype() {
+        compose.setContent { OvergrownTheme { AddPlantWizard(null, onDone = { done = true }, careDb = g.careDb) } }
+        field(R.string.wizard_name).performTextInput("Qzxv mystery")
+        compose.onNodeWithText(s(R.string.wizard_no_match)).assertExists()
+        compose.onNodeWithText(s(R.string.wizard_general_rules)).assertExists()
+        press(R.string.wizard_next_where)
+        tap(R.string.place_indoor)
+        field(R.string.wizard_spot_name).performTextInput("Kitchen")
+        tap(R.string.wizard_advanced)
+        field(R.string.field_latitude).performTextInput("44.8")
+        field(R.string.field_longitude).performTextInput("20.5")
+        press(R.string.wizard_next_pot)
+        field(R.string.wizard_pot_width).performTextInput("20")
+        field(R.string.wizard_plant_width).performTextInput("20")
+        press(R.string.wizard_next_light)
+        tap(R.string.wizard_light_medium)
+        saveAndWait()
+
+        val p = plants().single()
+        val place = places().single()
+        assertFalse(place.outdoor)
+        // No archetype is stored, so no outdoor one can be: the plant reads as general rules wherever it goes.
+        assertNull(p.speciesSlug)
+        assertNull(p.archetypeId)
+        val db = g.careDb!!
+        val (profile, source) = Planner.profile(p, place, db)
+        // GENERIC is what the plant screen shows as "Using general care rules".
+        assertEquals(CareSource.GENERIC, source)
+        assertTrue(Planner.enginePlace(place, p) is Place.Indoor)
+        // The watering is the indoor leafy look's, with none of the outdoor rules and no cold limits it cannot know.
+        val leafy = db.archetypes.getValue(Look.Leafy.archetype!!).defaults.toProfile()
+        assertEquals(WaterStrategy.DRY_TOP_PART, leafy.waterStrategy)
+        assertEquals(leafy.waterStrategy, profile.waterStrategy)
+        assertFalse(profile.winterRules)
+        assertEquals(false, profile.rootFreezeAlerts)
+        assertNull(profile.frostClass)
+        assertNull(profile.minTempC)
     }
 
     @Test
@@ -103,10 +155,21 @@ class WizardNameTest : WizardTestSupport() {
         for ((query, slug) in listOf("basil" to "ocimum-basilicum", "boxwood" to "buxus-sempervirens", "lemon" to "citrus-limon", "impatiens" to "impatiens-walleriana")) {
             assertEquals(slug, searchCare(db, query).first().slug)
         }
+        val unknown = ToxicityLevel.UNKNOWN
+        val toxic = ToxicityLevel.TOXIC
+        val irritant = ToxicityLevel.MILD_IRRITANT
         for ((slug, s) in db.species) {
-            // Only monstera's human toxicity is reviewed so far; every other category stays unknown, never safe.
-            val humans = if (slug == "monstera-deliciosa") ToxicityLevel.TOXIC else ToxicityLevel.UNKNOWN
-            assertEquals(listOf(ToxicityLevel.UNKNOWN, ToxicityLevel.UNKNOWN, ToxicityLevel.UNKNOWN, humans), listOf(s.toxicity.forCats, s.toxicity.forDogs, s.toxicity.forHorses, s.toxicity.forHumans))
+            // Only these values are owner-reviewed (cats, dogs, horses, people); everything else stays unknown, never safe.
+            val expected = when (slug) {
+                "monstera-deliciosa", "spathiphyllum", "nerium-oleander" -> listOf(unknown, unknown, unknown, toxic)
+                "aloe-vera", "cyclamen-persicum", "solanum-lycopersicum" -> listOf(unknown, toxic, unknown, unknown)
+                "dracaena-trifasciata", "pelargonium" -> listOf(toxic, unknown, unknown, unknown)
+                "kalanchoe-blossfeldiana" -> listOf(toxic, toxic, unknown, unknown)
+                "euphorbia-pulcherrima" -> listOf(irritant, irritant, unknown, unknown)
+                "buxus-sempervirens" -> listOf(unknown, toxic, toxic, unknown)
+                else -> listOf(unknown, unknown, unknown, unknown)
+            }
+            assertEquals(slug, expected, listOf(s.toxicity.forCats, s.toxicity.forDogs, s.toxicity.forHorses, s.toxicity.forHumans))
         }
     }
 

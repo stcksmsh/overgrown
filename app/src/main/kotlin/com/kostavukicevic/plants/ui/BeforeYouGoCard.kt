@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -58,7 +57,8 @@ import kotlinx.datetime.LocalDate
 
 /**
  * "Before you go" on Today, from saving a trip to the end of its leave day: the plants to water, the plants to protect
- * from the weather while away, those held today that are due while away, and those fine until the return. Each line is ticked once done, by [onWatered] (which
+ * from the weather while away, those held today that are due while away, and those fine until the return, then, for a
+ * trip back after the forecast, that the later days use typical weather. Each line is ticked once done, by [onWatered] (which
  * logs a watering, with the answer to [ranOutAnswers] for a pot with holes), [onMoist] (a soil check line's "Still moist", which logs that answer) or [onTick], and a ticked
  * line is unticked by tapping it ([onUntick]). [ticked] and [unticked] are the changes not yet stored; [ticked] maps a
  * tick to true when it was "Still moist". A protect line opens its "What to do" page by [onOpen]. All ticked, the card
@@ -113,13 +113,9 @@ internal fun BeforeYouGoCard(
                 Text(stringResource(R.string.plant_watered_question), style = Type.body, color = ink)
                 FlowRow {
                     for ((label, ran) in ranOutAnswers) {
-                        TextButton(onClick = { asking = null; onWatered(w.status, w.tick, ran) }, modifier = Modifier.heightIn(min = Spacing.minTouchTarget)) {
-                            Text(stringResource(label), style = Type.label, color = ink)
-                        }
+                        TextAction(stringResource(label), { asking = null; onWatered(w.status, w.tick, ran) }, color = ink)
                     }
-                    TextButton(onClick = { asking = null }, modifier = Modifier.heightIn(min = Spacing.minTouchTarget)) {
-                        Text(stringResource(R.string.cancel), style = Type.label, color = ink)
-                    }
+                    TextAction(stringResource(R.string.cancel), { asking = null }, color = ink)
                 }
             }
         }
@@ -148,13 +144,9 @@ internal fun BeforeYouGoCard(
         }
         if (plan.fine.isNotEmpty()) {
             val names = plan.fine.map { it.name }.reduce { acc, n -> stringResource(R.string.today_day_list, acc, n) }
-            val fine = stringResource(R.string.before_fine, names)
-            Text(
-                plan.forecastEnd?.let { stringResource(R.string.before_forecast_end, fine, Texts.night(c, it)) } ?: fine,
-                style = Type.secondary,
-                color = Overgrown.colors.muted,
-            )
+            Text(stringResource(R.string.before_fine, names), style = Type.secondary, color = Overgrown.colors.muted)
         }
+        plan.forecastEnd?.let { Text(stringResource(R.string.away_typical, Texts.night(c, it)), style = Type.secondary, color = Overgrown.colors.muted) }
     }
 }
 
@@ -218,13 +210,9 @@ internal fun TickLine(
         } else {
             FlowRow {
                 second?.let { b ->
-                    TextButton(onClick = b.onClick, modifier = Modifier.heightIn(min = Spacing.minTouchTarget).semantics { contentDescription = b.label }) {
-                        Text(b.text, style = Type.label, color = Overgrown.colors.ink)
-                    }
+                    TextAction(b.text, b.onClick, Modifier.semantics { contentDescription = b.label }, flush = Flush.None, color = Overgrown.colors.ink)
                 }
-                TextButton(onClick = onTick, modifier = Modifier.heightIn(min = Spacing.minTouchTarget).semantics { contentDescription = actionLabel }) {
-                    Text(action, style = Type.label, color = Overgrown.colors.ink)
-                }
+                TextAction(action, onTick, Modifier.semantics { contentDescription = actionLabel }, flush = Flush.None, color = Overgrown.colors.ink)
             }
         }
     }

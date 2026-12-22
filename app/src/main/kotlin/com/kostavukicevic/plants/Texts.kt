@@ -32,6 +32,8 @@ import kotlinx.datetime.format.char
 import kotlinx.datetime.format
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import java.math.BigDecimal
+import java.text.DecimalFormatSymbols
 import java.util.Date
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -149,33 +151,32 @@ object Texts {
     /**
      * A cold event's one name, by its severity, on the card, the Today line and the notification: severe frost for
      * roots freezing hard in the pot, frost for a tender plant's frost or the milder root freeze, and cold nights below
-     * a plant's own minimum. [title] gives the notification title's form, "Frost Mon-Wed: Boris"; else "Frost Mon-Wed.".
+     * a plant's own minimum. [title] gives the notification title's form, "Frost Mon–Wed. Bring Boris in."; else "Frost Mon-Wed.".
      */
     @StringRes
     fun coldName(severity: AlertType, title: Boolean = false): Int = when (severity) {
         AlertType.COLD -> if (title) R.string.notif_event_cold else R.string.event_cold_nights
-        AlertType.ROOT_FREEZE_STRONG -> if (title) R.string.notif_event_cold_strong else R.string.event_cold_strong
-        else -> if (title) R.string.notif_event_frost else R.string.event_cold
+        AlertType.ROOT_FREEZE_STRONG -> if (title) R.string.notif_event_cold_strong_bring else R.string.event_cold_strong
+        else -> if (title) R.string.notif_event_frost_bring else R.string.event_cold
     }
 
-    /** [alertSummary] over alert events, so the line agrees with the cards shown above it. */
-    fun eventSummary(c: Context, events: List<AlertEvent>, today: LocalDate): String =
-        alertSummary(c, events.flatMap { e -> generateSequence(e.start) { it.plus(DatePeriod(days = 1)) }.takeWhile { it <= e.end }.map { Alert(e.severity, it) } }, today)
-
     /** An event's days: "Wed" or "Wed-Fri". An event is one run of consecutive days. */
-    fun eventDays(c: Context, e: AlertEvent, today: LocalDate): String =
-        if (e.start == e.end) day(c, e.start, today) else c.getString(R.string.today_day_range, day(c, e.start, today), day(c, e.end, today))
+    fun eventDays(c: Context, e: AlertEvent, today: LocalDate, enDash: Boolean = false): String =
+        if (e.start == e.end) day(c, e.start, today)
+        else c.getString(if (enDash) R.string.today_day_range_title else R.string.today_day_range, day(c, e.start, today), day(c, e.end, today))
 
     /** Every plant in the event in one phrase: "Boris", "Boris and Fern", "Boris, Fern and Ivy". */
-    fun eventPlants(c: Context, e: AlertEvent): String {
-        val names = e.plants.map { it.name }
-        if (names.size == 1) return names.single()
+    fun eventPlants(c: Context, e: AlertEvent): String = plantNames(c, e.plants.map { it.name })
+
+    /** Plant names in a sentence: "Fern", "Fern and Aloe", "Fern, Pachira and Aloe"; "" for none. */
+    fun plantNames(c: Context, names: List<String>): String {
+        if (names.size < 2) return names.firstOrNull() ?: ""
         return c.getString(R.string.event_names_last, names.dropLast(1).reduce { acc, n -> c.getString(R.string.today_day_list, acc, n) }, names.last())
     }
 
     private val AlertEvent.strong get() = severity == AlertType.ROOT_FREEZE_STRONG
 
-    /** Cold or frost for a plant's own limit, not its pot's: bring it in or cover it. */
+    /** Cold or frost for a plant's own limit, not its pot's: bring it in. */
     private val AlertEvent.tender get() = severity == AlertType.COLD || severity == AlertType.FROST
 
     /** What to do about the event: "Move Boris and Fern against a wall." [boris] voices it, for the notification only. */
@@ -259,9 +260,9 @@ object Texts {
      */
     private fun tenths(c: Context, t: Double) = String.format(c.resources.configuration.locales[0], "%.1f", abs(t))
 
-    /** The alert notification's title, starting with the event: "Frost Mon-Wed: Boris". */
+    /** The alert notification's title, starting with the event: "Frost Mon–Wed. Bring Boris in.", the range with an en dash. */
     fun eventTitle(c: Context, e: AlertEvent, today: LocalDate): String {
-        val days = eventDays(c, e, today)
+        val days = eventDays(c, e, today, enDash = true)
         val plants = eventPlants(c, e)
         return when (e.kind) {
             AlertKind.COLD -> c.getString(coldName(e.severity, title = true), days, plants)
@@ -299,8 +300,19 @@ object Texts {
     /** Local date and time, e.g. "23 Nov 10:04", or "23 Nov 10:04 AM" when the phone is set to 12-hour time. */
     fun dateTime(c: Context, at: Instant): String {
         val t = at.toLocalDateTime(TimeZone.currentSystemDefault())
-        val time = DateFormat.getTimeFormat(c).format(Date(at.toEpochMilliseconds()))
+        // No-break spaces, so "8:00 AM" and its colon in a weighing line never split across lines.
+        val time = DateFormat.getTimeFormat(c).format(Date(at.toEpochMilliseconds())).replace(' ', '\u00A0')
         return c.getString(R.string.date_time, date(c, t.date), time)
+    }
+
+    /**
+     * A weighing's grams as stored, without a trailing ".0" and with the app locale's decimal comma: "903", "903.5".
+     * The edit field starts from this text, so it is never rounded and keeps the digits and marks the field reads back.
+     */
+    fun grams(c: Context, g: Double): String {
+        val plain = BigDecimal.valueOf(g).stripTrailingZeros().toPlainString()
+        val comma = DecimalFormatSymbols.getInstance(c.resources.configuration.locales[0]).decimalSeparator == ','
+        return if (comma) plain.replace('.', ',') else plain
     }
 
     /** What to do today. [boris] voices it, for the notification body only. */
@@ -314,6 +326,13 @@ object Texts {
         }
         Action.RepotOrWaterDaily -> Voice.string(c.resources, boris, R.string.action_repot)
         Action.None -> c.getString(R.string.action_none)
+    }
+
+    /** The action in the middle of "Next: ... on Fri"; null for an action that is not a prompt. */
+    fun nextAction(c: Context, a: Action): String? = when (a) {
+        is Action.WaterNow -> c.getString(R.string.next_water)
+        is Action.CheckSoil -> c.getString(R.string.next_check_soil)
+        else -> null
     }
 
     /** A soil check's how-to line, if any, and its answers, each a label and the engine's band it records. */
@@ -332,7 +351,7 @@ object Texts {
 
     fun soilQuestion(strategy: WaterStrategy, profile: CareProfile): SoilQuestion {
         val hint = when (strategy) {
-            WaterStrategy.DRY_OUT_FULLY -> R.string.soil_hint_stick
+            WaterStrategy.DRY_OUT_FULLY -> R.string.soil_hint_deep
             WaterStrategy.DRY_TOP_PART -> R.string.soil_hint_finger
             WaterStrategy.EVENLY_MOIST, WaterStrategy.WET_FEET -> R.string.soil_hint_surface
             WaterStrategy.EPIPHYTE_SOAK -> R.string.soil_hint_mix
@@ -351,41 +370,38 @@ object Texts {
     }
 
     /**
-     * What each band feels like for a plant watered this way, read at that strategy's hint. Every band has words,
-     * as the plant screen offers all four and the history shows any past answer.
+     * What each band feels like for a plant watered this way, read at that strategy's hint: the soil's feel and
+     * the pot's weight, in D82's bands, so an answer is a felt fact rather than a judgement (D144).
+     * Every band has its own words, as the plant screen offers all four and the history shows any past answer.
      */
     fun soilWords(strategy: WaterStrategy, m: Moisture): Int = when (strategy) {
         WaterStrategy.DRY_OUT_FULLY -> when (m) {
-            Moisture.TOO_WET -> R.string.answer_still_wet
-            Moisture.OK -> R.string.answer_damp_inside
-            Moisture.DRY -> R.string.answer_damp_deep_down
-            Moisture.BONE_DRY -> R.string.answer_dry_all_the_way
-            Moisture.DRY_OR_BONE_DRY -> R.string.answer_dry
+            Moisture.TOO_WET -> R.string.answer_wet_near_top
+            Moisture.OK -> R.string.answer_damp_most_of_the_way
+            Moisture.DRY -> R.string.answer_damp_deep_or_pot_heavy
+            Moisture.BONE_DRY -> R.string.answer_dry_deep_pot_light
+            Moisture.DRY_OR_BONE_DRY -> R.string.answer_dry_most_or_all
         }
         WaterStrategy.DRY_TOP_PART -> when (m) {
-            Moisture.TOO_WET -> R.string.answer_top_moist
-            Moisture.OK -> R.string.answer_top_dry
-            Moisture.DRY, Moisture.DRY_OR_BONE_DRY -> R.string.answer_dry_deeper
-            Moisture.BONE_DRY -> R.string.answer_dry_all_the_way
+            Moisture.TOO_WET -> R.string.answer_top_still_damp
+            Moisture.OK -> R.string.answer_top_3cm_dry
+            Moisture.DRY -> R.string.answer_dry_past_3cm_not_light
+            Moisture.BONE_DRY -> R.string.answer_dry_through_pot_light
+            Moisture.DRY_OR_BONE_DRY -> R.string.answer_dry_past_3cm
         }
-        WaterStrategy.EVENLY_MOIST -> when (m) {
-            Moisture.TOO_WET -> R.string.answer_still_wet
-            Moisture.OK -> R.string.answer_surface_drying
-            Moisture.DRY, Moisture.DRY_OR_BONE_DRY -> R.string.answer_dry
-            Moisture.BONE_DRY -> R.string.answer_dry_through
-        }
-        WaterStrategy.WET_FEET -> when (m) {
-            Moisture.TOO_WET -> R.string.answer_wet
-            Moisture.OK -> R.string.answer_just_damp
-            Moisture.DRY, Moisture.DRY_OR_BONE_DRY -> R.string.answer_dry
-            Moisture.BONE_DRY -> R.string.answer_dry_through
+        WaterStrategy.EVENLY_MOIST, WaterStrategy.WET_FEET -> when (m) {
+            Moisture.TOO_WET -> R.string.answer_sticks_to_finger
+            Moisture.OK -> R.string.answer_not_sticky_damp_below
+            Moisture.DRY -> R.string.answer_dry_deeper_not_light
+            Moisture.BONE_DRY -> R.string.answer_dry_through_pot_light
+            Moisture.DRY_OR_BONE_DRY -> R.string.answer_dry_under_surface
         }
         WaterStrategy.EPIPHYTE_SOAK -> when (m) {
-            Moisture.TOO_WET -> R.string.answer_still_wet
-            Moisture.OK -> R.string.answer_still_damp
-            Moisture.DRY -> R.string.answer_nearly_dry
-            Moisture.BONE_DRY -> R.string.answer_dry_through
-            Moisture.DRY_OR_BONE_DRY -> R.string.answer_dry
+            Moisture.TOO_WET -> R.string.answer_mix_wets_finger
+            Moisture.OK -> R.string.answer_mix_still_damp
+            Moisture.DRY -> R.string.answer_mix_nearly_dry
+            Moisture.BONE_DRY -> R.string.answer_dry_through_pot_light
+            Moisture.DRY_OR_BONE_DRY -> R.string.answer_mix_dry
         }
     }
 
@@ -393,7 +409,8 @@ object Texts {
     fun reason(c: Context, s: PlantStatus): String? {
         val base = when (val a = s.today) {
             is Action.WaterNow -> reasonFor(c, a.reason)
-            is Action.CheckSoil -> reasonFor(c, a.reason)
+            // A winter check comes when the pot could be dry, so it claims less than a water prompt.
+            is Action.CheckSoil -> if (a.reason == PromptReason.DRY_BY_MODEL) c.getString(R.string.reason_may_be_dry) else reasonFor(c, a.reason)
             else -> null
         } ?: return null
         val spell = s.state.daysSinceRain.takeIf { s.place.outdoor && s.inside == null && it >= 3 }?.let { c.resources.getQuantityString(R.plurals.reason_dry_spell, it, it) }

@@ -50,7 +50,7 @@ class RanOutScreenshotTest(private val dark: Boolean, private val fontScale: Flo
     private val compose = createAndroidComposeRule<ComponentActivity>()
 
     @get:Rule
-    val rules: RuleChain = RuleChain.outerRule(RegisterHostActivity()).around(compose)
+    val rules: RuleChain = RuleChain.outerRule(RegisterHostActivity()).around(DeviceFontScale(fontScale)).around(compose)
 
     private val suffix = "${if (dark) "dark" else "light"}_${fontScale}x"
 

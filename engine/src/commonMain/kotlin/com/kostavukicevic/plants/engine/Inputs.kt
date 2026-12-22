@@ -18,11 +18,14 @@ enum class DroughtAsymmetry {
 }
 
 enum class LightClass { LOW, MEDIUM, HIGH, DIRECT }
+
+/** The way an indoor plant's window faces, to the nearest of the four; null where the person is not sure (D141). */
+enum class WindowFacing { NORTH, EAST, SOUTH, WEST }
 /** The care data's frost classes (schema `frostClass`). */
 enum class FrostClass { TENDER, FROST_FREE, LIGHT_FROST, HARDY, VERY_HARDY }
 enum class RainExposure { OPEN, PARTIAL, COVERED }
 enum class WindExposure { SHELTERED, NORMAL, EXPOSED }
-enum class PotMaterial { PLASTIC, GLAZED_CERAMIC, UNGLAZED_TERRACOTTA }
+enum class PotMaterial { PLASTIC, GLAZED_CERAMIC, UNGLAZED_TERRACOTTA, POROUS }
 enum class PotShape { SHALLOW, STANDARD, TALL }
 
 data class Pot(
@@ -32,8 +35,6 @@ data class Pot(
     val shape: PotShape = PotShape.STANDARD,
     val material: PotMaterial = PotMaterial.PLASTIC,
     val drainageHoles: Boolean = true,
-    val inNurseryPot: Boolean = false,
-    val rootBound: Boolean = false,
 ) {
     init {
         require(substrateVolumeL > 0) { "substrate volume must be positive" }
@@ -60,6 +61,14 @@ sealed interface Place {
         val dryAir: Boolean = false,
         /** Room temperature if known; otherwise the temperature term is neutral. */
         val roomTempC: Double? = null,
+        /** The window the light comes from; null when not sure, which uses the mean of the four directions. */
+        val windowFacing: WindowFacing? = null,
+        /**
+         * The day [lightClass] or [lux] was set, which anchors the light's seasonal curve: the light is as set on this day
+         * and follows the window's curve from there (D141). Null, and the days before it, keep the light at its day-length
+         * value, unscaled.
+         */
+        val lightSetOn: LocalDate? = null,
     ) : Place
 }
 
@@ -106,7 +115,6 @@ data class WeatherDay(
     val tMaxC: Double,
     val precipitationMm: Double,
     val meanWindMs: Double? = null,
-    val meanRelativeHumidityPct: Double? = null,
     /** Reference evapotranspiration from the provider, when it supplies one. */
     val et0Mm: Double? = null,
     val quality: WeatherQuality = WeatherQuality.FORECAST,

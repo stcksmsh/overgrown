@@ -195,10 +195,22 @@ class PlantScreenTest {
     }
 
     @Test
+    fun withNothingDueThePlantScreenSaysNothingToWaterAndNextIsLowerCase() {
+        log("2026-11-24", "WATERED")
+        start()
+        waitFor(s(R.string.today_nothing_to_water))
+        compose.onNodeWithText("Nothing to do").assertDoesNotExist()
+        val next = compose.onAllNodes(hasText("Next: ", substring = true)).fetchSemanticsNodes()
+            .map { it.config[SemanticsProperties.Text].joinToString("") }
+        assertEquals("one next line: $next", 1, next.size)
+        assertTrue(next.toString(), Regex("Next: (water|check the soil) on \\d{1,2} \\w{3}").matches(next.single()))
+    }
+
+    @Test
     fun eachAnswerButtonStoresItsAnswer() {
         start()
         waitFor(s(R.string.plant_history_empty))
-        val answers = listOf(R.string.answer_top_moist, R.string.answer_top_dry, R.string.answer_dry_deeper, R.string.answer_dry_all_the_way)
+        val answers = listOf(R.string.answer_top_still_damp, R.string.answer_top_3cm_dry, R.string.answer_dry_past_3cm_not_light, R.string.answer_dry_through_pot_light)
         answers.forEachIndexed { i, label ->
             // The button's own click action: a touch can land mid-move while the last answer's status settles.
             compose.onNodeWithText(s(label)).performSemanticsAction(SemanticsActions.OnClick)
@@ -221,7 +233,7 @@ class PlantScreenTest {
         val order = listOf(
             s(R.string.plant_week_this), "24 Nov: watered", "23 Nov: fed",
             s(R.string.plant_week_last), "17 Nov: moved",
-            s(R.string.plant_week_of, "9 Nov"), s(R.string.plant_history_check_in, "10 Nov", s(R.string.answer_dry_deeper)),
+            s(R.string.plant_week_of, "9 Nov"), s(R.string.plant_history_check_in, "10 Nov", s(R.string.answer_dry_past_3cm_not_light)),
         ).map(::top)
         assertEquals(order.sorted(), order)
         compose.onNodeWithText(s(R.string.plant_history_empty)).assertDoesNotExist()
@@ -231,7 +243,7 @@ class PlantScreenTest {
     fun editingDateAndAnswerPersists() {
         log("2026-11-24", "CHECK_IN", "OK")
         start()
-        val line = s(R.string.plant_history_check_in, "24 Nov", s(R.string.answer_top_dry))
+        val line = s(R.string.plant_history_check_in, "24 Nov", s(R.string.answer_top_3cm_dry))
         waitFor(s(R.string.entry_menu_named, line), description = true)
 
         compose.openEntryMenu(line)
@@ -239,19 +251,19 @@ class PlantScreenTest {
         compose.onNodeWithText(s(R.string.plant_day_before)).performClick()
         compose.onNodeWithText("23 Nov").assertExists()
         // The dialog's Bone dry, not the screen's button behind it.
-        compose.onAllNodes(hasText(s(R.string.answer_dry_all_the_way))).let { it[it.fetchSemanticsNodes().size - 1] }.performClick()
+        compose.onAllNodes(hasText(s(R.string.answer_dry_through_pot_light))).let { it[it.fetchSemanticsNodes().size - 1] }.performClick()
         compose.onNodeWithText(s(R.string.save)).performClick()
 
         compose.waitUntil(15_000) { stored().single().date == "2026-11-23" }
         assertEquals("BONE_DRY", stored().single().moisture)
-        waitFor(s(R.string.plant_history_check_in, "23 Nov", s(R.string.answer_dry_all_the_way)))
+        waitFor(s(R.string.plant_history_check_in, "23 Nov", s(R.string.answer_dry_through_pot_light)))
     }
 
     @Test
     fun aFutureDateIsRefused() {
         log("2026-11-24", "CHECK_IN", "OK")
         start()
-        val line = s(R.string.plant_history_check_in, "24 Nov", s(R.string.answer_top_dry))
+        val line = s(R.string.plant_history_check_in, "24 Nov", s(R.string.answer_top_3cm_dry))
         waitFor(s(R.string.entry_menu_named, line), description = true)
 
         compose.openEntryMenu(line)
@@ -318,7 +330,7 @@ class PlantScreenTest {
         start()
         waitFor(s(R.string.plant_still_learning, "Fern", 1))
 
-        val line = s(R.string.plant_history_check_in, "24 Nov", s(R.string.answer_top_dry))
+        val line = s(R.string.plant_history_check_in, "24 Nov", s(R.string.answer_top_3cm_dry))
         compose.openEntryMenu(line)
         compose.onNodeWithContentDescription(s(R.string.delete_named, line)).performClick()
         waitFor(s(R.string.plant_still_learning, "Fern", 0))

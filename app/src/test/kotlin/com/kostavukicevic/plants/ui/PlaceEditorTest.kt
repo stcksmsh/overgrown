@@ -1,17 +1,22 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.kostavukicevic.plants.ui
 
+import android.Manifest
 import android.hardware.Sensor
 import android.hardware.SensorManager
+import android.location.Location
+import android.location.LocationManager
 import androidx.activity.ComponentActivity
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -39,6 +44,7 @@ import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.TimeZone
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
@@ -53,7 +59,7 @@ import org.robolectric.shadows.ShadowSensor
 import java.io.File
 import kotlin.time.Clock
 
-/** The place editor: an indoor place's light is a choice again, with no light check; an outdoor place has none. */
+/** The place editor: no place has a light setting, as light is each plant's own (D136). */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 @Config(qualifiers = "w400dp-h800dp-xhdpi")
@@ -76,7 +82,7 @@ class PlaceEditorTest {
 
     @OptIn(ExperimentalRoborazziApi::class)
     @Test
-    fun anIndoorPlaceShowsItsLightWithNoLightCheckAndSavingKeepsIt() {
+    fun anIndoorPlaceShowsNoLightAndSavingKeepsTheLightItStored() {
         // With a sensor the light check would show if the editor still had it.
         shadowOf(compose.activity.getSystemService(SensorManager::class.java)).addSensor(ShadowSensor.newInstance(Sensor.TYPE_LIGHT))
         val id = runBlocking {
@@ -84,9 +90,10 @@ class PlaceEditorTest {
         }
         compose.setContent { OvergrownTheme { EditPlaceScreen(id, onDone = { done = true }) } }
         compose.waitUntil(5_000) { compose.onAllNodes(hasText("Living room")).fetchSemanticsNodes().isNotEmpty() }
+        waitForNear("Belgrade, Serbia")
 
         compose.onNodeWithText(s(R.string.light_check)).assertDoesNotExist()
-        compose.onNodeWithText(s(R.string.wizard_light_high)).assertIsSelected()
+        assertNoLight()
         compose.onNodeWithContentDescription(s(R.string.field_dry_air)).assertExists()
         captureScreenRoboImage(
             "src/test/snapshots/place_editor_indoor_light_1.0x.png",
@@ -117,6 +124,7 @@ class PlaceEditorTest {
         compose.setContent { OvergrownTheme { EditPlaceScreen(null, onDone = { done = true }) } }
         val field = { label: Int -> compose.onNode(hasSetTextAction() and hasText(s(label))) }
         field(R.string.field_name).performTextInput("Terrace")
+        advanced()
         field(R.string.field_latitude).performScrollTo().performTextInput("44.8")
         field(R.string.field_longitude).performScrollTo().performTextInput("20.5")
         compose.onNodeWithText(s(R.string.save)).performScrollTo().performClick()
@@ -126,27 +134,111 @@ class PlaceEditorTest {
         assertEquals("PARTIAL", p.rainExposure)
     }
 
+    private fun advanced() = compose.onNodeWithText(s(R.string.wizard_advanced)).performScrollTo().performClick()
+
+    private fun waitForNear(city: String) {
+        val near = compose.activity.getString(R.string.wizard_city_picked, city)
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(near).fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    private fun typed(label: Int) =
+        compose.onNode(hasSetTextAction() and hasText(s(label))).fetchSemanticsNode().config[SemanticsProperties.EditableText].text
+
     @Test
-    fun anIndoorPlaceLightCanBeChangedAndAMissingOneReadsAsMedium() {
-        val id = runBlocking { g.garden.savePlace(PlaceEntity(name = "Shelf", outdoor = false, latitude = 44.8, longitude = 20.5, lightClass = "MEDIUM")) }
+    fun theCoordinatesShowOnlyUnderAdvancedAndAnEditedPlaceKeepsItsOwn() {
+        val id = runBlocking { g.garden.savePlace(PlaceEntity(name = "Shelf", outdoor = false, latitude = 44.81234, longitude = 20.46789)) }
         compose.setContent { OvergrownTheme { EditPlaceScreen(id, onDone = { done = true }) } }
-        compose.waitUntil(5_000) { compose.onAllNodes(hasText("Shelf")).fetchSemanticsNodes().isNotEmpty() }
-        compose.waitUntil(5_000) { runCatching { compose.onNodeWithText(s(R.string.wizard_light_medium)).assertIsSelected() }.isSuccess }
-        compose.onNodeWithText(s(R.string.wizard_light_low)).performScrollTo().performClick()
+        // No city is stored with a place: the nearest one names where it is.
+        waitForNear("Belgrade, Serbia")
+        compose.onNodeWithText(s(R.string.field_latitude)).assertDoesNotExist()
+        compose.onNodeWithText(s(R.string.field_longitude)).assertDoesNotExist()
+        // Indoors, as in the wizard, there is no "Use my location".
+        compose.onNodeWithText(s(R.string.wizard_use_location)).assertDoesNotExist()
+
+        advanced()
+        assertEquals("44.81234", typed(R.string.field_latitude))
+        assertEquals("20.46789", typed(R.string.field_longitude))
         compose.onNodeWithText(s(R.string.save)).performScrollTo().performClick()
         compose.waitUntil(5_000) { done }
-        assertEquals("LOW", runBlocking { g.garden.place(id) }!!.lightClass)
+        val p = runBlocking { g.garden.place(id) }!!
+        assertEquals(44.81234, p.latitude, 0.0)
+        assertEquals(20.46789, p.longitude, 0.0)
     }
 
     @Test
-    fun anIndoorPlaceWithNoLightShowsMediumAndSavesIt() {
+    fun aCityFromTheSearchFillsTheNameAndCoordinates() {
+        val body = """{"results":[{"name":"Novi Sad","country":"Serbia","latitude":45.25167,"longitude":19.83694}]}"""
+        val om = OpenMeteo(HttpTransport { _, _ -> HttpResponse(200, emptyMap(), body) }, InMemoryResponseStore(), { Clock.System.now() })
+        Graph::class.java.getDeclaredField("openMeteo").apply { isAccessible = true }.set(g, om)
+        compose.setContent { OvergrownTheme { EditPlaceScreen(null, onDone = { done = true }) } }
+        compose.onNodeWithText(s(R.string.place_indoor)).performClick()
+        compose.onNode(hasSetTextAction() and hasText(s(R.string.field_city))).performScrollTo().performTextInput("Novi Sad")
+        compose.onNodeWithText(s(R.string.city_search)).performScrollTo().performClick()
+        val label = compose.activity.getString(R.string.list_pair, "Novi Sad", "Serbia")
+        compose.waitUntil(5_000) { compose.onAllNodesWithText(label).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(label).performScrollTo().performClick()
+        waitForNear(label)
+
+        compose.onNodeWithText(s(R.string.save)).performScrollTo().performClick()
+        compose.waitUntil(5_000) { done }
+        val p = runBlocking { g.garden.places.first() }.single()
+        assertEquals("Novi Sad", p.name)
+        assertEquals(45.25167, p.latitude, 0.0)
+        assertEquals(19.83694, p.longitude, 0.0)
+    }
+
+    @Test
+    fun useMyLocationFillsAnOutdoorPlaceAsInTheWizard() {
+        val app = compose.activity.application
+        shadowOf(app).grantPermissions(Manifest.permission.ACCESS_COARSE_LOCATION)
+        val lm = app.getSystemService(LocationManager::class.java)
+        val providers = listOf(LocationManager.FUSED_PROVIDER, LocationManager.NETWORK_PROVIDER)
+        providers.forEach { shadowOf(lm).setProviderEnabled(it, true) }
+        providers.forEach { p -> shadowOf(lm).setLastKnownLocation(p, Location(p).apply { latitude = 44.81234; longitude = 20.46789 }) }
+        compose.setContent { OvergrownTheme { EditPlaceScreen(null, onDone = { done = true }) } }
+        compose.onNodeWithText(s(R.string.wizard_use_location)).performScrollTo().performClick()
+        waitForNear("Belgrade, Serbia")
+        assertEquals("Belgrade", typed(R.string.field_name))
+        advanced()
+        assertEquals("44.81", typed(R.string.field_latitude))
+        assertEquals("20.47", typed(R.string.field_longitude))
+    }
+
+    /** Neither the light question nor any of its answers is on the editor. */
+    private fun assertNoLight() {
+        compose.onNodeWithText(s(R.string.wizard_light)).assertDoesNotExist()
+        for (l in listOf(R.string.wizard_light_direct, R.string.wizard_light_high, R.string.wizard_light_medium, R.string.wizard_light_low)) {
+            compose.onNodeWithText(s(l)).assertDoesNotExist()
+        }
+    }
+
+    @Test
+    fun anIndoorPlaceWithNoLightSavesNone() {
         val id = runBlocking { g.garden.savePlace(PlaceEntity(name = "Shelf", outdoor = false, latitude = 44.8, longitude = 20.5)) }
         compose.setContent { OvergrownTheme { EditPlaceScreen(id, onDone = { done = true }) } }
         compose.waitUntil(5_000) { compose.onAllNodes(hasText("Shelf")).fetchSemanticsNodes().isNotEmpty() }
-        compose.waitUntil(5_000) { runCatching { compose.onNodeWithText(s(R.string.wizard_light_medium)).assertIsSelected() }.isSuccess }
+        assertNoLight()
         compose.onNodeWithText(s(R.string.save)).performScrollTo().performClick()
         compose.waitUntil(5_000) { done }
-        assertEquals("MEDIUM", runBlocking { g.garden.place(id) }!!.lightClass)
+        assertNull(runBlocking { g.garden.place(id) }!!.lightClass)
+    }
+
+    @Test
+    fun aNewIndoorPlaceAsksNoLightAndStoresNone() {
+        compose.setContent { OvergrownTheme { EditPlaceScreen(null, onDone = { done = true }) } }
+        val field = { label: Int -> compose.onNode(hasSetTextAction() and hasText(s(label))) }
+        field(R.string.field_name).performTextInput("Hall")
+        compose.onNodeWithText(s(R.string.place_indoor)).performClick()
+        compose.onNodeWithText(s(R.string.warmth_warm)).performScrollTo().assertExists()
+        assertNoLight()
+        advanced()
+        field(R.string.field_latitude).performScrollTo().performTextInput("44.8")
+        field(R.string.field_longitude).performScrollTo().performTextInput("20.5")
+        compose.onNodeWithText(s(R.string.save)).performScrollTo().performClick()
+        compose.waitUntil(5_000) { done }
+        val p = runBlocking { g.garden.places.first() }.single()
+        assertFalse(p.outdoor)
+        assertNull(p.lightClass)
     }
 
     @Test
@@ -162,7 +254,7 @@ class PlaceEditorTest {
 
         val chip = { w: Int -> compose.onNodeWithText(s(w)) }
         chip(R.string.warmth_warm).assertIsSelected()
-        for (hint in listOf(R.string.warmth_warm_hint, R.string.warmth_cool_spot_hint, R.string.warmth_cold_room_hint, R.string.warmth_by_heater_hint)) {
+        for (hint in listOf(R.string.warmth_warm_hint, R.string.warmth_cool_spot_hint, R.string.warmth_cold_room_hint, R.string.warmth_very_cold_hint, R.string.warmth_by_heater_hint)) {
             compose.onNodeWithText(s(hint)).assertExists()
         }
         chip(R.string.warmth_cool_spot).performScrollTo().performClick()
@@ -183,9 +275,21 @@ class PlaceEditorTest {
         compose.waitUntil(5_000) { compose.onAllNodes(hasText("Balcony")).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText(s(R.string.field_warmth)).assertDoesNotExist()
         compose.onNodeWithText(s(R.string.field_light)).assertDoesNotExist()
-        for (w in listOf(R.string.warmth_warm, R.string.warmth_cool_spot, R.string.warmth_cold_room, R.string.warmth_by_heater)) {
+        for (w in listOf(R.string.warmth_warm, R.string.warmth_cool_spot, R.string.warmth_cold_room, R.string.warmth_very_cold, R.string.warmth_by_heater)) {
             compose.onNodeWithText(s(w)).assertDoesNotExist()
         }
+    }
+
+    @Test
+    fun aVeryColdSpotIsPickedAndSaved() {
+        val indoor = runBlocking { g.garden.savePlace(PlaceEntity(name = "Stairwell", outdoor = false, latitude = 44.8, longitude = 20.5)) }
+        compose.setContent { OvergrownTheme { EditPlaceScreen(indoor, onDone = { done = true }) } }
+        compose.waitUntil(5_000) { compose.onAllNodes(hasText("Stairwell")).fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText(s(R.string.warmth_very_cold_hint)).performScrollTo().assertExists()
+        compose.onNodeWithText(s(R.string.warmth_very_cold)).performScrollTo().performClick()
+        compose.onNodeWithText(s(R.string.save)).performScrollTo().performClick()
+        compose.waitUntil(5_000) { done }
+        assertEquals("VERY_COLD", runBlocking { g.garden.place(indoor) }!!.warmth)
     }
 
     @Test

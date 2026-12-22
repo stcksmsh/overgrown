@@ -4,8 +4,17 @@ package com.kostavukicevic.plants.data
 import androidx.room.Room
 import androidx.sqlite.driver.bundled.BundledSQLiteDriver
 import androidx.sqlite.execSQL
+import com.kostavukicevic.plants.engine.LightClass
+import com.kostavukicevic.plants.engine.Place
+import com.kostavukicevic.plants.engine.PotMaterial
+import com.kostavukicevic.plants.engine.Solar
+import com.kostavukicevic.plants.engine.WaterBalance
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
+import kotlinx.datetime.LocalDate
+import kotlinx.datetime.TimeZone
+import kotlinx.datetime.daysUntil
+import kotlinx.datetime.todayIn
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
@@ -16,6 +25,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Clock
 import kotlin.time.Duration.Companion.minutes
 
 class MigrationTest {
@@ -226,6 +236,39 @@ class MigrationTest {
             val places = db.dao().allPlaces()
             assertEquals(listOf(1L to "WARM", 2L to "WARM"), places.map { it.id to it.warmth })
             assertTrue(places.single { it.id == 2L }.dryAir)
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun versionEightMigratesWithNoWindowAndTheLightSetOnTheUpgradeDay() = runTest(timeout = FIRST_LOAD) {
+        val path = Files.createTempDirectory("migration-test").resolve(GardenDb.FILE_NAME).toString()
+        oldDatabase(
+            path, 8,
+            listOf(
+                "INSERT INTO place (id, name, outdoor, latitude, longitude, rainExposure, windExposure, dryAir, warmth) VALUES (2, 'Shelf', 0, 44.8, 20.5, 'OPEN', 'NORMAL', 0, 'WARM')",
+                "INSERT INTO plant (id, name, placeId, canopyWidthCm, potVolumeL, potShape, potMaterial, drainageHoles, inNurseryPot, rootBound, acquiredOn, addedOn, lightClass) " +
+                    "VALUES (8, 'Fern', 2, 30.0, 10.0, 'STANDARD', 'PLASTIC', 1, 0, 0, '2026-01-01', '2026-01-01', 'HIGH')",
+            ),
+        )
+        val upgradeDay = Clock.System.todayIn(TimeZone.currentSystemDefault())
+
+        val db = Room.databaseBuilder<GardenDb>(path)
+            .setDriver(BundledSQLiteDriver())
+            .setQueryCoroutineContext(Dispatchers.Default)
+            .build()
+        try {
+            val plants = db.dao().allPlants()
+            assertEquals(listOf(null, null), plants.map { it.windowFacing })
+            // SQLite's local day and the JVM's can straddle midnight between the two reads.
+            for (p in plants) assertTrue(upgradeDay.daysUntil(LocalDate.parse(p.lightSetOn!!)) in -1..1, "light set on ${p.lightSetOn}")
+            // On the upgrade day the light the engine uses is the day-length one it used before (D141), so the plan does not move.
+            val fern = plants.single { it.id == 8L }
+            val setOn = LocalDate.parse(fern.lightSetOn!!)
+            val place = Planner.enginePlace(db.dao().allPlaces().single { it.id == 2L }, fern) as Place.Indoor
+            val before = Place.Indoor(44.8, LightClass.HIGH, roomTempC = place.roomTempC)
+            assertEquals(WaterBalance.indoorUseMl(before, 0.07, PotMaterial.PLASTIC, 1.0, Solar.dayLengthHours(44.8, setOn.dayOfYear)), WaterBalance.indoorUseMl(place, 0.07, PotMaterial.PLASTIC, 1.0, WaterBalance.indoorLightHours(place, setOn)))
         } finally {
             db.close()
         }

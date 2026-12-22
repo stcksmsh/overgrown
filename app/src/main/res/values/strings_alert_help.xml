@@ -70,8 +70,6 @@
     <string name="help_step_bring_in">Bring the plant indoors for the night, or into a garage or closed porch.</string>
     <!-- Iowa State Extension: "If plants are not easily moved indoors, then they can be protected with coverings." "Potential coverings include sheets, blankets, towels, tarps, frost fabric, or row cover material." and elevate the covering so it "does not touch the foliage." https://yardandgarden.extension.iastate.edu/how-to/how-protect-plants-frost-and-freeze -->
     <string name="help_step_cover">If it cannot be moved, cover it with a sheet, blanket or frost cloth, held up so it does not touch the leaves.</string>
-    <!-- Iowa State Extension: "Remove the covering the next day when temperatures get above freezing." https://yardandgarden.extension.iastate.edu/how-to/how-protect-plants-frost-and-freeze -->
-    <string name="help_step_uncover">Take the cover off the next day, once it is above freezing.</string>
     <!-- NC State Extension: "place the containers away from cold drafts caused by outside doors and the drying air of heating ducts." https://content.ces.ncsu.edu/extension-gardener-handbook/18-plants-grown-in-containers -->
     <string name="help_step_indoor_spot">Indoors, keep it away from radiators and from cold drafts by outside doors.</string>
     <!-- NC State Extension: "In winter, many tropical plants can incur damage at temperatures below 50°F." "This damage is called chilling injury." https://content.ces.ncsu.edu/extension-gardener-handbook/18-plants-grown-in-containers -->

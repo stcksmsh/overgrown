@@ -42,12 +42,14 @@ object Voice {
         R.string.week_summary_none to R.string.week_summary_none_boris,
         R.string.why_soil_uncertain to R.string.why_soil_uncertain_boris,
         R.string.why_soil_winter to R.string.why_soil_winter_boris,
+        R.string.cold_glass to R.string.cold_glass_boris,
     )
     internal val plurals = mapOf(
         R.plurals.forecast_stale to R.plurals.forecast_stale_boris,
         R.plurals.wizard_shared_name to R.plurals.wizard_shared_name_boris,
         R.plurals.week_summary_today to R.plurals.week_summary_today_boris,
         R.plurals.why_soil_floor to R.plurals.why_soil_floor_boris,
+        R.plurals.home_ask_alert to R.plurals.home_ask_alert_boris,
     )
 
     private fun pick(res: Resources, boris: Boolean, id: Int, twins: Map<Int, Int>): Int =

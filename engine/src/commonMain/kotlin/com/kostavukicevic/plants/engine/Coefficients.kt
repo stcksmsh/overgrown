@@ -28,6 +28,16 @@ object Coefficients {
     /** FACT (FAO-56): converts MJ m-2 day-1 to mm day-1 of evaporation. */
     const val MJ_TO_MM = 0.408
 
+    /**
+     * FACT, FAO-56 eq. 11, https://www.fao.org/4/x0490e/x0490e07.htm : saturation vapour pressure
+     * e°(T) = 0.6108 exp(17.27 T / (T + 237.3)) kPa (Annex 2 Table 2.3: 1.228 kPa at 10 °C, 2.487 kPa at 21 °C).
+     * FAO-56 calls the vapour pressure deficit "an accurate indicator of the actual evaporative capacity of the air";
+     * at equal relative humidity it scales with e°(T), so e°(T) / e°(21 °C) is the floor of the indoor cold-side term (D135).
+     */
+    const val SAT_VAPOUR_PRESSURE_KPA = 0.6108
+    const val SAT_VAPOUR_PRESSURE_A = 17.27
+    const val SAT_VAPOUR_PRESSURE_B_C = 237.3
+
     // ---- Bucket -------------------------------------------------------------------------
 
     /**
@@ -48,8 +58,26 @@ object Coefficients {
      * part from one pour, which runs through and out; more poured was more kept (169 against 127 g).
      * The same pots' use was about half the reference prediction, so D112 scaled both the bucket and the
      * use of those plants by this share. Since D117 it scales the bucket only; use has its own share below.
+     * Since D142 it is the share of plants that dry their top part; a plant that dries out fully has
+     * [INDOOR_DRY_OUT_FULLY_SHARE].
      */
     const val INDOOR_DRYING_SHARE = 0.5
+
+    /**
+     * FACT, the form: a mix re-wets less from one watering the drier it starts. Fields, Fonteno & Jackson 2014,
+     * HortScience 49(3):336-342, https://woodsubstrates.cals.ncsu.edu/wp-content/uploads/sites/39/2020/02/hydration-efficiency.pdf :
+     * "At 50% IM, all three commercial mixes wet up to CC with the first hydration"; "at 25% IM, none of the mixes
+     * hydrated fully with the first hydration event"; "Across all experiments, IM had a significant effect on IHI".
+     * Their commercial peat mixes, from 25 % initial moisture by weight, needed several waterings to reach container
+     * capacity (their Fig. 8B).
+     * PRIOR, the value, range 0.3-0.5: the bucket share of an indoor plant that dries out fully between waterings,
+     * below [INDOOR_DRYING_SHARE] because its mix starts the watering drier. Owner kitchen-scale weighings, Dec 2026
+     * (private): a 0.94 L nursery pot of a plant left to dry fully kept 0.35 of the engine's pot-only reservoir from
+     * bone dry after a drained watering, outside the D112 share. 0.44 is the lowest value that keeps that pot's days
+     * from full to the prompt within 30 % of their value before D112 (the D112 timing guard), and it puts the pot's
+     * bucket within 25 % of the scale (D142).
+     */
+    const val INDOOR_DRY_OUT_FULLY_SHARE = 0.44
 
     /**
      * PRIOR: field weighings, indoor, see D112 and D117. The share of the reference use (transpiration)
@@ -82,7 +110,10 @@ object Coefficients {
     /** PRIOR: dose is the deficit less this share when the pot has no drainage holes. */
     const val DOSE_UNDRAINED_REDUCTION = 0.20
 
-    /** PRIOR: depletion after a watering where the person did not see water run out. */
+    /**
+     * PRIOR: depletion after a watering where the person did not see water run out. A pot already wetter than this
+     * keeps its depletion, so a partial watering never leaves it drier (D142).
+     */
     const val PARTIAL_WATERING_DEPLETION = 0.2
 
     // ---- Pot material -------------------------------------------------------------------
@@ -133,6 +164,41 @@ object Coefficients {
     /** PRIOR: a plant in near darkness still transpires a little. */
     const val INDOOR_LIGHT_TERM_FLOOR = 0.15
 
+    // ---- Indoor light over the year (D141, docs/research/seasonal-light.md) -------------------
+
+    /**
+     * PRIOR, range 0.69-1.55: weight of a north or south window's extraterrestrial beam against Ra in the seasonal light
+     * curve (model G-NS). The one fitted number of the model, fitted in-sample to PVGIS SARAH3 2005-2023 north and south
+     * windows at Belgrade, Edinburgh and Seville, the same six points then scored; the choice to give the beam to north
+     * and south windows only was also made in-sample. The range is the leave-one-site-out fits. It absorbs the isotropic
+     * sky's 0.5 and the sites' cloud pattern: a calibration, not a physical beam share.
+     */
+    const val WINDOW_SUN_WEIGHT = 1.08
+
+    /**
+     * FACT, a definition (PVGIS convention, docs/research/seasonal-light.md section 6): a window's azimuth, degrees from
+     * south, west positive. East and west windows take no beam term, so they need none.
+     */
+    const val WINDOW_AZIMUTH_NORTH_DEG = 180.0
+    const val WINDOW_AZIMUTH_SOUTH_DEG = 0.0
+
+    /**
+     * FACT, derived from FAO-56's declination (amplitude 0.409 rad, 23.4 degrees, so the polar circle is at 66.6): the
+     * window curve is evaluated at a latitude held within +-66.0 degrees, the last whole-tenth latitude where the sun
+     * rises every day (lowest daily Ra 0.06 MJ m-2, docs/research/seasonal-light.md 4.5), so the curve is never zero.
+     * North of it the 66.0 curve is used.
+     */
+    const val WINDOW_LATITUDE_LIMIT_DEG = 66.0
+
+    /**
+     * PRIOR: the window curve's ratio between any day and the day the light was set is held within 1/14.2 to 14.2. Near
+     * the limit latitude the model's own ratio reaches about 1300 (north window at 66.0; Ra alone 700), which would turn
+     * a December reading into a June light term about 300 times too high. 14.2 is the largest swing measured in the
+     * research data, Edinburgh's north window, 14.19 June over December (PVGIS); the model's curves stay below it up to
+     * Edinburgh's latitude (13.6 at 55.95), so it changes nothing where the model was checked and caps it beyond.
+     */
+    const val WINDOW_LIGHT_RATIO_MAX = 14.2
+
     /** FACT as prior art: lux to photosynthetic photon flux for sunlight, umol m-2 s-1 per lux. Range 0.013-0.020. */
     const val LUX_TO_PPFD_SUNLIGHT = 0.0185
 
@@ -141,7 +207,6 @@ object Coefficients {
      * https://extension.umd.edu/resource/natural-lighting-indoor-plants):
      * low 270-1080, medium 1080-5400, high 5400-10 800, direct above 10 800 lux.
      */
-    const val LIGHT_LOW_MIN_LUX = 270.0
     const val LIGHT_MEDIUM_MIN_LUX = 1080.0
     const val LIGHT_HIGH_MIN_LUX = 5400.0
     const val LIGHT_DIRECT_MIN_LUX = 10_800.0
@@ -152,7 +217,10 @@ object Coefficients {
     const val LIGHT_HIGH_TYPICAL_LUX = 7637.0
     const val LIGHT_DIRECT_TYPICAL_LUX = 21_600.0
 
-    /** PRIOR: indoor temperature effect, per degC from the reference, bounded at +/-20 %. */
+    /**
+     * PRIOR: indoor temperature effect, per degC from the reference, bounded at +20 % on the warm side. The cold side is
+     * bounded by the saturation vapour pressure ratio instead (D135), so a very cold spot is not read as a cold room.
+     */
     const val INDOOR_TEMP_REFERENCE_C = 21.0
     const val INDOOR_TEMP_EFFECT_PER_C = 0.03
     const val INDOOR_TERM_BOUND = 0.20
@@ -163,7 +231,15 @@ object Coefficients {
      */
     const val ROOM_TEMP_COOL_SPOT_C = 17.0
     const val ROOM_TEMP_COLD_ROOM_C = 14.0
+    const val ROOM_TEMP_VERY_COLD_C = 10.0 // PRIOR (owner decision D135): a stairwell or an unheated hall, about 10 °C.
     const val ROOM_TEMP_BY_HEATER_C = 25.0
+
+    /**
+     * PRIOR (D150): a plant whose care minimum is at or above this is tender, and in a cool spot in the long-night half
+     * of the year gets the cold-glass line. Iowa State Extension: "Temperatures below 50°F ... may harm some plants";
+     * 50 °F is 10 °C, also the care data's tender threshold (harmed below about 10 °C).
+     */
+    const val TENDER_MIN_TEMP_C = 10.0
 
     /** PRIOR: dry heated air in the heating season. Within the +/-20 % bound. */
     const val INDOOR_DRY_AIR_FACTOR = 1.15
@@ -184,7 +260,7 @@ object Coefficients {
 
     /**
      * PRIOR: readily evaporable water as a share of the layer's water (REW / TEW). FAO-56 gives REW as a
-     * depth for field layers ("The depth normally ranges from 5 to 12 mm"), not a share for a pot; 0.4 is
+     * depth in field layers ("The depth normally ranges from 5 to 12 mm"), not a share of a pot; 0.4 is
      * a starting value.
      */
     const val SURFACE_REW_SHARE = 0.4
@@ -233,7 +309,11 @@ object Coefficients {
 
     // ---- Winter and alert rules ---------------------------------------------------------
 
-    /** PRIOR: never "water now" when the coming night's minimum is at or below this. */
+    /**
+     * PRIOR: never "water now" when the coming night's minimum is at or below this; in winter mode no soil check
+     * either, since its answer can lead to watering.
+     * Lower than [FROST_ALERT_C] on purpose: this keeps freshly wetted soil from freezing tonight (D167).
+     */
     const val FROST_HOLD_MIN_C = 1.0
 
     /**
@@ -267,6 +347,7 @@ object Coefficients {
      * air temperature at 2 m; on clear, still nights leaves and pots cool below the air, so frost can reach a
      * plant while the forecast minimum is still a little above 0 degC. A missed frost kills a tender plant; a
      * spurious alert costs a tap.
+     * Higher than [FROST_HOLD_MIN_C] on purpose: this warns early about tender leaves (D167).
      */
     const val FROST_ALERT_C = 2.0
 
@@ -336,6 +417,28 @@ object Coefficients {
 
     /** PRIOR: below this standard deviation of logK, the engine says "water now" instead of "check the soil". */
     const val CONFIDENT_SD = 0.2
+
+    // ---- Spring learning (D143, docs/research/spring-learning.md section 5) -------------
+
+    /**
+     * PRIOR, range 11.5-12.5 h: an outdoor spring day needs at least this day length (FAO-56 eq. 34, [Solar.dayLengthHours]),
+     * and rising. 12 h is the equinox. Swept in the research: 11.5 h cut up to 0.8 more stress days for up to 1.3 more
+     * prompts a spring, 12.5 h gave back 0.1-0.5 d.
+     */
+    const val SPRING_DAY_LENGTH_H = 12.0
+
+    /**
+     * PRIOR, range 5-10 degC: an outdoor spring day needs the mean of the last [WINTER_MODE_WINDOW_DAYS] days' mean
+     * temperature at or above this. Swept in the research: 5 and 8 degC within 0.2 stress days of each other, 10 degC
+     * up to 0.4 d worse at Belgrade, all three the same at Sydney.
+     */
+    const val SPRING_MEAN_C = 8.0
+
+    /**
+     * PRIOR, range 3-7: the fewest days of weather in that window a spring day needs, a majority of the 7. A plant
+     * added a day or two ago has too little weather to call the season.
+     */
+    const val SPRING_MIN_WEATHER_DAYS = 4
 
     // ---- Baseline model ---------------------------------------------------------------
     // From ahaverty/plants (MIT licence), https://github.com/ahaverty/plants, plants/schedule.py.

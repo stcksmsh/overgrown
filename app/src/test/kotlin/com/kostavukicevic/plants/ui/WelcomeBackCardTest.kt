@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 package com.kostavukicevic.plants.ui
 
+import android.content.Context
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
@@ -8,7 +9,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -22,10 +23,13 @@ import com.kostavukicevic.plants.data.ClimatologyEntity
 import com.kostavukicevic.plants.data.GardenDb
 import com.kostavukicevic.plants.data.PlantEntity
 import com.kostavukicevic.plants.data.WeatherDayEntity
+import com.kostavukicevic.plants.engine.Action
+import com.kostavukicevic.plants.engine.Moisture
 import com.kostavukicevic.plants.notify.Homecoming
 import com.kostavukicevic.plants.notify.WelcomeBack
 import com.kostavukicevic.plants.ui.theme.OvergrownTheme
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withContext
 import kotlinx.datetime.DatePeriod
@@ -33,6 +37,7 @@ import kotlinx.datetime.LocalDate
 import kotlinx.datetime.daysUntil
 import kotlinx.datetime.plus
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
@@ -46,7 +51,7 @@ import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Instant
 
-/** "Welcome back" on the real Today screen, on the return day of a trip and after it. */
+/** "Welcome back" (D164) on the real Today and Back home screens, on the return day of a trip and after it. */
 @RunWith(RobolectricTestRunner::class)
 class WelcomeBackCardTest {
 
@@ -59,12 +64,14 @@ class WelcomeBackCardTest {
     private lateinit var db: GardenDb
     private var now: Instant = PLANT_TEST_NOW
 
-    /** Today, or another screen in its place while [shown] is false. */
-    private var shown by mutableStateOf(true)
+    /** Today, Back home, or another screen in Today's place. */
+    private var page by mutableStateOf(Page.TODAY)
+    private enum class Page { TODAY, BACK_HOME, ELSEWHERE }
     private var opened: Long? = null
 
     private fun s(id: Int, vararg args: Any) = compose.activity.getString(id, *args)
     private fun title(nights: Int) = compose.activity.resources.getQuantityString(R.plurals.back_title, nights, nights)
+    private fun need(n: Int) = compose.activity.resources.getQuantityString(R.plurals.back_need, n, n)
     private fun day(n: Int) = TODAY.plus(DatePeriod(days = n))
 
     /** A garden on Tuesday 24 November 2026, with no trip stored. */
@@ -88,16 +95,42 @@ class WelcomeBackCardTest {
         now = PLANT_TEST_NOW
     }
 
-    /** The card as Today reads it; off the main thread, which the screen's own DataStore reads may be waiting for. */
-    private fun welcome(): WelcomeBack? = runBlocking { withContext(Dispatchers.IO) { g.homecoming.welcome() } }
+    /** What happened away, as Back home reads it; off the main thread, which the screen's own DataStore reads may be waiting for. */
+    private fun welcome(h: Homecoming = g.homecoming): WelcomeBack? = runBlocking { withContext(Dispatchers.IO) { h.welcome() } }
+
+    /** The return still waiting for "I'm back", as Today reads it. */
+    private fun returning(h: Homecoming = g.homecoming): WelcomeBack? = runBlocking { withContext(Dispatchers.IO) { h.returning() } }
+
+    /**
+     * A second reader for reads while a screen is shown: the screen's own reader holds its lock across a read that
+     * resumes on the main thread, which this test holds while it waits.
+     */
+    private fun aside() = Homecoming(compose.activity, g)
+
+    private fun stored(): AwayPeriod? = runBlocking { withContext(Dispatchers.IO) { g.settings.away.first() } }
 
     private fun showToday() = compose.setContent {
-        OvergrownTheme { if (shown) HomeScreen(onPlant = { opened = it }, onAdd = {}, onPlaces = {}, onSettings = {}) else Text("Elsewhere") }
+        OvergrownTheme {
+            when (page) {
+                Page.TODAY -> HomeScreen(onPlant = { opened = it }, onAdd = {}, onPlaces = {}, onSettings = {}, onBackHome = { page = Page.BACK_HOME })
+                Page.BACK_HOME -> BackHomeScreen(onBack = { page = Page.TODAY }, onPlant = { opened = it })
+                Page.ELSEWHERE -> Text("Elsewhere")
+            }
+        }
     }
 
     private fun waitFor(text: String) = compose.waitUntil(10_000) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isNotEmpty() }
     private fun waitGone(text: String) = compose.waitUntil(10_000) { compose.onAllNodes(hasText(text)).fetchSemanticsNodes().isEmpty() }
-    private fun top(text: String) = compose.onNodeWithText(text).fetchSemanticsNode().boundsInRoot.top
+    private fun count(text: String) = compose.onAllNodes(hasText(text)).fetchSemanticsNodes().size
+    // Unclipped, so a line scrolled out of view still has its place.
+    private fun top(text: String) = compose.onNodeWithText(text, useUnmergedTree = true).fetchSemanticsNode().positionInRoot.y
+    private fun tap(text: String) = compose.onNodeWithText(text).performScrollTo().performClick()
+
+    /** No check or water card on the screen: its question and its Watered button are on no other card. */
+    private fun assertNoPlantCard() {
+        compose.onNodeWithText(s(R.string.today_soil_question)).assertDoesNotExist()
+        compose.onNodeWithText(s(R.string.plant_watered)).assertDoesNotExist()
+    }
 
     /** Back today from three nights away, Saturday to Tuesday: the fern waited from Saturday, the ivy, added Monday, from then. */
     private fun backFromThreeNights(): Pair<Long, Long> {
@@ -109,8 +142,32 @@ class WelcomeBackCardTest {
         return fern to ivy
     }
 
+    /** Today on the return day, "I'm back" tapped: Back home is shown. */
+    private fun imBack() {
+        showToday()
+        waitFor(title(3))
+        tap(s(R.string.away_im_back))
+        compose.waitUntil(10_000) { page == Page.BACK_HOME }
+        waitFor(s(R.string.back_done))
+    }
+
+    /** Answers [plant]'s card on the screen so it is no longer due: soil too wet, or watered. */
+    private fun answer(plant: Long) {
+        val st = runBlocking { withContext(Dispatchers.IO) { g.garden.status(plant)!! } }
+        if (st.today is Action.CheckSoil) {
+            val wet = Texts.todaySoilAnswers(st).first { it.second == Moisture.TOO_WET }.first
+            compose.onAllNodes(hasText(s(wet)))[0].performScrollTo().performClick()
+        } else {
+            compose.onAllNodes(hasText(s(R.string.plant_watered)))[0].performScrollTo().performClick()
+            if (st.plant.drainageHoles) {
+                waitFor(s(R.string.plant_watered_question))
+                compose.onAllNodes(hasText(s(ranOutAnswers.first().first)))[0].performScrollTo().performClick()
+            }
+        }
+    }
+
     @Test
-    fun threeNightsAwayListsEachPlantThatWaitedLongestFirst() {
+    fun theReturnDayHoldsThePlantsThatWaitedUntilImBack() {
         backFromThreeNights()
         val w = welcome()!!
         assertEquals(3, w.nights)
@@ -118,57 +175,138 @@ class WelcomeBackCardTest {
         showToday()
         waitFor(title(3))
         assertEquals("Back from 3 nights away", title(3))
-        val fern = s(R.string.back_due_since, "Fern", "Sat")
-        val ivy = s(R.string.back_due_since, "Ivy", "Mon")
-        assertEquals("Fern: due since Sat", fern)
-        waitFor(fern)
-        waitFor(ivy)
-        // The card sits under Boris's ask, below the fold of a small screen, where a node has no bounds. Fern last,
-        // so the two adjacent lines both end up in view.
-        compose.onNodeWithText(ivy).performScrollTo()
-        compose.onNodeWithText(fern).performScrollTo()
-        assertTrue(top(fern) < top(ivy))
+        waitFor(need(2))
+        assertEquals("2 plants need you.", need(2))
+        // Held as while away: no card to answer, and each tile says it waits.
+        assertNoPlantCard()
+        assertEquals(2, count(s(R.string.tile_waits)))
+        // The card is the top of Today, above the tiles.
+        compose.onNodeWithText(s(R.string.back_not_yet)).assertExists()
+        assertTrue(top(title(3)) < top("Fern"))
     }
 
     @Test
-    fun tappingAPlantLineOpensThatPlant() {
+    fun imBackOpensBackHomeWithThePlantsLongestWaitFirst() {
+        backFromThreeNights()
+        imBack()
+        val fern = s(R.string.back_due_since, "Sat")
+        val ivy = s(R.string.back_due_since, "Mon")
+        assertEquals("Due since Sat", fern)
+        waitFor(fern)
+        waitFor(ivy)
+        assertTrue("${top(fern)} ${top(ivy)}", top(fern) < top(ivy))
+        assertTrue(top("Fern") < top(fern))
+        // Each plant once: Back home has no tiles.
+        assertEquals(1, count("Fern"))
+        assertEquals(1, count("Ivy"))
+    }
+
+    @Test
+    fun answeringAPlantOnBackHomeRemovesItsCard() {
+        val (fern, _) = backFromThreeNights()
+        imBack()
+        waitFor(s(R.string.back_due_since, "Sat"))
+        answer(fern)
+        waitGone(s(R.string.back_due_since, "Sat"))
+        waitFor(s(R.string.back_due_since, "Mon"))
+        assertEquals(Page.BACK_HOME, page)
+    }
+
+    @Test
+    fun answeringTheLastPlantWithNoWeatherReturnsToToday() {
+        val (fern, ivy) = backFromThreeNights()
+        imBack()
+        waitFor(s(R.string.back_due_since, "Sat"))
+        answer(fern)
+        waitGone(s(R.string.back_due_since, "Sat"))
+        answer(ivy)
+        compose.waitUntil(10_000) { page == Page.TODAY }
+    }
+
+    @Test
+    fun doneReturnsToTodayWhereThePlantsAreDueAsAnyOther() {
+        backFromThreeNights()
+        imBack()
+        tap(s(R.string.back_done))
+        compose.waitUntil(10_000) { page == Page.TODAY }
+        waitFor(s(R.string.away_going))
+        compose.onNodeWithText(title(3)).assertDoesNotExist()
+        compose.onNodeWithText(s(R.string.tile_waits)).assertDoesNotExist()
+        compose.waitUntil(10_000) { count(s(R.string.today_soil_question)) + count(s(R.string.plant_watered)) > 0 }
+    }
+
+    @Test
+    fun imBackIsKeptAcrossARestart() {
+        backFromThreeNights()
+        imBack()
+        // Left before answering, then the app is opened again: the plants are due on Today, with no second ask.
+        page = Page.ELSEWHERE
+        waitFor("Elsewhere")
+        page = Page.TODAY
+        waitFor(s(R.string.away_going))
+        compose.onNodeWithText(title(3)).assertDoesNotExist()
+        assertNull(returning(aside()))
+        assertTrue(welcome(aside()) != null)
+    }
+
+    @Test
+    fun tappingAPlantCardOnBackHomeOpensThatPlant() {
         val (_, ivy) = backFromThreeNights()
-        showToday()
-        val line = s(R.string.back_due_since, "Ivy", "Mon")
+        imBack()
+        val line = s(R.string.back_due_since, "Mon")
         waitFor(line)
-        compose.onNodeWithText(line).performScrollTo().performClick()
+        // The line itself, not the card's middle, where its answer buttons are.
+        compose.onNodeWithText(line, useUnmergedTree = true).performScrollTo().performClick()
         compose.waitUntil(10_000) { opened == ivy }
     }
 
     @Test
-    fun closingHidesTheCardForTheRestOfTheDay() {
+    fun notYetMovesTheReturnAndKeepsThePlantsHeld() {
         backFromThreeNights()
         showToday()
         waitFor(title(3))
-        compose.onNodeWithContentDescription(s(R.string.close)).performScrollTo().performClick()
+        tap(s(R.string.back_not_yet))
+        waitFor(s(R.string.away_back_on))
+        // Only the return day is asked: the trip is under way.
+        compose.onNodeWithText(s(R.string.away_leaving_today)).assertDoesNotExist()
+        compose.onNodeWithText("Fri").performClick()
+        // Still away from Saturday, back on Friday.
+        compose.waitUntil(10_000) { stored() == AwayPeriod(day(-3), day(3)) }
         waitGone(title(3))
-        // Still closed after leaving Today and coming back, and to a fresh read.
-        shown = false
-        waitFor("Elsewhere")
-        shown = true
-        waitFor(s(R.string.away_going))
-        compose.onNodeWithText(title(3)).assertDoesNotExist()
-        assertNull(welcome())
+        waitFor(s(R.string.away_until, "Friday"))
+        assertNoPlantCard()
+        compose.onNodeWithTag(AWAY_WAITING_TAG).assertExists()
+        assertNull(returning(aside()))
+        // Back on Friday, the return asks again, for the whole trip.
+        now = PLANT_TEST_NOW + 3.days
+        assertEquals(AwayPeriod(day(-3), day(3)), returning(aside())!!.trip)
     }
 
     @Test
-    fun theDayAfterTheReturnTheCardIsGone() {
+    fun withNoTapTheHoldEndsAfterTheDayAfterTheReturn() {
         backFromThreeNights()
-        assertTrue(welcome() != null)
+        assertTrue(returning() != null)
+        // The day after: still held.
         now = PLANT_TEST_NOW + 1.days
-        assertNull(welcome())
+        assertEquals(AwayPeriod(day(-3), TODAY), returning()!!.trip)
         showToday()
+        waitFor(title(3))
+        assertNoPlantCard()
+        // The day after that, the plants are due on Today as any other, and the trip is forgotten.
+        now = PLANT_TEST_NOW + 2.days
+        assertNull(returning(aside()))
+        assertNull(welcome(aside()))
+        page = Page.ELSEWHERE
+        waitFor("Elsewhere")
+        page = Page.TODAY
         waitFor(s(R.string.away_going))
         compose.onNodeWithText(title(3)).assertDoesNotExist()
+        compose.onNodeWithText(s(R.string.tile_waits)).assertDoesNotExist()
+        compose.waitUntil(10_000) { count(s(R.string.today_soil_question)) + count(s(R.string.plant_watered)) > 0 }
     }
 
     @Test
-    fun imBackOnDayTwoOfFourNightsCountsTwoNights() {
+    fun imBackOnDayTwoOfFourNightsCountsTwoNightsAndOpensBackHome() {
         garden()
         plant("Fern", place(g, "Hall"), LocalDate(2026, 11, 1))
         trip(day(-2), day(2))
@@ -176,8 +314,13 @@ class WelcomeBackCardTest {
         val imBack = s(R.string.away_im_back)
         compose.waitUntil(10_000) { compose.onAllNodes(hasText(imBack), useUnmergedTree = true).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText(imBack, useUnmergedTree = true).performScrollTo().performClick()
-        waitFor(title(2))
-        assertEquals(AwayPeriod(day(-2), TODAY), welcome()!!.trip)
+        compose.waitUntil(10_000) { page == Page.BACK_HOME }
+        val w = welcome(aside())!!
+        assertEquals(AwayPeriod(day(-2), TODAY), w.trip)
+        assertEquals(2, w.nights)
+        // Said already: Today does not ask again.
+        assertNull(returning(aside()))
+        waitFor(s(R.string.back_due_since, "Sun"))
     }
 
     @Test
@@ -198,7 +341,7 @@ class WelcomeBackCardTest {
         assertEquals(listOf(boris), e.plants.map { it.id })
         val line = s(R.string.back_weather, Texts.eventWhat(compose.activity, e, day(-3)), "Boris")
         assertTrue(line, line.endsWith("Look over Boris."))
-        showToday()
+        imBack()
         waitFor(line)
         compose.onNodeWithText(line).performScrollTo().performClick()
         compose.waitUntil(10_000) { opened == boris }
@@ -224,12 +367,16 @@ class WelcomeBackCardTest {
     }
 
     @Test
-    fun withNothingWaitingTheCardSaysSo() {
+    fun withNothingWaitingTheTripEndsWithoutACard() {
         garden()
+        // Added and watered today: it did not wait and does not need anyone.
+        val fern = plant("Fern", place(g, "Hall"), TODAY)
         trip(day(-3), TODAY)
+        runBlocking { g.garden.watered(fern, ranOutOfBottom = true) }
+        assertNull(returning())
         showToday()
-        waitFor(title(3))
-        waitFor(s(R.string.back_nothing))
+        waitFor("Fern")
+        compose.onNodeWithText(title(3)).assertDoesNotExist()
     }
 
     @Test
@@ -250,7 +397,7 @@ class WelcomeBackCardTest {
     @Test
     fun theDayRollingOverToTheNextReturnReplaysThatTrip() {
         val (fern, _) = backFromThreeNights()
-        assertTrue(runBlocking { g.homecoming.waitedThrough(fern) })
+        assertTrue(welcome()!!.waited.any { it.plant.id == fern && it.since < TODAY })
         // Away again from today for one night: tomorrow the fern has waited since today, not since Saturday.
         trip(TODAY, day(1))
         now = PLANT_TEST_NOW + 1.days
@@ -362,5 +509,55 @@ class WelcomeBackCardTest {
         trip(day(-3), TODAY)
         trip(day(-3), day(2))
         assertNull(welcome())
+    }
+
+    @Test
+    fun imBackWithEveryWaitedPlantAlreadyAnsweredEndsTheTripWithoutBackHome() {
+        garden()
+        val fern = plant("Fern", place(g, "Hall"), LocalDate(2026, 11, 1))
+        trip(day(-2), day(2))
+        runBlocking { g.garden.watered(fern, ranOutOfBottom = true) }
+        assertFalse(runBlocking { g.homecoming.imBack() })
+        assertNull(stored())
+        assertNull(returning())
+    }
+
+    @Test
+    fun theDeadClosedKeyIsRemovedWhenTheTripIsRead() {
+        garden()
+        plant("Fern", place(g, "Hall"), LocalDate(2026, 11, 1))
+        trip(day(-3), TODAY)
+        val prefs = compose.activity.getSharedPreferences("away_back", Context.MODE_PRIVATE)
+        prefs.edit().putBoolean("closed", true).commit()
+        welcome()
+        assertFalse(prefs.contains("closed"))
+    }
+
+    @Test
+    fun aPlantFirstDueOnTheReturnDayIsHeldAndListedOnBackHome() {
+        backFromThreeNights()
+        // Added today, so its prompt never fell on a day away.
+        plant("Basil", place(g, "Hall"), TODAY)
+        showToday()
+        waitFor(need(3))
+        assertNoPlantCard()
+        assertEquals(3, count(s(R.string.tile_waits)))
+        tap(s(R.string.away_im_back))
+        compose.waitUntil(10_000) { page == Page.BACK_HOME }
+        waitFor(s(R.string.back_done))
+        waitFor("Basil")
+        assertTrue(top("Ivy") < top("Basil"))
+        // It did not wait, so it says nothing of since when.
+        assertEquals(1, count(s(R.string.back_due_since, "Sat")))
+        assertEquals(1, count(s(R.string.back_due_since, "Mon")))
+        assertEquals(2, compose.onAllNodes(hasText(s(R.string.back_due_since, ""), substring = true)).fetchSemanticsNodes().size)
+    }
+
+    @Test
+    fun aPlantFirstDueTheDayAfterAnUnconfirmedReturnIsHeldToo() {
+        backFromThreeNights()
+        now += 1.days
+        val basil = plant("Basil", place(g, "Hall"), day(1))
+        assertTrue(returning()!!.waited.any { it.plant.id == basil })
     }
 }

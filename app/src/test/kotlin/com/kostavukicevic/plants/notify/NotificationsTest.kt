@@ -136,7 +136,7 @@ class NotificationsTest {
         val hall = place(g, "Hall")
         val fern = plant(g, "Fern", hall)
         val ivy = plant(g, "Ivy", hall)
-        val labels = listOf(R.string.answer_top_dry, R.string.answer_dry_deeper, R.string.answer_dry_all_the_way).map { app.getString(it) }
+        val labels = listOf(R.string.answer_top_3cm_dry, R.string.answer_dry_past_3cm_not_light, R.string.answer_dry_through_pot_light).map { app.getString(it) }
         val fernActions = soilCheck(fern, "Fern").actions.toList()
         val ivyActions = soilCheck(ivy, "Ivy").actions.toList()
         assertEquals(labels, fernActions.map { it.title.toString() })
@@ -166,12 +166,12 @@ class NotificationsTest {
         allow()
         val hall = place(g, "Hall")
         val expected = mapOf(
-            WaterStrategy.DRY_OUT_FULLY to listOf(R.string.answer_damp_inside to "OK", R.string.answer_damp_deep_down to "DRY", R.string.answer_dry_all_the_way to "BONE_DRY"),
-            WaterStrategy.DRY_TOP_PART to listOf(R.string.answer_top_dry to "OK", R.string.answer_dry_deeper to "DRY", R.string.answer_dry_all_the_way to "BONE_DRY"),
-            WaterStrategy.EVENLY_MOIST to listOf(R.string.answer_still_wet to "TOO_WET", R.string.answer_surface_drying to "OK", R.string.answer_dry to "DRY_OR_BONE_DRY"),
-            WaterStrategy.WET_FEET to listOf(R.string.answer_wet to "TOO_WET", R.string.answer_just_damp to "OK", R.string.answer_dry to "DRY_OR_BONE_DRY"),
-            WaterStrategy.EPIPHYTE_SOAK to listOf(R.string.answer_still_damp to "OK", R.string.answer_nearly_dry to "DRY", R.string.answer_dry_through to "BONE_DRY"),
-            null to listOf(R.string.answer_top_dry to "OK", R.string.answer_dry_deeper to "DRY", R.string.answer_dry_all_the_way to "BONE_DRY"),
+            WaterStrategy.DRY_OUT_FULLY to listOf(R.string.answer_damp_most_of_the_way to "OK", R.string.answer_damp_deep_or_pot_heavy to "DRY", R.string.answer_dry_deep_pot_light to "BONE_DRY"),
+            WaterStrategy.DRY_TOP_PART to listOf(R.string.answer_top_3cm_dry to "OK", R.string.answer_dry_past_3cm_not_light to "DRY", R.string.answer_dry_through_pot_light to "BONE_DRY"),
+            WaterStrategy.EVENLY_MOIST to listOf(R.string.answer_sticks_to_finger to "TOO_WET", R.string.answer_not_sticky_damp_below to "OK", R.string.answer_dry_under_surface to "DRY_OR_BONE_DRY"),
+            WaterStrategy.WET_FEET to listOf(R.string.answer_sticks_to_finger to "TOO_WET", R.string.answer_not_sticky_damp_below to "OK", R.string.answer_dry_under_surface to "DRY_OR_BONE_DRY"),
+            WaterStrategy.EPIPHYTE_SOAK to listOf(R.string.answer_mix_still_damp to "OK", R.string.answer_mix_nearly_dry to "DRY", R.string.answer_dry_through_pot_light to "BONE_DRY"),
+            null to listOf(R.string.answer_top_3cm_dry to "OK", R.string.answer_dry_past_3cm_not_light to "DRY", R.string.answer_dry_through_pot_light to "BONE_DRY"),
         )
         assertEquals(WaterStrategy.entries.toSet() + null, expected.keys)
         for (voice in listOf(false, true)) for ((strategy, answers) in expected) {
@@ -202,7 +202,7 @@ class NotificationsTest {
             g.settings.setReminderTime(hoursAgo(1))
             g.scheduler.runPrompt(fern)
         }
-        val labels = listOf(R.string.answer_still_wet, R.string.answer_surface_drying, R.string.answer_dry).map { app.getString(it) }
+        val labels = listOf(R.string.answer_sticks_to_finger, R.string.answer_not_sticky_damp_below, R.string.answer_dry_under_surface).map { app.getString(it) }
         assertEquals(labels, nm.getNotification(Notifier.promptId(fern)).actions.map { it.title.toString() })
     }
 
@@ -967,6 +967,23 @@ class NotificationsTest {
         assertEquals(listOf("prompt-$fern-$fri", "reminder-$orchid-$fri"), jobsOn(plants, listOf(fri)))
     }
 
+    @Test
+    fun aTripLeavingInFiveDaysStillPostsTodaysPrompt() {
+        allow()
+        val real = runBlocking { g.garden.today() }
+        val toFriday = ((DayOfWeek.FRIDAY.isoDayNumber - real.dayOfWeek.isoDayNumber) % 7 + 7) % 7 + if (real.dayOfWeek == DayOfWeek.FRIDAY) 7 else 0
+        val fern = plant(g, "Fern", place(g, "Hall"))
+        passDays(toFriday + 1)
+        val today = runBlocking { g.garden.today() }
+        assertTrue(runBlocking { g.garden.status(fern) }!!.today.isPrompt())
+        runBlocking {
+            g.settings.setReminderTime(hoursAgo(1))
+            g.garden.setAway(AwayPeriod(today.plus(DatePeriod(days = 5)), today.plus(DatePeriod(days = 8))))
+            g.scheduler.runPrompt(fern)
+        }
+        assertTrue(g.scheduler.promptPosted(fern, today))
+    }
+
     // ---- Before you go -----------------------------------------------------------------
 
     private fun before(): Notification? = nm.getNotification(Notifier.BEFORE_TAG, 0)
@@ -1185,7 +1202,7 @@ class NotificationsTest {
         }
         assertEquals(1, nm.allNotifications.size)
         val n = back()!!
-        assertEquals("Welcome back: 2 plants need you", backText(2))
+        assertEquals("Back today? 2 plants are waiting.", backText(2))
         assertEquals(backText(2), n.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
         assertEquals(Notifier.CHANNEL_PROMPTS, n.channelId)
         assertTrue(n.actions.isNullOrEmpty())
@@ -1217,22 +1234,185 @@ class NotificationsTest {
     }
 
     @Test
-    fun aPromptThatDidNotWaitStillPostsOnTheReturnDay() {
+    fun aWaitedPlantsPromptStaysHeldTheDayAfterAnUnconfirmedReturnUntilImBack() {
+        allow()
+        runBlocking { g.settings.clearAway() }
+        val hall = place(g, "Hall")
+        val fern = oldPlant("Fern", hall)
+        val ivy = oldPlant("Ivy", hall)
+        backFromThreeNights()
+        runBlocking {
+            g.scheduler.runPrompt(fern)
+            g.scheduler.runPrompt(ivy)
+            g.scheduler.runBack()
+        }
+        app.getSystemService(NotificationManager::class.java).cancelAll()
+        // The day after, Today still holds both behind the return card: the Welcome back is the only word.
+        passDays(1)
+        runBlocking { g.scheduler.runPrompt(fern) }
+        assertNull(nm.getNotification(Notifier.promptId(fern)))
+        // Confirmed, they are due like any plant: the next prompt posts.
+        runBlocking { g.homecoming.confirm(g.homecoming.welcome()!!.trip) }
+        runBlocking { g.scheduler.runPrompt(ivy) }
+        assertTrue(nm.getNotification(Notifier.promptId(ivy)) != null)
+    }
+
+    @Test
+    fun aPlantFirstDueTheDayAfterPostsNoPromptThoughNoWelcomeBackWentOut() {
+        allow()
+        runBlocking { g.settings.clearAway() }
+        val hall = place(g, "Hall")
+        backFromThreeNights()
+        // Nothing due on the return day, so there was nothing to welcome back with.
+        assertFalse(runBlocking { g.scheduler.runBack() })
+        passDays(1)
+        val basil = plant(g, "Basil", hall)
+        runBlocking { g.scheduler.runPrompt(basil) }
+        assertEquals(0, nm.allNotifications.size)
+    }
+
+    @Test
+    fun aPlantFirstDueOnTheReturnDayPostsNoPromptOfItsOwn() {
         allow()
         runBlocking { g.settings.clearAway() }
         val hall = place(g, "Hall")
         val fern = oldPlant("Fern", hall)
         backFromThreeNights()
-        // Added today, so its prompt never fell on a day away.
+        // Added today, so its prompt never fell on a day away, but nothing asks before "I'm back" (D164).
         val basil = plant(g, "Basil", hall)
         assertTrue(runBlocking { g.garden.status(basil) }!!.today.isPrompt())
         runBlocking {
             g.scheduler.runPrompt(fern)
             g.scheduler.runPrompt(basil)
         }
-        assertEquals(backText(1), back()!!.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
-        assertTrue(nm.getNotification(Notifier.promptId(basil)) != null)
-        assertEquals(2, nm.allNotifications.size)
+        assertEquals(backText(2), back()!!.extras.getCharSequence(Notification.EXTRA_TITLE).toString())
+        assertNull(nm.getNotification(Notifier.promptId(basil)))
+        assertEquals(1, nm.allNotifications.size)
+    }
+
+    @Test
+    fun imBackOnTheCardBeforeTheReturnNotificationLeavesEachPlantItsOwnPrompt() {
+        allow()
+        runBlocking { g.settings.clearAway() }
+        val fern = oldPlant("Fern", place(g, "Hall"))
+        backFromThreeNights()
+        runBlocking {
+            g.homecoming.confirm(g.homecoming.welcome()!!.trip)
+            // The job armed before the tap.
+            assertFalse(g.scheduler.runBack())
+            g.scheduler.runPrompt(fern)
+        }
+        assertNull(back())
+        assertTrue(nm.getNotification(Notifier.promptId(fern)) != null)
+    }
+
+    @Test
+    fun imBackWhileTheReturnNotificationIsBeingWorkedOutLeavesNone() {
+        allow()
+        runBlocking { g.settings.clearAway() }
+        oldPlant("Fern", place(g, "Hall"))
+        backFromThreeNights()
+        val trip = runBlocking { g.homecoming.welcome()!!.trip }
+        // The job reads the care data for each plant's status: the tap lands there, before anything is posted.
+        var tapped = false
+        val tapping: () -> com.kostavukicevic.plants.caredb.CareDb? = {
+            if (!tapped) {
+                tapped = true
+                g.homecoming.confirm(trip)
+            }
+            g.careDb
+        }
+        Garden::class.java.getDeclaredField("careDb").apply { isAccessible = true }.set(g.garden, tapping)
+        assertFalse(runBlocking { g.scheduler.runBack() })
+        assertTrue(tapped)
+        assertNull(back())
+    }
+
+    @Test
+    fun imBackMidTripAfterTheReminderTimePostsNoReturnNotification() {
+        allow()
+        runBlocking { g.settings.clearAway() }
+        val fern = oldPlant("Fern", place(g, "Hall"))
+        runBlocking {
+            g.settings.setReminderTime(hoursAgo(1))
+            g.garden.setAway(AwayPeriod(day(-2), day(2)))
+            g.scheduler.reschedule()
+            g.homecoming.imBack()
+            g.scheduler.reschedule()
+            assertFalse(g.scheduler.runBack())
+            g.scheduler.runPrompt(fern)
+        }
+        assertNull(back())
+        assertTrue(nm.getNotification(Notifier.promptId(fern)) != null)
+    }
+
+    @Test
+    fun imBackTakesDownTheReturnNotification() {
+        allow()
+        runBlocking { g.settings.clearAway() }
+        oldPlant("Fern", place(g, "Hall"))
+        backFromThreeNights()
+        assertTrue(runBlocking { g.scheduler.runBack() })
+        back()!!
+        runBlocking { g.homecoming.confirm(g.homecoming.welcome()!!.trip) }
+        assertNull(back())
+    }
+
+    @Test
+    fun aHeldPlantsFeedOrRepotReminderStaysQuietAndComesOnceTheHoldIsConfirmed() {
+        allow()
+        runBlocking { g.settings.clearAway() }
+        val shipped: () -> com.kostavukicevic.plants.caredb.CareDb? = { g.careDb }
+        Garden::class.java.getDeclaredField("careDb").apply { isAccessible = true }.set(g.garden, shipped)
+        // Acquired long ago, so the orchid archetype's repot is due, and never watered.
+        val orchid = runBlocking {
+            g.dao.upsertPlant(
+                PlantEntity(name = "Orchid", placeId = place(g, "Hall"), archetypeId = "indoor-epiphytic-orchid", canopyWidthCm = 20.0, potVolumeL = 1.0, acquiredOn = "2020-01-01", addedOn = day(-30).toString()),
+            )
+        }
+        backFromThreeNights()
+        runBlocking {
+            g.scheduler.runPrompt(orchid)
+            g.scheduler.runReminder(orchid, g.garden.today())
+        }
+        // Held: the return notification is the only one.
+        assertEquals(1, nm.allNotifications.size)
+        runBlocking { g.homecoming.confirm(g.homecoming.welcome()!!.trip) }
+        app.getSystemService(NotificationManager::class.java).cancelAll()
+        passDays(1)
+        runBlocking { g.scheduler.runPrompt(orchid) }
+        assertTrue(nm.getNotification(Notifier.promptId(orchid)) != null)
+        assertTrue(g.scheduler.alertPosted(Scheduler.remindersKey(orchid, runBlocking { g.garden.today() })))
+    }
+
+    @Test
+    fun aHeldPlantsFeedOrRepotReminderComesAfterAHoldThatExpiredUnconfirmed() {
+        allow()
+        runBlocking { g.settings.clearAway() }
+        val shipped: () -> com.kostavukicevic.plants.caredb.CareDb? = { g.careDb }
+        Garden::class.java.getDeclaredField("careDb").apply { isAccessible = true }.set(g.garden, shipped)
+        // Acquired long ago, so the orchid archetype's repot is due, and never watered.
+        val orchid = runBlocking {
+            g.dao.upsertPlant(
+                PlantEntity(name = "Orchid", placeId = place(g, "Hall"), archetypeId = "indoor-epiphytic-orchid", canopyWidthCm = 20.0, potVolumeL = 1.0, acquiredOn = "2020-01-01", addedOn = day(-30).toString()),
+            )
+        }
+        backFromThreeNights()
+        // The return day and the day after: held, so neither job says anything about the plant.
+        for (days in 0..1) {
+            passDays(days)
+            runBlocking {
+                g.scheduler.runPrompt(orchid)
+                g.scheduler.runReminder(orchid, g.garden.today())
+            }
+            assertNull(nm.getNotification(Notifier.promptId(orchid)))
+        }
+        app.getSystemService(NotificationManager::class.java).cancelAll()
+        passDays(2)
+        assertTrue(runBlocking { g.garden.status(orchid) }!!.reminders.isNotEmpty())
+        runBlocking { g.scheduler.runPrompt(orchid) }
+        assertTrue(nm.getNotification(Notifier.promptId(orchid)) != null)
+        assertTrue(g.scheduler.alertPosted(Scheduler.remindersKey(orchid, runBlocking { g.garden.today() })))
     }
 
     @Test

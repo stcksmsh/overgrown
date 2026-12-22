@@ -87,6 +87,27 @@ class WizardTest : WizardTestSupport() {
     }
 
     @Test
+    fun indoorsTheChoicesAreSpotsAndOutdoorsPlaces() {
+        runBlocking {
+            g.garden.savePlace(PlaceEntity(name = "Balcony", outdoor = true, latitude = 44.8, longitude = 20.5))
+            g.garden.savePlace(PlaceEntity(name = "Kitchen", outdoor = false, latitude = 44.8, longitude = 20.5))
+        }
+        start()
+        field(R.string.wizard_name).performTextInput("Zzplant")
+        press(R.string.wizard_next_where)
+        tap(R.string.place_indoor)
+        compose.onNodeWithText(s(R.string.wizard_which_spot)).assertExists()
+        compose.onNodeWithText(s(R.string.wizard_which_place)).assertDoesNotExist()
+        tap(R.string.wizard_new_spot)
+        field(R.string.wizard_spot_name).assertExists()
+        tap(R.string.place_outdoor)
+        compose.onNodeWithText(s(R.string.wizard_which_place)).assertExists()
+        compose.onNodeWithText(s(R.string.wizard_which_spot)).assertDoesNotExist()
+        tap(R.string.wizard_new_place)
+        field(R.string.wizard_place_name).assertExists()
+    }
+
+    @Test
     fun addingIndoorsWithATypedNameAndANewPlaceSavesEveryAnswer() {
         start()
         field(R.string.wizard_name).performTextInput("Mystery fern")
@@ -97,7 +118,7 @@ class WizardTest : WizardTestSupport() {
         assertStep(2)
         tap(R.string.place_indoor)
         // No indoor place yet: the new-place form is there without asking.
-        field(R.string.wizard_place_name).performTextInput("Kitchen")
+        field(R.string.wizard_spot_name).performTextInput("Kitchen")
         tap(R.string.wizard_advanced)
         field(R.string.field_latitude).performTextInput("44.8")
         field(R.string.field_longitude).performTextInput("20.5")
@@ -225,7 +246,7 @@ class WizardTest : WizardTestSupport() {
         field(R.string.wizard_name).performTextInput("Zzplant")
         press(R.string.wizard_next_where)
         tap(R.string.place_indoor)
-        field(R.string.wizard_place_name).performTextInput("Kitchen")
+        field(R.string.wizard_spot_name).performTextInput("Kitchen")
         tap(R.string.wizard_advanced)
         field(R.string.field_latitude).performTextInput("44.8")
         field(R.string.field_longitude).performTextInput("20.5")
@@ -250,13 +271,13 @@ class WizardTest : WizardTestSupport() {
         tap("Test cactus")
         press(R.string.wizard_next_where)
         tap(R.string.place_indoor)
-        field(R.string.wizard_place_name).performTextInput("Kitchen")
+        field(R.string.wizard_spot_name).performTextInput("Kitchen")
 
         tester.emulateSavedInstanceStateRestore()
 
         assertStep(2)
         compose.onNodeWithText(s(R.string.place_indoor)).assertIsSelected()
-        compose.onNode(hasSetTextAction() and hasText(s(R.string.wizard_place_name))).assert(hasText("Kitchen"))
+        compose.onNode(hasSetTextAction() and hasText(s(R.string.wizard_spot_name))).assert(hasText("Kitchen"))
         compose.onNodeWithText(s(R.string.back)).performClick()
         assertStep(1)
         compose.onNodeWithContentDescription(s(R.string.wizard_change_named, "Test cactus")).assertExists()
@@ -294,7 +315,7 @@ class WizardTest : WizardTestSupport() {
         field(R.string.wizard_name).performTextInput("Zzplant")
         press(R.string.wizard_next_where)
         tap(R.string.place_indoor)
-        field(R.string.wizard_place_name).performTextInput("Kitchen")
+        field(R.string.wizard_spot_name).performTextInput("Kitchen")
         tap(R.string.wizard_advanced)
         field(R.string.field_latitude).performTextInput("44.8")
         field(R.string.field_longitude).performTextInput("20.5")

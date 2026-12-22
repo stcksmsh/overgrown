@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.unit.dp
 import com.kostavukicevic.plants.LocalBoris
 import com.kostavukicevic.plants.R
 import com.kostavukicevic.plants.Texts
@@ -61,6 +62,14 @@ class BorisHeaderTest {
     private val soil = fixture("Snake plant", Action.CheckSoil(PromptReason.UNCERTAIN), depletion = 0.6)
     private val thursday = fixture("Fern", next = LocalDate(2026, 11, 26))
     private val nextWeek = fixture("Moth orchid", next = LocalDate(2026, 12, 1))
+
+    // The owner picked these sizes from captures (D131); the plain voice keeps the small app mark.
+    @Test
+    fun markSizes() {
+        assertEquals(96.dp, HEADER_MARK)
+        assertEquals(144.dp, BIG_BORIS_MARK)
+        assertEquals(44.dp, APP_MARK)
+    }
 
     @Test
     fun theWeekListsTodaysCardsThenEachPlantsNextPromptWithinSevenDays() {
@@ -148,7 +157,9 @@ class BorisHeaderTest {
         compose.onNodeWithText(s(R.string.week_title)).assertExists()
         compose.onNodeWithText(s(R.string.week_line_water, "Pothos")).assertExists()
         compose.onNodeWithText(s(R.string.week_line_soil, "Fern")).assertExists()
-        compose.onNodeWithText(Texts.eventWhat(compose.activity, frost, TODAY)).assertExists()
+        // One line per event, with its plants: not the event and then a separate "For Fern." fragment.
+        compose.onNodeWithText("Frost Fri–Sat: Fern").assertExists()
+        compose.onNodeWithText(s(R.string.help_plants, "Fern")).assertDoesNotExist()
         compose.onNodeWithText(s(R.string.week_forecast_note)).assertExists()
 
         compose.onNodeWithText(s(R.string.week_line_soil, "Fern")).performClick()

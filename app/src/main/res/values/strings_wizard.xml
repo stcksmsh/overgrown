@@ -14,7 +14,11 @@
     <string name="wizard_plant_title">What plant is it?</string>
     <string name="wizard_name">Name, if you know it</string>
     <string name="wizard_name_needed">Enter a name.</string>
-    <string name="wizard_no_match">No match. The name is kept; pick what it looks like below.</string>
+    <string name="wizard_no_match">No match. The name is kept.</string>
+    <!-- Shown under the name field for plants the care model cannot predict; the wizard still goes on. -->
+    <string name="wizard_unsupported_air_plant">Air plants grow without soil, so Overgrown can\'t predict their watering yet.</string>
+    <string name="wizard_unsupported_lucky_bamboo">Lucky bamboo stands in water, so Overgrown can\'t predict its watering yet. If yours grows in soil, pick Leafy tropical instead.</string>
+    <string name="wizard_unsupported_flytrap">Venus flytraps sit in a constantly wet bog pot, so Overgrown can\'t predict their watering yet.</string>
     <string name="wizard_change">Change</string>
     <string name="wizard_change_named">Change %1$s</string>
     <string name="wizard_look_title">Not sure? Pick what it looks like.</string>
@@ -36,14 +40,20 @@
     <string name="look_vegetable">Tomato or pepper</string>
     <string name="look_woody_herb">Rosemary or lavender</string>
     <string name="look_shrub">Flowering shrub</string>
+    <string name="look_perennial">Hosta or daylily</string>
     <string name="look_citrus">Citrus or olive</string>
 
     <string name="wizard_where_title">Where does it live?</string>
     <string name="wizard_kind_needed">Pick indoors or outdoors.</string>
     <string name="wizard_which_place">Which place?</string>
     <string name="wizard_new_place">New place</string>
+    <!-- Indoors a place is a spot in the home (D114), as in the bring-in flow. -->
+    <string name="wizard_which_spot">Which spot?</string>
+    <string name="wizard_new_spot">New spot</string>
     <string name="wizard_place_needed">Pick a place.</string>
+    <string name="wizard_spot_needed">Pick a spot.</string>
     <string name="wizard_place_name">Name of the place</string>
+    <string name="wizard_spot_name">Name of the spot</string>
     <string name="wizard_city_offline">Can\'t search for cities right now. Check the connection, or enter coordinates under Advanced.</string>
     <string name="wizard_city_picked">Near %1$s</string>
     <string name="wizard_city_far">%1$s (%2$d km)</string>
@@ -60,7 +70,7 @@
     <string name="wizard_pot_height_hint">Set by the shape below. Type your own to change it.</string>
     <string name="wizard_height_invalid">Enter a height above 0 and up to 300 cm, or leave it empty.</string>
     <string name="wizard_pot_shape">Shape</string>
-    <string name="wizard_plant_width">How wide is the plant, cm?</string>
+    <string name="wizard_plant_width">Plant width, cm</string>
     <string name="wizard_volume_computed">From the width and shape: about %1$s litres.</string>
     <string name="wizard_volume_computed_height">From the width and height: about %1$s litres.</string>
     <string name="wizard_volume_hint">Leave empty to use that.</string>
@@ -107,7 +117,7 @@
     <string name="needs_humidity_high">Humidity: high</string>
     <string name="needs_humidity_none">No data on the humidity it needs.</string>
     <string name="needs_humid_dry_air">It needs high humidity, and this place is marked as having dry air.</string>
-    <!-- %1$s is a temperature, for example "10.0 °C". -->
+    <!-- %1$s is a temperature in whole degrees, for example "10 °C". -->
     <string name="needs_min_temp">Lowest temperature it takes: %1$s</string>
     <string name="needs_min_temp_none">No data on the lowest temperature it takes.</string>
     <!-- Frost classes as the care data defines them; they hold for the plant in the ground. -->
@@ -118,7 +128,7 @@
     <string name="needs_frost_very_hardy">Frost: very hardy, in the ground below −15 °C. Roots in a pot freeze sooner.</string>
     <string name="needs_frost_none">No data on how much frost it takes.</string>
     <string name="needs_more_light">Needs more light: a brighter window, or a spot closer to it.</string>
-    <!-- %1$s is the coming nights' lowest forecast temperature, for example "4.0 °C". -->
+    <!-- %1$s is the coming nights' lowest forecast temperature in whole degrees, for example "4 °C". -->
     <string name="needs_colder">The coming nights go down to %1$s, colder than it takes. Keep it indoors until the nights are warmer, or bring it in at night.</string>
     <string name="needs_no_forecast">The forecast for this place is not loaded yet, so the coming nights are not compared.</string>
     <string name="wizard_plant_missing">This plant is no longer here. It may have been deleted.</string>

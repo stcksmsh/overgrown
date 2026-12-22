@@ -40,7 +40,18 @@ internal data class BorisPivots(val eyeY: Float, val potTop: Float, val potCx: F
 internal fun borisPivots(@DrawableRes id: Int): BorisPivots? = when (id) {
     R.drawable.boris_front -> BorisPivots(eyeY = 317f, potTop = 541f, potCx = 366f)
     R.drawable.boris_question -> BorisPivots(eyeY = 306f, potTop = 529f, potCx = 310f)
-    R.drawable.boris_explaining -> BorisPivots(eyeY = 324f, potTop = 541f, potCx = 366f)
+    R.drawable.boris_explaining -> BorisPivots(eyeY = 321f, potTop = 541f, potCx = 366f)
+    // The state poses drawn from the sheet keep the front pose's pot, so they share its pot pivots.
+    R.drawable.boris_fine -> BorisPivots(eyeY = 312f, potTop = 541f, potCx = 366f)
+    R.drawable.boris_thirsty -> BorisPivots(eyeY = 318f, potTop = 541f, potCx = 366f)
+    R.drawable.boris_too_wet -> BorisPivots(eyeY = 314f, potTop = 541f, potCx = 366f)
+    R.drawable.boris_just_watered -> BorisPivots(eyeY = 312f, potTop = 541f, potCx = 366f)
+    R.drawable.boris_cold -> BorisPivots(eyeY = 310f, potTop = 541f, potCx = 366f)
+    R.drawable.boris_hot -> BorisPivots(eyeY = 310f, potTop = 541f, potCx = 366f)
+    R.drawable.boris_windy -> BorisPivots(eyeY = 312f, potTop = 541f, potCx = 366f)
+    R.drawable.boris_asleep -> BorisPivots(eyeY = 316f, potTop = 541f, potCx = 366f)
+    R.drawable.boris_brought_in -> BorisPivots(eyeY = 312f, potTop = 541f, potCx = 366f)
+    R.drawable.boris_all_done -> BorisPivots(eyeY = 318f, potTop = 541f, potCx = 366f)
     else -> null
 }
 
@@ -75,6 +86,13 @@ private fun animatorScale(context: Context): Float =
     Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f)
 
 /**
+ * The system animation scale, which multiplies every Boris duration, while Boris may move; 0 when he may not:
+ * without [LocalBorisMotion] or with animations off, he draws the still.
+ */
+@Composable
+internal fun borisMotionScale(): Float = if (LocalBorisMotion.current) animatorScale(LocalContext.current) else 0f
+
+/**
  * A Boris pose that sways and blinks while [LocalBorisMotion] is on and the system animation
  * scale is above zero; otherwise exactly [BorisPose]. The pot never moves. The scale is read at
  * each composition, and multiplies every duration.
@@ -85,9 +103,9 @@ internal fun BorisMotionPose(
     modifier: Modifier = Modifier,
     state: BorisMotionState = remember { BorisMotionState() },
 ) {
-    val scale = animatorScale(LocalContext.current)
+    val scale = borisMotionScale()
     val pivots = borisPivots(id)
-    if (!LocalBorisMotion.current || scale <= 0f || pivots == null) {
+    if (scale <= 0f || pivots == null) {
         BorisPose(id, modifier)
         return
     }

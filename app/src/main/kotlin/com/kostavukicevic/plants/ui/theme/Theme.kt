@@ -37,6 +37,8 @@ private val GroundDark = Color(0xFF121512)
 private val MossGreen = Color(0xFF31703F)
 private val BrickRed = Color(0xFFB8401C)
 private val BrickTint = Color(0xFFF3D9CF)
+// Brick's hue, lightened to 4.5:1 on the dark surface, so dark error text still reads brick (D160).
+private val BrickOnDark = Color(0xFFE46C48)
 
 /** The colour roles that differ between light and dark. */
 @Immutable
@@ -72,7 +74,7 @@ val DarkColors = OvergrownColors(
     muted = Color(0xFFB4BAB2),
     outline = Color(0xFF3A403A),
     gaugeFill = Color(0xFF7FC08F),
-    errorText = BrickTint,
+    errorText = BrickOnDark,
 )
 
 /** State blocks, the same in both themes. Each carries its own text colour. */
@@ -190,6 +192,11 @@ private val MaterialShapes = Shapes(
 internal fun materialScheme(c: OvergrownColors, dark: Boolean) = (if (dark) darkColorScheme() else lightColorScheme()).copy(
     primary = c.ink,
     onPrimary = c.onInk,
+    // The time picker's chosen hour or minute, and its AM or PM: ink, like its clock hand.
+    primaryContainer = c.ink,
+    onPrimaryContainer = c.onInk,
+    tertiaryContainer = c.ink,
+    onTertiaryContainer = c.onInk,
     secondaryContainer = StateBlock.Moss.fill,
     onSecondaryContainer = StateBlock.Moss.text,
     background = c.ground,

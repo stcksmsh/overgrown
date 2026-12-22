@@ -2,6 +2,7 @@
 package com.kostavukicevic.plants.engine
 
 import com.kostavukicevic.plants.engine.Coefficients as C
+import kotlinx.datetime.LocalDate
 import kotlin.math.PI
 import kotlin.math.exp
 import kotlin.math.max
@@ -26,21 +27,29 @@ object WaterBalance {
     /** The saturated reservoir of the pot alone, before what a watering restores for this plant. */
     fun capacityMl(pot: Pot): Double = pot.substrateVolumeL * 1000 * availableWaterFraction(pot)
 
-    /** Share of the reservoir for this plant: [Coefficients.INDOOR_DRYING_SHARE] or 1. */
+    /**
+     * Share of the reservoir a drained watering restores for this plant indoors: [Coefficients.INDOOR_DRY_OUT_FULLY_SHARE]
+     * for a plant left to dry fully, [Coefficients.INDOOR_DRYING_SHARE] for one left to dry its top part, else 1 (D142).
+     */
     fun dryingShare(plant: Plant): Double {
-        val drying = plant.profile.waterStrategy == WaterStrategy.DRY_OUT_FULLY || plant.profile.waterStrategy == WaterStrategy.DRY_TOP_PART
-        return if (plant.place is Place.Indoor && drying) C.INDOOR_DRYING_SHARE else 1.0
+        if (plant.place !is Place.Indoor) return 1.0
+        return when (plant.profile.waterStrategy) {
+            WaterStrategy.DRY_OUT_FULLY -> C.INDOOR_DRY_OUT_FULLY_SHARE
+            WaterStrategy.DRY_TOP_PART -> C.INDOOR_DRYING_SHARE
+            else -> 1.0
+        }
     }
 
     /** Share of the reference use for this plant: [Coefficients.INDOOR_DRYING_USE_SHARE] where [dryingShare] applies, else 1. */
     fun dryingUseShare(plant: Plant): Double = if (dryingShare(plant) < 1.0) C.INDOOR_DRYING_USE_SHARE else 1.0
 
     /**
-     * Upper clamp on this plant's learned K: [Coefficients.K_MAX] scaled by [dryingShare] / [dryingUseShare] (D127),
-     * so learned use can reach K_MAX x [dryingShare] of the reference (1.5x indoors when left to dry), as before D117.
-     * Plants whose use share is 1 keep [Coefficients.K_MAX].
+     * Upper clamp on this plant's learned K: [Coefficients.K_MAX] scaled by [Coefficients.INDOOR_DRYING_SHARE] /
+     * [dryingUseShare] (D127), so learned use can reach K_MAX x [Coefficients.INDOOR_DRYING_SHARE] of the reference
+     * (1.5x indoors when left to dry), as before D117. The smaller bucket of a plant left to dry fully (D142) does not
+     * lower its use ceiling. Plants whose use share is 1 keep [Coefficients.K_MAX].
      */
-    fun kMax(plant: Plant): Double = C.K_MAX * dryingShare(plant) / dryingUseShare(plant)
+    fun kMax(plant: Plant): Double = if (dryingUseShare(plant) < 1.0) C.K_MAX * C.INDOOR_DRYING_SHARE / dryingUseShare(plant) else C.K_MAX
 
     /** The bucket the engine draws on for this plant, ml. */
     fun capacityMl(plant: Plant): Double = capacityMl(plant.pot) * dryingShare(plant)
@@ -56,7 +65,7 @@ object WaterBalance {
     fun materialFactor(material: PotMaterial): Double = when (material) {
         PotMaterial.PLASTIC -> C.MATERIAL_FACTOR_PLASTIC
         PotMaterial.GLAZED_CERAMIC -> C.MATERIAL_FACTOR_GLAZED
-        PotMaterial.UNGLAZED_TERRACOTTA -> C.MATERIAL_FACTOR_TERRACOTTA
+        PotMaterial.UNGLAZED_TERRACOTTA, PotMaterial.POROUS -> C.MATERIAL_FACTOR_TERRACOTTA
     }
 
     fun dryFraction(profile: CareProfile): Double = profile.dryFraction ?: when (profile.waterStrategy) {
@@ -106,16 +115,46 @@ object WaterBalance {
     fun indoorLightTerm(lux: Double, photoperiodHours: Double): Double =
         max(C.INDOOR_LIGHT_TERM_FLOOR, (dailyLightIntegral(lux, photoperiodHours) / referenceDli).pow(C.INDOOR_LIGHT_EXPONENT))
 
+    /**
+     * The hours of light at the set level that give [date]'s daily light integral indoors (D141): the day length on the
+     * day the light was set, times the window curve's ratio between [date] and that day, held within
+     * [Coefficients.WINDOW_LIGHT_RATIO_MAX]. On the day the light was set the ratio is exactly 1, so the light term is
+     * the day-length one and nothing jumps when the light is set or changed. A place with no set day, and any day before
+     * the set day, keeps [date]'s day length, so a replay up to the set day is what it was before. A light set in polar night, where the day length is zero, takes the day length at
+     * [Coefficients.WINDOW_LATITUDE_LIMIT_DEG] instead, so it is not dark all year.
+     */
+    fun indoorLightHours(place: Place.Indoor, date: LocalDate): Double {
+        val lat = place.latitudeDeg
+        val set = place.lightSetOn?.takeIf { it <= date } ?: return Solar.dayLengthHours(lat, date.dayOfYear)
+        val ratio = Solar.windowLight(lat, date.dayOfYear, place.windowFacing) / Solar.windowLight(lat, set.dayOfYear, place.windowFacing)
+        val setHours = Solar.dayLengthHours(lat, set.dayOfYear).takeIf { it > 0 }
+            ?: Solar.dayLengthHours(lat.coerceIn(-C.WINDOW_LATITUDE_LIMIT_DEG, C.WINDOW_LATITUDE_LIMIT_DEG), set.dayOfYear)
+        return setHours * ratio.coerceIn(1 / C.WINDOW_LIGHT_RATIO_MAX, C.WINDOW_LIGHT_RATIO_MAX)
+    }
+
     private fun bounded(x: Double) = x.coerceIn(1 - C.INDOOR_TERM_BOUND, 1 + C.INDOOR_TERM_BOUND)
 
-    fun indoorTempTerm(roomTempC: Double?): Double =
-        if (roomTempC == null) 1.0 else bounded(1 + C.INDOOR_TEMP_EFFECT_PER_C * (roomTempC - C.INDOOR_TEMP_REFERENCE_C))
+    /** Saturation vapour pressure, kPa (FAO-56 eq. 11). */
+    fun saturationVapourPressureKpa(tempC: Double): Double =
+        C.SAT_VAPOUR_PRESSURE_KPA * exp(C.SAT_VAPOUR_PRESSURE_A * tempC / (tempC + C.SAT_VAPOUR_PRESSURE_B_C))
+
+    /**
+     * Linear in the room temperature; warm side bounded at +20 %, cold side floored at the drop in the air's evaporative
+     * capacity at equal relative humidity, e°(T) / e°(reference) (D135). Above about -8 °C the linear term is the
+     * higher, so indoors the floor only keeps the term positive.
+     */
+    fun indoorTempTerm(roomTempC: Double?): Double {
+        if (roomTempC == null) return 1.0
+        val linear = 1 + C.INDOOR_TEMP_EFFECT_PER_C * (roomTempC - C.INDOOR_TEMP_REFERENCE_C)
+        if (roomTempC >= C.INDOOR_TEMP_REFERENCE_C) return bounded(linear)
+        return max(linear, saturationVapourPressureKpa(roomTempC) / saturationVapourPressureKpa(C.INDOOR_TEMP_REFERENCE_C))
+    }
 
     fun indoorHumidityTerm(dryAir: Boolean): Double = bounded(if (dryAir) C.INDOOR_DRY_AIR_FACTOR else 1.0)
 
     /**
      * Indoor use, ml/day: reference use x canopy ratio x light x temperature x humidity x material x K.
-     * No season factor: day length and temperature already carry the season.
+     * No season factor: the light's seasonal curve ([indoorLightHours]) and temperature already carry the season.
      */
     fun indoorUseMl(place: Place.Indoor, canopyAreaM2: Double, material: PotMaterial, k: Double, photoperiodHours: Double): Double {
         val lux = place.lux ?: typicalLux(place.lightClass)
@@ -129,10 +168,7 @@ object WaterBalance {
         val canopy = canopyAreaM2(plant.canopyWidthCm)
         val base = when (val place = plant.place) {
             is Place.Outdoor -> outdoorUseMl(et0Mm(day, place.latitudeDeg), canopy, plant.pot.material, k)
-            is Place.Indoor -> indoorUseMl(
-                place, canopy, plant.pot.material, k,
-                Solar.dayLengthHours(place.latitudeDeg, day.date.dayOfYear),
-            )
+            is Place.Indoor -> indoorUseMl(place, canopy, plant.pot.material, k, indoorLightHours(place, day.date))
         }
         return base * plant.profile.waterUseFactor * dryingUseShare(plant)
     }

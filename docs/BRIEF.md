@@ -104,9 +104,9 @@ Each pot is a bucket of plant-available water. Each day the plant and the weathe
 ### 5.2 Inputs
 
 - **Place:** indoor or outdoor; latitude and longitude rounded to 2 decimals; altitude. Outdoor: rain exposure (open, partial, covered), sun-hours class, wind exposure. Indoor: light class (optionally the raw lux reading), heating-season dry-air toggle.
-- **Pot:** substrate volume in litres; height in cm or shape (shallow, standard, tall); material (plastic, glazed ceramic, unglazed terracotta); drainage holes yes or no; "still in nursery pot" and "root-bound" flags.
+- **Pot:** substrate volume in litres; height in cm or shape (shallow, standard, tall); material (plastic, glazed ceramic, unglazed terracotta); drainage holes yes or no. The "still in nursery pot" and "root-bound" flags are stored but not used by the engine (D167).
 - **Plant:** species or archetype; canopy width in cm (or a size class); acquisition date; last repot date.
-- **Weather, per day:** minimum and maximum temperature, precipitation in mm, mean wind, mean relative humidity, reference evapotranspiration if the provider supplies it, and a quality flag (forecast, stored forecast, climatology fill).
+- **Weather, per day:** minimum and maximum temperature, precipitation in mm, mean wind, reference evapotranspiration if the provider supplies it, and a quality flag (forecast, stored forecast, climatology fill). Mean relative humidity is stored but not used by the engine (D167).
 - **Events:** watered (with "water ran out of the bottom" yes or no); check-in (too wet, ok, dry, bone dry); snooze; moved; repotted; optional pot mass in grams.
 
 ### 5.3 The bucket
@@ -136,9 +136,9 @@ Each pot is a bucket of plant-available water. Each day the plant and the weathe
 
 `use_ml_per_day = reference_use x (canopy_area / reference_canopy_area) x light_term x temp_term x humidity_term x pot_material_factor x K`
 
-- `light_term = max(floor, (DLI / DLI_ref) ^ 0.8)`, where DLI (daily light integral) is derived from the light class or lux reading and day length.
+- `light_term = max(floor, (DLI / DLI_ref) ^ 0.8)`, where DLI (daily light integral) is derived from the light class or lux reading and the day length on the day the light was set, then follows the window's seasonal curve: `DLI(day) = DLI(set day) x S(day) / S(set day)`, with `S = Ra` for an east or west window, `Ra + w x Rv` for a north or south one (Rv the sun on a vertical plane facing that way) and the mean of the four when the person is not sure (D141, [research](research/seasonal-light.md)).
 - The only quantitative anchor found: a pothos in a 15 cm pot used about 73 ml per day at about 2150 lux, and the days between waterings rose from 6-8 at about 2150 lux to 16-22 at about 540 lux ([UF/IFAS](https://mrec.ifas.ufl.edu/foliage/resrpts/rh_93_15.htm)). It is the original anchor; field weighings of indoor pots moved the reference (D107): `reference_use` = 40 ml per day at a DLI corresponding to 2150 lux for 12 hours, for a plant with `reference_canopy_area` = 0.07 m2 (about 30 cm wide; the study does not give canopy size, so this figure is a PRIOR). It is one study; everything here is a PRIOR that the learning loop corrects.
-- Do **not** add a separate season factor for indoor plants; day length and temperature already carry the season.
+- Do **not** add a separate season factor for indoor plants beyond the window curve; it, day length on the set day and temperature carry the season (D141).
 - Do **not** drive demand continuously from the phone's light sensor. FACT: one study measured about 39 % error uncalibrated, worse in dim light ([Gutierrez-Martinez et al. 2017](https://mdpi.com/2076-3417/7/6/616)). Use the sensor only to pick a light class.
 
 ### 5.6 Winter and alert rules
@@ -158,7 +158,7 @@ The water balance is unreliable in cold, low-demand periods, so for outdoor ever
 - Start: mean 0 (K = 1), standard deviation 0.5. Clamp K to 0.3 to 3. PRIOR.
 - Use a scalar Kalman-style update. A check-in maps to a depletion band: too wet below 0.3; ok 0.3 to 0.7; dry 0.7 to 0.95; bone dry above 0.95. If the model's predicted depletion already lies inside the reported band, do not update. Otherwise update `logK` toward the nearest band edge, with observation noise 0.4 to 0.5 log units.
 - Add small daily process noise. Increase variance after a repot, a move, a long gap in weather data, or a surprising answer.
-- **Asymmetry:** act on "too wet" immediately; require two consistent answers before increasing water. Reverse this for archetypes where drought kills faster (ferns; conifers in a heat wave).
+- **Asymmetry:** act on "too wet" immediately; require two consistent answers before increasing water. Reverse this for archetypes where drought kills faster (ferns; conifers in a heat wave). Outdoors on a spring day (day length at least 12 h and rising, 7-day mean temperature at least 8 °C, both PRIOR) an answer acts at once in either direction, since spring use outruns the K learned in winter; indoor plants keep the rule above (D143, [research](research/spring-learning.md)).
 - **A "watered" tap with no moisture answer never changes K.** It is evidence of habit, not of dryness.
 - **Uncertainty drives the prompt type:** when variance is high or the crossing day is uncertain, say "check the soil"; when confident, say "water now" with the dose. As variance falls, ask less often.
 

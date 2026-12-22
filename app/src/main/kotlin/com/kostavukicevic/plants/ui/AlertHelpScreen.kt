@@ -195,7 +195,7 @@ private fun Nights(kind: AlertKind, nights: List<EventNight>) {
 
 /**
  * The steps for a severity, each from a public source (comments in strings_alert_help.xml). A tender plant's first
- * step is bringing it in or covering it; a pot that may freeze through starts with the strongest shelter it needs.
+ * step is bringing it in; a pot that may freeze through starts with the strongest shelter it needs.
  */
 internal fun helpSteps(severity: AlertType): List<Int> = when (severity) {
     AlertType.FROST -> TENDER_STEPS + listOf(R.string.help_step_drain, R.string.help_step_no_frozen_water)
@@ -219,7 +219,7 @@ internal fun helpWhy(severity: AlertType): Int = when (severity) {
     AlertType.WATERLOGGING -> R.string.help_why_wet
 }
 
-private val TENDER_STEPS = listOf(R.string.help_step_bring_in, R.string.help_step_cover, R.string.help_step_uncover, R.string.help_step_indoor_spot)
+private val TENDER_STEPS = listOf(R.string.help_step_bring_in, R.string.help_step_cover, R.string.help_step_indoor_spot)
 
 private val ROOT_STEPS = listOf(
     R.string.help_step_wall,

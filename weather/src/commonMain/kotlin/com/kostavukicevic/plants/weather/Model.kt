@@ -53,7 +53,7 @@ data class DailyWeather(
     val et0Mm: Double?,
 ) {
     fun toWeatherDay(quality: WeatherQuality) =
-        WeatherDay(date, tMinC, tMaxC, precipitationMm, meanWindMs, meanRelativeHumidityPct, et0Mm, quality)
+        WeatherDay(date, tMinC, tMaxC, precipitationMm, meanWindMs, et0Mm, quality)
 }
 
 sealed interface FetchResult {

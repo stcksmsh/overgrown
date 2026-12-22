@@ -14,6 +14,7 @@ import com.kostavukicevic.plants.data.Warmth
 import com.kostavukicevic.plants.engine.Action
 import com.kostavukicevic.plants.engine.Alert
 import com.kostavukicevic.plants.engine.AlertType
+import com.kostavukicevic.plants.engine.CareProfile
 import com.kostavukicevic.plants.engine.HoldReason
 import com.kostavukicevic.plants.engine.Learning
 import com.kostavukicevic.plants.engine.LightClass
@@ -24,6 +25,7 @@ import com.kostavukicevic.plants.engine.WindExposure
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.plus
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -55,9 +57,42 @@ class LabelTableTest {
         // The quick three, the three above the wet band, the plant screen's four, and Today's wet band added to the three.
         val shownTogether = listOf(Learning.QUICK_ANSWERS, drierBands, PLANT_ANSWERS, listOf(Moisture.TOO_WET) + drierBands)
         for (strategy in WaterStrategy.entries) {
+            // Every band, the quick "dry" included, names its own felt condition, so the history never reads two
+            // different answers as one (D144).
+            distinct("$strategy all bands", labels(Moisture.entries) { Texts.soilWords(strategy, it) })
             for (answers in shownTogether) distinct("$strategy $answers", labels(answers) { Texts.soilWords(strategy, it) })
             // The history names a past answer as the buttons did.
             for (m in Moisture.entries) assertEquals(c.getString(Texts.soilWords(strategy, m)), answerLabel(c, m, strategy))
+        }
+    }
+
+    @Test
+    fun theQuickDryCoversTheDryBandAndNotOnlyBoneDry() {
+        // Under the winter rules the quick three span the whole pot, so the quick "dry" must also fit the Dry band
+        // (D82): words that only extend into the Bone dry label leave soil damp only deep down with no answer (D147).
+        for (strategy in WaterStrategy.entries) {
+            val quick = c.getString(Texts.soilWords(strategy, Moisture.DRY_OR_BONE_DRY))
+            val boneDry = c.getString(Texts.soilWords(strategy, Moisture.BONE_DRY))
+            assertFalse("$strategy quick dry \"$quick\" names only \"$boneDry\"", boneDry.startsWith(quick))
+        }
+    }
+
+    @Test
+    fun theSurfaceHintAsksForTheFeelBelowWhereItsAnswersDo() {
+        // "Not sticky, damp below" and "Dry under the surface" need a finger in the soil, not only on it (D147).
+        val profile = CareProfile(WaterStrategy.EVENLY_MOIST)
+        for (strategy in listOf(WaterStrategy.EVENLY_MOIST, WaterStrategy.WET_FEET)) {
+            val hint = c.getString(Texts.soilQuestion(strategy, profile).hint!!)
+            assertTrue("$strategy hint \"$hint\"", hint.contains("2–3\u00A0cm"))
+        }
+    }
+
+    @Test
+    fun aNotificationsThreeSoilAnswersDifferInTheirFirstTenCharacters() {
+        // A notification's action row can cut a long label to its first words; the three must still tell apart (D144).
+        val notificationSets = listOf(Learning.QUICK_ANSWERS, listOf(Moisture.OK, Moisture.DRY, Moisture.BONE_DRY))
+        for (strategy in WaterStrategy.entries) for (answers in notificationSets) {
+            distinct("$strategy $answers cut", answers.associateWith { c.getString(Texts.soilWords(strategy, it)).take(10) })
         }
     }
 
@@ -77,13 +112,13 @@ class LabelTableTest {
 
     @Test
     fun aSpotIsNamedWithThePickersWords() {
+        // Only the warmth: a light the spot stored before light became each plant's is not shown (D136).
         for (w in Warmth.entries) for (l in LightClass.entries) {
             val spot = PlaceEntity(name = "Spot", outdoor = false, latitude = 0.0, longitude = 0.0, warmth = w.name, lightClass = l.name)
-            assertEquals("${c.getString(warmthName(w))} · ${c.getString(lightLabel(l))}", spotWords(c, spot))
+            assertEquals(c.getString(warmthName(w)), spotWords(c, spot))
         }
-        // The light says it is light, not only "Medium".
         val cool = PlaceEntity(name = "Spot", outdoor = false, latitude = 0.0, longitude = 0.0, warmth = Warmth.COOL_SPOT.name, lightClass = LightClass.MEDIUM.name)
-        assertEquals("Cool spot · Medium light", spotWords(c, cool))
+        assertEquals("Cool spot", spotWords(c, cool))
     }
 
     @Test
@@ -139,7 +174,7 @@ class LabelTableTest {
             val e = AlertEvent(AlertKind.COLD, wed, wed, t, listOf(boris))
             val card = Texts.eventWhat(c, e, TODAY).removeSuffix(".")
             val line = Texts.alertSummary(c, listOf(Alert(t, wed)), TODAY).removeSuffix(".")
-            val title = Texts.eventTitle(c, e, TODAY).removeSuffix(": Boris")
+            val title = Texts.eventTitle(c, e, TODAY).removeSuffix(": Boris").removeSuffix(". Bring Boris in.")
             assertEquals("$t: the Today line names it as the card does", card, line)
             assertEquals("$t: the notification names it as the card does", card, title)
             card

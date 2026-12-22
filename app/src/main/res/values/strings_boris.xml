@@ -66,6 +66,11 @@
         <item quantity="one">%1$d plant to water or check today. Just the one.</item>
         <item quantity="other">%1$d plants to water or check today. I counted.</item>
     </plurals>
+    <!-- Translators: twin of home_ask_alert, the line over a weather alert. Keep the weather (%1$s) and the count (%2$d) first, as in the plain string. Rewrite rather than translate. -->
+    <plurals name="home_ask_alert_boris">
+        <item quantity="one">%1$s %2$d plant to protect. Just the one.</item>
+        <item quantity="other">%1$s %2$d plants to protect. I counted.</item>
+    </plurals>
     <!-- Translators: twin of week_summary_next, the header line. Keep the day (%1$s) as in the plain string. Rewrite rather than translate. -->
     <string name="week_summary_next_boris">Not yet. %1$s.</string>
     <!-- Translators: twin of week_summary_none, the header line. Rewrite rather than translate. -->
@@ -79,4 +84,6 @@
         <item quantity="one">%1$d day. No rain, no check. Humour me.</item>
         <item quantity="other">%1$d days. No rain, no check. Humour me.</item>
     </plurals>
+    <!-- Translators: twin of cold_glass, a care line on the plant screen. Keep the plain instruction first and whole; one dry line after it. -->
+    <string name="cold_glass_boris">Keep its leaves off the cold glass, and keep it back from the window. Glass is no blanket.</string>
 </resources>

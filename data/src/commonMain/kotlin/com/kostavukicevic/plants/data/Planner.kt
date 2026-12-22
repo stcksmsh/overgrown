@@ -22,11 +22,13 @@ import com.kostavukicevic.plants.engine.Pot
 import com.kostavukicevic.plants.engine.PotMaterial
 import com.kostavukicevic.plants.engine.PotShape
 import com.kostavukicevic.plants.engine.RainExposure
+import com.kostavukicevic.plants.engine.Solar
 import com.kostavukicevic.plants.engine.WaterBalance
 import com.kostavukicevic.plants.engine.WaterStrategy
 import com.kostavukicevic.plants.engine.WeatherDay
 import com.kostavukicevic.plants.engine.WeatherQuality
 import com.kostavukicevic.plants.engine.WindExposure
+import com.kostavukicevic.plants.engine.WindowFacing
 import com.kostavukicevic.plants.weather.Climatology
 import com.kostavukicevic.plants.weather.DailyWeather
 import com.kostavukicevic.plants.weather.Series
@@ -66,6 +68,8 @@ data class PlantStatus(
     val inside: PlaceEntity? = null,
     /** The soil answers (by event id) given in the context the plant is in today, inside or at its own place: the ones its K learned from (D116). */
     val answersHere: Set<Long> = emptySet(),
+    /** Show the cold-glass line: a tender plant in a cool indoor spot in the long-night half of the year (D150). */
+    val coldGlass: Boolean = false,
 )
 
 enum class CareSource { SPECIES, ARCHETYPE, GENERIC }
@@ -80,6 +84,7 @@ enum class Warmth(val roomTempC: Double) {
     WARM(Coefficients.INDOOR_TEMP_REFERENCE_C),
     COOL_SPOT(Coefficients.ROOM_TEMP_COOL_SPOT_C),
     COLD_ROOM(Coefficients.ROOM_TEMP_COLD_ROOM_C),
+    VERY_COLD(Coefficients.ROOM_TEMP_VERY_COLD_C),
     BY_HEATER(Coefficients.ROOM_TEMP_BY_HEATER_C);
 
     companion object {
@@ -101,7 +106,10 @@ object Planner {
     fun enginePlace(p: PlaceEntity, plant: PlantEntity): Place = if (p.outdoor) {
         Place.Outdoor(p.latitude, RainExposure.valueOf(p.rainExposure), WindExposure.valueOf(p.windExposure))
     } else {
-        Place.Indoor(p.latitude, plant.lightClass?.let(LightClass::valueOf) ?: LightClass.MEDIUM, plant.lux, p.dryAir, Warmth.of(p.warmth).roomTempC)
+        Place.Indoor(
+            p.latitude, plant.lightClass?.let(LightClass::valueOf) ?: LightClass.MEDIUM, plant.lux, p.dryAir, Warmth.of(p.warmth).roomTempC,
+            plant.windowFacing?.let(WindowFacing::valueOf), plant.lightSetOn?.let(LocalDate::parse),
+        )
     }
 
     /** Species data for the plant's context, else its archetype's defaults, else engine defaults. */
@@ -160,8 +168,6 @@ object Planner {
         shape = PotShape.valueOf(plant.potShape),
         material = PotMaterial.valueOf(plant.potMaterial),
         drainageHoles = plant.drainageHoles,
-        inNurseryPot = plant.inNurseryPot,
-        rootBound = plant.rootBound,
     )
 
     fun enginePlant(plant: PlantEntity, place: PlaceEntity, profile: CareProfile) = Plant(
@@ -211,13 +217,14 @@ object Planner {
 
     /**
      * An outdoor plant brought into [inside] for a while: the same plant and care, drying as an indoor plant there.
-     * The plant's own light is for its outdoor spot, so the place's light is used, else the engine's indoor default.
-     * The warmth is the place's, as for any plant there.
+     * The light is the plant's own [light], asked when it is brought in (D136). A plant brought in before it had one
+     * keeps the light its spot stored then, else the engine's indoor default. The warmth is the place's; the window and
+     * the day the light was set are the plant's, asked with the light (D141).
      */
-    fun insidePlant(outdoor: Plant, inside: PlaceEntity): Plant = outdoor.copy(
+    fun insidePlant(outdoor: Plant, plant: PlantEntity, inside: PlaceEntity): Plant = outdoor.copy(
         place = Place.Indoor(
-            inside.latitude, inside.lightClass?.let(LightClass::valueOf) ?: LightClass.MEDIUM, null, inside.dryAir,
-            Warmth.of(inside.warmth).roomTempC,
+            inside.latitude, (plant.lightClass ?: inside.lightClass)?.let(LightClass::valueOf) ?: LightClass.MEDIUM, null, inside.dryAir,
+            Warmth.of(inside.warmth).roomTempC, plant.windowFacing?.let(WindowFacing::valueOf), plant.lightSetOn?.let(LocalDate::parse),
         ),
     )
 
@@ -231,12 +238,14 @@ object Planner {
         today: LocalDate,
         /** Every place, to find where a plant brought inside is; a place that is gone or not indoors counts as outside. */
         places: List<PlaceEntity> = emptyList(),
+        /** How many days from today to plan; past the stored forecast an outdoor place's days are typical weather. */
+        days: Int = FORECAST_DAYS,
     ): PlantStatus {
         val (profile, source) = profile(plant, place, db)
         val season = season(plant, place, db)
         val enginePlant = enginePlant(plant, place, profile)
         val start = minOf(LocalDate.parse(plant.acquiredOn), today)
-        val end = today.plus(DatePeriod(days = FORECAST_DAYS - 1))
+        val end = today.plus(DatePeriod(days = days - 1))
         val series = if (place.outdoor) {
             Series.build(
                 weather.associate { LocalDate.parse(it.date) to daily(it) },
@@ -258,7 +267,7 @@ object Planner {
         // day, and "Taken out" on the day it came in leaves that day outside.
         val indoorPlaces = if (place.outdoor) places.filter { !it.outdoor }.associateBy { it.id } else emptyMap()
         var inside: PlaceEntity? = null
-        fun current() = inside?.let { insidePlant(enginePlant, it) } ?: enginePlant
+        fun current() = inside?.let { insidePlant(enginePlant, plant, it) } ?: enginePlant
         var state = Engine.initial(enginePlant)
         val answersInside = HashSet<Long>()
         val answersOutside = HashSet<Long>()
@@ -317,8 +326,18 @@ object Planner {
             lastWatered = events.filter { it.type == "WATERED" }.maxOfOrNull { LocalDate.parse(it.date) },
             inside = inside,
             answersHere = if (inside != null) answersInside else answersOutside,
+            coldGlass = coldGlass(inside ?: place, profile.minTempC, today),
         )
     }
+
+    /**
+     * A tender plant (care minimum at or above [Coefficients.TENDER_MIN_TEMP_C]) in the indoor spot it is in today,
+     * picked as a cool spot by a window, while nights are longer than days there (D150). An unknown minimum shows nothing.
+     */
+    fun coldGlass(spot: PlaceEntity, minTempC: Double?, today: LocalDate): Boolean =
+        !spot.outdoor && Warmth.of(spot.warmth) == Warmth.COOL_SPOT &&
+            minTempC != null && minTempC >= Coefficients.TENDER_MIN_TEMP_C &&
+            Solar.longNights(spot.latitude, today.dayOfYear)
 }
 
 fun Action.isPrompt() = this is Action.WaterNow || this is Action.CheckSoil || this == Action.RepotOrWaterDaily
@@ -357,7 +376,7 @@ fun tickedEvent(stored: String): Long? = stored.substringAfter('#', "").substrin
 
 /**
  * What to do before a trip, from the day it is saved to the end of its leave day, and the lines ticked for it.
- * [forecastEnd] is the planner's last day when the trip runs past it: the plants in [fine] are fine only that far.
+ * [forecastEnd] is the forecast's last day when the trip runs past it: the days after it are planned on typical weather.
  */
 data class BeforeYouGo(
     val trip: AwayPeriod,
