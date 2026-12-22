@@ -48,12 +48,13 @@ class HardyPerennialPinTest {
     }
 
     @Test
-    fun theArchetypeLoadsWithNoTemperatureLimitsAndNoNameRowYet() {
+    fun theArchetypeLoadsWithNoTemperatureLimitsAndOnlyThePeonyNameRow() {
         assertEquals(13, db.archetypes.size)
         val p = db.archetypes.getValue(id).defaults.toProfile()
         assertNull(p.minTempC)
         assertNull(db.archetypes.getValue(id).defaults.temperature?.rootKillTempC)
-        assertTrue(db.names.values.none { it.archetype == id } && db.species.values.none { it.archetype == id })
+        assertEquals(listOf("Paeonia"), db.names.values.filter { it.archetype == id }.map { it.taxon.acceptedName })
+        assertTrue(db.species.values.none { it.archetype == id })
     }
 
     @Test
