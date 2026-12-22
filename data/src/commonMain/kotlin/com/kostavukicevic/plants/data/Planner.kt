@@ -35,6 +35,7 @@ import com.kostavukicevic.plants.weather.Series
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.Month
+import kotlinx.datetime.daysUntil
 import kotlinx.datetime.minus
 import kotlinx.datetime.number
 import kotlinx.datetime.plus
@@ -75,6 +76,22 @@ data class PlantStatus(
 enum class CareSource { SPECIES, ARCHETYPE, GENERIC }
 
 enum class Reminder { FEED, REPOT }
+
+/** What [Planner.growthQuestion] weighs for one plant. */
+data class GrowthFacts(
+    val plant: PlantEntity,
+    val place: PlaceEntity,
+    val season: Season?,
+    /** The day of the newest SIZED event. */
+    val lastSized: LocalDate? = null,
+    /** The day "Not now" was last tapped for the plant. */
+    val notNow: LocalDate? = null,
+    /** The plant needs water or a soil check today. */
+    val asked: Boolean = false,
+) {
+    /** The day the plant's width was last known: its newest SIZED event's, or the day it was added. */
+    val since: LocalDate get() = LocalDate.parse(plant.addedOn ?: plant.acquiredOn).let { added -> lastSized?.let { maxOf(added, it) } ?: added }
+}
 
 /**
  * How warm an indoor spot is, picked by the person instead of a typed temperature. Each is a typical temperature for
@@ -148,7 +165,7 @@ object Planner {
         val months = season?.feedingMonthsNorthernHemisphere
         val weeks = season?.feedingIntervalWeeks
         if (months != null && weeks != null) {
-            val local = (if (place.latitude < 0) months.map { (it + 5) % 12 + 1 } else months).toSet()
+            val local = localMonths(months, place)
             val lastFed = events.filter { it.type == "FED" }.maxOfOrNull { LocalDate.parse(it.date) }
             var d = maxOf(from, lastFed?.plus(DatePeriod(days = weeks * 7)) ?: from)
             // Within a year the date reaches a feeding month, if there is one.
@@ -160,6 +177,34 @@ object Planner {
             out[Reminder.REPOT] = maxOf(from, since.plus(DatePeriod(months = interval)))
         }
         return out
+    }
+
+    /** Northern-hemisphere [months] as they fall at [place]: six months later south of the equator. */
+    private fun localMonths(months: Collection<Int>, place: PlaceEntity): Set<Int> =
+        (if (place.latitude < 0) months.map { (it + 5) % 12 + 1 } else months).toSet()
+
+    /** PRIOR: days from one width to the next question. In eight weeks of the season a growing plant has widened enough to see. */
+    const val GROWTH_QUESTION_DAYS = 56
+
+    /** PRIOR: days "Not now" holds the question. Long enough not to nag, short enough to ask again within the season. */
+    const val GROWTH_NOT_NOW_DAYS = 14
+
+    /** PRIOR: April to September. Most plants grow in the longer days, when the care data has no feeding months to say so. */
+    val GROWTH_MONTHS_NORTHERN_HEMISPHERE = (4..9).toList()
+
+    /**
+     * The plant to ask "Has it grown?" on [today], or null (D173): the one waiting longest since its last width, or
+     * since it was added, of those in season, not asked for water or soil today and not put off lately. A width stored
+     * or a "Not now" given today is the day's one answer, so nobody is asked after it.
+     */
+    fun growthQuestion(plants: List<GrowthFacts>, today: LocalDate): PlantEntity? {
+        if (plants.any { it.lastSized == today || it.notNow == today }) return null
+        return plants.filter { f ->
+            val months = f.season?.feedingMonthsNorthernHemisphere?.ifEmpty { null } ?: GROWTH_MONTHS_NORTHERN_HEMISPHERE
+            !f.asked && today.month.number in localMonths(months, f.place) &&
+                f.since.daysUntil(today) >= GROWTH_QUESTION_DAYS &&
+                (f.notNow == null || f.notNow.daysUntil(today) >= GROWTH_NOT_NOW_DAYS)
+        }.minWithOrNull(compareBy({ it.since }, { it.plant.name }, { it.plant.id }))?.plant
     }
 
     fun pot(plant: PlantEntity) = Pot(

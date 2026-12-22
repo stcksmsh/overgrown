@@ -1590,3 +1590,17 @@ The owner's decisions of 22 December:
 5. **The symptom checker moves from 1.0 to 1.1** (changes D115), because it needs sourced data per species. The growth check stays in 1.0, because it improves watering.
 6. **The three bulb entries come after V1.** The 15 name rows of overgrown-data #41 are V1's last coverage step (D116).
 7. **The growth card is variant B:** the last width and three wider ones, all shown at once, one tap to answer.
+
+## D173. When Today asks whether a plant has grown
+
+The growth check of D115, with the card of D172 on the width history of D171. The rule is one pure function, `Planner.growthQuestion`.
+
+1. **Due.** A plant is asked about when 56 days have passed since its last known width, 14 days since "Not now", and today is in its season. The last known width is from its newest `SIZED` event or the day it was added (acquired, for a plant stored without that day), whichever is later. "Same" is a `SIZED` event too, so it starts the 56 days again. A correction in the edit form is not an answer and does not.
+2. **Season.** The feeding months of the plant's care data, because the months a source says to feed in are the months it grows in. Without them, or with an empty list, April to September. Both shift by six months south of the equator. A plant inside, for good or for now, is asked by the same rule.
+3. **The three numbers are PRIORs.** 56 days: in eight weeks of the season a growing plant has widened enough to see. 14 days: long enough not to nag, short enough to ask again within the season. April to September: most plants grow in the longer days. They stand in `Planner` and not in the engine's `Coefficients.kt`, because they decide when to ask and no plan is calculated from them.
+4. **One plant, one answer a day.** The plant waiting longest is asked, then by name. A width stored or a "Not now" is the day's one answer: the next plant is asked on the next day at the earliest. Reason: a garden set up in one afternoon would otherwise bring every plant up in a row.
+5. **It is not an ask.** The card is under the water and soil cards and above the tiles. Boris does not count it, and it has no notification, no badge and no line on the week sheet. Reason: a missed growth question harms no plant.
+6. **When it waits.** While a trip pauses today, on the return before "I'm back", and for a plant that needs water or a soil check. Only an open ask holds a plant back. Once it is answered the plant can be asked the same day, or one watered every day would never be asked.
+7. **After an answer** the card says what was saved, with "Undo" and "Add a photo", until the screen is left. "Undo" deletes that one event, and D171 brings the width back. On a screen left open past midnight the next question takes the line's place, if there is one.
+8. **"Not now" is a setting on the phone,** by plant, not an event: it says nothing about the plant. It is not exported, and an import clears it, because the ids then name other plants.
+9. **"Brought inside" keeps the stored width.** Its screen saves the plant too, and passes `keepWidth` (D172 point 2), so it cannot undo a growth answer.
