@@ -11,9 +11,14 @@ import com.kostavukicevic.plants.weather.InMemoryResponseStore
 import com.kostavukicevic.plants.weather.MetNorway
 import com.kostavukicevic.plants.weather.OpenMeteo
 import com.kostavukicevic.plants.weather.WeatherService
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.TimeZone
@@ -26,6 +31,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotEquals
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 /** A plant's width as dated history (D171): the replay, the stored widths, and what an edit of the width means. */
@@ -224,6 +230,66 @@ class GrowthTest {
         garden.savePlant(garden.plant(p)!!.copy(name = "Fern 2"))
         assertEquals(20.0 to 36.0, widths(p))
         assertEquals(listOf<Pair<String, Double?>>("2026-06-30" to 30.0, "2026-08-20" to 36.0), sizes(p))
+    }
+
+    /**
+     * Runs [write] with a growth answer of 30 cm arriving right after [write] has read the plant, the order that lost
+     * half of the answer. In one transaction the answer waits for [write]; else it is stored within the timeout.
+     */
+    private suspend fun withGrowthMeanwhile(plantId: Long, write: suspend () -> Unit) {
+        val real = db.dao()
+        var answer: Deferred<Long>? = null
+        val field = Garden::class.java.getDeclaredField("dao").apply { isAccessible = true }
+        field.set(garden, object : GardenDao by real {
+            override suspend fun plant(id: Long): PlantEntity? = real.plant(id).also {
+                if (answer == null) {
+                    // A scope of its own, so the answer does not join the transaction it must stay out of.
+                    val growth = CoroutineScope(Dispatchers.Default).async { garden.sized(plantId, 30.0) }
+                    answer = growth
+                    withContext(Dispatchers.Default) { withTimeoutOrNull(1.seconds) { growth.join() } }
+                }
+            }
+        })
+        write()
+        answer!!.await()
+        field.set(garden, real)
+        assertEquals(20.0 to 30.0, widths(plantId))
+        assertEquals(listOf<Pair<String, Double?>>("2026-06-30" to 30.0), sizes(plantId))
+    }
+
+    @Test
+    fun aGrowthAnswerDuringASaveIsKeptWhole() = runTest {
+        val p = stored()
+        val edited = garden.plant(p)!!.copy(name = "Fern 2")
+        withGrowthMeanwhile(p) { garden.savePlant(edited) }
+        assertEquals("Fern 2", garden.plant(p)!!.name)
+    }
+
+    @Test
+    fun aSaveThatKeepsTheWidthDoesNotCorrectAGrowthAnswer() = runTest {
+        val p = stored()
+        val readBefore = garden.plant(p)!!
+        garden.sized(p, 30.0)
+        garden.savePlant(readBefore.copy(name = "Fern 2"), keepWidth = true)
+        assertEquals("Fern 2", garden.plant(p)!!.name)
+        assertEquals(20.0 to 30.0, widths(p))
+        assertEquals(listOf<Pair<String, Double?>>("2026-06-30" to 30.0), sizes(p))
+    }
+
+    @Test
+    fun aGrowthAnswerDuringARepotIsKeptWhole() = runTest {
+        val p = stored()
+        withGrowthMeanwhile(p) { garden.repotted(p) }
+        assertEquals("2026-06-30", garden.plant(p)!!.lastRepotOn)
+    }
+
+    @Test
+    fun aGrowthAnswerWhileARepotIsDeletedIsKeptWhole() = runTest {
+        val p = stored()
+        garden.repotted(p)
+        val repot = garden.events(p).first().single().id
+        withGrowthMeanwhile(p) { garden.deleteEvent(repot) }
+        assertEquals(null, garden.plant(p)!!.lastRepotOn)
     }
 
     @Test

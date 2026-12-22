@@ -142,6 +142,8 @@
     <string name="history_repotted">%1$s: repotted</string>
     <string name="history_fed">%1$s: fed</string>
     <string name="history_snoozed">%1$s: snoozed</string>
+    <!-- History line. %1$s is the date, %2$s how wide the plant was from that day, e.g. 45 or 40.5. -->
+    <string name="history_sized">%1$s: %2$s cm wide</string>
 
     <!-- Bringing an outdoor plant inside for a while, e.g. for a cold spell, and taking it back out. -->
     <!-- Button on an outdoor plant's screen; a tap shows one button per indoor place. -->

@@ -6,6 +6,7 @@ import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
+import androidx.compose.ui.test.junit4.StateRestorationTester
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -14,6 +15,9 @@ import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import com.kostavukicevic.plants.R
 import com.kostavukicevic.plants.data.PlantEntity
+import com.kostavukicevic.plants.ui.WizardTest.Companion.FIXTURE_DB
+import com.kostavukicevic.plants.ui.theme.OvergrownTheme
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -56,6 +60,45 @@ class WizardEditTest : WizardTestSupport() {
         compose.onNode(hasSetTextAction() and hasText(s(R.string.wizard_pot_width))).assert(hasText("12.34"))
         saveAndWait()
         assertEquals(before, runBlocking { g.garden.plant(id) })
+    }
+
+    /** The start width, the current one and what the growth answers say, oldest first. */
+    private fun widths(id: Long) = runBlocking {
+        val p = g.garden.plant(id)!!
+        Triple(p.startWidthCm, p.canopyWidthCm, g.garden.events(id).first().reversed().map { it.widthCm })
+    }
+
+    @Test
+    fun aGrowthAnswerStoredWhileTheFormIsOpenSurvivesAnUntouchedWidth() {
+        val id = stored(oldFormPlant)
+        startEditing(id, "Old form plant")
+        runBlocking { g.garden.sized(id, 50.0) }
+        saveAndWait()
+        assertEquals(Triple(12.35, 50.0, listOf(50.0)), widths(id))
+    }
+
+    @Test
+    fun anUntouchedWidthIsStillUntouchedAfterTheFormIsRestored() {
+        val id = stored(oldFormPlant)
+        val tester = StateRestorationTester(compose)
+        tester.setContent { OvergrownTheme { AddPlantWizard(id, onDone = { done = true }, careDb = FIXTURE_DB) } }
+        compose.waitUntil(5_000) { compose.onAllNodes(hasSetTextAction() and hasText("Old form plant")).fetchSemanticsNodes().isNotEmpty() }
+        runBlocking { g.garden.sized(id, 50.0) }
+        tester.emulateSavedInstanceStateRestore()
+        saveAndWait()
+        assertEquals(Triple(12.35, 50.0, listOf(50.0)), widths(id))
+    }
+
+    @Test
+    fun aTypedWidthCorrectsAGrowthAnswerStoredWhileTheFormIsOpen() {
+        val id = stored(oldFormPlant)
+        startEditing(id, "Old form plant")
+        press(R.string.wizard_next_where)
+        press(R.string.wizard_next_pot)
+        field(R.string.wizard_plant_width).performTextReplacement("45")
+        runBlocking { g.garden.sized(id, 50.0) }
+        saveAndWait()
+        assertEquals(Triple(12.35, 45.0, listOf(45.0)), widths(id))
     }
 
     @Test

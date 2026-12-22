@@ -322,6 +322,8 @@ internal class WizardState(acquiredOn: String) : PlaceLocation {
     var drainage by mutableStateOf(true)
     var nursery by mutableStateOf(false)
     var canopy by mutableStateOf("")
+    /** The plant's width as loaded for an edit. Left as it is, the save keeps whatever width is stored by then (D172). */
+    var storedCanopy by mutableStateOf<String?>(null)
     var volumeOverride by mutableStateOf("")
     var potAdvanced by mutableStateOf(false)
     var acquiredOn by mutableStateOf(acquiredOn)
@@ -450,7 +452,7 @@ internal class WizardState(acquiredOn: String) : PlaceLocation {
                 arrayListOf<Any?>(
                     s.step, s.loaded, s.showErrors, s.name, s.speciesSlug, s.speciesLabel, s.archetype, s.look?.ordinal, s.lookGroupOutdoor,
                     s.outdoor, s.placeId, s.newPlace, s.placeName, s.cityQuery, s.cityPicked, s.lat, s.lon, s.placeAdvanced,
-                    s.potWidth, s.storedPotWidth, s.potHeight, s.shape, s.material, s.drainage, s.nursery, s.canopy, s.volumeOverride, s.potAdvanced, s.acquiredOn,
+                    s.potWidth, s.storedPotWidth, s.potHeight, s.shape, s.material, s.drainage, s.nursery, s.canopy, s.storedCanopy, s.volumeOverride, s.potAdvanced, s.acquiredOn,
                     s.rain, s.wind, s.light, s.warmth, s.dryAir, s.savedPlantId, s.heightBeforeClear, s.lightSeen,
                     s.facing, s.lightChecked,
                 )
@@ -467,7 +469,7 @@ internal class WizardState(acquiredOn: String) : PlaceLocation {
                     outdoor = v.next() as Boolean?; placeId = v.next() as Long?; newPlace = bool(); placeName = str(); cityQuery = str()
                     cityPicked = strOrNull(); lat = str(); lon = str(); placeAdvanced = bool()
                     potWidth = str(); storedPotWidth = strOrNull(); potHeight = str(); shape = strOrNull(); material = str(); drainage = bool(); nursery = bool(); canopy = str()
-                    volumeOverride = str(); potAdvanced = bool(); acquiredOn = str()
+                    storedCanopy = strOrNull(); volumeOverride = str(); potAdvanced = bool(); acquiredOn = str()
                     rain = str(); wind = str(); light = str(); warmth = str(); dryAir = bool(); savedPlantId = v.next() as Long?
                     heightBeforeClear = v.next() as Double?
                     lightSeen = bool()
@@ -516,7 +518,7 @@ fun AddPlantWizard(plantId: Long?, onDone: () -> Unit, careDb: CareDb? = remembe
         if (place != null) { st.outdoor = place.outdoor; st.pickPlace(place, p.lightClass) }
         st.facing = p.windowFacing
         st.material = p.potMaterial; st.drainage = p.drainageHoles; st.nursery = p.inNurseryPot
-        st.canopy = plain(p.canopyWidthCm); st.acquiredOn = p.acquiredOn
+        st.canopy = plain(p.canopyWidthCm); st.storedCanopy = st.canopy; st.acquiredOn = p.acquiredOn
         val (w, h, litres) = storedPot(p)
         // A stored height that is not the shape's was typed, so no shape is selected.
         st.shape = p.potShape.takeIf { h.isEmpty() }
@@ -645,11 +647,10 @@ private suspend fun savePlantAndPlace(g: Graph, st: WizardState, plantId: Long?,
     }
     // A typed height is stored with the shape nearest it, as every plant has a shape.
     val shape = st.shape ?: nearestShape(st.potHeightValue(), potWidth)
-    val canopyKept = stored != null && st.canopy == plain(stored.canopyWidthCm)
     st.savedPlantId = g.garden.savePlant(
         base.copy(
             name = st.name.trim(), placeId = placeId, speciesSlug = st.speciesSlug, archetypeId = st.archetype,
-            canopyWidthCm = if (canopyKept) base.canopyWidthCm else canopy,
+            canopyWidthCm = canopy,
             potVolumeL = if (potKept) base.potVolumeL else volume,
             potHeightCm = if (potKept) base.potHeightCm else st.potHeightValue() ?: (potWidth * heightToWidth(shape)),
             potWidthCm = if (potKept) base.potWidthCm else potWidth,
@@ -663,7 +664,10 @@ private suspend fun savePlantAndPlace(g: Graph, st: WizardState, plantId: Long?,
             windowFacing = if (outdoor) base.windowFacing else st.facing,
         ),
         confirmedLight = !outdoor && st.lightChecked,
+        keepWidth = st.canopy == st.storedCanopy,
     )
+    // Stored now, so if a later step fails and Save is tried again, only another change counts as typed.
+    st.storedCanopy = st.canopy
     return creating && outdoor
 }
 
