@@ -34,6 +34,7 @@ import com.kostavukicevic.plants.data.PlaceEntity
 import com.kostavukicevic.plants.data.PlantEntity
 import com.kostavukicevic.plants.data.WeatherDayEntity
 import com.kostavukicevic.plants.ui.theme.OvergrownTheme
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.DatePeriod
@@ -47,8 +48,8 @@ import org.junit.Test
 import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
-import java.util.Collections
 import java.util.TimeZone
+import kotlin.coroutines.Continuation
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 
@@ -191,22 +192,23 @@ class BringInTest {
     @Test
     fun aWidthStoredWhileThePlantIsPutInsideIsKept() {
         val (g, id, _) = boris("Hall")
-        // What the screen asks of the database after the move, up to the width and after it.
-        var moved = false
+        // The screen's save, one coroutine: what else reads the database meanwhile is not looked at.
+        var save: Job? = null
         var statusRead = false
-        val after = Collections.synchronizedList(mutableListOf<String>())
         var grown = false
         interceptDao(g) { method, args, real ->
-            if (grown) after += method.name
-            if (method.name == "insertEvent") moved = true
-            if (method.name == "plant" && statusRead && !grown) {
+            val job = (args.lastOrNull() as? Continuation<*>)?.context?.get(Job)
+            if (method.name == "insertEvent") save = job
+            if (method.name == "plant" && statusRead && job == save && !grown) {
                 // The first read of the plant after the move's own look at the alerts, which ends with the climatology.
+                // The width is stored before the screen gets what it read, which has a name to know it by.
                 grown = true
                 runBlocking {
-                    real.plant(id).also { real.insertSized(EventEntity(plantId = id, date = g.garden.today().toString(), type = "SIZED", widthCm = 30.0)) }
+                    real.plant(id)!!.copy(name = "Read before the width")
+                        .also { real.insertSized(EventEntity(plantId = id, date = g.garden.today().toString(), type = "SIZED", widthCm = 30.0)) }
                 }
             } else {
-                if (method.name == "climatology" && moved) statusRead = true
+                if (method.name == "climatology" && save != null && job == save) statusRead = true
                 callReal(method, args, real)
             }
         }
@@ -221,8 +223,8 @@ class BringInTest {
         assertEquals(LightClass.MEDIUM.name, plant.lightClass)
         assertEquals(30.0, plant.canopyWidthCm, 0.0)
         assertEquals(listOf(30.0), runBlocking { g.dao.events(id) }.filter { it.type == "SIZED" }.map { it.widthCm })
-        // The width landed right before the save, which reads the plant again and writes it.
-        assertEquals(listOf("plant", "upsertPlant"), after.take(2))
+        // The width landed between the screen's read and its save: what is stored was made from that read.
+        assertEquals("Read before the width", plant.name)
     }
 
     @Test
