@@ -138,7 +138,7 @@ class BringInTest {
         compose.onNode(hasText(s(R.string.wizard_light_medium)) and isSelected()).assertExists()
         assertNull(runBlocking { g.garden.status(id) }!!.inside)
         compose.onNodeWithText(s(R.string.spot_put_here)).performScrollTo().performClick()
-        compose.waitUntilRead { g.garden.status(id)?.inside?.name == "Kitchen" }
+        compose.waitUntilRead { g.garden.status(id)?.inside?.name == "Kitchen" && g.garden.plant(id)?.lightClass != null }
         assertEquals(listOf("BROUGHT_IN"), moves(g, id))
         assertEquals(LightClass.MEDIUM.name, runBlocking { g.garden.plant(id) }!!.lightClass)
         backOnToday()
@@ -157,7 +157,7 @@ class BringInTest {
         compose.onNode(hasText(s(R.string.wizard_light_low)) and isSelected()).assertExists()
         compose.onNodeWithText(s(R.string.wizard_light_high)).performScrollTo().performClick()
         compose.onNodeWithText(s(R.string.spot_put_here)).performScrollTo().performClick()
-        compose.waitUntilRead { g.garden.status(id)?.inside?.name == "Hall" }
+        compose.waitUntilRead { g.garden.status(id)?.inside?.name == "Hall" && g.garden.plant(id)?.lightClass != null }
         assertEquals(LightClass.HIGH.name, runBlocking { g.garden.plant(id) }!!.lightClass)
         assertEquals(LightClass.HIGH, (runBlocking { g.garden.status(id) }!!.engine.place as Place.Indoor).lightClass)
         // The spot's own light is left as it was.
@@ -176,7 +176,7 @@ class BringInTest {
         compose.onNode(hasText(s(R.string.window_not_sure)) and isSelected()).performScrollTo().assertExists()
         compose.onNodeWithText(s(R.string.window_south)).performScrollTo().performClick()
         compose.onNodeWithText(s(R.string.spot_put_here)).performScrollTo().performClick()
-        compose.waitUntilRead { g.garden.status(id)?.inside?.name == "Hall" }
+        compose.waitUntilRead { g.garden.status(id)?.inside?.name == "Hall" && g.garden.plant(id)?.lightClass != null }
         val plant = runBlocking { g.garden.plant(id) }!!
         assertEquals("SOUTH", plant.windowFacing)
         assertEquals(g.garden.today().toString(), plant.lightSetOn)
@@ -214,7 +214,7 @@ class BringInTest {
         compose.onNodeWithText(s(R.string.warmth_cold_room)).performScrollTo().performClick()
         compose.onNodeWithText(s(R.string.wizard_light_low)).performScrollTo().performClick()
         compose.onNodeWithText(s(R.string.spot_put_here)).performScrollTo().performClick()
-        compose.waitUntilRead { g.garden.status(id)?.inside != null }
+        compose.waitUntilRead { g.garden.status(id)?.inside != null && g.garden.plant(id)?.lightClass != null }
         val spot = runBlocking { g.garden.status(id) }!!.inside!!
         assertEquals(s(R.string.new_spot_name), spot.name)
         assertEquals(false, spot.outdoor)
@@ -233,7 +233,7 @@ class BringInTest {
         waitForChooser("Boris")
         compose.onNodeWithText(s(R.string.spot_new)).performClick()
         compose.onNodeWithText(s(R.string.spot_put_here)).performScrollTo().performClick()
-        compose.waitUntilRead { g.garden.status(id)?.inside != null }
+        compose.waitUntilRead { g.garden.status(id)?.inside != null && g.garden.plant(id)?.lightClass != null }
         val spot = runBlocking { g.garden.status(id) }!!.inside!!
         assertEquals(Warmth.WARM.name, spot.warmth)
         assertEquals(LightClass.MEDIUM.name, runBlocking { g.garden.plant(id) }!!.lightClass)
