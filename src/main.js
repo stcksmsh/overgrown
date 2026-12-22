@@ -156,7 +156,7 @@ const SIM = [
 ];
 const max = 110;
 document.getElementById("chart").innerHTML = `
-  <div class="legend"><span><i class="k-engine"></i>Overgrown engine</span><span><i class="k-base"></i>Fixed-interval baseline</span></div>
+  <div class="legend"><span><i class="k-engine"></i>overgrown engine</span><span><i class="k-base"></i>Fixed-interval baseline</span></div>
   ${SIM.map((r) => `<div class="row"><span class="place">${r.place}</span>
     <span class="bars">
       <span class="b engine" style="width:${(r.engine / max) * 100}%"><em>${r.engine}</em></span>

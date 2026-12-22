@@ -180,7 +180,7 @@ code { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; }
 @media (max-width: 920px) {
   .hero { grid-template-columns: 1fr; padding-top: 40px; }
   .phone { justify-self: center; }
-  .demo, .cols2 { grid-template-columns: 1fr; }
+  .demo, .cols2 { grid-template-columns: minmax(0, 1fr); }
   .cols3 { grid-template-columns: 1fr; }
   .facts { grid-template-columns: 1fr 1fr; }
 }
