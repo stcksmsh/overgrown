@@ -159,13 +159,13 @@ internal fun BorisPose(@DrawableRes id: Int, modifier: Modifier = Modifier) {
 }
 
 /**
- * The plain-voice mark: the app's own icon, a drop over a leaf on moss, drawn round. Not Boris. Decorative, as the
- * line beside it says everything.
+ * The plain-voice mark: a drop over a leaf on moss, drawn round. Not the launcher icon, which is Boris (D175).
+ * Decorative, as the line beside it says everything.
  */
 @Composable
 internal fun AppMark() {
     Box(Modifier.fillMaxSize().testTag(APP_MARK_TAG).clip(CircleShape).background(StateBlock.Moss.fill)) {
-        Image(painterResource(R.drawable.ic_launcher_foreground), contentDescription = null, Modifier.fillMaxSize())
+        Image(painterResource(R.drawable.mark_plain), contentDescription = null, Modifier.fillMaxSize())
     }
 }
 
