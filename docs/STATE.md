@@ -4,7 +4,7 @@ Handover for the next coordinator. Read this, then run `nonslop status` in BOTH 
 
 ## Repositories and process
 
-- `stcksmsh/overgrown` (public, GPL-3.0-only): app, engine, weather, storage. Local `/secondary/Programming/Github/Overgrown` (detached HEAD: build in worktrees from origin/main). Submodule `overgrown-data` pinned at 7b10e9c (#255).
+- `stcksmsh/overgrown` (public, GPL-3.0-only): app, engine, weather, storage. Local `/secondary/Programming/Github/Overgrown` (detached HEAD: build in worktrees from origin/main). Submodule `overgrown-data` pinned at 4a6634b (#264).
 - `stcksmsh/overgrown-data` (private, AGPL-3.0-only): reviewed archetypes, species and name rows. Toxicity is never delegated (data D14): only the owner approves a value other than unknown. Skills `.claude/skills/next-entry` and `.claude/skills/data-review`. The owner merges data PRs in the browser ("Create a merge commit").
 - CI runs on pushes to main, `v*` tags and manual dispatch only (D50). PRs have no CI: the local full test command is the PR gate (`allow_no_ci = true`).
 - Merging app PRs: the coordinator merges after `nonslop slice verify` passes at the head, a fresh review (clean or minor) is recorded at that head, the branch contains main, and a full build of the head passed. Read the test-result XML in the builder's worktree as evidence.
@@ -19,7 +19,7 @@ Handover for the next coordinator. Read this, then run `nonslop status` in BOTH 
 
 ## Done (this round)
 
-The PRs merged up to #262 and DECISIONS (D107-D168) hold the details; #174 (parked) and #202 (strip attribution, workflow file, waits on the owner) are still open. 21 Dec: #251 and #254 Back home (D164), #253 one weighing form (D165), #255 owner-approved pet toxicity (D166). 22 Dec: #257 no return notification after "I'm back" (D164 point 7), #258 engine inputs that nothing read are gone (D167), #259 dialogs tested and fixed at real 2.0x text (D168), #260 small fixes (light kept on a refused move, edit-entry shows a quick "Dry", time picker in ink), #262 a winter soil check says "May be dry by now". Beta APK 87b36fa sent to the owner.
+The PRs merged up to #264 and DECISIONS (D107-D169) hold the details; #174 (parked) is still open. 21 Dec: #251 and #254 Back home (D164), #253 one weighing form (D165), #255 owner-approved pet toxicity (D166). 22 Dec: #257 no return notification after "I'm back" (D164 point 7), #258 engine inputs that nothing read are gone (D167), #259 dialogs tested and fixed at real 2.0x text (D168), #260 small fixes (light kept on a refused move, edit-entry shows a quick "Dry", time picker in ink), #262 a winter soil check says "May be dry by now", #202 strip-attribution workflow, #263 the alert line cannot read as a date and the "Other / not sure" label sits at the bottom (D169), #264 data pin 4a6634b with 15 more plant names. Beta APK 38fee16 sent to the owner.
 
 ## Translations
 
@@ -37,21 +37,20 @@ The PRs merged up to #262 and DECISIONS (D107-D168) hold the details; #174 (park
 Owner 20 and 21 Dec: work autonomously as long as possible; app fully polished; only engine-tuning data points left missing. Done since: all Boris poses and wiring (#223, #226-#228, #233), polish audit (#238-#245), seasonal light (#212, #217), spring learning (#220, #221), pot capacity (#218), away and Back home (#210, #225, #251). Details are in the PRs and D134-D165. 
 
 - Engine learning: a generic "Dry" before the first watering pushes K too far; one BONE_DRY finger answer empties the estimate although the finger feels only the top of the pot; "OK" at bone dry; wet-pot use rate (#174); the small-pot dry-fraction gap (EVENLY_MOIST dry point); the cold-side warmth slope is a PRIOR. Idea from the owner (18 Dec): a per-plant safe margin in days of slack, not a fixed k. Candidate, only if the owner's next measurements support it: BONE_DRY covers 0.75-1.0 of the bucket (USDA-NRCS feel guide), with a rule that stays quiet until due, after an engine-sim run; it amends D82.
-- WFO matching returned 403 on 21 and 22 Dec, so new name rows are blocked. Heather has a name row but no species entry, for lack of a second care publisher (data D25). The archetype itself is reachable through the "Hosta or daylily" look (#235). Retry; never fill ids from memory.
-- V1 species coverage (D116): research done 22 Dec, `.claude/tmp/c36/coverage/REPORT.md` (laptop). Popularity estimates, not ownership: about 22 % covered by a reviewed species, 69 % by any name row; 15 more name rows reach about 84 %, 3 bulb entries more about 85 %. Recommended to the owner: the 15 rows (avocado, daisy, English ivy, Japanese maple, wisteria, viola, peony, primrose, plumeria, pomegranate, yucca, kumquat, pak choi, clematis, campanula), bulbs after V1 as D116 says. Needs the owner's answer, then WFO.
-- Small minors, all harmless: the wizard still asks how much light "the spot" gets, though the light is the plant's own (D136); a refused move from "New spot" leaves the new empty spot stored; the "Later…" chip stays tappable; `stripFrost` derives its word from the event string; old history answers show in the words of the plant's current watering strategy.
+- WFO's matching service refuses Claude (403, robots.txt disallows ClaudeBot): never query it. The same list is a CC0 release on Zenodo (record 25488478, 2026-12), unpacked in `.claude/tmp/c36/wfo/` (laptop). Heather has a name row but no species entry, for lack of a second care publisher (data D25). The archetype itself is reachable through the "Hosta or daylily" look (#235). Never fill ids from memory.
+- V1 species coverage (D116): research done 22 Dec, `.claude/tmp/c36/coverage/REPORT.md` (laptop). Popularity estimates, not ownership: about 22 % covered by a reviewed species, 69 % by any name row; 15 more name rows reach about 84 %, 3 bulb entries more about 85 %. Owner 22 Dec: add the 15 name rows (avocado, daisy, English ivy, Japanese maple, wisteria, viola, peony, primrose, plumeria, pomegranate, yucca, kumquat, pak choi, clematis, campanula), bulbs after V1 as D116 says. Rows MERGED in data #41 (4a6634b, data D28); pinned in the app by #264. Bulbs are still to do after V1. Kumquat has an English name only (no allowed source for the German and Serbian ones).
+- Small minors, all harmless: no test holds that "daisy" and "ivy" keep the plants they found before #264 (checked by hand, they do); the wizard still asks how much light "the spot" gets, though the light is the plant's own (D136); a refused move from "New spot" leaves the new empty spot stored; the "Later…" chip stays tappable; `stripFrost` derives its word from the event string; old history answers show in the words of the plant's current watering strategy.
 - Growth prompt is a 1.0 item (D115). "Send feedback" waits on the owner's contact address. Website animation v2 is live; the `claude/website-*` branches have no PR on purpose.
 
 The owner's order (D114, D116). Each PR: laptop build (re-record goldens via the `laptop-record` label), fresh review, then merge.
 
-3. Data: ten of the eleven D114 species and the hardy perennial archetype shipped (#234, #235); heather is open. Then the coverage rows above.
+3. Data: ten of the eleven D114 species and the hardy perennial archetype shipped (#234, #235); heather is open. The coverage rows above are in.
 4. Launch: Play closed test, then Play and F-Droid production (planner item 8, D114, D115).
 5. Evenly-moist indoor use: a fern-type pot is under-predicted about 3x when wet; wait for more weighings.
-6. The old items. Data docs: D20 rosemary -3.8 stays; D17/PIPELINE WFO-synonym tie, P171 genus names. outdoor-hardy-flowering-shrub min_temp_c still null. Pelargonium 55 F line is generic (data D22). Polish backlog `.claude/tmp/c26/backlog-open.md`. Owner report 4: a walk-through of add-plant and the daily check-in with captures.
+6. The old items. Data docs: D20 rosemary -3.8 stays; D17/PIPELINE WFO-synonym tie, P171 genus names. outdoor-hardy-flowering-shrub min_temp_c still null. Pelargonium 55 F line is generic (data D22). Polish backlog `.claude/tmp/c26/backlog-open.md`. Owner report 4: the walk-through of add-plant and the daily check-in goldens was done 22 Dec, nothing broken.
 
 ## Waiting on the owner
 
-- Coverage cut line for V1 (see Next). PR #202 (strip attribution, workflow file).
 - `nonslop clean --apply` can't remove worktrees holding the submodule: needs nonslop support.
 - Owner tasks from the planner: the calibration measurements agreed with the owner (list kept privately).
 - Optional CI changes (PR #63 body snippet; archetypeReport in the report step). Before release: trademark, lawyer, developer verification, signing key, contact address, privacy policy, Open-Meteo letter, repo visibility. Re-enable PR CI before the first beta to others.
