@@ -26,6 +26,7 @@ import com.kostavukicevic.plants.R
 import com.kostavukicevic.plants.Screen
 import com.kostavukicevic.plants.Texts
 import com.kostavukicevic.plants.data.AlertEvent
+import com.kostavukicevic.plants.data.EventEntity
 import com.kostavukicevic.plants.data.EventNight
 import com.kostavukicevic.plants.engine.AlertType
 import kotlinx.datetime.LocalDate
@@ -46,6 +47,7 @@ import org.junit.Test
 import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import java.util.Collections
 import java.util.TimeZone
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
@@ -183,6 +185,43 @@ class BringInTest {
         assertTrue(plant.lightSetOn != added)
         val place = runBlocking { g.garden.status(id) }!!.engine.place as Place.Indoor
         assertEquals(WindowFacing.SOUTH, place.windowFacing)
+    }
+
+    /** D173: a width stored between this screen's read of the plant and its save stays. */
+    @Test
+    fun aWidthStoredWhileThePlantIsPutInsideIsKept() {
+        val (g, id, _) = boris("Hall")
+        // What the screen asks of the database after the move, up to the width and after it.
+        var moved = false
+        var statusRead = false
+        val after = Collections.synchronizedList(mutableListOf<String>())
+        var grown = false
+        interceptDao(g) { method, args, real ->
+            if (grown) after += method.name
+            if (method.name == "insertEvent") moved = true
+            if (method.name == "plant" && statusRead && !grown) {
+                // The first read of the plant after the move's own look at the alerts, which ends with the climatology.
+                grown = true
+                runBlocking {
+                    real.plant(id).also { real.insertSized(EventEntity(plantId = id, date = g.garden.today().toString(), type = "SIZED", widthCm = 30.0)) }
+                }
+            } else {
+                if (method.name == "climatology" && moved) statusRead = true
+                callReal(method, args, real)
+            }
+        }
+        compose.setContent { OvergrownTheme { App(null, openAlert = Screen.BringIn(listOf(id))) } }
+        waitForChooser("Boris")
+        compose.onNodeWithText("Hall").performClick()
+        compose.onNodeWithText(s(R.string.spot_put_here)).performScrollTo().performClick()
+        // Past the interception, so that these reads are not taken for the screen's.
+        compose.waitUntilRead { g.dao.plant(id)?.lightClass != null }
+        val plant = runBlocking { g.dao.plant(id) }!!
+        assertEquals(LightClass.MEDIUM.name, plant.lightClass)
+        assertEquals(30.0, plant.canopyWidthCm, 0.0)
+        assertEquals(listOf(30.0), runBlocking { g.dao.events(id) }.filter { it.type == "SIZED" }.map { it.widthCm })
+        // The width landed right before the save, which reads the plant again and writes it.
+        assertEquals(listOf("plant", "upsertPlant"), after.take(2))
     }
 
     @Test
