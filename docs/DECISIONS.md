@@ -1617,3 +1617,14 @@ The five phone pictures for the stores were copies of goldens, taken once, and s
 4. **The soil check has a picture of its own,** the second. The question sets the app apart, and Boris with his water card, a whole soil card and a row of tiles are higher than one screen.
 5. **The weather credit is on picture 4.** On Today it stands under the tiles, too far down to share a screen with the frost alert, so picture 3 ends above it.
 6. **Animations are off,** as on a phone with animations removed, so Boris stands still and the same bytes come out each time.
+
+## D175. Boris is the launcher icon
+
+The owner's choice, from a sheet of sketches: Boris takes the place of the drop and leaf.
+
+1. **Upper half.** Cropped to his upper half he is recognisable at 48 dp. Whole, his face is too small there.
+2. **Pale green ground, `#DDE8D8`, the app's moss tint.** He stands out most against it of the three grounds tried: contrast 3.9, against 3.3 on sky and 2.7 on marigold. It is also the app's quiet green, while marigold means "the app has a question" and sky means "needs water".
+3. **The same Boris.** `ic_launcher_foreground.xml` holds the paths of `boris_front.xml` unchanged, placed and scaled by one group, without the shadow beside the pot; a test compares them. In the sketch a round mask cut the bent tip, so he stands lower and is slightly larger (90 dp high, not 84). The tip and both eyes are now inside the 66 dp circle that no mask cuts, the lower leaves run out of it, and the pot runs off the canvas, so no gap shows under him when a launcher moves the layers.
+4. **Themed icons get their own layer,** `ic_launcher_monochrome.xml`: his outline as one flat shape with the eyes cut out, because one colour over all his paths would leave him without a face.
+5. **The plain voice keeps the drop and leaf,** now in `mark_plain.xml`, because that voice never shows Boris. The icon is one for both voices.
+6. **The store's `icon.png` is made by a test.** `LauncherIconTest` draws the 72 dp a launcher shows, square and without alpha at 512 x 512, and compares the file with it. `-Proborazzi.record=true` writes it again.

@@ -62,7 +62,7 @@ class BorisPoseTest {
 
     @Test
     fun aPoseWithoutPivotsFallsBackToTheFrontPose() {
-        assertEquals(R.drawable.boris_front, drawablePose(R.drawable.ic_launcher_foreground))
+        assertEquals(R.drawable.boris_front, drawablePose(R.drawable.mark_plain))
         assertEquals(R.drawable.boris_cold, drawablePose(R.drawable.boris_cold))
     }
 }
