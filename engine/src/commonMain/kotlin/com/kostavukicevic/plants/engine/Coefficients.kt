@@ -310,8 +310,9 @@ object Coefficients {
     // ---- Winter and alert rules ---------------------------------------------------------
 
     /**
-     * PRIOR: never "water now" when the coming night's minimum is at or below this.
-     * Lower than [FROST_ALERT_C] on purpose: this only keeps freshly wetted soil from freezing tonight (D167).
+     * PRIOR: never "water now" when the coming night's minimum is at or below this; in winter mode no soil check
+     * either, since its answer can lead to watering.
+     * Lower than [FROST_ALERT_C] on purpose: this keeps freshly wetted soil from freezing tonight (D167).
      */
     const val FROST_HOLD_MIN_C = 1.0
 
