@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!-- The growth card on Today: asks every few weeks in season whether a plant has grown, and how wide it is now. -->
+<resources>
+    <!-- Translators: the card's title. %1$s is the plant's name, e.g. "Boris". -->
+    <string name="growth_title">Has %1$s grown?</string>
+    <!-- Translators: under the title. %1$s is a number of centimetres, e.g. "40" or "7.5". -->
+    <string name="growth_last_width">Last width: %1$s\u00A0cm.</string>
+
+    <!-- Translators: the answers, on buttons beside each other: keep them short. -->
+    <string name="growth_same_size">Same size</string>
+    <string name="growth_has_grown">It has grown</string>
+    <string name="growth_little_wider">A little wider</string>
+    <string name="growth_lot_wider">A lot wider</string>
+    <!-- Translators: a very short "Same size", over the last width on a narrow button. -->
+    <string name="growth_same">Same</string>
+    <!-- Translators: a width on a button, alone or under one of the answers above. %1$s is a number of centimetres. -->
+    <string name="growth_width">%1$s\u00A0cm</string>
+    <!-- Translators: read by TalkBack on a button that shows only a width. -->
+    <string name="growth_width_spoken">%1$s\u00A0cm wide</string>
+    <!-- Translators: read by TalkBack on the button with the last width: the plant is still this wide. -->
+    <string name="growth_same_spoken">Same size, %1$s\u00A0cm wide</string>
+
+    <!-- Translators: opens a number field for a width that is not on a button, also a narrower one. -->
+    <string name="growth_other_width">Other width</string>
+    <!-- Translators: the label of that number field. -->
+    <string name="growth_width_now">Width now, cm</string>
+    <!-- Translators: hides the question without an answer. -->
+    <string name="growth_not_now">Not now</string>
+
+    <!-- Translators: the card after an answer, with Undo and "Add a photo" under it. %1$s is a number of centimetres. -->
+    <string name="growth_saved">Saved: %1$s\u00A0cm wide.</string>
+    <string name="growth_add_photo">Add a photo</string>
+</resources>
