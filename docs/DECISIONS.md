@@ -1605,3 +1605,14 @@ The growth check of D115, with the card of D172 on the width history of D171. Th
 8. **"Not now" is a setting on the phone,** by plant, not an event: it says nothing about the plant. It is not exported, and an import clears it, because the ids then name other plants.
 9. **"Brought inside" keeps the stored width.** Its screen saves the plant too, and passes `keepWidth` (D172 point 2), so it cannot undo a growth answer.
 10. **The card moves nothing under a finger.** Today is first drawn with the card in its place, and waits at most one second for the card's read, so a slow one cannot keep the page empty. After that second Today is drawn without the card, and the late card then moves the tiles down. After a tap on a width the question stays, taking no other answer, until the saved line takes its place in one step. Only a screen made again during the store, as when the phone is turned, forgets the tap: its question takes an answer until the reload, and a second tap stores a second width.
+
+## D174. The store pictures are recorded by a test
+
+The five phone pictures for the stores were copies of goldens, taken once, and showed an app that no longer exists. `StoreScreenshotTest` now records seven of the current app.
+
+1. **One copy.** The test writes and compares `fastlane/metadata/android/en-US/images/phoneScreenshots/1.png` to `7.png` directly, with no golden beside them. Reason: a second copy could be up to date while the store's one is not. A change to a screen shown here fails the test until the pictures are recorded again with `-Proborazzi.record=true`, and whoever records them looks at them. The folder is an input of the app's test tasks, so a change to a picture alone runs the test too.
+2. **What they are.** One phone screen of 360 x 720 dp at 3x (1080 x 2160 px), light theme, 1.0x text, English, Boris's voice. No device frame, no caption, no drawn status bar: a visitor sees what the app shows. The plants and places are made up, with names a visitor knows.
+3. **Which screens, best first.** Today with Boris, a water card and tiles; Today with Boris and a soil check; Today with a frost alert for two outdoor plants; a plant's page that has learned, with the water left, the ten-day strip and the weather credit; adding a plant, the search results; adding a plant, the pot; Today with the growth card.
+4. **The soil check has a picture of its own,** the second. The question sets the app apart, and Boris with his water card, a whole soil card and a row of tiles are higher than one screen.
+5. **The weather credit is on picture 4.** On Today it stands under the tiles, too far down to share a screen with the frost alert, so picture 3 ends above it.
+6. **Animations are off,** as on a phone with animations removed, so Boris stands still and the same bytes come out each time.
