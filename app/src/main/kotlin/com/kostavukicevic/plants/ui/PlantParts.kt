@@ -481,7 +481,8 @@ fun HistoryRow(line: String, onEdit: () -> Unit, onDelete: () -> Unit, selected:
 
 /**
  * Changes an entry's date with Day before / Day after, and its answer (check-in) or drained flag
- * (watering). [error] is shown under the fields; the caller refuses a future date.
+ * (watering). The answers are the plant screen's four, and the quick "Dry" of Today and the notifications for an entry
+ * stored with it. [error] is shown under the fields; the caller refuses a future date.
  */
 @Composable
 fun EditEntryDialog(event: EventEntity, error: String?, onDismiss: () -> Unit, onSave: (EventEntity) -> Unit, strategy: WaterStrategy) {
@@ -512,10 +513,10 @@ fun EditEntryDialog(event: EventEntity, error: String?, onDismiss: () -> Unit, o
                     OutlineButton(stringResource(R.string.plant_day_after)) { date = date.plus(DatePeriod(days = 1)) }
                 }
                 when (event.type) {
-                    // One answer of four: each says it is a radio button and whether it is the chosen one. The chosen one
+                    // One answer of these: each says it is a radio button and whether it is the chosen one. The chosen one
                     // also has a check mark: its moss fill is under 3:1 on the dialog's surface in dark (ContrastTest).
                     "CHECK_IN" -> FlowRow(Modifier.selectableGroup(), horizontalArrangement = Arrangement.spacedBy(Spacing.grid * 2), verticalArrangement = Arrangement.spacedBy(Spacing.grid * 2)) {
-                        for (m in PLANT_ANSWERS) {
+                        for (m in Moisture.entries.filter { it in PLANT_ANSWERS || it.name == event.moisture }) {
                             val label = answerLabel(c, m, strategy)
                             val chosen = Modifier.semantics { role = Role.RadioButton; selected = moisture == m.name }
                             if (moisture == m.name) {
