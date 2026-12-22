@@ -157,6 +157,8 @@ class PlantScreenshotTest(private val dark: Boolean, private val fontScale: Floa
         start(id)
         waitFor(s(R.string.inside_at, "Living room"))
         waitForStrip()
+        // The history, and in it the place's name, which comes from another flow: until then the line has no name.
+        waitFor(s(R.string.history_brought_inside, "24 Nov", "Living room"))
         capture("inside")
     }
 
@@ -241,6 +243,7 @@ class PlantScreenshotTest(private val dark: Boolean, private val fontScale: Floa
         start(id)
         waitFor(s(R.string.cold_glass))
         waitForStrip()
+        waitFor(s(R.string.plant_history_empty))
         capture("cold_glass")
     }
 
@@ -276,6 +279,7 @@ class PlantScreenshotTest(private val dark: Boolean, private val fontScale: Floa
         start(id)
         waitFor(s(R.string.plant_knows_well, "Pothos"))
         waitForStrip()
+        waitFor(s(R.string.plant_week_last))
         capture("learned")
     }
 
@@ -289,6 +293,7 @@ class PlantScreenshotTest(private val dark: Boolean, private val fontScale: Floa
         start(id)
         waitFor(s(R.string.toxicity_disclaimer))
         waitForStrip()
+        waitFor(s(R.string.plant_history_empty))
         capture(name)
     }
 
