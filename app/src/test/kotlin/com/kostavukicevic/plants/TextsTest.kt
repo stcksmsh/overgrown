@@ -10,6 +10,7 @@ import com.kostavukicevic.plants.engine.AlertType
 import com.kostavukicevic.plants.engine.Action
 import com.kostavukicevic.plants.engine.HoldReason
 import com.kostavukicevic.plants.engine.PromptReason
+import com.kostavukicevic.plants.ui.fixture
 import kotlinx.datetime.LocalDate
 import kotlinx.datetime.format
 import kotlinx.datetime.format.DayOfWeekNames
@@ -45,6 +46,14 @@ class TextsTest {
         assertEquals("Water now: about 700 ml", Texts.action(app, water))
         assertEquals("Check the soil", Texts.action(app, check))
         assertEquals("Nothing to do", Texts.action(app, Action.None))
+    }
+
+    /** A winter soil check only knows the pot could be dry; a water prompt says more. */
+    @Test
+    fun aWinterSoilCheckSaysThePotMayBeDry() {
+        fun reason(a: Action) = Texts.reason(app, fixture("Pothos", a))
+        assertEquals("May be dry by now.", reason(Action.CheckSoil(PromptReason.DRY_BY_MODEL)))
+        assertEquals("Should be dry by now.", reason(Action.WaterNow(700, PromptReason.DRY_BY_MODEL)))
     }
 
     /** Every hint ends with a full stop, as the wizard's other hints do (D159). */

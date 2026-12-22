@@ -409,7 +409,8 @@ object Texts {
     fun reason(c: Context, s: PlantStatus): String? {
         val base = when (val a = s.today) {
             is Action.WaterNow -> reasonFor(c, a.reason)
-            is Action.CheckSoil -> reasonFor(c, a.reason)
+            // A winter check comes when the pot could be dry, so it claims less than a water prompt.
+            is Action.CheckSoil -> if (a.reason == PromptReason.DRY_BY_MODEL) c.getString(R.string.reason_may_be_dry) else reasonFor(c, a.reason)
             else -> null
         } ?: return null
         val spell = s.state.daysSinceRain.takeIf { s.place.outdoor && s.inside == null && it >= 3 }?.let { c.resources.getQuantityString(R.plurals.reason_dry_spell, it, it) }
