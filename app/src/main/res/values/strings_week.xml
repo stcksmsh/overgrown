@@ -63,9 +63,11 @@
     <!-- Line over the home screen's top card when a plant's soil needs a check. The card itself says what to check. -->
     <string name="home_ask_check">This one needs a look today.</string>
     <!-- Line over the home screen's top card when a weather alert is the most urgent: what the weather does, then how
-         many plants every alert names, "Frost Wed. 2 plants to protect." The card itself says what to do. -->
+         many plants every alert names, "Frost Wed. Protect 2 plants." The card itself says what to do. A number must not
+         come right after the weather: it ends in a day, and "Wed. 1" reads as a date. "One" is a word for the same
+         reason; if your language uses the "one" form for other numbers too, keep the number (%2$d) in it, further on. -->
     <plurals name="home_ask_alert">
-        <item quantity="one">%1$s %2$d plant to protect.</item>
-        <item quantity="other">%1$s %2$d plants to protect.</item>
+        <item quantity="one">%1$s One plant to protect.</item>
+        <item quantity="other">%1$s Protect %2$d plants.</item>
     </plurals>
 </resources>

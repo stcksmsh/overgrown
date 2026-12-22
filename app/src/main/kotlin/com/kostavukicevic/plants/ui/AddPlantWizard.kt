@@ -14,6 +14,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -816,7 +817,10 @@ private fun PlantStep(st: WizardState, db: CareDb?) {
         labelGap = Spacing.grid * 3,
     ) { st.pickLookGroup(it) }
     TileGrid(Look.entries.filter { if (outdoorLooks) it.outdoor else it.indoor }, columns = 2, minHeight = 122.dp) { l, m ->
-        Tile(stringResource(l.label), st.look == l, { st.pickLook(l) }, m) { color -> l.glyph?.let { Glyph(it, color, null, size = 40.dp) } }
+        Tile(stringResource(l.label), st.look == l, { st.pickLook(l) }, m) { color ->
+            // Without a picture, the mark's room stands in for it, so the label sits at the bottom like the others', clear of the mark.
+            l.glyph?.let { Glyph(it, color, null, size = 40.dp) } ?: Spacer(Modifier.size(CHECK_SIZE))
+        }
     }
     if (st.archetype == null) Text(stringResource(R.string.wizard_general_rules), style = Type.secondary, color = c.muted)
 }

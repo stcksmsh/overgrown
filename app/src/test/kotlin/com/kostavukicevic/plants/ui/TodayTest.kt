@@ -356,11 +356,13 @@ class TodayTest {
             val line = alertSummary(c, one, TODAY, voice)
             assertNotEquals(Texts.eventCard(c, one.single(), TODAY), line)
             assertFalse(line, line.contains(Texts.eventAdvice(c, one.single())))
-            assertTrue(line, line.startsWith("Severe frost Wed. 1 plant to protect."))
             // Several alerts: the first, most urgent one, and every plant they name.
-            assertTrue(alertSummary(c, two, TODAY, voice).startsWith("Severe frost Wed. 2 plants to protect."))
+            val tail = if (voice) " I counted." else ""
+            assertEquals("Severe frost Wed. Protect 2 plants.$tail", alertSummary(c, two, TODAY, voice))
         }
-        assertEquals("Severe frost Wed. 1 plant to protect. Just the one.", alertSummary(c, one, TODAY, boris = true))
+        // No number right after the day: "Wed. 1" reads as a date.
+        assertEquals("Severe frost Wed. One plant to protect.", alertSummary(c, one, TODAY, boris = false))
+        assertEquals("Severe frost Wed. One plant to protect. Just the one.", alertSummary(c, one, TODAY, boris = true))
     }
 
     @Test
