@@ -49,6 +49,7 @@ import com.kostavukicevic.plants.R
 import com.kostavukicevic.plants.Texts
 import com.kostavukicevic.plants.data.EventEntity
 import com.kostavukicevic.plants.data.PlantEntity
+import com.kostavukicevic.plants.engine.Moisture
 import com.kostavukicevic.plants.engine.PromptReason
 import com.kostavukicevic.plants.engine.WaterStrategy
 import com.kostavukicevic.plants.ui.theme.Overgrown
@@ -241,18 +242,18 @@ class LargeTextWindowsTest {
         captureThenReach("delete_photo")
     }
 
-    /** The tallest the edit dialog gets: four answers and an error. */
+    /** The tallest the edit dialog gets: a quick "Dry" beside the four answers, and an error. */
     @Test
     fun editEntry() {
         show {
             EditEntryDialog(
-                EventEntity(plantId = 1, date = "2026-11-23", type = "CHECK_IN", moisture = "DRY"),
+                EventEntity(plantId = 1, date = "2026-11-23", type = "CHECK_IN", moisture = "DRY_OR_BONE_DRY"),
                 error = s(R.string.plant_entry_before_acquired, Texts.date(compose.activity, LocalDate(2026, 11, 23))),
                 onDismiss = {}, onSave = {}, strategy = WaterStrategy.DRY_TOP_PART,
             )
         }
         captureThenReach("edit_entry")
-        for (m in PLANT_ANSWERS) {
+        for (m in Moisture.entries) {
             compose.onNodeWithText(answerLabel(compose.activity, m, WaterStrategy.DRY_TOP_PART)).performScrollTo().assertIsDisplayed()
         }
     }
