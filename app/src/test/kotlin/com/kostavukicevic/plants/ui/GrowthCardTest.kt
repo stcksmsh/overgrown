@@ -4,6 +4,7 @@ package com.kostavukicevic.plants.ui
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Recomposer
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -25,11 +26,13 @@ import com.kostavukicevic.plants.Graph
 import com.kostavukicevic.plants.R
 import com.kostavukicevic.plants.data.AwayPeriod
 import com.kostavukicevic.plants.data.EventEntity
+import com.kostavukicevic.plants.data.GardenDao
 import com.kostavukicevic.plants.data.GardenDb
 import com.kostavukicevic.plants.data.PlantEntity
 import com.kostavukicevic.plants.engine.Action
 import com.kostavukicevic.plants.engine.Moisture
 import com.kostavukicevic.plants.ui.theme.OvergrownTheme
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -47,6 +50,8 @@ import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import java.util.concurrent.CountDownLatch
+import java.util.concurrent.atomic.AtomicInteger
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 
@@ -210,6 +215,52 @@ class GrowthOnTodayTest {
         assertThrows(ComposeTimeoutException::class.java) { waitFor(question(name), 2_000) }
     }
 
+    /** Draws Today one frame at a time and runs [check] on each, until [done] holds. */
+    private fun eachFrame(done: () -> Boolean, check: () -> Unit) {
+        compose.mainClock.autoAdvance = false
+        compose.waitUntil(10_000) { compose.mainClock.advanceTimeByFrame(); check(); done() }
+        compose.mainClock.autoAdvance = true
+    }
+
+    private fun eachFrame(count: Int, check: () -> Unit) {
+        var frames = 0
+        eachFrame({ ++frames >= count }, check)
+    }
+
+    /**
+     * As [eachFrame], but the clock moves only when there is something to draw. The reads take real time and the second
+     * Today waits for them is on the test's clock, so a slow disk does not use it up.
+     */
+    private fun eachChange(done: () -> Boolean, check: () -> Unit) = compose.waitUntil(10_000) {
+        if (Recomposer.runningRecomposers.value.any { it.hasPendingWork }) compose.mainClock.advanceTimeByFrame()
+        // Runs what the reads that ended resume, at the same time on the clock.
+        else compose.mainClock.advanceTimeBy(0, ignoreFrameDuration = true)
+        check()
+        done()
+    }
+
+    /** Holds back every read of all plants after the first until [gate] opens: the first is the statuses', the next the growth question's. */
+    private fun holdGrowthRead(gate: CompletableDeferred<Unit>): () -> Boolean {
+        val reads = AtomicInteger()
+        interceptDao(g) { method, args, real ->
+            // Suspends and does not block: the screen reads on the main thread.
+            val held = object : GardenDao by real {
+                override suspend fun allPlants(): List<PlantEntity> {
+                    if (reads.incrementAndGet() > 1) gate.await()
+                    return real.allPlants()
+                }
+            }
+            callReal(method, args, held)
+        }
+        return { reads.get() > 1 }
+    }
+
+    /** Holds back the store of a width until [gate] opens. Blocks the app scope's thread, never the main one. */
+    private fun holdStore(gate: CountDownLatch) = interceptDao(g) { method, args, real ->
+        if (method.name == "insertSized") gate.await()
+        callReal(method, args, real)
+    }
+
     private fun remakeScreen() {
         onToday = false
         waitFor("Elsewhere")
@@ -252,6 +303,94 @@ class GrowthOnTodayTest {
         // Both would be stored by now: the reload that follows a stored width has read the plants again.
         assertNeverAsks("Fern")
         assertEquals(1, sized(fern).size)
+    }
+
+    @Test
+    fun theQuestionStaysUntilTheSavedLineTakesItsPlace() {
+        garden()
+        val fern = plant("Fern")
+        val gate = CountDownLatch(1)
+        holdStore(gate)
+        show()
+        waitFor(question("Fern"))
+        val tile = top("Fern")
+        val tap = action("50\u00A0cm")
+        try {
+            compose.runOnUiThread { tap() }
+            fun stays() {
+                assertEquals("the question", 1, count(question("Fern")))
+                assertEquals("the tile's place", tile, top("Fern"))
+            }
+            eachFrame(10, ::stays)
+            // Nothing else is taken meanwhile, and a reload leaves the question alone.
+            val other = action("60\u00A0cm")
+            val notNow = action(s(R.string.growth_not_now))
+            compose.runOnUiThread { other(); notNow() }
+            g.changed()
+            eachFrame(30, ::stays)
+        } finally {
+            gate.countDown()
+        }
+        eachFrame({ count(saved50) > 0 }) { assertEquals("the question or the saved line", 1, count(question("Fern")) + count(saved50)) }
+        assertNeverAsks("Fern")
+        assertEquals(listOf(50.0), sized(fern).map { it.widthCm })
+        assertEquals(emptyMap<Long, LocalDate>(), read { g.settings.growthNotNow.first() })
+    }
+
+    /** Its plant deleted while the width is being stored: the question goes, and the next one takes an answer. */
+    @Test
+    fun aWidthThatCannotBeStoredLeavesNoDeadCard() {
+        garden()
+        val fern = plant("Fern")
+        val ivy = plant("Ivy", added = LocalDate(2026, 3, 2))
+        val gate = CountDownLatch(1)
+        holdStore(gate)
+        show()
+        waitFor(question("Fern"))
+        try {
+            tap("50\u00A0cm")
+            read { g.garden.deletePlant(fern) }
+        } finally {
+            gate.countDown()
+        }
+        waitFor(question("Ivy"))
+        compose.onNodeWithText(question("Fern")).assertDoesNotExist()
+        tap("50\u00A0cm")
+        waitFor(saved50)
+        assertEquals(listOf(50.0), sized(ivy).map { it.widthCm })
+    }
+
+    @Test
+    fun theTilesAreNeverDrawnWithoutTheCard() {
+        garden()
+        plant("Fern")
+        val gate = CompletableDeferred<Unit>()
+        val held = holdGrowthRead(gate)
+        compose.mainClock.autoAdvance = false
+        show()
+        fun together() = assertTrue("tiles without the card", count("Fern") == 0 || count(question("Fern")) > 0)
+        eachChange(held, ::together)
+        // Time for the reads beside this one, after which the tiles could be drawn.
+        var turns = 0
+        eachChange({ ++turns >= 50 }, ::together)
+        gate.complete(Unit)
+        eachChange({ count("Fern") > 0 }, ::together)
+        // Nor does a reload take the page or the card away.
+        g.changed()
+        eachFrame(30) { assertTrue("page and card", count("Fern") > 0 && count(question("Fern")) > 0) }
+    }
+
+    @Test
+    fun aSlowGrowthReadDoesNotKeepTodayEmpty() {
+        garden()
+        plant("Fern")
+        val gate = CompletableDeferred<Unit>()
+        holdGrowthRead(gate)
+        show()
+        waitFor("Fern")
+        compose.onNodeWithText(question("Fern")).assertDoesNotExist()
+        gate.complete(Unit)
+        waitFor(question("Fern"))
     }
 
     @Test
