@@ -217,6 +217,9 @@ internal fun TextAction(
         onClick = onClick,
         modifier = modifier.heightIn(min = Spacing.minTouchTarget),
         enabled = enabled,
+        // The button clips to its shape, and the default pill's round ends cut a label with no inset beside it. These
+        // corners are no higher than the padding above and below the label, so they never reach it.
+        shape = RoundedCornerShape(Spacing.grid),
         contentPadding = PaddingValues(start = start, end = end, top = pad.calculateTopPadding(), bottom = pad.calculateBottomPadding()),
     ) {
         // The button centres a label narrower than its minimum width; filling that width keeps the label on its edge.
