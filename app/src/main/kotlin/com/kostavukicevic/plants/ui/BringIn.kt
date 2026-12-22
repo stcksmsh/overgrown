@@ -155,9 +155,12 @@ fun BringInScreen(plantIds: List<Long>, onBack: () -> Unit, onChange: (Long) -> 
             if (s.plant.id in stored) return
             stored += s.plant.id
             g.scope.launch {
-                // Answered again at this spot, so the light counts as set today even when it is the same as before (D141).
-                g.garden.plant(s.plant.id)?.let { g.garden.savePlant(it.copy(lightClass = light.name, windowFacing = facing), confirmedLight = true) }
-                g.scheduler.broughtIn(s.plant.id, placeId()); g.scheduler.reschedule(); g.changed()
+                // The move first: when it is refused, the plant never got this light and keeps its own.
+                if (g.scheduler.broughtIn(s.plant.id, placeId())) {
+                    // Answered again at this spot, so the light counts as set today even when it is the same as before (D141).
+                    g.garden.plant(s.plant.id)?.let { g.garden.savePlant(it.copy(lightClass = light.name, windowFacing = facing), confirmedLight = true) }
+                }
+                g.scheduler.reschedule(); g.changed()
             }
         }
         BringInChooser(

@@ -104,9 +104,9 @@ Each pot is a bucket of plant-available water. Each day the plant and the weathe
 ### 5.2 Inputs
 
 - **Place:** indoor or outdoor; latitude and longitude rounded to 2 decimals; altitude. Outdoor: rain exposure (open, partial, covered), sun-hours class, wind exposure. Indoor: light class (optionally the raw lux reading), heating-season dry-air toggle.
-- **Pot:** substrate volume in litres; height in cm or shape (shallow, standard, tall); material (plastic, glazed ceramic, unglazed terracotta); drainage holes yes or no; "still in nursery pot" and "root-bound" flags.
+- **Pot:** substrate volume in litres; height in cm or shape (shallow, standard, tall); material (plastic, glazed ceramic, unglazed terracotta); drainage holes yes or no. The "still in nursery pot" and "root-bound" flags are stored but not used by the engine (D167).
 - **Plant:** species or archetype; canopy width in cm (or a size class); acquisition date; last repot date.
-- **Weather, per day:** minimum and maximum temperature, precipitation in mm, mean wind, mean relative humidity, reference evapotranspiration if the provider supplies it, and a quality flag (forecast, stored forecast, climatology fill).
+- **Weather, per day:** minimum and maximum temperature, precipitation in mm, mean wind, reference evapotranspiration if the provider supplies it, and a quality flag (forecast, stored forecast, climatology fill). Mean relative humidity is stored but not used by the engine (D167).
 - **Events:** watered (with "water ran out of the bottom" yes or no); check-in (too wet, ok, dry, bone dry); snooze; moved; repotted; optional pot mass in grams.
 
 ### 5.3 The bucket

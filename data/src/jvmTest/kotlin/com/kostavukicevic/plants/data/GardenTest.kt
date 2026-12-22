@@ -518,6 +518,25 @@ class GardenTest {
         assertEquals(emptyList(), g.forecast(inside))
     }
 
+    /** The cypress's 3 L pot is small, so its root-freeze limits are 2 °C stricter: caution at -3 °C, strong at -8 °C. */
+    @Test
+    fun theOutlookMarksOnlySevereFrostAsStrong() = runTest {
+        // Test fixture, not care data: an archetype that says nothing of cold still gets the root-freeze limits.
+        val db = CareDb(
+            schemaVersion = CareDb.SUPPORTED_SCHEMA, dataVersion = 1, sourceCommit = "test",
+            archetypes = mapOf("hardy-potted-conifer" to Archetype(name = "Test", defaults = CareGroups(water = Water(waterStrategy = "dry_top_part")))),
+        )
+        val g = garden("outlook", db)
+        val plantId = g.seed()
+        val balcony = g.plant(plantId)!!.placeId
+        dbs.last().dao().upsertWeather(listOf(4.0, -7.0, -9.0).mapIndexed { n, t ->
+            WeatherDayEntity(balcony, today.plus(DatePeriod(days = n)).toString(), t, 11.0, 0.0, provider = "OPEN_METEO", fetchedAtEpochMs = 0)
+        })
+        val days = g.outlook(g.status(plantId)!!).take(3)
+        assertEquals(listOf(false, true, true), days.map { it.frost })
+        assertEquals(listOf(false, false, true), days.map { it.strong })
+    }
+
     @Test
     fun importClearsClimatologyAndDeletesCascade() = runTest {
         val g = garden("i")
