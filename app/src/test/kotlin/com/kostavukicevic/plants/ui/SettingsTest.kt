@@ -92,7 +92,7 @@ class SettingsTest {
         val uri = intent.dataString!!
         assertEquals("mailto:support.overgrown@kostavukicevic.com", uri.substringBefore('?'))
         val fields = uri.substringAfter('?').split('&').associate { it.substringBefore('=') to Uri.decode(it.substringAfter('=')) }
-        assertEquals(mapOf("subject" to "Overgrown feedback", "body" to feedbackBody()), fields)
+        assertEquals(mapOf("subject" to "Overgrown feedback", "body" to feedbackBody().replace("\n", "\r\n")), fields)
     }
 
     @Test
@@ -115,7 +115,7 @@ class SettingsTest {
         compose.waitForIdle()
         assertNull(startedActivity())
         assertEquals(s(R.string.link_no_app), ShadowToast.getTextOfLatestToast())
-        compose.onNodeWithText("support.overgrown@\u200Bkostavukicevic.com", substring = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("support.overgrown@\u200Akostavukicevic.com", substring = true).performScrollTo().assertIsDisplayed()
     }
 
     @Test

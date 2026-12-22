@@ -173,8 +173,9 @@ fun SettingsScreen(onBack: () -> Unit, onRemindersHelp: () -> Unit) {
         TextAction(stringResource(R.string.about_privacy_link), { openLink(c, PRIVACY_URL) })
         Text(stringResource(R.string.about_care_notice), style = MaterialTheme.typography.bodySmall)
         Text(stringResource(R.string.about_care_no_guarantee), style = MaterialTheme.typography.bodySmall)
-        // The zero-width space lets a long address break after the @ and not inside a word.
-        Text(stringResource(R.string.about_contact, FEEDBACK_ADDRESS.replace("@", "@\u200B")))
+        // The hair space lets a long address break after the @ and not inside a word. Not a zero-width space: the line
+        // after one is laid out taller than its neighbours.
+        Text(stringResource(R.string.about_contact, FEEDBACK_ADDRESS.replace("@", "@\u200A")))
         TextAction(stringResource(R.string.feedback_email), { emailFeedback(c, g.versionName) })
         TextAction(stringResource(R.string.feedback_github), { openFeedbackIssue(c, g.versionName) })
         TextAction(stringResource(R.string.about_source), { openLink(c, SOURCE_URL) })
@@ -241,7 +242,9 @@ private fun feedbackBody(c: Context, version: String) = c.getString(R.string.fee
 /** Opens a draft in the person's mail app; `mailto:` with SENDTO is answered by mail apps only. The app sends nothing. */
 private fun emailFeedback(c: Context, version: String) {
     val subject = Uri.encode(c.getString(R.string.feedback_subject))
-    openLink(c, "mailto:$FEEDBACK_ADDRESS?subject=$subject&body=${Uri.encode(feedbackBody(c, version))}", Intent.ACTION_SENDTO)
+    // RFC 6068: a line break in a mailto body is CR LF.
+    val body = Uri.encode(feedbackBody(c, version).replace("\n", "\r\n"))
+    openLink(c, "mailto:$FEEDBACK_ADDRESS?subject=$subject&body=$body", Intent.ACTION_SENDTO)
 }
 
 private fun openFeedbackIssue(c: Context, version: String) {
