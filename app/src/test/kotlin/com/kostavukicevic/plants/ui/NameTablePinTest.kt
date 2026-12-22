@@ -15,13 +15,14 @@ class NameTablePinTest {
     private val db = CareDb.parse(File("build/generated/caredb/caredb.json").readText())
 
     @Test
-    fun exactlyTheTwoHundredEightySevenReviewedNameRowsShip() {
+    fun exactlyTheThreeHundredTwoReviewedNameRowsShip() {
         assertEquals(
             setOf(
                 "abelmoschus-esculentus",
                 "abies-concolor",
                 "abies-koreana",
                 "abies-nordmanniana",
+                "acer-palmatum",
                 "agapanthus",
                 "ageratum-houstonianum",
                 "aglaonema",
@@ -44,9 +45,11 @@ class NameTablePinTest {
                 "asplenium-nidus",
                 "aucuba-japonica",
                 "beaucarnea-recurvata",
+                "bellis-perennis",
                 "berberis",
                 "borago-officinalis",
                 "bougainvillea",
+                "brassica-rapa-subsp-chinensis",
                 "brugmansia",
                 "buddleja-davidii",
                 "calathea",
@@ -55,6 +58,7 @@ class NameTablePinTest {
                 "callisia-repens",
                 "calluna-vulgaris",
                 "camellia-japonica",
+                "campanula",
                 "canna",
                 "capsicum",
                 "capsicum-annuum",
@@ -73,8 +77,10 @@ class NameTablePinTest {
                 "chlorophytum-comosum",
                 "chrysalidocarpus-lutescens",
                 "citrullus-lanatus",
+                "citrus-japonica",
                 "citrus-medica",
                 "citrus-reticulata",
+                "clematis",
                 "cobaea-scandens",
                 "codiaeum-variegatum",
                 "coffea-arabica",
@@ -133,6 +139,7 @@ class NameTablePinTest {
                 "gymnocalycium",
                 "hamamelis",
                 "haworthia",
+                "hedera-helix",
                 "helianthus-annuus",
                 "helichrysum-italicum",
                 "helichrysum-petiolare",
@@ -206,10 +213,12 @@ class NameTablePinTest {
                 "pachira-aquatica",
                 "pachyphytum",
                 "pachypodium-lamerei",
+                "paeonia",
                 "pandanus",
                 "passiflora-caerulea",
                 "pelargonium",
                 "peperomia",
+                "persea-americana",
                 "petroselinum-crispum",
                 "petunia",
                 "phalaenopsis",
@@ -240,7 +249,10 @@ class NameTablePinTest {
                 "platycerium",
                 "platycladus-orientalis",
                 "plumbago-auriculata",
+                "plumeria",
+                "primula",
                 "prunus-laurocerasus",
+                "punica-granatum",
                 "pyracantha",
                 "radermachera-sinica",
                 "ravenea-rivularis",
@@ -302,7 +314,10 @@ class NameTablePinTest {
                 "vanda",
                 "verbena",
                 "viburnum-opulus",
+                "viola",
                 "weigela",
+                "wisteria",
+                "yucca",
                 "zamioculcas-zamiifolia",
                 "zinnia",
             ),
@@ -390,6 +405,34 @@ class NameTablePinTest {
         val hits = searchCare(db, "wild thyme")
         assertTrue(hits.any { it.slug == null && it.archetype == "outdoor-mediterranean-shrub" && it.label == "wild thyme" && it.detail == "Thymus serpyllum" })
     }
+    @Test
+    fun searchingTheShippedAssetForTheNamesAddedByData41FindsTheirRows() {
+        // English for each of the fifteen plants, then one German and one Serbian name in both scripts.
+        for ((query, accepted, archetype) in listOf(
+            Triple("avocado", "Persea americana", "outdoor-tender-evergreen"),
+            Triple("daisy", "Bellis perennis", "outdoor-annual-bedding"),
+            Triple("English ivy", "Hedera helix", "indoor-tropical-foliage"),
+            Triple("Japanese maple", "Acer palmatum", "outdoor-hardy-flowering-shrub"),
+            Triple("wisteria", "Wisteria", "outdoor-hardy-flowering-shrub"),
+            Triple("viola", "Viola", "outdoor-annual-bedding"),
+            Triple("peony", "Paeonia", "outdoor-hardy-herbaceous-perennial"),
+            Triple("primrose", "Primula", "indoor-moisture-loving"),
+            Triple("plumeria", "Plumeria", "outdoor-tender-evergreen"),
+            Triple("pomegranate", "Punica granatum", "outdoor-tender-evergreen"),
+            Triple("yucca", "Yucca", "indoor-succulent"),
+            Triple("kumquat", "Citrus japonica", "outdoor-tender-evergreen"),
+            Triple("pak choi", "Brassica rapa subsp. chinensis", "outdoor-leafy-herb"),
+            Triple("clematis", "Clematis", "outdoor-hardy-flowering-shrub"),
+            Triple("campanula", "Campanula", "outdoor-tender-perennial"),
+            Triple("Gänseblümchen", "Bellis perennis", "outdoor-annual-bedding"),
+            Triple("божур", "Paeonia", "outdoor-hardy-herbaceous-perennial"),
+            Triple("božur", "Paeonia", "outdoor-hardy-herbaceous-perennial"),
+        )) {
+            // A match has no detail when its label is already the accepted name.
+            assertTrue(query, searchCare(db, query).any { it.slug == null && it.archetype == archetype && (it.detail ?: it.label) == accepted })
+        }
+    }
+
     @Test
     fun aPluralATypoAndEitherSerbianScriptFindTheShippedRows() {
         // D118: "lilies" is "lily", one swapped letter is allowed, and Latin finds the Cyrillic Serbian name.
