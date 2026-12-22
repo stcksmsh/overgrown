@@ -184,7 +184,7 @@ object Planner {
             "CHECK_IN" -> Event.CheckIn(date, Moisture.valueOf(requireNotNull(e.moisture) { "check-in without an answer" }))
             "MOVED" -> Event.Moved(date)
             "REPOTTED" -> Event.Repotted(date)
-            else -> null // SNOOZED and FED change no watering state
+            else -> null // SNOOZED, FED and SIZED change no watering state themselves
         }
     }
 
@@ -267,7 +267,12 @@ object Planner {
         // day, and "Taken out" on the day it came in leaves that day outside.
         val indoorPlaces = if (place.outdoor) places.filter { !it.outdoor }.associateBy { it.id } else emptyMap()
         var inside: PlaceEntity? = null
-        fun current() = inside?.let { insidePlant(enginePlant, plant, it) } ?: enginePlant
+        // Each day is replayed with the width it had, or growth would raise the use of every past day and the past answers
+        // would then teach a lower K (D171). A width dated before the replay starts is the one it starts with.
+        var sized = enginePlant.copy(
+            canopyWidthCm = events.lastOrNull { it.type == "SIZED" && LocalDate.parse(it.date) < start }?.widthCm ?: plant.startWidthCm ?: plant.canopyWidthCm,
+        )
+        fun current() = inside?.let { insidePlant(sized, plant, it) } ?: sized
         var state = Engine.initial(enginePlant)
         val answersInside = HashSet<Long>()
         val answersOutside = HashSet<Long>()
@@ -275,6 +280,7 @@ object Planner {
             when (e.type) {
                 "BROUGHT_IN" -> inside = e.placeId?.let(indoorPlaces::get)
                 "TAKEN_OUT" -> inside = null
+                "SIZED" -> e.widthCm?.let { sized = sized.copy(canopyWidthCm = it) }
             }
             val answersThere = if (inside != null) answersInside else answersOutside
             if (e.moisture != null) answersThere += e.id

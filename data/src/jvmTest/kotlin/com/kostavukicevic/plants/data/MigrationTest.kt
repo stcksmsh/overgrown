@@ -274,6 +274,56 @@ class MigrationTest {
         }
     }
 
+    @Test
+    fun versionNineMigratesWithEveryPlantAndEventUnchangedAndNoWidthHistory() = runTest(timeout = FIRST_LOAD) {
+        val path = Files.createTempDirectory("migration-test").resolve(GardenDb.FILE_NAME).toString()
+        oldDatabase(
+            path, 9,
+            listOf(
+                "INSERT INTO place (id, name, outdoor, latitude, longitude, rainExposure, windExposure, dryAir, warmth) VALUES (2, 'Shelf', 0, 44.8, 20.5, 'OPEN', 'NORMAL', 0, 'WARM')",
+                "INSERT INTO plant (id, name, placeId, archetypeId, canopyWidthCm, potVolumeL, potHeightCm, potShape, potMaterial, drainageHoles, inNurseryPot, rootBound, acquiredOn, " +
+                    "lastRepotOn, addedOn, potChangedOn, potWidthCm, lightClass, lux, pictureId, windowFacing, lightSetOn) VALUES " +
+                    "(8, 'Fern', 2, 'fern', 30.5, 10.0, 22.0, 'TALL', 'TERRACOTTA', 0, 1, 1, '2026-01-01', '2026-02-01', '2026-01-02', '2026-02-02', 18.5, 'HIGH', 6200.0, 4, 'SOUTH', '2026-03-01')",
+                "INSERT INTO event (id, plantId, date, type, moisture) VALUES (5, 7, '2026-11-22', 'CHECK_IN', 'DRY')",
+                "INSERT INTO event (id, plantId, date, type, placeId) VALUES (6, 7, '2026-11-23', 'BROUGHT_IN', 2)",
+                "INSERT INTO event (id, plantId, date, type, snoozedUntil) VALUES (9, 8, '2026-11-23', 'SNOOZED', '2026-11-24')",
+            ),
+        )
+
+        val db = Room.databaseBuilder<GardenDb>(path)
+            .setDriver(BundledSQLiteDriver())
+            .setQueryCoroutineContext(Dispatchers.Default)
+            .build()
+        try {
+            val dao = db.dao()
+            assertEquals(
+                listOf(
+                    PlantEntity(id = 7, name = "Boris", placeId = 1, canopyWidthCm = 35.0, potVolumeL = 3.0, acquiredOn = "2026-10-01"),
+                    PlantEntity(
+                        id = 8, name = "Fern", placeId = 2, archetypeId = "fern", canopyWidthCm = 30.5, potVolumeL = 10.0, potHeightCm = 22.0, potShape = "TALL",
+                        potMaterial = "TERRACOTTA", drainageHoles = false, inNurseryPot = true, rootBound = true, acquiredOn = "2026-01-01", lastRepotOn = "2026-02-01",
+                        addedOn = "2026-01-02", potChangedOn = "2026-02-02", potWidthCm = 18.5, lightClass = "HIGH", lux = 6200.0, pictureId = 4,
+                        windowFacing = "SOUTH", lightSetOn = "2026-03-01", startWidthCm = null,
+                    ),
+                ),
+                dao.allPlants(),
+            )
+            assertEquals(
+                listOf(
+                    EventEntity(id = 3, plantId = 7, date = "2026-11-20", type = "WATERED", ranOutOfBottom = true),
+                    EventEntity(id = 5, plantId = 7, date = "2026-11-22", type = "CHECK_IN", moisture = "DRY"),
+                    EventEntity(id = 6, plantId = 7, date = "2026-11-23", type = "BROUGHT_IN", placeId = 2),
+                    EventEntity(id = 9, plantId = 8, date = "2026-11-23", type = "SNOOZED", snoozedUntil = "2026-11-24", widthCm = null),
+                ),
+                dao.allEvents(),
+            )
+            dao.insertSized(EventEntity(plantId = 8, date = "2026-11-24", type = "SIZED", widthCm = 40.0))
+            assertEquals(30.5 to 40.0, dao.plant(8)?.let { it.startWidthCm to it.canopyWidthCm })
+        } finally {
+            db.close()
+        }
+    }
+
     companion object {
         /**
          * The tests run in real time, with no virtual time to skip. The first to run load the bundled SQLite library and
