@@ -38,6 +38,8 @@ class ContrastTest {
             add(Check("error text on surface", c.errorText, c.surface, TEXT))
             for (b in StateBlock.entries) add(Check("text on ${b.name}", b.text, b.fill, TEXT))
             add(Check("block button text on its fill", BlockButton.text, BlockButton.fill, TEXT))
+            add(Check("time picker's chosen hour on its fill", m.onPrimaryContainer, m.primaryContainer, TEXT))
+            add(Check("time picker's chosen AM or PM on its fill", m.onTertiaryContainer, m.tertiaryContainer, TEXT))
         }
         val graphics = buildList {
             add(Check("gauge outline (ink) on surface", c.ink, c.surface, GRAPHIC))
@@ -52,6 +54,9 @@ class ContrastTest {
             // A selected chip shows its state by its fill alone (a selected wizard tile also has a check mark).
             add(Check("selected chip and tile fill on ground", m.secondaryContainer, c.ground, GRAPHIC))
             add(Check("on switch track (primary) on ground", m.primary, c.ground, GRAPHIC))
+            // The time picker shows the chosen hour and AM or PM by their fill alone, on the dialog's surface.
+            add(Check("time picker's chosen hour fill on surface", m.primaryContainer, c.surface, GRAPHIC))
+            add(Check("time picker's chosen AM or PM fill on surface", m.tertiaryContainer, c.surface, GRAPHIC))
             // The selected answer in the edit-entry dialog and a selected wizard tile, on a card or dialog surface.
             add(Check("selected answer and tile fill (moss) on surface", StateBlock.Moss.fill, c.surface, GRAPHIC, marker = SELECTED_MARK))
         }

@@ -192,6 +192,11 @@ private val MaterialShapes = Shapes(
 internal fun materialScheme(c: OvergrownColors, dark: Boolean) = (if (dark) darkColorScheme() else lightColorScheme()).copy(
     primary = c.ink,
     onPrimary = c.onInk,
+    // The time picker's chosen hour or minute, and its AM or PM: ink, like its clock hand.
+    primaryContainer = c.ink,
+    onPrimaryContainer = c.onInk,
+    tertiaryContainer = c.ink,
+    onTertiaryContainer = c.onInk,
     secondaryContainer = StateBlock.Moss.fill,
     onSecondaryContainer = StateBlock.Moss.text,
     background = c.ground,
