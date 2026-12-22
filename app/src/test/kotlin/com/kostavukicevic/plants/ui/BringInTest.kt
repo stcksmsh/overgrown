@@ -210,7 +210,8 @@ class BringInTest {
                 callReal(method, args, real)
             }
         }
-        compose.setContent { OvergrownTheme { App(null, openAlert = Screen.BringIn(listOf(id))) } }
+        // Without the rest of the app: Today, which the tap goes back to, reads the plants during the save.
+        compose.setContent { OvergrownTheme { BringInScreen(listOf(id), onBack = {}, onChange = {}) } }
         waitForChooser("Boris")
         compose.onNodeWithText("Hall").performClick()
         compose.onNodeWithText(s(R.string.spot_put_here)).performScrollTo().performClick()

@@ -4,6 +4,7 @@ package com.kostavukicevic.plants.ui
 import androidx.activity.ComponentActivity
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Recomposer
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -226,6 +227,18 @@ class GrowthOnTodayTest {
         eachFrame({ ++frames >= count }, check)
     }
 
+    /**
+     * As [eachFrame], but the clock moves only when there is something to draw. The reads take real time and the second
+     * Today waits for them is on the test's clock, so a slow disk does not use it up.
+     */
+    private fun eachChange(done: () -> Boolean, check: () -> Unit) = compose.waitUntil(10_000) {
+        if (Recomposer.runningRecomposers.value.any { it.hasPendingWork }) compose.mainClock.advanceTimeByFrame()
+        // Runs what the reads that ended resume, at the same time on the clock.
+        else compose.mainClock.advanceTimeBy(0, ignoreFrameDuration = true)
+        check()
+        done()
+    }
+
     /** Holds back every read of all plants after the first until [gate] opens: the first is the statuses', the next the growth question's. */
     private fun holdGrowthRead(gate: CompletableDeferred<Unit>): () -> Boolean {
         val reads = AtomicInteger()
@@ -356,11 +369,12 @@ class GrowthOnTodayTest {
         compose.mainClock.autoAdvance = false
         show()
         fun together() = assertTrue("tiles without the card", count("Fern") == 0 || count(question("Fern")) > 0)
-        eachFrame(held, ::together)
-        // Fewer frames than the second Today waits, enough for the reads beside this one.
-        eachFrame(20, ::together)
+        eachChange(held, ::together)
+        // Time for the reads beside this one, after which the tiles could be drawn.
+        var turns = 0
+        eachChange({ ++turns >= 50 }, ::together)
         gate.complete(Unit)
-        eachFrame({ count("Fern") > 0 }, ::together)
+        eachChange({ count("Fern") > 0 }, ::together)
         // Nor does a reload take the page or the card away.
         g.changed()
         eachFrame(30) { assertTrue("page and card", count("Fern") > 0 && count(question("Fern")) > 0) }
