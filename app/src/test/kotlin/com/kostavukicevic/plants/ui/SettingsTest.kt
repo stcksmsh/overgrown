@@ -5,20 +5,38 @@ import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import androidx.activity.ComponentActivity
-import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.Text
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.captureToImage
+import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelected
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
+import androidx.compose.ui.unit.dp
 import com.kostavukicevic.plants.Graph
 import com.kostavukicevic.plants.R
 import com.kostavukicevic.plants.data.ThemeChoice
+import com.kostavukicevic.plants.ui.theme.Overgrown
 import com.kostavukicevic.plants.ui.theme.OvergrownTheme
+import com.kostavukicevic.plants.ui.theme.Type
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -34,8 +52,11 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
+import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import org.robolectric.shadows.ShadowToast
 
 /** The Settings screen: import asks first, weighing only under developer options, theme, voice, reminder time and About. */
@@ -193,10 +214,78 @@ class SettingsTest {
         compose.onNodeWithText("Built for Boris, a false cypress on a balcony in Belgrade.").performScrollTo().assertExists()
     }
 
+    /** Android's backup copies the data off the phone, so "stays on this phone" alone would be untrue. */
+    @Test
+    fun aboutNamesAndroidsBackup() {
+        compose.onNodeWithText("if Android's backup is on", substring = true, ignoreCase = true).performScrollTo().assertIsDisplayed()
+        compose.onNodeWithText("without the photos, to your own Google account", substring = true).assertExists()
+    }
+
     /** The general care notice: general information, check your own plant, no guarantee. */
     @Test
     fun aboutShowsTheCareNotice() {
         compose.onNodeWithText(s(R.string.about_care_notice)).performScrollTo().assertExists()
         compose.onNodeWithText("Check your own plant: there is no guarantee that this advice suits it.").performScrollTo().assertExists()
+    }
+}
+
+/** A wrapped [TextAction] label at 2.0x text: every pixel of it is drawn, on each edge of its column. */
+@RunWith(ParameterizedRobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(qualifiers = "w400dp-h800dp-xhdpi")
+class TextActionWrapTest(private val dark: Boolean) {
+
+    private val compose = createAndroidComposeRule<ComponentActivity>()
+
+    @get:Rule
+    val rules: RuleChain = RuleChain.outerRule(RegisterHostActivity()).around(DeviceFontScale(2.0f)).around(compose)
+
+    @Test
+    fun aWrappedLabelIsDrawnWhole() {
+        // The second label is one word longer than the line.
+        val labels = listOf("https://open-meteo.com/en/licence", "Donaudampfschifffahrt", "Water me now and then")
+        val cases = Flush.entries.flatMap { flush -> labels.map { flush to it } }
+        var case by mutableStateOf(cases.first())
+        compose.setContent {
+            FontScaled(2.0f) {
+                OvergrownTheme(dark = dark) {
+                    val (flush, label) = case
+                    val ink = Overgrown.colors.ink
+                    Column(Modifier.background(Overgrown.colors.ground).width(200.dp)) {
+                        TextAction(label, {}, flush = flush, color = ink, labelModifier = Modifier.testTag("label"))
+                        // The same label with no button around it to cut it.
+                        Text(
+                            label,
+                            Modifier.padding(start = if (flush == Flush.Start) 0.dp else 12.dp, end = if (flush == Flush.End) 0.dp else 12.dp).testTag("plain"),
+                            style = Type.label,
+                            color = ink,
+                            textAlign = when (flush) {
+                                Flush.Start -> TextAlign.Start
+                                Flush.End -> TextAlign.End
+                                Flush.None -> TextAlign.Center
+                            },
+                            textDecoration = TextDecoration.Underline,
+                        )
+                    }
+                }
+            }
+        }
+        val cut = cases.filter {
+            case = it
+            compose.waitForIdle()
+            val label = compose.onNodeWithTag("label", useUnmergedTree = true).captureToImage().asAndroidBitmap()
+            val plain = compose.onNodeWithTag("plain").captureToImage().asAndroidBitmap()
+            val oneLine = with(compose.density) { 48.dp.roundToPx() }
+            assertTrue("$it does not wrap", plain.height > oneLine)
+            assertEquals("$it", plain.width to plain.height, label.width to label.height)
+            !label.sameAs(plain)
+        }
+        assertEquals("cut", emptyList<Pair<Flush, String>>(), cut)
+    }
+
+    companion object {
+        @JvmStatic
+        @ParameterizedRobolectricTestRunner.Parameters(name = "dark={0}")
+        fun params() = listOf(false, true)
     }
 }

@@ -311,7 +311,7 @@
     <string name="about_licence">Free software under the GNU GPL version 3. Care data under the GNU AGPL version 3.</string>
     <string name="about_weather">Weather: %1$s, licence %2$s.</string>
     <string name="about_data">Care data from Wikidata (CC0), World Flora Online (CC0), USDA PLANTS (public domain), Forest Research (Open Government Licence v3.0), NC State Extension and the University of Washington.</string>
-    <string name="about_privacy">Privacy: no account, no analytics, no advertising, no server. Data stays on this phone. The weather provider sees your IP address and a location rounded to about 1 km.</string>
+    <string name="about_privacy">Privacy: no account, no analytics, no advertising, no server. Your data is kept on this phone. If Android\'s backup is on, Android also copies it, without the photos, to your own Google account. The weather provider sees your IP address and a location rounded to about 1 km.</string>
     <string name="about_privacy_link">Privacy policy</string>
     <string name="about_care_notice">Care advice is general information. Plants, pots and places differ; watch your plant.</string>
     <string name="about_contact">Contact: %1$s\nA GitHub issue is public.</string>
