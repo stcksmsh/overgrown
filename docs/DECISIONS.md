@@ -1012,7 +1012,7 @@ Owner decisions not recorded before. Warmth 4 is built in this PR; the rest is t
   - Open beta in February, with the indoor engine tuned.
   - 1.0 after a spring of outdoor data, May-June.
   - 1.0 adds growth tracking: a "has it grown?" prompt every 6-8 weeks in season, an optional photo, and it updates the plant's width.
-  - 1.0 adds a symptom checker: the user taps symptoms; the plant's own history comes first, then sourced per-species problems. No photo or AI diagnosis, and it never says "safe". This narrows the brief's out-of-scope "diagnosis" to photo or AI diagnosis.
+  - 1.0 adds a symptom checker: the user taps symptoms; the plant's own history comes first, then sourced per-species problems. No photo or AI diagnosis, and it never says "safe". This narrows the brief's out-of-scope "diagnosis" to photo or AI diagnosis. Moved from 1.0 to 1.1 by D172.
   - Full Boris mascot art in 1.0, in the Today header (D114 item 7), not a bubble.
 - **PR #161 review minors.** The four Warmth temperatures move from the data module's `Warmth` enum to `Coefficients.kt` when the engine is next touched. Cold room 14 °C already sits on the -20 % bound of the indoor temperature term (0.03 per °C x 7 °C = 21 %, clamped to 20 %).
 
@@ -1025,11 +1025,11 @@ D115 records PR #162 (bring-in flow, release plan, 1.0 scope, Boris in the Today
 - **Bring-in flow, planner additions:** one verb per action and a single bottom button (planner C.5.5).
 - **Per-context K** (planner B2.3, the next engine slice): a separate learned log K for indoor and outdoor; soil answers during an indoor stay update the indoor K only.
 - **Surface evaporation, done means** (planner item 4): the fern-type pot's use within a factor of 1.4 of measured over a cycle; the pachira's day 1-3 decline reproduced; the snake plant unchanged; the harness no worse.
-- **Data** (planner item 5): the bulb archetype comes after V1. Toxicity references are NC State Plant Toolbox and UC ANR, never ASPCA.
+- **Data** (planner item 5): the bulb archetype comes after V1, and so do the three bulb entries (D172). Toxicity references are NC State Plant Toolbox and UC ANR, never ASPCA.
 - **Wizard tiles** (planner item 6): Balcony flowers, Vegetables, Shrub or small tree (or tiles by place).
 - **Boris** (planner item 7): art comes later, five flat states with two dot eyes, from the owner's sketches; the owner approved a pose concept (not shippable art) to be redrawn as flat vectors in the Boris slice. Fallback if the header adds noise: empty states, About and the voice only.
 - **Launch** (planner item 8): store listing per the planner's section D.1; feedback is a prefilled GitHub issue plus e-mail.
-- **V1 species target:** as many species as cover about 80 % of the plants people own. A research pass (no build) ranks species by open popularity proxies (Wikipedia pageviews, Google Trends, iNaturalist cultivated observations, market top lists, houseplant forums), Europe first, plots cumulative coverage, tags each with effort (reviewed / name row on an archetype / new species entry), and proposes a cut line to the owner. Banned sources still apply.
+- **V1 species target:** as many species as cover about 80 % of the plants people own. A research pass (no build) ranks species by open popularity proxies (Wikipedia pageviews, Google Trends, iNaturalist cultivated observations, market top lists, houseplant forums), Europe first, plots cumulative coverage, tags each with effort (reviewed / name row on an archetype / new species entry), and proposes a cut line to the owner. Banned sources still apply. V1's last coverage step is in D172.
 - **Owner's own pot data:** days a plant spent indoors are left out of outdoor tuning; this is offline calibration only, the app needs no change (weighings never become a runtime input). Check that the pot height correction reads pot height and the rain area reads pot-top width.
 - **Flakes:** `WeighingEditTest.aCommaIsADecimalMark` failed main CI once at 85a95ff (Play variant, rows not yet loaded at `openEntryMenu`), and `BeforeYouGoCardTest.stillMoistAnswersTheSoilCheckAndUntickingDeletesTheAnswer` hung once (`runBlocking` in `plan()` inside `waitUntil`). One slice fixes both.
 
@@ -1557,3 +1557,74 @@ A dialog, a bottom sheet and a menu are windows of their own and take their text
 
 1. **Alert line.** "Frost Wed. 1 plant to protect." could be read as the date "Wed 1". The line D157 introduced now never has a number right after the day: "Frost Wed. One plant to protect." for one plant and "Frost Wed. Protect 2 plants." for more. The Boris twin still ends with "Just the one." or "I counted." What is counted is unchanged: every plant all the alerts name. A language whose "one" plural form also covers other numbers must write the number there; the translator comments say so.
 2. **"Other / not sure".** It is the only look tile without a picture, so its label sat at the top while every other look's sits at the bottom. The tile now keeps room for the check mark where the others have the picture, which puts the label at the bottom, level with its neighbour's, and below the mark at 2.0x too. It does not keep the picture's full room: at 2.0x that made the tile taller.
+
+## D170. Feedback by e-mail or a GitHub issue; current store text
+
+1. **Two actions in Settings, About.** "Send feedback" (`ACTION_SENDTO` with a `mailto:` URI, so only mail apps answer) and "Open a GitHub issue" (a prefilled issue in the app repository). Reason: D114 and D116 ask for an opt-in feedback path that is a prefilled GitHub issue plus e-mail, and people need a way to write before the app goes to others. The About text says an issue is public; the label is short because a two-line text button is clipped at 2.0x.
+2. **What is prefilled.** A subject and two lines, app version and Android version, which the person can see and delete. No plant data and no identifiers, and the app sends nothing itself. Opening the GitHub page does send GitHub the prefilled lines, in the link, and the phone's IP address; the privacy policy says so. The mail body uses CR LF line breaks (RFC 6068).
+3. **Address.** support.overgrown@kostavukicevic.com, given by the owner and meant to be public. It is one constant in the code and is written in the About text, so a phone with no mail app still shows it. The privacy policy names it as the contact.
+4. **Store text.** It gives the counts as "25 species, about 300 plant names and 13 general care profiles". It no longer says the developer reviews the code: changes are merged after automated checks and an agent review, and About claims only the owner's direction.
+
+## D171. A plant's width is dated history
+
+The data half of the growth check (D115). The plan replays a plant's whole history on every calculation, and the use of each day depends on the plant's width. With one width per plant, storing growth would have raised the use of every past day, the past soil answers would then have taught a lower K, and that lower K would have cancelled the growth.
+
+1. **The shape.** A new event type, `SIZED`, carries `event.widthCm`: the plant is that wide from that day on. An answer of "not grown" is a `SIZED` event too, with the same width. `plant.startWidthCm` keeps the width from before the first `SIZED` event and is null while there is none. `plant.canopyWidthCm` stays the current width, so every screen that reads it is unchanged. Reason for events and not a table of widths: the replay, the history list, delete, re-date, export and import already work on events.
+2. **The replay** starts with the start width and changes it at each `SIZED` event, so every day has the width it had then, inside and outside alike. K carries on across a width change: it describes the plant, its soil and its spot, not its size. A plant without a `SIZED` event has exactly the plan it had. A width dated before the replay starts, possible once the acquired day has been moved, is the one the replay starts with.
+3. **The current width follows the history.** It is the newest `SIZED` event's. On one day the later entry counts. Deleting or re-dating one recalculates it, and deleting the last one brings the start width back.
+4. **An edit is a correction, not growth.** A width changed in the plant's edit form replaces the current width: from the newest `SIZED` event's day on, or for the whole history when there is none. Earlier widths stay. Growth is only ever stored by `Garden.sized`.
+5. **Checks.** A width that is zero, negative or not finite is refused, on `Garden.sized`, on saving a plant and on import.
+6. **Export version 6** carries both fields. Older files import as before, and `SIZED` in one is refused like any unknown type. In a version 6 file a `SIZED` event without a width, a width on another event type and a `SIZED` event of a plant without a start width are refused with the event or plant named. If the plant's current width differs from its history, the history counts.
+
+## D172. The width history made safe for the growth card; symptom checker in 1.1
+
+Four faults the review of D171 left. They matter once the app asks "Has it grown?".
+
+1. **History line.** A `SIZED` entry reads "24 Nov: 45 cm wide" and no longer "snoozed". The number is written as in the edit form.
+2. **An untouched width is not a correction.** The edit form remembers the width it loaded, also across rotation and process death, and compares the field with that instead of with the stored width. Untouched, the save keeps the width stored at that moment (`savePlant(keepWidth = true)`, read in the save's own transaction), so a growth answer given while the form was open stays. A typed width still wins as a correction (D171 point 4).
+3. **One transaction for a read and its write.** `Garden.savePlant`, `repotted` and `syncLastRepot` read the plant and write the whole row in one transaction. A `sized` in between used to leave its event without a start width.
+4. **Import reads the widths back.** The current width is set from the events after they are stored, in the import's transaction: the database gives an entry without an id its id, and of two entries with one id the later in the file stays. A `startWidthCm` in a file older than version 6 is ignored.
+
+The owner's decisions of 22 December:
+
+5. **The symptom checker moves from 1.0 to 1.1** (changes D115), because it needs sourced data per species. The growth check stays in 1.0, because it improves watering.
+6. **The three bulb entries come after V1.** The 15 name rows of overgrown-data #41 are V1's last coverage step (D116).
+7. **The growth card is variant B:** the last width and three wider ones, all shown at once, one tap to answer.
+
+## D173. When Today asks whether a plant has grown
+
+The growth check of D115, with the card of D172 on the width history of D171. The rule is one pure function, `Planner.growthQuestion`.
+
+1. **Due.** A plant is asked about when 56 days have passed since its last known width, 14 days since "Not now", and today is in its season. The last known width is from its newest `SIZED` event or the day it was added (acquired, for a plant stored without that day), whichever is later. "Same" is a `SIZED` event too, so it starts the 56 days again. A correction in the edit form is not an answer and does not.
+2. **Season.** The feeding months of the plant's care data, because the months a source says to feed in are the months it grows in. Without them, or with an empty list, April to September. Both shift by six months south of the equator. A plant inside, for good or for now, is asked by the same rule.
+3. **The three numbers are PRIORs.** 56 days: in eight weeks of the season a growing plant has widened enough to see. 14 days: long enough not to nag, short enough to ask again within the season. April to September: most plants grow in the longer days. They stand in `Planner` and not in the engine's `Coefficients.kt`, because they decide when to ask and no plan is calculated from them.
+4. **One plant, one answer a day.** The plant waiting longest is asked, then by name. A width stored or a "Not now" is the day's one answer: the next plant is asked on the next day at the earliest. Reason: a garden set up in one afternoon would otherwise bring every plant up in a row.
+5. **It is not an ask.** The card is under the water and soil cards and above the tiles. Boris does not count it, and it has no notification, no badge and no line on the week sheet. Reason: a missed growth question harms no plant.
+6. **When it waits.** While a trip pauses today, on the return before "I'm back", and for a plant that needs water or a soil check. Only an open ask holds a plant back. Once it is answered the plant can be asked the same day, or one watered every day would never be asked.
+7. **After an answer** the card says what was saved, with "Undo" and "Add a photo", until the screen is left. "Undo" deletes that one event, and D171 brings the width back. On a screen left open past midnight the next question takes the line's place, if there is one.
+8. **"Not now" is a setting on the phone,** by plant, not an event: it says nothing about the plant. It is not exported, and an import clears it, because the ids then name other plants.
+9. **"Brought inside" keeps the stored width.** Its screen saves the plant too, and passes `keepWidth` (D172 point 2), so it cannot undo a growth answer.
+10. **The card moves nothing under a finger.** Today is first drawn with the card in its place, and waits at most one second for the card's read, so a slow one cannot keep the page empty. After that second Today is drawn without the card, and the late card then moves the tiles down. After a tap on a width the question stays, taking no other answer, until the saved line takes its place in one step. Only a screen made again during the store, as when the phone is turned, forgets the tap: its question takes an answer until the reload, and a second tap stores a second width.
+11. **The card's icon takes part in no transition.** The plant's tile is on the same page and grows into the plant's page. Two icons with one shared key pull it between their two places for ever, and the page never comes to rest.
+
+## D174. The store pictures are recorded by a test
+
+The five phone pictures for the stores were copies of goldens, taken once, and showed an app that no longer exists. `StoreScreenshotTest` now records seven of the current app.
+
+1. **One copy.** The test writes and compares `fastlane/metadata/android/en-US/images/phoneScreenshots/1.png` to `7.png` directly, with no golden beside them. Reason: a second copy could be up to date while the store's one is not. A change to a screen shown here fails the test until the pictures are recorded again with `-Proborazzi.record=true`, and whoever records them looks at them. The folder is an input of the app's test tasks, so a change to a picture alone runs the test too.
+2. **What they are.** One phone screen of 360 x 720 dp at 3x (1080 x 2160 px), light theme, 1.0x text, English, Boris's voice. No device frame, no caption, no drawn status bar: a visitor sees what the app shows. The plants and places are made up, with names a visitor knows.
+3. **Which screens, best first.** Today with Boris, a water card and tiles; Today with Boris and a soil check; Today with a frost alert for two outdoor plants; a plant's page that has learned, with the water left, the ten-day strip and the weather credit; adding a plant, the search results; adding a plant, the pot; Today with the growth card.
+4. **The soil check has a picture of its own,** the second. The question sets the app apart, and Boris with his water card, a whole soil card and a row of tiles are higher than one screen.
+5. **The weather credit is on picture 4.** On Today it stands under the tiles, too far down to share a screen with the frost alert, so picture 3 ends above it.
+6. **Animations are off,** as on a phone with animations removed, so Boris stands still and the same bytes come out each time.
+
+## D175. Boris is the launcher icon
+
+The owner's choice, from a sheet of sketches: Boris takes the place of the drop and leaf.
+
+1. **Upper half.** Cropped to his upper half he is recognisable at 48 dp. Whole, his face is too small there.
+2. **Pale green ground, `#DDE8D8`, the app's moss tint.** He stands out most against it of the three grounds tried: contrast 3.9, against 3.3 on sky and 2.7 on marigold. It is also the app's quiet green, while marigold means "the app has a question" and sky means "needs water".
+3. **The same Boris.** `ic_launcher_foreground.xml` holds the paths of `boris_front.xml` unchanged, placed and scaled by one group, without the shadow beside the pot; a test compares them. In the sketch a round mask cut the bent tip, so he stands lower and is slightly larger (90 dp high, not 84). The tip and both eyes are now inside the 66 dp circle that no mask cuts, the lower leaves run out of it, and the pot runs off the canvas, so no gap shows under him when a launcher moves the layers.
+4. **Themed icons get their own layer,** `ic_launcher_monochrome.xml`: his outline as one flat shape with the eyes cut out, because one colour over all his paths would leave him without a face.
+5. **The plain voice keeps the drop and leaf,** now in `mark_plain.xml`, because that voice never shows Boris. The icon is one for both voices.
+6. **The store's `icon.png` is made by a test.** `LauncherIconTest` draws the 72 dp a launcher shows, square and without alpha at 512 x 512, and compares the file with it. `-Proborazzi.record=true` writes it again.

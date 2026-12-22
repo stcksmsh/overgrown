@@ -177,10 +177,10 @@ private fun open(c: Context, vararg intents: Intent) {
     c.startActivity(appDetailsIntent(c))
 }
 
-/** Opens [url] in a browser. A phone without one shows a short message instead of ending the app. */
-internal fun openLink(c: Context, url: String) {
+/** Opens [url] in a browser, or in whatever answers [action]. A phone with no such app shows a short message instead of ending the app. */
+internal fun openLink(c: Context, url: String, action: String = Intent.ACTION_VIEW) {
     try {
-        c.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        c.startActivity(Intent(action, Uri.parse(url)))
     } catch (_: ActivityNotFoundException) {
         Toast.makeText(c, R.string.link_no_app, Toast.LENGTH_SHORT).show()
     }

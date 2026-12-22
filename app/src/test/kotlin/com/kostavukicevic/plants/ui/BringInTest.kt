@@ -26,6 +26,7 @@ import com.kostavukicevic.plants.R
 import com.kostavukicevic.plants.Screen
 import com.kostavukicevic.plants.Texts
 import com.kostavukicevic.plants.data.AlertEvent
+import com.kostavukicevic.plants.data.EventEntity
 import com.kostavukicevic.plants.data.EventNight
 import com.kostavukicevic.plants.engine.AlertType
 import kotlinx.datetime.LocalDate
@@ -33,6 +34,7 @@ import com.kostavukicevic.plants.data.PlaceEntity
 import com.kostavukicevic.plants.data.PlantEntity
 import com.kostavukicevic.plants.data.WeatherDayEntity
 import com.kostavukicevic.plants.ui.theme.OvergrownTheme
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.DatePeriod
@@ -47,6 +49,7 @@ import org.junit.rules.RuleChain
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import java.util.TimeZone
+import kotlin.coroutines.Continuation
 import kotlin.time.Duration.Companion.days
 import kotlin.time.Instant
 
@@ -183,6 +186,45 @@ class BringInTest {
         assertTrue(plant.lightSetOn != added)
         val place = runBlocking { g.garden.status(id) }!!.engine.place as Place.Indoor
         assertEquals(WindowFacing.SOUTH, place.windowFacing)
+    }
+
+    /** D173: a width stored between this screen's read of the plant and its save stays. */
+    @Test
+    fun aWidthStoredWhileThePlantIsPutInsideIsKept() {
+        val (g, id, _) = boris("Hall")
+        // The screen's save, one coroutine: what else reads the database meanwhile is not looked at.
+        var save: Job? = null
+        var statusRead = false
+        var grown = false
+        interceptDao(g) { method, args, real ->
+            val job = (args.lastOrNull() as? Continuation<*>)?.context?.get(Job)
+            if (method.name == "insertEvent") save = job
+            if (method.name == "plant" && statusRead && job == save && !grown) {
+                // The first read of the plant after the move's own look at the alerts, which ends with the climatology.
+                // The width is stored before the screen gets what it read, which has a name to know it by.
+                grown = true
+                runBlocking {
+                    real.plant(id)!!.copy(name = "Read before the width")
+                        .also { real.insertSized(EventEntity(plantId = id, date = g.garden.today().toString(), type = "SIZED", widthCm = 30.0)) }
+                }
+            } else {
+                if (method.name == "climatology" && save != null && job == save) statusRead = true
+                callReal(method, args, real)
+            }
+        }
+        // Without the rest of the app: Today, which the tap goes back to, reads the plants during the save.
+        compose.setContent { OvergrownTheme { BringInScreen(listOf(id), onBack = {}, onChange = {}) } }
+        waitForChooser("Boris")
+        compose.onNodeWithText("Hall").performClick()
+        compose.onNodeWithText(s(R.string.spot_put_here)).performScrollTo().performClick()
+        // Past the interception, so that these reads are not taken for the screen's.
+        compose.waitUntilRead { g.dao.plant(id)?.lightClass != null }
+        val plant = runBlocking { g.dao.plant(id) }!!
+        assertEquals(LightClass.MEDIUM.name, plant.lightClass)
+        assertEquals(30.0, plant.canopyWidthCm, 0.0)
+        assertEquals(listOf(30.0), runBlocking { g.dao.events(id) }.filter { it.type == "SIZED" }.map { it.widthCm })
+        // The width landed between the screen's read and its save: what is stored was made from that read.
+        assertEquals("Read before the width", plant.name)
     }
 
     @Test

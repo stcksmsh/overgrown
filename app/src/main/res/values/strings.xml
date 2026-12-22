@@ -142,6 +142,8 @@
     <string name="history_repotted">%1$s: repotted</string>
     <string name="history_fed">%1$s: fed</string>
     <string name="history_snoozed">%1$s: snoozed</string>
+    <!-- History line. %1$s is the date, %2$s how wide the plant was from that day, e.g. 45 or 40.5. -->
+    <string name="history_sized">%1$s: %2$s cm wide</string>
 
     <!-- Bringing an outdoor plant inside for a while, e.g. for a cold spell, and taking it back out. -->
     <!-- Button on an outdoor plant's screen; a tap shows one button per indoor place. -->
@@ -312,6 +314,11 @@
     <string name="about_privacy">Privacy: no account, no analytics, no advertising, no server. Data stays on this phone. The weather provider sees your IP address and a location rounded to about 1 km.</string>
     <string name="about_privacy_link">Privacy policy</string>
     <string name="about_care_notice">Care advice is general information. Plants, pots and places differ; watch your plant.</string>
+    <string name="about_contact">Contact: %1$s\nA GitHub issue is public.</string>
+    <string name="feedback_email">Send feedback</string>
+    <string name="feedback_github">Open a GitHub issue</string>
+    <string name="feedback_subject">Overgrown feedback</string>
+    <string name="feedback_body">\n\n\nApp version: %1$s\nAndroid version: %2$s</string>
     <string name="about_source">Source code</string>
     <string name="about_font">Typeface: Bricolage Grotesque by Mathieu Triay, under the SIL Open Font License 1.1.</string>
     <string name="about_font_licence">Font licence</string>

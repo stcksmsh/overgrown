@@ -27,6 +27,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.listSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -49,7 +50,9 @@ import com.kostavukicevic.plants.data.AlertEvent
 import com.kostavukicevic.plants.data.AwayPeriod
 import com.kostavukicevic.plants.data.BeforeYouGo
 import com.kostavukicevic.plants.data.ColdStay
+import com.kostavukicevic.plants.data.PlantEntity
 import com.kostavukicevic.plants.data.PlantStatus
+import com.kostavukicevic.plants.data.isPrompt
 import com.kostavukicevic.plants.engine.Action
 import com.kostavukicevic.plants.engine.Moisture
 import com.kostavukicevic.plants.notify.WelcomeBack
@@ -63,6 +66,7 @@ import com.kostavukicevic.plants.weather.MetNorway
 import com.kostavukicevic.plants.weather.OpenMeteo
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.days
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
@@ -140,6 +144,8 @@ internal fun homeTap(top: HomeAsk): HomeTap = when (top) {
  * due and [answers]; while he moves he hops after Watered and after the last answer of the day. On the return from
  * a trip, until "I'm back" ([returning], D164), [ReturnCard] takes Boris's place on top and every plant that needs water
  * is held as while away: no card, their tiles say they wait.
+ * [growth], the growth question (D173), is under every ask and is none itself: Boris does not count it. A trip that
+ * pauses today and a return before "I'm back" hide it.
  */
 @Composable
 internal fun HomeContent(
@@ -162,6 +168,7 @@ internal fun HomeContent(
     returning: WelcomeBack? = null,
     onImBack: () -> Unit = {},
     onNotYet: () -> Unit = {},
+    growth: @Composable () -> Unit = {},
     weather: @Composable () -> Unit,
 ) {
     if (list.isEmpty()) {
@@ -284,6 +291,7 @@ internal fun HomeContent(
         for (a in plants) AskCard(a)
         // The return card says how many wait, so only a trip under way has this line.
         if (paused) WaitingLine(due.filter { it.plant.id in waiting })
+        if (!paused && returning == null) growth()
         val shown = if (resting.size > HOME_SEARCH_THRESHOLD) {
             OutlinedTextField(
                 value = query,
@@ -393,6 +401,39 @@ internal fun HomeScreen(
             broughtIn = done.any { it.type == "BROUGHT_IN" },
         )
     }
+    // The width stored from the growth card, shown in the question's place until this screen is left (D173).
+    var grown by rememberSaveable(stateSaver = GrowthAnswer.Saver) { mutableStateOf<GrowthAnswer?>(null) }
+    // Today is first drawn with the growth card in its place, so the card does not push the tiles down under a finger.
+    // A slow read is waited for one second at most. Never false again, so a reload blanks nothing.
+    var growthRead by remember { mutableStateOf(false) }
+    LaunchedEffect(statuses != null) {
+        if (statuses == null) return@LaunchedEffect
+        delay(1.seconds)
+        growthRead = true
+    }
+    // Read again on each change and when the next day starts, for a screen left open over midnight. The trip and the
+    // return are read here too, so the card does not flash before theirs are.
+    val growthOf by produceState<PlantEntity?>(null, tick, statuses) {
+        val asked = statuses?.filter { it.today.isPrompt() }?.map { it.plant.id }?.toSet() ?: return@produceState
+        while (true) {
+            val shown = grown
+            val on = g.garden.today()
+            val held = g.garden.away()?.pauses(on) == true || g.homecoming.returning() != null
+            val next = if (held) null else g.garden.growthQuestion(asked)
+            val gone = shown != null && g.garden.events(shown.plantId).first().none { it.id == shown.event }
+            value = next
+            growthRead = true
+            // Undone, or the day after: the question takes the saved line's place in one step. Only the line this read
+            // saw is taken away: an answer is stored off the main thread, so one can land during the read.
+            if (shown != null && shown == grown && (gone || next != null)) grown = null
+            delay(g.garden.timeUntil(on.plus(DatePeriod(days = 1))))
+        }
+    }
+    // The plant whose width is being stored. Its question keeps its place, whatever a reload finds, until the saved
+    // line takes it, and takes no other answer meanwhile.
+    var storing by remember { mutableStateOf<PlantEntity?>(null) }
+    // "Not now" hides the question at once, until the reload after storing it.
+    var notNow by remember(growthOf, grown) { mutableStateOf(false) }
     // "I'm back" lets the plants go at once; the stored answer keeps them so after the next read.
     var confirmed by remember(returning) { mutableStateOf(false) }
     // "Not yet": the Back on… sheet, to move the return.
@@ -422,6 +463,7 @@ internal fun HomeScreen(
     HomePage(onAdd, onPlaces, onSettings) {
         val list = statuses ?: return@HomePage
         val visible = (events ?: return@HomePage).filterNot { it.key in answered }
+        if (!growthRead) return@HomePage
         val today = g.garden.today()
         HomeContent(
             list,
@@ -480,6 +522,34 @@ internal fun HomeScreen(
                 }
                 for (t in takeOuts) if (t.plant.id !in moved) TakeOutCard(t) { moved += t.plant.id; act { g.scheduler.takenOut(t.plant.id) } }
             },
+            growth = {
+                val a = grown
+                val p = storing ?: growthOf.takeUnless { notNow }
+                fun open() = storing == null && grown == null && !notNow
+                if (a != null) {
+                    GrowthSavedCard(a.widthCm, onUndo = { act { g.garden.deleteEvent(a.event) } }, onPhoto = { onPlant(a.plantId) })
+                } else if (p != null) {
+                    GrowthCard(
+                        p,
+                        onAnswer = { cm ->
+                            if (open()) {
+                                storing = p
+                                act {
+                                    try {
+                                        grown = GrowthAnswer(p.id, g.garden.sized(p.id, cm), cm)
+                                    } catch (e: IllegalArgumentException) {
+                                        // The plant was deleted meanwhile; the reload takes its question away.
+                                        android.util.Log.w("Overgrown", "width not stored", e)
+                                    } finally {
+                                        storing = null
+                                    }
+                                }
+                            }
+                        },
+                        onNotNow = { if (open()) { notNow = true; act { g.garden.growthNotNow(p.id) } } },
+                    )
+                }
+            },
         ) {
             // Indoor places use no weather, so a garden of only indoor plants shows none of this.
             if (list.any { it.place.outdoor }) WeatherStatus(lastFetch, Clock.System.now(), refreshing, failed) {
@@ -502,6 +572,16 @@ internal fun HomeScreen(
         returning?.let { w ->
             if (moving) AwaySheet(today, today, leaveDays = false, onClose = { moving = false }, onSave = { p -> act { g.garden.setAway(AwayPeriod(w.trip.leave, p.back)) } })
         }
+    }
+}
+
+/** A growth answer just stored: the SIZED [event] and its width. */
+private data class GrowthAnswer(val plantId: Long, val event: Long, val widthCm: Double) {
+    companion object {
+        val Saver = listSaver<GrowthAnswer?, Any>(
+            save = { a -> if (a == null) emptyList() else listOf(a.plantId, a.event, a.widthCm) },
+            restore = { (plantId, event, widthCm) -> GrowthAnswer(plantId as Long, event as Long, widthCm as Double) },
+        )
     }
 }
 
