@@ -240,6 +240,17 @@ class PlantScreenTest {
     }
 
     @Test
+    fun aWidthAndASnoozeEachHaveTheirOwnHistoryLine() {
+        runBlocking {
+            g.garden.snooze(plantId)
+            g.garden.sized(plantId, 45.0)
+            g.garden.sized(plantId, 40.5)
+        }
+        start()
+        for (line in listOf("24 Nov: snoozed", "24 Nov: 45 cm wide", "24 Nov: 40.5 cm wide")) compose.onNodeWithText(line).assertExists()
+    }
+
+    @Test
     fun editingDateAndAnswerPersists() {
         log("2026-11-24", "CHECK_IN", "OK")
         start()

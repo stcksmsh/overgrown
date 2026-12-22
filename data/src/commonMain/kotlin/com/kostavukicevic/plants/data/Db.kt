@@ -297,6 +297,9 @@ interface GardenDao {
         // Climatology is keyed by place id and not exported: an imported place 1 may be another city.
         clearPhotos(); clearCalibration(); clearEvents(); clearWeather(); clearClimatology(); clearPlants(); clearPlaces()
         importPlaces(places); importPlants(plants); importEvents(events); upsertWeather(weather); importCalibration(calibration); importPhotos(photos)
+        // The current width follows the history here as on every other change, also in an edited file where they differ.
+        // From the events as stored: one without an id gets its id here, and of two with the same id the later stays (D172).
+        for (p in allPlants()) syncWidth(p.id)
     }
 }
 

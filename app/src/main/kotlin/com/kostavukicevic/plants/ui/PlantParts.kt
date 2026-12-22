@@ -118,7 +118,10 @@ fun historyLine(c: Context, e: EventEntity, strategy: WaterStrategy, places: Lis
         "BROUGHT_IN" -> places.firstOrNull { it.id == e.placeId }?.let { c.getString(R.string.history_brought_inside, d, it.name) }
             ?: c.getString(R.string.history_brought_inside_gone, d)
         "TAKEN_OUT" -> c.getString(R.string.history_taken_out, d)
-        else -> c.getString(R.string.history_snoozed, d)
+        "SNOOZED" -> c.getString(R.string.history_snoozed, d)
+        "SIZED" -> c.getString(R.string.history_sized, d, e.widthCm?.let(::plain).orEmpty())
+        // No such type is stored; if one ever is, its day is all that is known.
+        else -> d
     }
 }
 

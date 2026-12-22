@@ -108,6 +108,10 @@ class Garden(
     /** Every provider whose stored days these places use: fallback is per place, and a place falls back mid-range. */
     suspend fun providers(placeIds: List<Long>): List<String> = dao.providers(placeIds)
 
+    /** A read and the write that depends on it as one step, so no other write lands in between (D172). */
+    private suspend fun <T> inTransaction(block: suspend () -> T): T =
+        db.useWriterConnection { tx -> tx.immediateTransaction { block() } }
+
     suspend fun place(id: Long) = dao.place(id)
     suspend fun plant(id: Long) = dao.plant(id)
     suspend fun savePlace(p: PlaceEntity) = dao.upsertPlace(p).let { if (p.id != 0L) p.id else it }
@@ -115,31 +119,35 @@ class Garden(
      * Records the day a plant is added and the day its pot really changes, for the planner's repot advice. Its light
      * counts as set today when the plant is new, when its light or window changed, or when the person [confirmedLight]
      * again, as on bringing it in; the light's seasonal curve starts from that day (D141). A changed width corrects the
-     * current one, from the newest SIZED event on; growth is [sized] (D171).
+     * current one, from the newest SIZED event on; growth is [sized] (D171). With [keepWidth] the width stays the
+     * stored one, whatever the caller read before: it may have grown since (D172).
      */
-    suspend fun savePlant(p: PlantEntity, confirmedLight: Boolean = false): Long {
-        requireWidth(p.canopyWidthCm)
-        val stored = if (p.id != 0L) dao.plant(p.id) else null
-        val day = today().toString()
-        val dated = when {
-            stored == null -> p.copy(addedOn = day)
-            // The nursery pot and root-bound answers are part of the pot here (D65), though the engine does not use them.
-            Triple(Planner.pot(stored), stored.inNurseryPot, stored.rootBound) != Triple(Planner.pot(p), p.inNurseryPot, p.rootBound) ->
-                p.copy(potChangedOn = day)
-            else -> p
+    suspend fun savePlant(edited: PlantEntity, confirmedLight: Boolean = false, keepWidth: Boolean = false): Long {
+        requireWidth(edited.canopyWidthCm)
+        return inTransaction {
+            val stored = if (edited.id != 0L) dao.plant(edited.id) else null
+            val p = if (keepWidth && stored != null) edited.copy(canopyWidthCm = stored.canopyWidthCm) else edited
+            val day = today().toString()
+            val dated = when {
+                stored == null -> p.copy(addedOn = day)
+                // The nursery pot and root-bound answers are part of the pot here (D65), though the engine does not use them.
+                Triple(Planner.pot(stored), stored.inNurseryPot, stored.rootBound) != Triple(Planner.pot(p), p.inNurseryPot, p.rootBound) ->
+                    p.copy(potChangedOn = day)
+                else -> p
+            }
+            val lightChanged = stored == null || confirmedLight ||
+                Triple(stored.lightClass, stored.lux, stored.windowFacing) != Triple(p.lightClass, p.lux, p.windowFacing)
+            val saved = (if (lightChanged) dated.copy(lightSetOn = day) else dated).copy(startWidthCm = stored?.startWidthCm)
+            val newestWidth = if (stored != null && stored.canopyWidthCm != p.canopyWidthCm) dao.events(p.id).lastOrNull { it.type == "SIZED" } else null
+            val id = if (newestWidth != null) { dao.correctWidth(saved, newestWidth); p.id } else dao.upsertPlant(saved).let { if (p.id != 0L) p.id else it }
+            // A plant given another place is no longer where it was brought in to. Without "Taken out", the open move would
+            // keep it inside at a new outdoor place, or put it inside again once it is moved back outdoors.
+            if (stored != null && stored.placeId != p.placeId) {
+                val last = dao.events(id).lastOrNull { it.type == "BROUGHT_IN" || it.type == "TAKEN_OUT" }
+                if (last?.type == "BROUGHT_IN") takenOut(id)
+            }
+            id
         }
-        val lightChanged = stored == null || confirmedLight ||
-            Triple(stored.lightClass, stored.lux, stored.windowFacing) != Triple(p.lightClass, p.lux, p.windowFacing)
-        val saved = (if (lightChanged) dated.copy(lightSetOn = day) else dated).copy(startWidthCm = stored?.startWidthCm)
-        val newestWidth = if (stored != null && stored.canopyWidthCm != p.canopyWidthCm) dao.events(p.id).lastOrNull { it.type == "SIZED" } else null
-        val id = if (newestWidth != null) { dao.correctWidth(saved, newestWidth); p.id } else dao.upsertPlant(saved).let { if (p.id != 0L) p.id else it }
-        // A plant given another place is no longer where it was brought in to. Without "Taken out", the open move would
-        // keep it inside at a new outdoor place, or put it inside again once it is moved back outdoors.
-        if (stored != null && stored.placeId != p.placeId) {
-            val last = dao.events(id).lastOrNull { it.type == "BROUGHT_IN" || it.type == "TAKEN_OUT" }
-            if (last?.type == "BROUGHT_IN") takenOut(id)
-        }
-        return id
     }
     suspend fun deletePlant(id: Long) {
         val photos = dao.photosOf(id)
@@ -183,10 +191,11 @@ class Garden(
     }
 
     /** Keeps the plant's last repot on its latest repot entry, or none, so the reminder follows the history. */
-    private suspend fun syncLastRepot(plantId: Long) {
-        val plant = dao.plant(plantId) ?: return
-        val last = dao.events(plantId).lastOrNull { it.type == "REPOTTED" }?.date
-        dao.upsertPlant(plant.copy(lastRepotOn = last))
+    private suspend fun syncLastRepot(plantId: Long) = inTransaction {
+        dao.plant(plantId)?.let { plant ->
+            val last = dao.events(plantId).lastOrNull { it.type == "REPOTTED" }?.date
+            dao.upsertPlant(plant.copy(lastRepotOn = last))
+        }
     }
 
     suspend fun watered(plantId: Long, ranOutOfBottom: Boolean, moisture: String? = null) =
@@ -280,8 +289,10 @@ class Garden(
     private fun requireWidth(cm: Double) = require(cm > 0 && cm.isFinite()) { "width must be a positive number of cm" }
 
     suspend fun repotted(plantId: Long) {
-        dao.insertEvent(EventEntity(plantId = plantId, date = today().toString(), type = "REPOTTED"))
-        dao.plant(plantId)?.let { dao.upsertPlant(it.copy(lastRepotOn = today().toString())) }
+        inTransaction {
+            dao.insertEvent(EventEntity(plantId = plantId, date = today().toString(), type = "REPOTTED"))
+            dao.plant(plantId)?.let { dao.upsertPlant(it.copy(lastRepotOn = today().toString())) }
+        }
     }
 
     fun photos(plantId: Long) = dao.photosFlow(plantId)
@@ -607,7 +618,9 @@ class Garden(
             e.copy(plants = e.plants.map { p -> byId[p.placeId]?.let { p.copy(lightClass = it.lightClass, lux = it.lux) } ?: p })
         }
         // Before version 5 no light had a set day: each counts as set on the import day, as the database migration does (D141).
-        val upgraded = if (e.version >= 5) lit else lit.copy(plants = lit.plants.map { it.copy(lightSetOn = today().toString()) })
+        val dated = if (e.version >= 5) lit else lit.copy(plants = lit.plants.map { it.copy(lightSetOn = today().toString()) })
+        // Before version 6 there was no start width and no history that could need one (D172).
+        val upgraded = if (e.version >= 6) dated else dated.copy(plants = dated.plants.map { it.copy(startWidthCm = null) })
         // Only an outdoor plant goes inside, and only into an indoor place. A move into a place that is not in the file,
         // or that is not indoors, or of a plant that is not outdoors, counts as outside. The app writes such moves
         // itself when a place is deleted or a place or plant changes kind later, so they are kept as history, not
@@ -623,9 +636,7 @@ class Garden(
             },
         )
         validate(placed) // before anything is replaced: a bad file changes nothing
-        // The current width follows the history here as on every other change, also in an edited file where they differ.
-        val sized = placed.events.filter { it.type == "SIZED" }.sortedWith(compareBy({ LocalDate.parse(it.date) }, { it.id })).groupBy { it.plantId }
-        return placed.copy(plants = placed.plants.map { it.withWidthFrom(sized[it.id].orEmpty()) })
+        return placed
     }
 
     /**

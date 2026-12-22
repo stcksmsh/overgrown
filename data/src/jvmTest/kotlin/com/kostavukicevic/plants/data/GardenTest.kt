@@ -561,6 +561,56 @@ class GardenTest {
         assertEquals(20.0 to null, g.plant(1)!!.let { it.canopyWidthCm to it.startWidthCm })
     }
 
+    /** [grownExport] with [events] in place of its own. */
+    private fun grownWith(vararg events: String): String {
+        val own = """{"id":1,"plantId":1,"date":"2026-11-10","type":"SIZED","widthCm":30.0}"""
+        assertTrue(own in grownExport)
+        return grownExport.replace(own, events.joinToString(","))
+    }
+
+    private suspend fun Garden.widths(id: Long) = plant(id)!!.let { it.startWidthCm to it.canopyWidthCm }
+
+    @Test
+    fun ofImportedWidthsThatShareAnIdOnlyTheStoredOneCounts() = runTest {
+        val g = garden("growth-same-id")
+        // The later entry of an id replaces the one before it, whatever its date.
+        g.importJson(grownWith(
+            """{"id":1,"plantId":1,"date":"2026-11-20","type":"SIZED","widthCm":50.0}""",
+            """{"id":1,"plantId":1,"date":"2026-11-10","type":"SIZED","widthCm":30.0}""",
+        ))
+        assertEquals(listOf<Double?>(30.0), g.events(1).first().map { it.widthCm })
+        assertEquals(20.0 to 30.0, g.widths(1))
+
+        // Another type of entry replaced it: no width is left, so the start width is the plant's.
+        g.importJson(grownWith(
+            """{"id":1,"plantId":1,"date":"2026-11-10","type":"SIZED","widthCm":30.0}""",
+            """{"id":1,"plantId":1,"date":"2026-11-12","type":"FED"}""",
+        ))
+        assertEquals(null to 20.0, g.widths(1))
+    }
+
+    @Test
+    fun anImportedWidthWithoutAnIdCountsAsItIsStored() = runTest {
+        val g = garden("growth-no-id")
+        // Stored after entry 5, so it is the later one of its day.
+        g.importJson(grownWith(
+            """{"id":5,"plantId":1,"date":"2026-11-10","type":"SIZED","widthCm":40.0}""",
+            """{"plantId":1,"date":"2026-11-10","type":"SIZED","widthCm":30.0}""",
+        ))
+        assertEquals(listOf<Double?>(30.0, 40.0), g.events(1).first().map { it.widthCm })
+        assertEquals(20.0 to 30.0, g.widths(1))
+    }
+
+    @Test
+    fun aStartWidthInAnOlderFileIsIgnored() = runTest {
+        val g = garden("growth-stray-start")
+        val old = grownWith().replace("\"version\":6", "\"version\":5")
+        g.importJson(old)
+        assertEquals(null to 30.0, g.widths(1))
+        g.importJson(old.replace("\"startWidthCm\":20.0", "\"startWidthCm\":-1.0"))
+        assertEquals(null to 30.0, g.widths(1))
+    }
+
     @Test
     fun aPlaceForecastIsReadWithoutPlantsThere() = runTest {
         val g = garden("forecast")

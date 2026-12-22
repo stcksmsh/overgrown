@@ -1012,7 +1012,7 @@ Owner decisions not recorded before. Warmth 4 is built in this PR; the rest is t
   - Open beta in February, with the indoor engine tuned.
   - 1.0 after a spring of outdoor data, May-June.
   - 1.0 adds growth tracking: a "has it grown?" prompt every 6-8 weeks in season, an optional photo, and it updates the plant's width.
-  - 1.0 adds a symptom checker: the user taps symptoms; the plant's own history comes first, then sourced per-species problems. No photo or AI diagnosis, and it never says "safe". This narrows the brief's out-of-scope "diagnosis" to photo or AI diagnosis.
+  - 1.0 adds a symptom checker: the user taps symptoms; the plant's own history comes first, then sourced per-species problems. No photo or AI diagnosis, and it never says "safe". This narrows the brief's out-of-scope "diagnosis" to photo or AI diagnosis. Moved from 1.0 to 1.1 by D172.
   - Full Boris mascot art in 1.0, in the Today header (D114 item 7), not a bubble.
 - **PR #161 review minors.** The four Warmth temperatures move from the data module's `Warmth` enum to `Coefficients.kt` when the engine is next touched. Cold room 14 °C already sits on the -20 % bound of the indoor temperature term (0.03 per °C x 7 °C = 21 %, clamped to 20 %).
 
@@ -1025,11 +1025,11 @@ D115 records PR #162 (bring-in flow, release plan, 1.0 scope, Boris in the Today
 - **Bring-in flow, planner additions:** one verb per action and a single bottom button (planner C.5.5).
 - **Per-context K** (planner B2.3, the next engine slice): a separate learned log K for indoor and outdoor; soil answers during an indoor stay update the indoor K only.
 - **Surface evaporation, done means** (planner item 4): the fern-type pot's use within a factor of 1.4 of measured over a cycle; the pachira's day 1-3 decline reproduced; the snake plant unchanged; the harness no worse.
-- **Data** (planner item 5): the bulb archetype comes after V1. Toxicity references are NC State Plant Toolbox and UC ANR, never ASPCA.
+- **Data** (planner item 5): the bulb archetype comes after V1, and so do the three bulb entries (D172). Toxicity references are NC State Plant Toolbox and UC ANR, never ASPCA.
 - **Wizard tiles** (planner item 6): Balcony flowers, Vegetables, Shrub or small tree (or tiles by place).
 - **Boris** (planner item 7): art comes later, five flat states with two dot eyes, from the owner's sketches; the owner approved a pose concept (not shippable art) to be redrawn as flat vectors in the Boris slice. Fallback if the header adds noise: empty states, About and the voice only.
 - **Launch** (planner item 8): store listing per the planner's section D.1; feedback is a prefilled GitHub issue plus e-mail.
-- **V1 species target:** as many species as cover about 80 % of the plants people own. A research pass (no build) ranks species by open popularity proxies (Wikipedia pageviews, Google Trends, iNaturalist cultivated observations, market top lists, houseplant forums), Europe first, plots cumulative coverage, tags each with effort (reviewed / name row on an archetype / new species entry), and proposes a cut line to the owner. Banned sources still apply.
+- **V1 species target:** as many species as cover about 80 % of the plants people own. A research pass (no build) ranks species by open popularity proxies (Wikipedia pageviews, Google Trends, iNaturalist cultivated observations, market top lists, houseplant forums), Europe first, plots cumulative coverage, tags each with effort (reviewed / name row on an archetype / new species entry), and proposes a cut line to the owner. Banned sources still apply. V1's last coverage step is in D172.
 - **Owner's own pot data:** days a plant spent indoors are left out of outdoor tuning; this is offline calibration only, the app needs no change (weighings never become a runtime input). Check that the pot height correction reads pot height and the rain area reads pot-top width.
 - **Flakes:** `WeighingEditTest.aCommaIsADecimalMark` failed main CI once at 85a95ff (Play variant, rows not yet loaded at `openEntryMenu`), and `BeforeYouGoCardTest.stillMoistAnswersTheSoilCheckAndUntickingDeletesTheAnswer` hung once (`runBlocking` in `plan()` inside `waitUntil`). One slice fixes both.
 
@@ -1575,3 +1575,18 @@ The data half of the growth check (D115). The plan replays a plant's whole histo
 4. **An edit is a correction, not growth.** A width changed in the plant's edit form replaces the current width: from the newest `SIZED` event's day on, or for the whole history when there is none. Earlier widths stay. Growth is only ever stored by `Garden.sized`.
 5. **Checks.** A width that is zero, negative or not finite is refused, on `Garden.sized`, on saving a plant and on import.
 6. **Export version 6** carries both fields. Older files import as before, and `SIZED` in one is refused like any unknown type. In a version 6 file a `SIZED` event without a width, a width on another event type and a `SIZED` event of a plant without a start width are refused with the event or plant named. If the plant's current width differs from its history, the history counts.
+
+## D172. The width history made safe for the growth card; symptom checker in 1.1
+
+Four faults the review of D171 left. They matter once the app asks "Has it grown?".
+
+1. **History line.** A `SIZED` entry reads "24 Nov: 45 cm wide" and no longer "snoozed". The number is written as in the edit form.
+2. **An untouched width is not a correction.** The edit form remembers the width it loaded, also across rotation and process death, and compares the field with that instead of with the stored width. Untouched, the save keeps the width stored at that moment (`savePlant(keepWidth = true)`, read in the save's own transaction), so a growth answer given while the form was open stays. A typed width still wins as a correction (D171 point 4).
+3. **One transaction for a read and its write.** `Garden.savePlant`, `repotted` and `syncLastRepot` read the plant and write the whole row in one transaction. A `sized` in between used to leave its event without a start width.
+4. **Import reads the widths back.** The current width is set from the events after they are stored, in the import's transaction: the database gives an entry without an id its id, and of two entries with one id the later in the file stays. A `startWidthCm` in a file older than version 6 is ignored.
+
+The owner's decisions of 22 December:
+
+5. **The symptom checker moves from 1.0 to 1.1** (changes D115), because it needs sourced data per species. The growth check stays in 1.0, because it improves watering.
+6. **The three bulb entries come after V1.** The 15 name rows of overgrown-data #41 are V1's last coverage step (D116).
+7. **The growth card is variant B:** the last width and three wider ones, all shown at once, one tap to answer.
