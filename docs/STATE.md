@@ -19,7 +19,7 @@ Handover for the next coordinator. Read this, then run `nonslop status` in BOTH 
 
 ## Done (this round)
 
-The PRs merged up to #255 and DECISIONS (D107-D166) hold the details; #174 (parked) and #202 (strip attribution, workflow file, waits on the owner) are still open. 21 Dec: #251 and #254 Back home (D164), #253 one weighing form (D165), #255 owner-approved pet toxicity (D166). Beta APK 95fec16 sent to the owner.
+The PRs merged up to #262 and DECISIONS (D107-D168) hold the details; #174 (parked) and #202 (strip attribution, workflow file, waits on the owner) are still open. 21 Dec: #251 and #254 Back home (D164), #253 one weighing form (D165), #255 owner-approved pet toxicity (D166). 22 Dec: #257 no return notification after "I'm back" (D164 point 7), #258 engine inputs that nothing read are gone (D167), #259 dialogs tested and fixed at real 2.0x text (D168), #260 small fixes (light kept on a refused move, edit-entry shows a quick "Dry", time picker in ink), #262 a winter soil check says "May be dry by now". Beta APK 87b36fa sent to the owner.
 
 ## Translations
 
@@ -29,28 +29,29 @@ The PRs merged up to #255 and DECISIONS (D107-D166) hold the details; #174 (park
 
 ## In flight
 
-- Engine investigation (no branch): why indoor plants are asked early. Private inputs and report in `.claude/tmp/c36/replay/` (laptop only, never committed).
+- Engine investigation DONE 21 Dec: change nothing yet (private report `.claude/tmp/c36/replay/REPORT.md`, laptop only). The ask margin explains one early ask, a BONE_DRY answer overrides a confident estimate, and only one of four plants had a real estimate error.
 - #174 engine-drain-evap PARKED at 2325e22 (PR open, record closed): the gate passes, but prompts equal main by construction. The lateness is the wet-pot use rate inside the bucket, not water above full. Worktree `agent-a59415db4e951acbc` holds local leftovers.
 
 ## Next, in order
 
-Owner 20 Dec: work autonomously as long as possible; app fully polished; only engine-tuning data points left missing. Done since: all Boris poses and wiring (#223, #226-#228, #233), polish audit (#238-#245), seasonal light (#212, #217), spring learning (#220, #221), pot capacity (#218), away and Back home (#210, #225, #251). Details are in the PRs and D134-D165. 
+Owner 20 and 21 Dec: work autonomously as long as possible; app fully polished; only engine-tuning data points left missing. Done since: all Boris poses and wiring (#223, #226-#228, #233), polish audit (#238-#245), seasonal light (#212, #217), spring learning (#220, #221), pot capacity (#218), away and Back home (#210, #225, #251). Details are in the PRs and D134-D165. 
 
-- Engine learning: a generic "Dry" before the first watering pushes K too far; one BONE_DRY finger answer empties the estimate although the finger feels only the top of the pot; "OK" at bone dry; wet-pot use rate (#174); the small-pot dry-fraction gap (EVENLY_MOIST dry point); the cold-side warmth slope is a PRIOR. Idea from the owner (18 Dec): a per-plant safe margin in days of slack, not a fixed k. A slice follows from the investigation's report.
-- q-engine-defaults (question audit): `inNurseryPot`, `rootBound` and `meanRelativeHumidityPct` are declared but never read; `LIGHT_LOW_MIN_LUX` is unused; `FROST_HOLD_MIN_C` is 1.0 while `FROST_ALERT_C` is 2.0; no input-sensitivity test. Also check what is left of q-soil-scale after #222. List in `.claude/tmp/c31/question-audit.md` (laptop).
-- WFO matching returned 403 on 21 Dec, so name rows for hardy perennials are blocked. Heather has a name row but no species entry, for lack of a second care publisher (data D25). The archetype itself is reachable through the "Hosta or daylily" look (#235). Retry; never fill ids from memory.
-- Small minors: #254: D164 point 7 says "waited plant" where the code opens Back home for any due plant, `runBack` reads `confirmed()` before `waiting()` and outside POSTED_LOCK (narrow race with "I'm back"), no test for a feed or repot reminder when the hold expires unconfirmed; event_back_out(_boris) still say "or be uncovered"; New spot form still asks "the spot"; save-then-broughtIn is not atomic; hop: lastAsked is not cleared on a day change; "Later…" chip stays tappable; RanOutScreenshotTest does not scale the dialog; #250 temp file not deleted in finally; #182: no Garden test that outlook sets `strong`, stripFrost derives its word from the event string.
+- Engine learning: a generic "Dry" before the first watering pushes K too far; one BONE_DRY finger answer empties the estimate although the finger feels only the top of the pot; "OK" at bone dry; wet-pot use rate (#174); the small-pot dry-fraction gap (EVENLY_MOIST dry point); the cold-side warmth slope is a PRIOR. Idea from the owner (18 Dec): a per-plant safe margin in days of slack, not a fixed k. Candidate, only if the owner's next measurements support it: BONE_DRY covers 0.75-1.0 of the bucket (USDA-NRCS feel guide), with a rule that stays quiet until due, after an engine-sim run; it amends D82.
+- WFO matching returned 403 on 21 and 22 Dec, so new name rows are blocked. Heather has a name row but no species entry, for lack of a second care publisher (data D25). The archetype itself is reachable through the "Hosta or daylily" look (#235). Retry; never fill ids from memory.
+- V1 species coverage (D116): research done 22 Dec, `.claude/tmp/c36/coverage/REPORT.md` (laptop). Popularity estimates, not ownership: about 22 % covered by a reviewed species, 69 % by any name row; 15 more name rows reach about 84 %, 3 bulb entries more about 85 %. Recommended to the owner: the 15 rows (avocado, daisy, English ivy, Japanese maple, wisteria, viola, peony, primrose, plumeria, pomegranate, yucca, kumquat, pak choi, clematis, campanula), bulbs after V1 as D116 says. Needs the owner's answer, then WFO.
+- Small minors, all harmless: the wizard still asks how much light "the spot" gets, though the light is the plant's own (D136); a refused move from "New spot" leaves the new empty spot stored; the "Later…" chip stays tappable; `stripFrost` derives its word from the event string; old history answers show in the words of the plant's current watering strategy.
 - Growth prompt is a 1.0 item (D115). "Send feedback" waits on the owner's contact address. Website animation v2 is live; the `claude/website-*` branches have no PR on purpose.
 
 The owner's order (D114, D116). Each PR: laptop build (re-record goldens via the `laptop-record` label), fresh review, then merge.
 
-3. Data: ten of the eleven D114 species and the hardy perennial archetype shipped (#234, #235); heather is open. V1 species-coverage research pass, no build, can run alongside (D116).
+3. Data: ten of the eleven D114 species and the hardy perennial archetype shipped (#234, #235); heather is open. Then the coverage rows above.
 4. Launch: Play closed test, then Play and F-Droid production (planner item 8, D114, D115).
 5. Evenly-moist indoor use: a fern-type pot is under-predicted about 3x when wet; wait for more weighings.
 6. The old items. Data docs: D20 rosemary -3.8 stays; D17/PIPELINE WFO-synonym tie, P171 genus names. outdoor-hardy-flowering-shrub min_temp_c still null. Pelargonium 55 F line is generic (data D22). Polish backlog `.claude/tmp/c26/backlog-open.md`. Owner report 4: a walk-through of add-plant and the daily check-in with captures.
 
 ## Waiting on the owner
 
+- Coverage cut line for V1 (see Next). PR #202 (strip attribution, workflow file).
 - `nonslop clean --apply` can't remove worktrees holding the submodule: needs nonslop support.
 - Owner tasks from the planner: the calibration measurements agreed with the owner (list kept privately).
 - Optional CI changes (PR #63 body snippet; archetypeReport in the report step). Before release: trademark, lawyer, developer verification, signing key, contact address, privacy policy, Open-Meteo letter, repo visibility. Re-enable PR CI before the first beta to others.
