@@ -13,12 +13,12 @@ It works from the care needs of the plant, its pot and place, the local weather,
 
 <b>Private by design</b>
 • No account, no analytics, no advertising
-• No developer server: nothing you enter is sent to the developer
+• No developer server: the app sends nothing you enter to the developer
 • Works offline except for the weather forecast and place search, which the app fetches from Open-Meteo (open-meteo.com), with MET Norway as a fallback
 
 <b>Open source</b>
-The app is free and open source (GPL-3.0-only). The care database is open too (AGPL-3.0-only) and lives in a separate repository. The care database is still small: it covers a handful of species and twelve general care profiles.
+The app is free and open source (GPL-3.0-only). The care database is open too (AGPL-3.0-only) and lives in a separate repository. The care database is still small: it covers 25 species, about 300 plant names and 13 general care profiles.
 
-Overgrown is written by AI coding agents under the direction of its developer, who reviews the code.
+Overgrown is written by AI coding agents under the direction of its developer. To send feedback, use Settings, About.
 
 Weather data by Open-Meteo.com. The app is in English only.
