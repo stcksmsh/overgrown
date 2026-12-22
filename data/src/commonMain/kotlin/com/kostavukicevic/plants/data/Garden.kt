@@ -114,9 +114,11 @@ class Garden(
     /**
      * Records the day a plant is added and the day its pot really changes, for the planner's repot advice. Its light
      * counts as set today when the plant is new, when its light or window changed, or when the person [confirmedLight]
-     * again, as on bringing it in; the light's seasonal curve starts from that day (D141).
+     * again, as on bringing it in; the light's seasonal curve starts from that day (D141). A changed width corrects the
+     * current one, from the newest SIZED event on; growth is [sized] (D171).
      */
     suspend fun savePlant(p: PlantEntity, confirmedLight: Boolean = false): Long {
+        requireWidth(p.canopyWidthCm)
         val stored = if (p.id != 0L) dao.plant(p.id) else null
         val day = today().toString()
         val dated = when {
@@ -128,8 +130,9 @@ class Garden(
         }
         val lightChanged = stored == null || confirmedLight ||
             Triple(stored.lightClass, stored.lux, stored.windowFacing) != Triple(p.lightClass, p.lux, p.windowFacing)
-        val saved = if (lightChanged) dated.copy(lightSetOn = day) else dated
-        val id = dao.upsertPlant(saved).let { if (p.id != 0L) p.id else it }
+        val saved = (if (lightChanged) dated.copy(lightSetOn = day) else dated).copy(startWidthCm = stored?.startWidthCm)
+        val newestWidth = if (stored != null && stored.canopyWidthCm != p.canopyWidthCm) dao.events(p.id).lastOrNull { it.type == "SIZED" } else null
+        val id = if (newestWidth != null) { dao.correctWidth(saved, newestWidth); p.id } else dao.upsertPlant(saved).let { if (p.id != 0L) p.id else it }
         // A plant given another place is no longer where it was brought in to. Without "Taken out", the open move would
         // keep it inside at a new outdoor place, or put it inside again once it is moved back outdoors.
         if (stored != null && stored.placeId != p.placeId) {
@@ -152,12 +155,13 @@ class Garden(
     }
     suspend fun deleteEvent(id: Long) {
         val stored = dao.event(id)
+        if (stored?.type == "SIZED") return dao.deleteSized(stored)
         dao.deleteEvent(id)
         if (stored?.type == "REPOTTED") syncLastRepot(stored.plantId)
     }
 
     /**
-     * Changes a logged event's date, answer and drained flag; its plant, type and snooze end stay.
+     * Changes a logged event's date, answer and drained flag; its plant, type, snooze end and width stay.
      * Refuses a future date, a date before the plant was acquired (the planner starts there and would
      * drop the entry), a check-in without an answer and an answer the planner could not parse, as
      * import does. Throws [EventDateFuture], [EventDateBeforeAcquired] or IllegalArgumentException.
@@ -172,7 +176,9 @@ class Garden(
         if (date < acquiredOn) throw EventDateBeforeAcquired(date, acquiredOn)
         if (stored.type == "CHECK_IN") require(edited.moisture != null) { "a check-in needs an answer" }
         edited.moisture?.let(Moisture::valueOf)
-        dao.updateEvent(stored.copy(date = edited.date, moisture = edited.moisture, ranOutOfBottom = edited.ranOutOfBottom))
+        val changed = stored.copy(date = edited.date, moisture = edited.moisture, ranOutOfBottom = edited.ranOutOfBottom)
+        if (stored.type == "SIZED") return dao.updateSized(changed)
+        dao.updateEvent(changed)
         if (stored.type == "REPOTTED") syncLastRepot(stored.plantId)
     }
 
@@ -264,6 +270,14 @@ class Garden(
     suspend fun takenOut(plantId: Long) = dao.insertEvent(EventEntity(plantId = plantId, date = today().toString(), type = "TAKEN_OUT"))
 
     suspend fun fed(plantId: Long) = dao.insertEvent(EventEntity(plantId = plantId, date = today().toString(), type = "FED"))
+
+    /** The plant is [widthCm] wide from today, grown or not; the days before keep the width they had (D171). */
+    suspend fun sized(plantId: Long, widthCm: Double): Long {
+        requireWidth(widthCm)
+        return dao.insertSized(EventEntity(plantId = plantId, date = today().toString(), type = "SIZED", widthCm = widthCm))
+    }
+
+    private fun requireWidth(cm: Double) = require(cm > 0 && cm.isFinite()) { "width must be a positive number of cm" }
 
     suspend fun repotted(plantId: Long) {
         dao.insertEvent(EventEntity(plantId = plantId, date = today().toString(), type = "REPOTTED"))
@@ -609,7 +623,9 @@ class Garden(
             },
         )
         validate(placed) // before anything is replaced: a bad file changes nothing
-        return placed
+        // The current width follows the history here as on every other change, also in an edited file where they differ.
+        val sized = placed.events.filter { it.type == "SIZED" }.sortedWith(compareBy({ LocalDate.parse(it.date) }, { it.id })).groupBy { it.plantId }
+        return placed.copy(plants = placed.plants.map { it.withWidthFrom(sized[it.id].orEmpty()) })
     }
 
     /**
@@ -680,9 +696,11 @@ class Garden(
             p.lightClass?.let { require(runCatching { LightClass.valueOf(it) }.isSuccess) { "bad light class for place ${p.id}" } }
         }
         val plantIds = e.plants.map { it.id }.toSet()
+        val withStartWidth = e.plants.filter { it.startWidthCm != null }.map { it.id }.toSet()
         for (p in e.plants) {
             require(p.placeId in placeIds) { "plant ${p.id} refers to a missing place" }
             require(p.canopyWidthCm > 0 && p.potVolumeL > 0 && (p.potWidthCm ?: 1.0) > 0) { "plant ${p.id} has a non-positive size" }
+            p.startWidthCm?.let { require(it > 0 && it.isFinite()) { "bad start width for plant ${p.id}" } }
             require(runCatching { PotShape.valueOf(p.potShape); PotMaterial.valueOf(p.potMaterial) }.isSuccess) { "bad pot for plant ${p.id}" }
             p.lightClass?.let { require(runCatching { LightClass.valueOf(it) }.isSuccess) { "bad light class for plant ${p.id}" } }
             p.lux?.let { require(it.isFinite() && it >= 0) { "bad lux for plant ${p.id}" } }
@@ -697,9 +715,16 @@ class Garden(
             require(ev.plantId in plantIds) { "event ${ev.id} refers to a missing plant" }
             date(ev.date, "event ${ev.id}")
             val types = setOf("WATERED", "CHECK_IN", "MOVED", "REPOTTED", "SNOOZED", "FED") +
-                if (e.version >= 4) setOf("BROUGHT_IN", "TAKEN_OUT") else emptySet()
+                (if (e.version >= 4) setOf("BROUGHT_IN", "TAKEN_OUT") else emptySet()) +
+                (if (e.version >= 6) setOf("SIZED") else emptySet())
             require(ev.type in types) { "unknown event type ${ev.type}" }
             require(ev.placeId == null || ev.type == "BROUGHT_IN") { "event ${ev.id} names a place" }
+            require(ev.widthCm == null || ev.type == "SIZED") { "event ${ev.id} names a width" }
+            if (ev.type == "SIZED") {
+                require(ev.widthCm != null) { "event ${ev.id} has no width" }
+                require(ev.widthCm > 0 && ev.widthCm.isFinite()) { "bad width in event ${ev.id}" }
+                require(ev.plantId in withStartWidth) { "plant ${ev.plantId} has a width in event ${ev.id} but no start width" }
+            }
             if (ev.type == "CHECK_IN") require(ev.moisture != null) { "check-in ${ev.id} has no answer" }
             ev.moisture?.let { require(runCatching { Moisture.valueOf(it) }.isSuccess) { "bad answer in event ${ev.id}" } }
             ev.snoozedUntil?.let { date(it, "event ${ev.id}") }
@@ -745,9 +770,10 @@ data class Export(
         const val FORMAT = "overgrown-export"
         /**
          * 2 added photos. 3 moved the light from the place to the plant. 4 added bringing a plant inside and taking it out.
-         * 5 added the plant's window direction and the day its light was set.
+         * 5 added the plant's window direction and the day its light was set. 6 added the SIZED event with
+         * its width, and the plant's start width.
          */
-        const val VERSION = 5
+        const val VERSION = 6
         /** Zip layout: the JSON at the root, photo files in a folder beside it. */
         const val ZIP_JSON = "garden.json"
         const val ZIP_PHOTOS = "photos/"

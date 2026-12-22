@@ -248,7 +248,7 @@ class InsideTest {
         val (plantId, inPlace) = a.seed()
         a.broughtInside(plantId, inPlace)
         val exported = a.exportJson("0.1.0")
-        assertTrue("\"version\": 5" in exported)
+        assertTrue("\"version\": 6" in exported)
 
         val b = garden("v4-b")
         b.importJson(exported)
@@ -261,7 +261,7 @@ class InsideTest {
         val a = garden("v3-a")
         val (plantId, _) = a.seed()
         a.watered(plantId, ranOutOfBottom = true)
-        val v3 = a.exportJson("0.1.0").replace("\"version\": 5", "\"version\": 3")
+        val v3 = a.exportJson("0.1.0").replace("\"version\": 6", "\"version\": 3")
 
         val b = garden("v3-b")
         b.importJson(v3)
@@ -274,7 +274,7 @@ class InsideTest {
         val a = garden("v3-bad-a")
         val (plantId, inPlace) = a.seed()
         a.broughtInside(plantId, inPlace)
-        val v3 = a.exportJson("0.1.0").replace("\"version\": 5", "\"version\": 3")
+        val v3 = a.exportJson("0.1.0").replace("\"version\": 6", "\"version\": 3")
         assertFailsWith<IllegalArgumentException> { garden("v3-bad-b").importJson(v3) }
     }
 

@@ -58,6 +58,7 @@ data class PlantEntity(
     /** A species slug from the care database, or null when an archetype is used. */
     val speciesSlug: String? = null,
     val archetypeId: String? = null,
+    /** The width today: the newest SIZED event's, else the only one there is. */
     val canopyWidthCm: Double,
     val potVolumeL: Double,
     val potHeightCm: Double? = null,
@@ -84,6 +85,8 @@ data class PlantEntity(
     val windowFacing: String? = null,
     /** The day the plant's light was last set or confirmed, which the light's seasonal curve starts from (D141). */
     val lightSetOn: String? = null,
+    /** The width before the first SIZED event; null while there is none (D171). */
+    val startWidthCm: Double? = null,
 )
 
 @Serializable
@@ -92,13 +95,15 @@ data class EventEntity(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,
     val plantId: Long,
     val date: String,
-    /** WATERED, CHECK_IN, MOVED, REPOTTED, SNOOZED, FED, BROUGHT_IN, TAKEN_OUT */
+    /** WATERED, CHECK_IN, MOVED, REPOTTED, SNOOZED, FED, BROUGHT_IN, TAKEN_OUT, SIZED */
     val type: String,
     val ranOutOfBottom: Boolean? = null,
     val moisture: String? = null,
     val snoozedUntil: String? = null,
     /** BROUGHT_IN only: the indoor place an outdoor plant was brought into for a while. */
     val placeId: Long? = null,
+    /** SIZED only: the plant's width from this day on, also when it had not grown (D171). */
+    val widthCm: Double? = null,
 )
 
 @Serializable
@@ -233,6 +238,37 @@ interface GardenDao {
     @Query("DELETE FROM weather_day WHERE placeId = :placeId") suspend fun deleteWeatherAt(placeId: Long)
     @Query("DELETE FROM climatology WHERE placeId = :placeId") suspend fun deleteClimatologyAt(placeId: Long)
 
+    /** Stores the SIZED event [e]; the plant's current width follows, and the first one keeps the width before it. */
+    @Transaction
+    suspend fun insertSized(e: EventEntity): Long {
+        val plant = requireNotNull(plant(e.plantId)) { "no plant ${e.plantId}" }
+        if (plant.startWidthCm == null) upsertPlant(plant.copy(startWidthCm = plant.canopyWidthCm))
+        return insertEvent(e).also { syncWidth(e.plantId) }
+    }
+
+    @Transaction
+    suspend fun updateSized(e: EventEntity) {
+        updateEvent(e); syncWidth(e.plantId)
+    }
+
+    @Transaction
+    suspend fun deleteSized(e: EventEntity) {
+        deleteEvent(e.id); syncWidth(e.plantId)
+    }
+
+    /** Keeps the current width on the newest SIZED event, or back on the start width once there is none. */
+    @Transaction
+    suspend fun syncWidth(plantId: Long) {
+        val plant = plant(plantId) ?: return
+        upsertPlant(plant.withWidthFrom(events(plantId)))
+    }
+
+    /** Stores [p] with its corrected width, which [newest], its newest SIZED event, takes too. */
+    @Transaction
+    suspend fun correctWidth(p: PlantEntity, newest: EventEntity) {
+        updateEvent(newest.copy(widthCm = p.canopyWidthCm)); upsertPlant(p)
+    }
+
     /** A plant and everything recorded about it. The caller deletes the photo files. */
     @Transaction
     suspend fun deletePlantFully(plantId: Long) {
@@ -264,22 +300,30 @@ interface GardenDao {
     }
 }
 
+/** The plant with its widths as its own [events], ordered by date and id, give them (D171). */
+fun PlantEntity.withWidthFrom(events: List<EventEntity>): PlantEntity {
+    val last = events.lastOrNull { it.type == "SIZED" }?.widthCm
+    return if (last != null) copy(canopyWidthCm = last) else copy(canopyWidthCm = startWidthCm ?: canopyWidthCm, startWidthCm = null)
+}
+
 @Database(
     entities = [
         PlaceEntity::class, PlantEntity::class, EventEntity::class, WeatherDayEntity::class,
         ClimatologyEntity::class, ResponseEntity::class, CalibrationEntity::class, PhotoEntity::class,
     ],
-    version = 9,
+    version = 10,
     // 2 adds the photo table and changes nothing else. 3 adds plant.addedOn and plant.potChangedOn, null on existing rows.
     // 4 adds plant.potWidthCm, null on existing rows. 5 adds plant.lightClass and plant.lux, copied from the plant's place.
     // 6 adds plant.pictureId, null on existing rows, so every plant keeps its glyph. 7 adds event.placeId, null on
     // existing rows, so no plant is inside. 8 adds place.warmth, WARM on existing rows, the temperature the engine
     // assumed before, so no plan changes on upgrade. 9 adds plant.windowFacing, null (not sure), and plant.lightSetOn, the
-    // upgrade day, so the light on the upgrade day is what it was before (D141).
+    // upgrade day, so the light on the upgrade day is what it was before (D141). 10 adds plant.startWidthCm and
+    // event.widthCm, null on existing rows, so every plant keeps one width for its whole history (D171).
     autoMigrations = [
         AutoMigration(from = 1, to = 2), AutoMigration(from = 2, to = 3), AutoMigration(from = 3, to = 4),
         AutoMigration(from = 4, to = 5, spec = LightToPlant::class), AutoMigration(from = 5, to = 6),
         AutoMigration(from = 6, to = 7), AutoMigration(from = 7, to = 8), AutoMigration(from = 8, to = 9, spec = LightSetOnUpgrade::class),
+        AutoMigration(from = 9, to = 10),
     ],
 )
 @ConstructedBy(GardenDbConstructor::class)
