@@ -4,8 +4,11 @@ package com.kostavukicevic.plants.ui
 import android.app.Application
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
+import androidx.compose.ui.test.hasAnySibling
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
+import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isEnabled
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
@@ -43,6 +46,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.datetime.TimeZone
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -176,6 +181,22 @@ class WizardScreenshotTest(private val dark: Boolean, private val fontScale: Flo
         unfocus()
         compose.onNodeWithText(s(R.string.look_other)).performScrollTo()
         capture("step1_outdoor_looks_other")
+    }
+
+    /** The one look without a picture has its label at the bottom, level with its neighbour's, and clear of its mark. */
+    @Test
+    fun otherLookLabelSitsAtTheBottom() {
+        start()
+        for ((group, neighbour) in listOf(R.string.wizard_looks_indoor to R.string.look_herb, R.string.wizard_looks_outdoor to R.string.look_conifer)) {
+            tap(group)
+            tap(R.string.look_other)
+            fun tile(id: Int) = compose.onNodeWithText(s(id)).getUnclippedBoundsInRoot()
+            fun label(id: Int) = compose.onNodeWithText(s(id), useUnmergedTree = true).getUnclippedBoundsInRoot()
+            assertEquals(tile(neighbour).bottom - label(neighbour).bottom, tile(R.string.look_other).bottom - label(R.string.look_other).bottom)
+            if (fontScale == 1.0f) assertEquals(label(neighbour).bottom, label(R.string.look_other).bottom)
+            val mark = compose.onNode(hasTestTag(SELECTED_MARK) and hasAnySibling(hasText(s(R.string.look_other))), useUnmergedTree = true).getUnclippedBoundsInRoot()
+            assertTrue("mark ends at ${mark.bottom}, label starts at ${label(R.string.look_other).top}", mark.bottom <= label(R.string.look_other).top)
+        }
     }
 
     @Test
