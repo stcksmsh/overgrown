@@ -70,6 +70,7 @@ class WizardLightTest : WizardTestSupport() {
         field(R.string.wizard_pot_width).performTextInput("20")
         field(R.string.wizard_plant_width).performTextInput("20")
         press(R.string.wizard_next_light)
+        compose.onNodeWithText("How much light does the plant get?").assertExists()
         compose.onNodeWithText(s(R.string.wizard_light_medium)).assertExists()
         compose.onNodeWithText(s(R.string.light_check)).assertExists()
 

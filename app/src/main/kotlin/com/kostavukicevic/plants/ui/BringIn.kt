@@ -151,14 +151,18 @@ fun BringInScreen(plantIds: List<Long>, onBack: () -> Unit, onChange: (Long) -> 
     Page(stringResource(R.string.bring_in_where_named, current?.plant?.name ?: ""), onBack = onBack) {
         val s = current ?: return@Page
         val all = places ?: return@Page
-        fun put(light: LightClass, facing: String?, placeId: suspend () -> Long) {
+        fun put(light: LightClass, facing: String?, newSpot: Boolean = false, placeId: suspend () -> Long) {
             if (s.plant.id in stored) return
             stored += s.plant.id
             g.scope.launch {
                 // The move first: when it is refused, the plant never got this light and keeps its own.
-                if (g.scheduler.broughtIn(s.plant.id, placeId())) {
+                val spotId = placeId()
+                if (g.scheduler.broughtIn(s.plant.id, spotId)) {
                     // Answered again at this spot, so the light counts as set today even when it is the same as before (D141).
                     g.garden.plant(s.plant.id)?.let { g.garden.savePlant(it.copy(lightClass = light.name, windowFacing = facing), confirmedLight = true, keepWidth = true) }
+                } else if (newSpot) {
+                    // Made for this move, so it goes with it, unless a plant is there by now.
+                    g.garden.deletePlace(spotId)
                 }
                 g.scheduler.reschedule(); g.changed()
             }
@@ -172,7 +176,7 @@ fun BringInScreen(plantIds: List<Long>, onBack: () -> Unit, onChange: (Long) -> 
             onSpot = { p, light, facing -> put(light, facing) { p.id } },
             onChange = { onChange(it.id) },
             onNewSpot = { name, warmth, light, facing ->
-                put(light, facing) {
+                put(light, facing, newSpot = true) {
                     g.garden.savePlace(
                         PlaceEntity(name = name, outdoor = false, latitude = s.place.latitude, longitude = s.place.longitude, warmth = warmth.name),
                     )
