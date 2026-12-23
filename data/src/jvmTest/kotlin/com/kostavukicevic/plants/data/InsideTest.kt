@@ -20,6 +20,8 @@ import com.kostavukicevic.plants.weather.MetNorway
 import com.kostavukicevic.plants.weather.OpenMeteo
 import com.kostavukicevic.plants.weather.WeatherService
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.runTest
 import kotlinx.datetime.DatePeriod
 import kotlinx.datetime.LocalDate
@@ -198,20 +200,22 @@ class InsideTest {
 
     private val dir = Files.createTempDirectory("inside-test")
     private val dbs = ArrayList<GardenDb>()
+    private val prefs = ArrayList<Settings>()
     private val clock = Instant.parse("2026-11-23T08:00:00Z")
 
     @AfterTest fun close() { dbs.forEach { it.close() } }
 
-    private fun garden(name: String, care: CareDb? = null): Garden {
+    private fun garden(name: String, care: CareDb? = null, onCareRead: () -> Unit = {}): Garden {
         val db = Room.inMemoryDatabaseBuilder<GardenDb>()
             .setDriver(BundledSQLiteDriver())
             .setQueryCoroutineContext(Dispatchers.Default)
             .build().also { dbs += it }
         val settings = Settings(PreferenceDataStoreFactory.createWithPath { dir.resolve("$name.preferences_pb").toOkioPath() })
+        prefs += settings
         val http = HttpTransport { _, _ -> HttpResponse(503, emptyMap(), "") }
         val om = OpenMeteo(http, InMemoryResponseStore(), { clock })
         val met = MetNorway(http, InMemoryResponseStore(), { clock }, "test", TimeZone.UTC)
-        return Garden(db, settings, WeatherService(om, met, settings), om, { care }, { clock }, { TimeZone.UTC }, dir.resolve("$name-photos").toFile())
+        return Garden(db, settings, WeatherService(om, met, settings), om, { onCareRead(); care }, { clock }, { TimeZone.UTC }, dir.resolve("$name-photos").toFile())
     }
 
     /** An outdoor plant, and the indoor place's id. */
@@ -377,6 +381,29 @@ class InsideTest {
         assertFalse(g.deletePlace(hall))
         g.deletePlant(plantId)
         assertTrue(g.deletePlace(hall))
+    }
+
+    @Test
+    fun aSpotOrPlantDeletedWhileThePlantIsBroughtInGetsNoMove() = runTest {
+        for (deletePlant in listOf(false, true)) {
+            var meanwhile: (suspend () -> Unit)? = null
+            // The care data is read by the cold-night replay, part way through broughtInside: the delete lands there.
+            val g = garden("meanwhile-$deletePlant", tender) {
+                val delete = meanwhile ?: return@garden
+                meanwhile = null
+                runBlocking { delete() }
+            }
+            val (plantId, inPlace) = g.coldSeed(6)
+            var deleted = false
+            meanwhile = {
+                if (deletePlant) g.deletePlant(plantId) else assertTrue(g.deletePlace(inPlace))
+                deleted = true
+            }
+            assertFailsWith<IllegalArgumentException> { g.broughtInside(plantId, inPlace) }
+            assertTrue(deleted)
+            assertTrue(dbs.last().dao().events(plantId).none { it.type == "BROUGHT_IN" })
+            assertEquals(emptySet(), prefs.last().coldStays.first())
+        }
     }
 
     // Cold stays: a plant brought in while a cold event names it, and when it may go back out (D110).

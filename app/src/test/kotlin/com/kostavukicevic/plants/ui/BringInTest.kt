@@ -194,11 +194,14 @@ class BringInTest {
         val (g, id, _) = boris("Hall")
         // The screen's save, one coroutine: what else reads the database meanwhile is not looked at.
         var save: Job? = null
+        var moved = false
         var statusRead = false
         var grown = false
         interceptDao(g) { method, args, real ->
             val job = (args.lastOrNull() as? Continuation<*>)?.context?.get(Job)
-            if (method.name == "insertEvent") save = job
+            // The move's insert runs under its transaction's own job, so the save is known by its replay before that.
+            if (method.name == "insertEvent") moved = true
+            if (method.name == "climatology" && !moved) save = job
             if (method.name == "plant" && statusRead && job == save && !grown) {
                 // The first read of the plant after the move's own look at the alerts, which ends with the climatology.
                 // The width is stored before the screen gets what it read, which has a name to know it by.
@@ -208,7 +211,7 @@ class BringInTest {
                         .also { real.insertSized(EventEntity(plantId = id, date = g.garden.today().toString(), type = "SIZED", widthCm = 30.0)) }
                 }
             } else {
-                if (method.name == "climatology" && save != null && job == save) statusRead = true
+                if (method.name == "climatology" && moved && job == save) statusRead = true
                 callReal(method, args, real)
             }
         }
@@ -356,6 +359,8 @@ class BringInTest {
         compose.onNodeWithText(s(R.string.spot_put_here)).performScrollTo().performClick()
         waitForChooser("Juniper")
         val spot = s(R.string.new_spot_name)
+        // The title changes at the tap, while the new spot may still be being saved.
+        waitFor(spot)
         compose.onNodeWithText(spot).performClick()
         compose.onNodeWithText(s(R.string.spot_put_here)).performScrollTo().performClick()
         compose.waitUntilRead { g.garden.status(juniper)?.inside?.name == spot }
@@ -371,6 +376,8 @@ class BringInTest {
         // The spots in stored order: the hall's Change first, the kitchen's second.
         compose.onAllNodesWithText(s(R.string.spot_change))[1].performScrollTo().performClick()
         waitFor(s(R.string.edit_place_title))
+        // The editor's title shows before the spot is read into it.
+        waitFor("Kitchen")
         compose.onNodeWithText("Kitchen").assertExists()
         compose.onAllNodesWithText("Hall").assertCountEquals(0)
         compose.onNode(hasText(s(R.string.warmth_cool_spot)) and isSelected()).assertExists()

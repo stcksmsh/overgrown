@@ -409,7 +409,12 @@ class NavigationTest {
         compose.mainClock.advanceTimeByFrame()
         compose.waitForIdle()
         compose.mainClock.advanceTimeBy(1_000)
-        compose.waitUntil(5_000) { runBlocking { g.garden.events(boris).first().isEmpty() } }
+        compose.waitUntil(5_000) {
+            // The delete resumes on the composition's dispatcher after each database read, and waiting alone does not
+            // run it. No time passes, so the snackbar still cannot time out.
+            compose.mainClock.advanceTimeBy(0, ignoreFrameDuration = true)
+            runBlocking { g.garden.events(boris).first().isEmpty() }
+        }
     }
 
     @Test
