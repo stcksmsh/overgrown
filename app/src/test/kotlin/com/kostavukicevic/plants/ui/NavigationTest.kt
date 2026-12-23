@@ -243,6 +243,45 @@ class NavigationTest {
     }
 
     @Test
+    fun aSpotWithAPlantInsideForTheWinterIsNotDeletedAndThePlantIsNamed() {
+        val boris = plant(g, "Boris", outdoorPlace("Balcony"))
+        val hall = place(g, "Hall")
+        runBlocking { g.garden.broughtInside(boris, hall) }
+        start()
+        openMenu(R.string.places_title)
+        val delete = s(R.string.delete_named, "Hall")
+        waitFor(delete, description = true)
+
+        compose.onNodeWithContentDescription(delete).performClick()
+        compose.onNodeWithText(s(R.string.place_in_use, "Hall", "Boris")).assertExists()
+        compose.onNodeWithText(s(R.string.undo)).assertDoesNotExist()
+        compose.mainClock.advanceTimeBy(SNACKBAR_GONE)
+        compose.waitForIdle()
+        compose.onNodeWithContentDescription(delete).assertExists()
+        assertNotNull(runBlocking { g.garden.place(hall) })
+    }
+
+    @Test
+    fun aPlantThatGoesInWhileTheSnackbarShowsKeepsTheSpot() {
+        val boris = plant(g, "Boris", outdoorPlace("Balcony"))
+        val hall = place(g, "Hall")
+        start()
+        openMenu(R.string.places_title)
+        val delete = s(R.string.delete_named, "Hall")
+        waitFor(delete, description = true)
+
+        compose.onNodeWithContentDescription(delete).performClick()
+        compose.onNodeWithContentDescription(delete).assertDoesNotExist()
+        runBlocking { g.garden.broughtInside(boris, hall) }
+        compose.mainClock.advanceTimeBy(SNACKBAR_GONE)
+        waitFor(delete, description = true)
+        assertNotNull(runBlocking { g.garden.place(hall) })
+    }
+
+    private fun outdoorPlace(name: String) =
+        runBlocking { g.garden.savePlace(PlaceEntity(name = name, outdoor = true, latitude = 44.8, longitude = 20.5)) }
+
+    @Test
     fun aPlaceCannotBeDeletedBeforeThePlantsHaveLoaded() {
         val hall = place(g, "Hall")
         plant(g, "Boris", hall)

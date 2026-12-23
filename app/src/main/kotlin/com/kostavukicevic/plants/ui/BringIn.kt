@@ -160,9 +160,8 @@ fun BringInScreen(plantIds: List<Long>, onBack: () -> Unit, onChange: (Long) -> 
                 if (g.scheduler.broughtIn(s.plant.id, spotId)) {
                     // Answered again at this spot, so the light counts as set today even when it is the same as before (D141).
                     g.garden.plant(s.plant.id)?.let { g.garden.savePlant(it.copy(lightClass = light.name, windowFacing = facing), confirmedLight = true, keepWidth = true) }
-                } else if (newSpot && g.garden.statuses().none { it.inside?.id == spotId }) {
-                    // Made for this move, so it goes with it. deletePlace keeps a spot that is a plant's own, but does not
-                    // see one inside for the winter, hence the check before it.
+                } else if (newSpot) {
+                    // Made for this move, so it goes with it, unless a plant is there by now.
                     g.garden.deletePlace(spotId)
                 }
                 g.scheduler.reschedule(); g.changed()
