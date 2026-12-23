@@ -372,7 +372,7 @@ The new archetypes are reached through the wizard's name search (D38), which mat
 
 ## D48. Leftover review minors
 
-- Place delete (#21): `Garden.deletePlace` checks for plants inside the same write transaction as the delete and returns false, changing nothing, when one is there. A plant added between the screen's check and the delete is no longer lost with the place; the caller (`PlacesScreen`) already ignores the result and behaves as before.
+- Place delete (#21): `Garden.deletePlace` checks for plants inside the same write transaction as the delete and returns false, changing nothing, when one is there. A plant added between the screen's check and the delete is no longer lost with the place; the caller (`PlacesScreen`) already ignores the result and behaves as before. Superseded in part by D176: a plant inside a spot for the winter keeps it in use too, and the screen now reads the result.
 - Reminder day (#35): a reminder job carries the day it was armed for, and its once-a-day record and its unique name use that day, not the day it happens to run. A job that runs after midnight still belongs to the day it was meant for.
 - Night rule (#35): a test now covers feed and repot reminders being held at night and posted when not late, as watering prompts already were. The reminder job's logic moved from `NotifyWorker` to `Scheduler.runReminder` so it can be tested without a work-testing dependency.
 - Wizard location test (#36): the fake location fix is set before the wait, so `waitUntil` observes the result and can fail.
@@ -1628,3 +1628,9 @@ The owner's choice, from a sheet of sketches: Boris takes the place of the drop 
 4. **Themed icons get their own layer,** `ic_launcher_monochrome.xml`: his outline as one flat shape with the eyes cut out, because one colour over all his paths would leave him without a face.
 5. **The plain voice keeps the drop and leaf,** now in `mark_plain.xml`, because that voice never shows Boris. The icon is one for both voices.
 6. **The store's `icon.png` is made by a test.** `LauncherIconTest` draws the 72 dp a launcher shows, square and without alpha at 512 x 512, and compares the file with it. `-Proborazzi.record=true` writes it again.
+
+## D176. A spot with a plant inside for the winter is in use
+
+A place is in use while a plant lives in it or is inside it for the winter. `Garden.deletePlace` refuses such a place, and `broughtInside` checks the plant and the spot in the same write transaction as the move it stores, so neither side can slip in between the other's check and write. The cold-night replay only reads and stays outside that transaction.
+
+`deletePlace` replays every plant to find who is inside. Accepted: a delete is rare, and "inside" keeps its one definition in the Planner.
