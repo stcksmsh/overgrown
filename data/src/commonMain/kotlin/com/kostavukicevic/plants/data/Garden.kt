@@ -219,14 +219,18 @@ class Garden(
 
     /**
      * An outdoor plant brought into the indoor place [placeId] for a while; a later one replaces the place. Only an
-     * outdoor plant, and only into an indoor place: anything else throws IllegalArgumentException.
+     * outdoor plant, and only into an indoor place: anything else throws IllegalArgumentException. Checked in the
+     * insert's own transaction, so a plant or place deleted meanwhile gets no move.
      */
     suspend fun broughtInside(plantId: Long, placeId: Long): Long {
-        val plant = requireNotNull(dao.plant(plantId)) { "no plant $plantId" }
-        require(dao.place(plant.placeId)?.outdoor == true) { "plant $plantId is not outdoors" }
-        require(dao.place(placeId)?.outdoor == false) { "place $placeId is not an indoor place" }
-        val cold = lastColdNight(plant) != null
-        val id = dao.insertEvent(EventEntity(plantId = plantId, date = today().toString(), type = "BROUGHT_IN", placeId = placeId))
+        // The replay only reads, so it stays outside the write transaction.
+        val cold = dao.plant(plantId)?.let { lastColdNight(it) } != null
+        val id = inTransaction {
+            val plant = requireNotNull(dao.plant(plantId)) { "no plant $plantId" }
+            require(dao.place(plant.placeId)?.outdoor == true) { "plant $plantId is not outdoors" }
+            require(dao.place(placeId)?.outdoor == false) { "place $placeId is not an indoor place" }
+            dao.insertEvent(EventEntity(plantId = plantId, date = today().toString(), type = "BROUGHT_IN", placeId = placeId))
+        }
         // Only a stay begun while a cold event names the plant earns a "Take it back out" prompt (D110).
         if (cold) settings.addColdStay(id)
         return id
