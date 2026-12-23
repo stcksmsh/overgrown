@@ -155,10 +155,18 @@ class Garden(
         deleteFiles(photos.map { it.file })
     }
 
-    /** Deletes an empty place; false, and nothing changed, when a plant is there. Checked in the delete's own transaction, so a plant added meanwhile is not lost. */
+    /** The plants that keep each place in use, by place id and in name order: its own, and those inside it for the winter. */
+    suspend fun placeUsers(): Map<Long, List<PlantEntity>> = statuses().sortedBy { it.plant.name }
+        .flatMap { s -> listOfNotNull(s.place.id, s.inside?.id).map { it to s.plant } }
+        .groupBy({ it.first }, { it.second })
+
+    /**
+     * Deletes a place no plant uses ([placeUsers]); false, and nothing changed, otherwise. Checked in the delete's own
+     * transaction, so a plant added or brought in meanwhile is not lost.
+     */
     suspend fun deletePlace(id: Long): Boolean = db.useWriterConnection { tx ->
         tx.immediateTransaction {
-            if (dao.plantIdsAt(id).isNotEmpty()) false else { dao.deletePlaceFully(id); true }
+            if (id in placeUsers()) false else { dao.deletePlaceFully(id); true }
         }
     }
     suspend fun deleteEvent(id: Long) {

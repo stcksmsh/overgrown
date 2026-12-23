@@ -31,6 +31,7 @@ import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -339,14 +340,43 @@ class InsideTest {
         val a = garden("gone-a")
         val (plantId, inPlace) = a.seed()
         a.broughtInside(plantId, inPlace)
-        // The indoor place was deleted after the plant went in.
-        assertTrue(a.deletePlace(inPlace))
+        // The indoor place was deleted after the plant went in, as older versions allowed.
+        dbs.last().dao().deletePlaceFully(inPlace)
         assertNull(a.status(plantId)?.inside)
 
         val b = garden("gone-b")
         b.importJson(a.exportJson("0.1.0"))
         assertEquals(listOf("BROUGHT_IN" to null), dbs.last().dao().events(plantId).map { it.type to it.placeId })
         assertNull(b.status(plantId)?.inside)
+    }
+
+    @Test
+    fun aSpotWithAPlantInsideForTheWinterIsInUseUntilThePlantIsOutMovedOrDeleted() = runTest {
+        val g = garden("in-use")
+        val (plantId, inPlace) = g.seed()
+        val kitchen = g.savePlace(livingRoom.copy(id = 0, name = "Kitchen"))
+        g.broughtInside(plantId, inPlace)
+        assertFalse(g.deletePlace(inPlace))
+        assertEquals("Living room", g.status(plantId)?.inside?.name)
+        // A plant of its own and the one inside are both named.
+        val own = g.savePlant(plant(0, placeId = inPlace).copy(name = "Aloe"))
+        assertEquals(listOf("Aloe", "Plant 0"), g.placeUsers()[inPlace]?.map { it.name })
+        g.deletePlant(own)
+
+        // Moved to another spot: only the later one is in use.
+        g.broughtInside(plantId, kitchen)
+        assertTrue(g.deletePlace(inPlace))
+        assertFalse(g.deletePlace(kitchen))
+
+        // Out again, though it was inside once.
+        g.takenOut(plantId)
+        assertTrue(g.deletePlace(kitchen))
+
+        val hall = g.savePlace(livingRoom.copy(id = 0, name = "Hall"))
+        g.broughtInside(plantId, hall)
+        assertFalse(g.deletePlace(hall))
+        g.deletePlant(plantId)
+        assertTrue(g.deletePlace(hall))
     }
 
     // Cold stays: a plant brought in while a cold event names it, and when it may go back out (D110).
