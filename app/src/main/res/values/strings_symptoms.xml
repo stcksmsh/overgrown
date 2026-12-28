@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SPDX-License-Identifier: GPL-3.0-only -->
+<!--
+  The symptom checker (beta): what the person sees on one plant, its own logged history, then common causes. Each cause,
+  and each line that gives advice, has its source in the comment above it, restated in our own words. Sources read
+  25 Dec 2026, each allowed by its site's robots.txt.
+-->
+<resources>
+    <string name="symptom_title">Symptoms</string>
+    <string name="symptom_beta">Beta</string>
+    <string name="symptom_beta_note">This early version knows common causes for house plants only, and it can be wrong.</string>
+
+    <string name="symptom_question">What do you see on %1$s?</string>
+    <string name="symptom_drooping">Drooping or limp</string>
+    <string name="symptom_yellow">Yellow or falling leaves</string>
+    <string name="symptom_tips">Brown tips or edges</string>
+    <string name="symptom_pests">Webs, sticky leaves, fluff or bumps</string>
+    <string name="symptom_flies">Small flies around the pot</string>
+
+    <string name="symptom_soil_question">How is the soil now, deep down?</string>
+
+    <string name="symptom_history">From its history</string>
+    <string name="symptom_history_none">Nothing in %1$s’s history points to one cause.</string>
+    <string name="symptom_history_dry">The soil was dry right through on %1$s.</string>
+    <string name="symptom_history_wet">The soil was wet on %1$s.</string>
+    <string name="symptom_history_watered">You watered it on %1$s.</string>
+    <string name="symptom_history_moved">You moved it on %1$s.</string>
+    <string name="symptom_history_new">You got it on %1$s.</string>
+    <string name="symptom_history_repotted">You repotted it on %1$s.</string>
+
+    <!-- Shown only after a dry soil answer given now. Clemson Cooperative Extension: water until it runs out of the bottom, then empty the saucer. https://hgic.clemson.edu/factsheet/indoor-plants-watering/ -->
+    <string name="symptom_water_it">Water it.</string>
+    <string name="symptom_water_how">Water until it runs out below, then empty the saucer.</string>
+    <!-- For a plant that dries out fully between waterings, from its care data. -->
+    <string name="symptom_water_dries_fully">Dry right through is when this plant is watered.</string>
+    <!-- Clemson Cooperative Extension: wilting does not always call for water; with damaged or rotting roots, watering can make it worse. https://hgic.clemson.edu/factsheet/indoor-plants-watering/ -->
+    <string name="symptom_no_water">Do not water yet.</string>
+    <string name="symptom_no_water_limp">Limp leaves in damp soil can mean the roots are suffering.</string>
+
+    <string name="symptom_causes">What it could be</string>
+    <string name="symptom_check">Check</string>
+    <string name="symptom_step">First step</string>
+    <string name="symptom_open">Open</string>
+    <string name="symptom_closed">Closed</string>
+
+    <!-- University of Wisconsin-Madison Extension: a plant wilting in wet soil points to root rot; rotting roots are soft and brown and may smell. https://hort.extension.wisc.edu/articles/root-rots-houseplants/
+         Iowa State University Extension: always-wet roots rot; a saucer or outer pot left holding water keeps them wet. https://yardandgarden.extension.iastate.edu/how-to/diagnosing-houseplant-problems-improper-environmental-conditions -->
+    <string name="symptom_wet_name">Too wet at the roots</string>
+    <string name="symptom_wet_check">Slide the pot off. Rotting roots are soft and dark, and may smell.</string>
+    <string name="symptom_wet_step">Tip out any water in the saucer or outer pot.</string>
+
+    <!-- Iowa State University Extension: a root ball that stays dry cannot supply the leaves, and the plant wilts. https://yardandgarden.extension.iastate.edu/how-to/diagnosing-houseplant-problems-improper-environmental-conditions
+         Clemson Cooperative Extension: damaged roots also cause wilting. https://hgic.clemson.edu/factsheet/indoor-plants-watering/ -->
+    <string name="symptom_dry_name">Too dry</string>
+    <string name="symptom_dry_check">The soil is dry well below the surface.</string>
+    <string name="symptom_dry_step_limp">Still limp a day after watering? Look at the roots.</string>
+    <string name="symptom_dry_step">Check the soil more often from now on.</string>
+
+    <!-- Clemson Cooperative Extension: under-watering for a long time turns lower leaves yellow; watering trouble browns tips and margins. https://hgic.clemson.edu/factsheet/houseplant-diseases-disorders/ -->
+    <string name="symptom_dried_name">It dried out too far</string>
+    <string name="symptom_dried_check">The soil was dry right through not long ago.</string>
+    <string name="symptom_dried_step">Check the soil more often, so it does not get that dry again.</string>
+
+    <!-- University of Illinois Extension: a repotted house plant may wilt and die back a little; give it time, enough water and the right light. https://extension.illinois.edu/blogs/good-growing/2018-03-19-tips-repotting-houseplants -->
+    <string name="symptom_repot_name">Just repotted</string>
+    <string name="symptom_repot_check">Repotted in the last few weeks.</string>
+    <string name="symptom_repot_step">Give it time in its usual light, and go by the soil before you water.</string>
+
+    <!-- University of Maryland Extension: plants can wilt on a hot day and firm up by evening when the soil is moist. https://extension.umd.edu/resource/drought-and-excessive-heat-stress -->
+    <string name="symptom_heat_name">A hot day</string>
+    <string name="symptom_heat_check">The day is hot and the soil is still damp.</string>
+    <string name="symptom_heat_step">Look again in the evening, when the heat has passed.</string>
+
+    <!-- Clemson Cooperative Extension: leaf drop after a big change of surroundings should last only about three weeks. https://hgic.clemson.edu/factsheet/houseplant-diseases-disorders/ -->
+    <string name="symptom_change_name">A change of place or light</string>
+    <string name="symptom_change_check">New, moved, or brought in or out in the last few weeks.</string>
+    <string name="symptom_change_step">Leave it where it is and look again in about three weeks.</string>
+
+    <!-- Iowa State University Extension: a few older inner leaves dropping from a plant that otherwise looks well is normal. https://yardandgarden.extension.iastate.edu/how-to/diagnosing-houseplant-problems-improper-environmental-conditions -->
+    <string name="symptom_old_name">Old leaves</string>
+    <string name="symptom_old_check">Only a few of the oldest leaves, and the rest looks well.</string>
+    <string name="symptom_old_step">Nothing to do.</string>
+
+    <!-- Iowa State University Extension: dry air, often in winter, browns tips; raise the humidity, and keep plants away from heat vents. https://yardandgarden.extension.iastate.edu/how-to/diagnosing-houseplant-problems-improper-environmental-conditions -->
+    <string name="symptom_air_name">Dry air</string>
+    <string name="symptom_air_check">The heating is on, or a radiator or vent is close.</string>
+    <string name="symptom_air_step">Move it away from the heat.</string>
+
+    <!-- Clemson Cooperative Extension: salt buildup browns leaf edges and shows as a white or grey crust on the soil or pot rim; drenching washes some salt out. https://hgic.clemson.edu/factsheet/houseplant-diseases-disorders/ -->
+    <string name="symptom_salt_name">Salts left in the soil</string>
+    <string name="symptom_salt_check">A white or grey crust on the soil or the pot rim.</string>
+    <string name="symptom_salt_step">If the pot has holes, let plenty run through at the next watering.</string>
+
+    <!-- Clemson Cooperative Extension: spider mites leave silky webs; spray with water, undersides too, weekly for several weeks; keep an infested plant apart. https://hgic.clemson.edu/factsheet/common-houseplant-insects-related-pests/ -->
+    <string name="symptom_mites_name">Spider mites</string>
+    <string name="symptom_mites_check">Fine silky webs. Look under the leaves.</string>
+    <string name="symptom_mites_step">Keep it apart from other plants and rinse the leaves with water, undersides too. Repeat each week.</string>
+
+    <!-- Clemson Cooperative Extension: mealybugs look cottony, in leaf joints and under leaves; scales are small immobile bumps on stems and leaves; pick or scrape them off, keep the plant apart. https://hgic.clemson.edu/factsheet/common-houseplant-insects-related-pests/ -->
+    <string name="symptom_mealy_name">Mealybugs or scale</string>
+    <string name="symptom_mealy_check">White fluff in the leaf joints, or small bumps that do not move.</string>
+    <string name="symptom_mealy_step">Keep it apart from other plants. Wipe the leaves with water and pick off the ones you see.</string>
+
+    <!-- Clemson Cooperative Extension: aphids are small soft insects, usually on new growth and under leaves, and leave leaves sticky; pick them off or spray with water, repeatedly. https://hgic.clemson.edu/factsheet/common-houseplant-insects-related-pests/ -->
+    <string name="symptom_aphids_name">Aphids</string>
+    <string name="symptom_aphids_check">Small soft insects crowded on new growth; leaves may feel sticky.</string>
+    <string name="symptom_aphids_step">Keep it apart from other plants and rinse them off with water. Look again in a few days.</string>
+
+    <!-- University of Maryland Extension: fungus gnats breed in moist potting soil, also in drains; letting the soil dry kills the larvae; they do not do significant damage to indoor plants. https://extension.umd.edu/resource/fungus-gnats-indoor-plants
+         Iowa State University Extension: do not leave water standing in the saucer. https://yardandgarden.extension.iastate.edu/how-to/diagnosing-houseplant-problems-improper-environmental-conditions -->
+    <string name="symptom_gnats_name">Fungus gnats</string>
+    <string name="symptom_gnats_check">They fly up from the soil when you touch the pot.</string>
+    <string name="symptom_gnats_step">Let the top of the soil dry before the next watering, and empty the saucer.</string>
+    <!-- For a plant that must not dry out. -->
+    <string name="symptom_gnats_step_moist">Empty the saucer after watering.</string>
+
+    <!-- Iowa State University Extension: drafts, low light and pests also yellow and drop leaves. https://yardandgarden.extension.iastate.edu/how-to/diagnosing-houseplant-problems-improper-environmental-conditions
+         Clemson Cooperative Extension: too little light and insects turn foliage yellow. https://hgic.clemson.edu/factsheet/houseplant-diseases-disorders/ -->
+    <string name="symptom_note_yellow">It can also be too little light, a cold draught, or insects under the leaves.</string>
+    <!-- Iowa State University Extension: trimming brown tips helps looks only; the browning comes back unless the cause is dealt with. https://yardandgarden.extension.iastate.edu/how-to/diagnosing-houseplant-problems-improper-environmental-conditions -->
+    <string name="symptom_note_tips">Brown parts stay brown. Watch the new growth.</string>
+    <!-- Clemson Cooperative Extension: a severely damaged plant may be best thrown out. https://hgic.clemson.edu/factsheet/common-houseplant-insects-related-pests/ -->
+    <string name="symptom_note_pests">A badly infested plant may not recover.</string>
+    <!-- University of Maryland Extension: annoying, without significant damage to indoor plants; they also breed in drains. https://extension.umd.edu/resource/fungus-gnats-indoor-plants -->
+    <string name="symptom_note_flies">They rarely harm a grown plant. They can also breed in drains.</string>
+
+    <string name="symptom_not_diagnosis">These are common causes, not a diagnosis. Check your plant before you act.</string>
+</resources>
