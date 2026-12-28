@@ -76,6 +76,8 @@ class SymptomScreenshotTest {
     private fun soil(m: Moisture) = tap(Texts.soilWords(WaterStrategy.DRY_TOP_PART, m))
 
     private fun capture(name: String) {
+        // Lets the ripple of the last tap fade, so that no tile looks half picked.
+        compose.mainClock.advanceTimeBy(2_000)
         val screen = "${name}_${look.suffix}"
         compose.assertNoClippedText(screen)
         compose.assertTouchTargets(screen)

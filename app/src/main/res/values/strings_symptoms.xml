@@ -74,7 +74,7 @@
     <!-- Clemson Cooperative Extension: leaf drop after a big change of surroundings should last only about three weeks. https://hgic.clemson.edu/factsheet/houseplant-diseases-disorders/ -->
     <string name="symptom_change_name">A change of place or light</string>
     <string name="symptom_change_check">New, moved, or brought in or out in the last few weeks.</string>
-    <string name="symptom_change_step">Leave it where it is and look again in about three weeks.</string>
+    <string name="symptom_change_step">Do not move it again. Look again in about three weeks.</string>
 
     <!-- Iowa State University Extension: a few older inner leaves dropping from a plant that otherwise looks well is normal. https://yardandgarden.extension.iastate.edu/how-to/diagnosing-houseplant-problems-improper-environmental-conditions -->
     <string name="symptom_old_name">Old leaves</string>
